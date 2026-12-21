@@ -9,7 +9,10 @@
 // plannerId? } (see constraints R6). planner: the planner sheet's Payments tab
 // as rows (row 1 its column names; null: the planner has no Payments tab);
 // plannerId: PLANNER_ID in Script Properties; paymentProblems: { at, list, more }, kept as PAYMENT_PROBLEMS; todoProblems: the same, kept as TODO_PROBLEMS; missingColumns: ["Tab.column", ...]
-// an older Sheet lacks until migrate (ensureColumns_) adds them; missingTabs:
+// an older Sheet lacks until migrate (ensureColumns_) adds them; extraColumns:
+// { Tab: ["column", ...] } columns the Sheet has that TABS does not name (a
+// Sheet made by another version of the app, or typed by hand), after the
+// known ones: the backend must keep what is in them; missingTabs:
 // ["Tab", ...] an older Sheet lacks altogether until migrate adds them;
 // meals: Meals rows in the Sheet's own column names (date, meal, rank, ...);
 // bags: Bags rows in the Sheet's own column names (flight, who, cabin_kg, ...);
@@ -159,6 +162,7 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
   const held = { app: false, planner: false };
   const plannerCall = (op, tab, cell) => planner.calls.push({ op, tab, ...(cell ? { cell } : {}), appLock: held.app, plannerLock: held.planner });
   const missing = new Set((seed && seed.missingColumns) || []);
+  const extraColumns = (seed && seed.extraColumns) || {};
   const missingTabs = new Set((seed && seed.missingTabs) || []);
   const tableReads = {};
   const sheetCalls = { hasTab: 0, hasColumn: 0, orNull: 0 };
@@ -184,7 +188,7 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
   const headers = (tab) => {
     const h = P.TABS[tab];
     if (!h || missingTabs.has(tab)) throw new Error("Missing tab: " + tab + ". Run setup().");
-    return h.filter((col) => !missing.has(tab + "." + col));
+    return h.filter((col) => !missing.has(tab + "." + col)).concat((extraColumns[tab] || []).filter((col) => h.indexOf(col) === -1));
   };
   const cellOut = (tab, h, v) => readCell(P.isTextColumn(tab, h), v, keepsApostrophe);
   // Same path as the real readTable_: cells as Sheets hands them back, then rowToObj.
