@@ -132,7 +132,7 @@ module.exports = [
       const backend = await ready(page, SEED);
       await watchOff(page);
       // Another phone changes the trip: the next check sees a new rev and loads.
-      const r = await backend.fake({ key: "test-key", actor: "Aron", action: "addExpense", args: { expense: { id: "exp0000a0001", day: "pre", title: "Made-up snack", amount: 300, currency: "JPY", paidBy: "Aron", split: ["Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" } } });
+      const r = await backend.fake({ key: "test-key", actor: "Aron", action: "addExpense", args: { expense: { id: "exp0000a0001", day: "pre", title: "Made-up snack", amount: 2, currency: "USD", paidBy: "Aron", split: ["Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" } } });
       assert.equal(r.ok, true, r.message);
       let fail = null;
       const real = backend.handle;

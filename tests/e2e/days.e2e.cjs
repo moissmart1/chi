@@ -1,6 +1,6 @@
 // Days: a rail of eleven day tickets, the day counter and the squares.
 // The plan is tests/fixtures/plan.json over the seed; the clock is 13:20 on
-// Dec 12 in Japan, Day 3.
+// Dec 12 in Chicago, Day 3.
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
@@ -29,7 +29,7 @@ function inView(page) {
   });
 }
 
-// The stop names, without the こんど tag the next stop carries.
+// The stop names, without the Next tag the next stop carries.
 const rowTitles = (page, date) => page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id] .r-n")].map((n) => n.lastChild.textContent), tk(date));
 const rowText = (page, id) => text(page, '.r[data-id="' + id + '"]');
 
@@ -215,15 +215,15 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const t = tk("2037-12-12");
-      await expectText(page, t + " .tk-band", /山手線\s*Yamanote Line/);
-      await expectText(page, t + " .num", "D 03");
+      await expectText(page, t + " .tk-band", /^Yamanote Line\s*No\. 3 of 11$/);
+      await expectText(page, t + " .num", "No. 3 of 11");
       assert.equal(await page.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .tk")).getPropertyValue("--line").trim(), t), "#9ACD32");
       const route = await text(page, t + " .tk-route");
-      for (const s of ["新宿", "Shinjuku", "渋谷", "Shibuya"]) assert.ok(route.includes(s), "the route reads " + s + ": " + route);
+      for (const s of ["Shinjuku", "Shibuya"]) assert.ok(route.includes(s), "the route reads " + s + ": " + route);
       assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .arr"), t), true, "the arrow");
       const date = await text(page, t + " .tk-date");
-      for (const s of ["12月12日(土)", "Sat Dec 12", "当日限り有効"]) assert.ok(date.includes(s), "the date row reads " + s + ": " + date);
-      await expectText(page, t + " .tk-foot", /^2037\.12\.12 MAT発行 00003-01\s*Good for this day only$/);
+      assert.equal(date, "Sat Dec 12", "the date row");
+      await expectText(page, t + " .tk-foot", /^2037\.12\.12 MAT No\. 00003-01\s*Good for this day only$/);
     },
   },
   {
@@ -239,11 +239,11 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const d13 = tk("2037-12-13");
-      await expectText(page, d13 + " .tk-band", /^Niseko\s*D 04$/);
+      await expectText(page, d13 + " .tk-band", /^Niseko\s*No\. 4 of 11$/);
       await expectText(page, d13 + " .tk-route", "Niseko");
       assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .arr"), d13), false, "no arrow");
       const d14 = tk("2037-12-14");
-      await expectText(page, d14 + " .tk-band", "D 05");
+      await expectText(page, d14 + " .tk-band", "No. 5 of 11");
       await expectText(page, d14 + " .tk-route", "Japan 2037");
       for (const t of [d13, d14]) {
         const all = await text(page, t);
@@ -264,7 +264,6 @@ module.exports = [
       await ready(page);
       assert.deepEqual(await rowTitles(page, "2037-12-12"), ["Meiji Shrine", "Lunch in Harajuku", "Shibuya Sky", "Dinner", "Buy gloves"]);
       await expectText(page, '.r[data-id="planstop1203"] .r-t', "14:00");
-      await expectText(page, '.r[data-id="planstop1203"] .r-j', "渋谷");
       // On today's ticket the next stop's leave-by line comes first.
       await expectText(page, '.r[data-id="planstop1203"] .r-s', /^(Leave by 13:30, in 10 min\. )?Booked for 14:00$/);
       await expectText(page, '.r[data-id="planstop1205"] .r-t', "—");

@@ -77,7 +77,7 @@ module.exports = [
       await page.click("#keyGo");
       await expectText(page, "#gate p", CHECKING);
       // The glass says the link is kept while it is being checked, never "Not set up yet".
-      await expectText(page, "#gateGlass", "調整中Link keptWaiting for signal");
+      await expectText(page, "#gateGlass", "SETTING UPLink keptWaiting for signal");
       assert.equal(await visible(page, "#gateNote"), false, "the never-loaded note is only for a phone with no link");
       assert.equal(await visible(page, "#keyPaste"), false, "not the instructions with an emptied field");
       assert.equal(await visible(page, "#keyOther"), false);
@@ -86,7 +86,7 @@ module.exports = [
       await expectText(page, "#gate p", CHECKING);
       await advance(page, backend, 1000);
       await expectText(page, "#gate p", KEPT);
-      await expectText(page, "#gateGlass", "調整中Link keptWaiting for signal");
+      await expectText(page, "#gateGlass", "SETTING UPLink keptWaiting for signal");
       assert.equal(await visible(page, "#gateNote"), false);
       assert.ok(await visible(page, "#keyOther"));
       await shot(page, "pasteoffline-checking-then-kept.png");
@@ -175,8 +175,8 @@ module.exports = [
     async run({ page }) {
       // A line made with no signal and kept on this phone after an earlier
       // link was refused: in chi.queue, no key, no trip.
-      const line = { id: "queuedtaxi01", day: "2037-12-12", title: "Queued taxi", amount: 3000, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" };
-      const queue = JSON.stringify([{ expense: line, addedAt: new Date(NOON12 - 60000).toISOString(), rate: 111, addedBy: "Mika", failed: false, sent: false }]);
+      const line = { id: "queuedtaxi01", day: "2037-12-12", title: "Queued taxi", amount: 20, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" };
+      const queue = JSON.stringify([{ expense: line, addedAt: new Date(NOON12 - 60000).toISOString(), rate: 0.72, addedBy: "Mika", failed: false, sent: false }]);
       const other = page;
       const backend = await open(other, { seed: SEED, nowMs: NOON12, key: null, storage: { "chi.queue": queue } });
       await pasteWithNoSignal(other, backend, ORIGIN + "/#k=test-key", NO_KEY_SAFARI);

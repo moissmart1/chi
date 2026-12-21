@@ -71,9 +71,11 @@ const waitSeal = (page, selector, want, message) =>
     const s = await sealOf(page, selector);
     return s && want(s) ? s : null;
   }, message);
-const SHU = "rgb(214, 60, 30)";
-const isColour = (s) => s.pic && s.filter === "none" && s.opacity === 1 && s.ring === SHU && s.ringW >= 2;
-const isGrey = (s) => s.pic && /grayscale\(1\)/.test(s.filter) && s.opacity < 0.6 && s.ring !== SHU;
+// A chosen seal is ringed in the active green (--go); a receipt line's seal in the print ink (--shu, the green print).
+const ON = "rgb(127, 163, 94)";
+const INK = "rgb(47, 74, 30)";
+const isColour = (s) => s.pic && s.filter === "none" && s.opacity === 1 && s.ring === ON && s.ringW >= 2;
+const isGrey = (s) => s.pic && /grayscale\(1\)/.test(s.filter) && s.opacity < 0.6 && s.ring !== ON;
 
 // Chooses the generated picture through the row, as a tap would.
 async function choose(page, file) {
@@ -111,7 +113,7 @@ async function checkRegister(page) {
 async function checkLine(page) {
   const row = '#rc .rc-row[data-id="seedexp001"] .mini';
   const mini = await waitSeal(page, row, (s) => s.pic, "the receipt line's payer seal shows Mika's picture");
-  assert.equal(mini.ring, SHU);
+  assert.equal(mini.ring, INK);
   assert.equal(mini.filter, "none");
   assert.equal(await page.getAttribute(row, "aria-label"), "Mika", "the seal still says whose it is");
   assert.equal((await sealOf(page, '#rc .rc-row[data-id="seedexp002"] .mini')).text, "AR");
@@ -239,7 +241,7 @@ module.exports = [
       const sel = '.who-pick [data-me="Aron"] .seal';
       const s = await waitSeal(page, sel, (x) => x.pic, "Aron's seal shows the picture");
       assert.equal(s.filter, "none");
-      assert.equal(s.ring, SHU);
+      assert.equal(s.ring, ON);
       assert.equal((await sealOf(page, '.who-pick [data-me="Mika"] .seal')).text, "MI");
       assert.equal(backend.requests.filter((r) => r.action === "setPerson").length, 0);
     },

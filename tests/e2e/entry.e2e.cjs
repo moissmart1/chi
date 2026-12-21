@@ -1,9 +1,9 @@
-// Issue 136, look C: how to get in to a self check-in stay, 入室方法 in the
-// red-ruled box on the hotel card. On the arrival day it is the first thing
+// Issue 136, look C: how to get in to a self check-in stay, How to get in in the
+// ruled box on the hotel card. On the arrival day it is the first thing
 // in the card; on other days under the booking (or the address). Empty, it
-// says the code is not in MAT, and the owner's phone alone offers Type it in,
+// says the code is not in Wendy’s, and the owner's phone alone offers Enter code,
 // which opens Edit stay at Getting in. The plan is tests/fixtures/plan.json
-// over the seed; 13:20 on Dec 12 in Japan (Day 3). Mika is the owner (the
+// over the seed; 13:20 on Dec 12 in Chicago (Day 3). Mika is the owner (the
 // first person). Every code and place here is made up.
 
 const assert = require("node:assert/strict");
@@ -60,7 +60,7 @@ module.exports = [
       assert.equal((await order(page))[0], "en-box");
       assert.deepEqual(await box(page), {
         cls: "en-box",
-        head: "入室方法 How to get inSelf check-in · tonight",
+        head: "How to get inSelf check-in · tonight",
         big: CODE,
         how: HOW,
         foot: "On this phone. Only people on this trip see it.",
@@ -68,8 +68,7 @@ module.exports = [
       });
       assert.equal(await page.getAttribute("#stay .en-box", "role"), "group");
       assert.equal(await page.getAttribute("#stay .en-box", "aria-label"), "How to get in");
-      assert.equal(await page.getAttribute("#stay .en-k span span", "aria-hidden"), "true");
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#stay .en-box")).borderTopColor), "rgb(184, 50, 24)");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#stay .en-box")).borderTopColor), "rgb(30, 47, 18)", "ruled in the darkest green (--shu-deep)");
       await shot(page, "136C-390");
       // With no signal: the same box, from the phone's own copy of the trip.
       backend.failWith = "network";
@@ -80,7 +79,7 @@ module.exports = [
     },
   },
   {
-    name: "arrival day, empty, on the owner's phone: dashed box first, 'Entry code: not in MAT', and Type it in opens Edit stay at Getting in",
+    name: "arrival day, empty, on the owner's phone: dashed box first, 'Entry code: not in Wendy’s', and Enter code opens Edit stay at Getting in",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
       await ready(page, { seed: seedWith({ ...TONIGHT, selfCheckin: true }) });
@@ -89,7 +88,7 @@ module.exports = [
       assert.equal((await order(page))[0], "en-box is-none");
       assert.deepEqual(await box(page), {
         cls: "en-box is-none",
-        head: "入室方法 How to get inSelf check-in · tonight",
+        head: "How to get inSelf check-in · tonight",
         big: "Entry code: not in Wendy’s",
         how: "See the host’s message in the booking app.",
         foot: "Not typed in yet.Enter code",
@@ -112,7 +111,7 @@ module.exports = [
     },
   },
   {
-    name: "a day before, empty: under the booking (or the name), 'Entry code not in MAT yet' and the first night's day",
+    name: "a day before, empty: under the booking (or the name), 'Entry code not in Wendy’s yet' and the first night's day",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
       // Asakusa hotel: a booking, first night tomorrow. Niseko lodge: no booking, no address, from Dec 13.
@@ -124,7 +123,7 @@ module.exports = [
       assert.equal(o.indexOf("en-box is-none is-low"), o.indexOf("bk-form") + 1, "right under the booking: " + o);
       assert.deepEqual(await box(page), {
         cls: "en-box is-none is-low",
-        head: "入室方法 How to get inSelf check-in · from Sun Dec 13",
+        head: "How to get inSelf check-in · from Sun Dec 13",
         big: "Entry code not in Wendy’s yet",
         how: null,
         foot: "Not typed in yet.Enter code",
@@ -136,7 +135,7 @@ module.exports = [
       await openCard(page, "2037-12-14");
       o = await order(page);
       assert.equal(o.indexOf("en-box is-none is-low"), o.indexOf("sy-name") + 1, "no booking, no address: under the name: " + o);
-      assert.equal((await box(page)).head, "入室方法 How to get inSelf check-in · from Mon Dec 14");
+      assert.equal((await box(page)).head, "How to get inSelf check-in · from Mon Dec 14");
     },
   },
   {
@@ -179,7 +178,7 @@ module.exports = [
       // Between the Ticket part and the address.
       const where = await page.evaluate(() => [...document.querySelectorAll("#staySheet .st > *")].map((n) => n.id || n.className));
       assert.equal(where.indexOf("syEntryPart"), where.indexOf("syTix") + 1, String(where));
-      await expectText(page, "#syEntryPart .st-sec", "入室Getting inOnly people on this trip see it");
+      await expectText(page, "#syEntryPart .st-sec", "Getting inOnly people on this trip see it");
       assert.deepEqual(await page.evaluate(() => [document.getElementById("syDesk").getAttribute("aria-pressed"), document.getElementById("sySelf").getAttribute("aria-pressed")]), ["true", "false"]);
       assert.equal(await page.isVisible("#syEntry"), false, "the text box shows only with Self check-in on");
       assert.equal(await page.isVisible("#syEntryHint"), false);
@@ -283,11 +282,11 @@ module.exports = [
     viewport: { width: 390, height: 844 },
     async run({ page }) {
       // First night Dec 11; the clock reads 00:20 on Dec 12, the night of Dec 11 still in force.
-      await ready(page, { seed: seedWith({ firstNight: "2037-12-11", lastNight: "2037-12-12", selfCheckin: true, entry: CODE + "\n" + HOW }), nowMs: Date.parse("2037-12-12T00:20:00+09:00") });
+      await ready(page, { seed: seedWith({ firstNight: "2037-12-11", lastNight: "2037-12-12", selfCheckin: true, entry: CODE + "\n" + HOW }), nowMs: Date.parse("2037-12-12T00:20:00-06:00") });
       await openCard(page, "2037-12-12");
       assert.equal((await order(page))[0], "en-box");
       const b = await box(page);
-      assert.deepEqual([b.cls, b.head, b.big], ["en-box", "入室方法 How to get inSelf check-in · tonight", CODE]);
+      assert.deepEqual([b.cls, b.head, b.big], ["en-box", "How to get inSelf check-in · tonight", CODE]);
     },
   },
 ];

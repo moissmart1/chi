@@ -44,7 +44,7 @@ module.exports = [
       await page.click(seal("xPayer", "Aron"));
       await waitPayer(page, "Aron");
       await ringUp(page, "Gift", "3 3 1 7");
-      await expectText(page, "#ubarT", "Added Gift ¥3,317 · Aron paid · split Mika, Aron, Tess.");
+      await expectText(page, "#ubarT", "Added Gift US$3,317.00 · Aron paid · split Mika, Aron, Tess.");
       assert.equal(await page.isVisible("#ubarU"), true, "the note keeps its Undo");
       await waitPayer(page, "Mika");
       await until(() => saved(backend).some((e) => e.title === "Gift" && e.paidBy === "Aron"), "the line is saved as Aron's");
@@ -75,7 +75,7 @@ module.exports = [
       await page.click("#regDone");
       await waitClosed(page);
       await ringOpen(page);
-      await expectText(page, "#xAmt", "¥1,240");
+      await expectText(page, "#xAmt", "US$1,240");
       await waitPayer(page, "Aron");
     },
   },
@@ -88,9 +88,9 @@ module.exports = [
       await page.click(seal("xSplit", "Tess"));
       await expectText(page, "#xSay", "Mika paid · for Mika only · not Aron, Tess");
       await ringUp(page, "Socks", "8 7 3");
-      await expectText(page, "#ubarT", "Added Socks ¥873 · Mika paid · for Mika only.");
+      await expectText(page, "#ubarT", "Added Socks US$873.00 · Mika paid · for Mika only.");
       await ringUp(page, "Tea", "6 4 1");
-      await expectText(page, "#ubarT", "Added Tea ¥641.");
+      await expectText(page, "#ubarT", "Added Tea US$641.00.");
       assert.equal(await text(page, "#xSay"), "Mika paid · split Mika, Aron, Tess");
     },
   },

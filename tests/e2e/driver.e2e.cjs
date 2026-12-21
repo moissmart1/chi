@@ -1,10 +1,10 @@
-// Show to driver (location build, item 2): a 運転手さんへ key on the hotel
-// card, shown when the stay has a Japanese name or address, opens the
-// driver's screen: paper-white, Japanese only, the name and the address as
-// large as fits the width (never cut), and ここまでお願いします。. Closed with
+// Show to driver (location build, item 2): a Show to driver key on the hotel
+// card, shown when the stay has an address (addressEn), opens the driver's
+// screen: paper-white, the stay's name and the address as large as fits the
+// width (never cut), and "Please take me / to this address.". Closed with
 // Done, Escape or the scrim; driver-open on #phone while it is up; the screen
 // kept awake where the phone allows. The plan is tests/fixtures/plan.json over
-// the seed; 13:20 on Dec 12 in Japan (Day 3).
+// the seed, its first stay given a made-up address; 13:20 on Dec 12 in Chicago (Day 3).
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -16,10 +16,11 @@ const shot = async (page, name) => {
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
 };
 
-const LONG = "北海道虻田郡倶知安町 字山田 204番地 ニセコひらふ 1条3丁目 ホテルニセコアルペンリゾート";
+const ADDRESS = "1-1-1 Lantern Street, Testville";
+const LONG = "Building 204, Maplewood Riverside Promenade 13, North Tower Entrance, Lantern Harbour District, Testville 60606";
 function seedWith(patch, id = "planstay0001") {
   const seed = JSON.parse(JSON.stringify(WITH_PLAN));
-  Object.assign(seed.stays.find((s) => s.id === id), patch);
+  Object.assign(seed.stays.find((s) => s.id === id), { addressEn: ADDRESS }, patch);
   return seed;
 }
 
@@ -30,7 +31,7 @@ const isOpen = (page, id) => page.evaluate((i) => {
 }, id);
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
+  const backend = await open(page, { seed: seedWith({}), tab: "days", ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
@@ -109,21 +110,19 @@ module.exports = [
         const r = b.getBoundingClientRect();
         const s = document.getElementById("stay").getBoundingClientRect();
         const sp = b.querySelector("span");
-        return { cut: sp.scrollWidth > sp.clientWidth, tag: b.tagName, jp: b.querySelector("b").textContent, text: b.textContent, name: b.getAttribute("aria-label"), h: r.height, inside: r.left >= s.left && r.right <= s.right + 0.5 };
+        return { cut: sp.scrollWidth > sp.clientWidth, tag: b.tagName, text: b.textContent, name: b.getAttribute("aria-label"), h: r.height, inside: r.left >= s.left && r.right <= s.right + 0.5 };
       });
-      assert.deepEqual([key.tag, key.jp, key.text, key.name], ["BUTTON", "運転手さんへ", "運転手さんへShow to driver›", "運転手さんへ Show to driver"]);
+      assert.deepEqual([key.tag, key.text, key.name], ["BUTTON", "Show to driver›", "Show to driver"]);
       assert.ok(key.h >= 44 && key.h <= 60 && key.inside && !key.cut, "one line, whole, inside the card: " + JSON.stringify(key));
       await until(() => page.evaluate(() => getComputedStyle(document.getElementById("stay")).transform === "none"), "the card has risen");
       await page.evaluate(() => document.querySelector("#stay .drv").scrollIntoView({ block: "center" }));
       await shot(page, "2-card-key-" + tag);
       await openDriver(page);
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("driver-open")), true);
-      assert.equal(await text(page, "#driver .dc-to"), "運転手さんへ");
-      assert.equal(await text(page, "#driver .dc-name"), "浅草ホテル");
-      assert.equal(await text(page, "#driver .dc-ad"), "東京都台東区浅草1-1-1");
-      assert.equal(await text(page, "#driver .dc-ask"), "ここまでお願いします。");
-      // Japanese only for the driver: no English in the middle of the screen.
-      assert.equal(/[A-Za-z]/.test(await text(page, "#driver .dc-mid")), false);
+      assert.equal(await text(page, "#driver .dc-to"), "To the driver");
+      assert.equal(await text(page, "#driver .dc-name"), "Asakusa hotel");
+      assert.equal(await text(page, "#driver .dc-ad"), ADDRESS);
+      assert.equal(await page.evaluate(() => document.querySelector("#driver .dc-ask").innerText.replace(/\s+/g, " ")), "Please take me to this address.");
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "driverDone", "focus on Done");
       const sizes = await nothingCut(page);
       const name = sizes.find((g) => g.cls === "dc-name");
@@ -158,7 +157,7 @@ module.exports = [
     viewport,
     mobile,
     async run({ page }) {
-      await ready(page, { seed: seedWith({ addressJp: LONG, nameJp: "ホテルニセコアルペンリゾートアンドスパ" }) });
+      await ready(page, { seed: seedWith({ addressEn: LONG, name: "Grand Riverside Lantern Hotel and Conference Spa" }) });
       await openCard(page);
       await openDriver(page);
       await nothingCut(page);
@@ -178,7 +177,7 @@ module.exports = [
     },
   })),
   {
-    name: "no Japanese name or address: no key",
+    name: "no address: no key",
     async run({ page }) {
       await ready(page);
       await page.click("#pager .sq:nth-child(4)");
@@ -188,24 +187,13 @@ module.exports = [
     },
   },
   {
-    name: "only an address: the key, and no name line on the driver's screen",
+    name: "the bar at the top names the stay for the person holding the phone",
     async run({ page }) {
-      await ready(page, { seed: seedWith({ nameJp: "" }) });
+      await ready(page);
       await openCard(page);
       await openDriver(page);
-      assert.equal(await page.evaluate(() => document.querySelectorAll("#driver .dc-name").length), 0);
-      assert.equal(await text(page, "#driver .dc-ad"), "東京都台東区浅草1-1-1");
-      assert.equal(await text(page, "#driver .dc-top"), "宿泊Asakusa hotelDone");
-    },
-  },
-  {
-    name: "only a Japanese name: the key, and no address line",
-    async run({ page }) {
-      await ready(page, { seed: seedWith({ addressJp: "" }) });
-      await openCard(page);
-      await openDriver(page);
-      assert.equal(await page.evaluate(() => document.querySelectorAll("#driver .dc-ad").length), 0);
-      assert.equal(await text(page, "#driver .dc-name"), "浅草ホテル");
+      assert.equal(await text(page, "#driver .dc-ad"), ADDRESS);
+      assert.equal(await text(page, "#driver .dc-top"), "StayAsakusa hotelDone");
     },
   },
   {

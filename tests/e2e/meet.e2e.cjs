@@ -1,6 +1,6 @@
-// 伝言 on an open stop: Copy meeting details puts the name, time and place on
+// On an open stop: Copy meeting details puts the name, time and place on
 // the clipboard and pins a note showing exactly that. The plan is
-// tests/fixtures/plan.json over the seed; the clock is 13:20 on Dec 12 in Japan.
+// tests/fixtures/plan.json over the seed; the clock is 13:20 on Dec 12 in Chicago.
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,7 @@ const { SEED, WITH_PLAN, open, until, text } = require("./helpers.cjs");
 const TWELVE = { ...SEED, ...JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "dec9.json"), "utf8")) };
 
 const SKY = "planstop1203";
-const SKY_TEXT = "Shibuya Sky\nSat Dec 12, 14:00\nMeet: Shibuya Sky\n渋谷";
+const SKY_TEXT = "Shibuya Sky\nSat Dec 12, 14:00\nMeet: Shibuya Sky";
 const row = '.r[data-id="' + SKY + '"]';
 
 async function ready(page, { seed = WITH_PLAN, id = SKY, tickets = 11, nowMs } = {}) {
@@ -85,7 +85,7 @@ module.exports = [
     name: "Copy meeting details copies three lines and the note shows the same text",
     async run({ page }) {
       await ready(page);
-      assert.equal(await text(page, row + " .r-msg"), "伝言Copy meeting details");
+      assert.equal(await text(page, row + " .r-msg"), "Copy meeting details");
       await tap(page);
       await until(() => page.evaluate((s) => document.querySelector(s + " .r-msg").classList.contains("is-done"), row), "the key reads Copied");
       assert.equal(await text(page, row + " .r-msg"), "Copied ✓");
@@ -210,11 +210,11 @@ module.exports = [
       });
       await tap(page);
       await until(() => page.evaluate((s) => !document.querySelector(s + " .r-msg").classList.contains("is-done"), row), "the key is back");
-      assert.equal(await text(page, row + " .r-msg"), "伝言Copy meeting details");
+      assert.equal(await text(page, row + " .r-msg"), "Copy meeting details");
       await until(() => page.evaluate((s) => /Couldn’t copy/.test(document.querySelector(s + " .r-memo-t").textContent), row), "the note says so");
     },
   },
-  // ---- #152 C: 集合 Lost? Send the meeting spot, on the closed row of the stop the group is out for ----
+  // ---- #152 C: Lost? Send the meeting spot, on the closed row of the stop the group is out for ----
   ...[[390, 844], [320, 568]].map(([width, height]) => ({
     name: "(#152 C) at " + width + ": 13:20, the Sky deck at 14:00: the Lost line on its closed row only; a tap opens the stop and copies the meeting spot",
     viewport: { width, height },
@@ -224,7 +224,7 @@ module.exports = [
       await page.click(row + " .r-b"); // closed, as people find it
       await until(() => page.evaluate((s) => !document.querySelector(s).classList.contains("is-open"), row), "the stop closes");
       assert.equal(await page.locator("#rail .r-lost").count(), 1, "one line on the whole rail");
-      assert.equal(await text(page, row + " .r-lost"), "集合Meet at Shibuya SkyLost? Send this to the chat");
+      assert.equal(await text(page, row + " .r-lost"), "Meet at Shibuya SkyLost? Send this to the chat");
       assert.equal(await page.getAttribute(row + " .r-lost", "aria-label"), "Meet at Shibuya Sky. Lost? Send this to the chat", "holds the visible words (voice control)");
       const look = await page.evaluate((s) => {
         const r = document.querySelector(s);
@@ -268,7 +268,7 @@ module.exports = [
       await ready(page, { seed });
       await page.click(row + " .r-b");
       await until(() => page.evaluate((s) => !document.querySelector(s).classList.contains("is-open") && !!document.querySelector(s + " .r-lost"), row), "closed with the line");
-      assert.equal(await text(page, row + " .r-lost"), "集合Meet at Made-up North ExitLost? Send this to the chat");
+      assert.equal(await text(page, row + " .r-lost"), "Meet at Made-up North ExitLost? Send this to the chat");
     },
   },
   {
@@ -285,7 +285,7 @@ module.exports = [
   {
     name: "(#152 C) 14:30, the Sky deck under way (#188 B: Lost? for the first hour): its row is dimmed but the Lost line is not; 12:00 (lunch, no place, next): no line at all",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, tab: "days", nowMs: Date.parse("2037-12-12T14:30:00+09:00") });
+      await open(page, { seed: WITH_PLAN, tab: "days", nowMs: Date.parse("2037-12-12T14:30:00-06:00") });
       await until(() => page.evaluate((s) => !!document.querySelector(s + " .r-lost"), row), "the Lost line on the Sky deck");
       const dim = await page.evaluate((s) => {
         const r = document.querySelector(s);
@@ -302,7 +302,7 @@ module.exports = [
   {
     name: "(#152 C) 12:00: lunch at 12:30 is next and has no place: no Lost line anywhere",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, tab: "days", nowMs: Date.parse("2037-12-12T12:00:00+09:00") });
+      await open(page, { seed: WITH_PLAN, tab: "days", nowMs: Date.parse("2037-12-12T12:00:00-06:00") });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the tickets draw");
       await until(() => page.evaluate(() => !!document.querySelector('.r[data-id="planstop1202"].is-next')), "lunch is next");
       assert.equal(await page.locator("#rail .r-lost").count(), 0);

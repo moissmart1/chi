@@ -1,5 +1,5 @@
-// The day counter looks tappable (issue #190 B, option A): a boxed "全日程 All days ▼"
-// beside the number, short ("全日程 ▼") at 320 px.
+// The day counter looks tappable (issue #190 B, option A): a boxed "All days ▾"
+// beside the number, short ("All ▾") at 320 px.
 // The plan is tests/fixtures/plan.json (Dec 10 to 20), eleven days. Every name is made up.
 
 const assert = require("node:assert/strict");
@@ -55,7 +55,7 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
         await until(() => page.evaluate(() => !document.getElementById("stampBtn").hidden), "the ring shows");
         const m = await measure(page);
         assert.match(m.text, re, "the counter's text is unchanged: " + m.text);
-        assert.equal(m.words, w <= 350 ? "全日程" : "全日程 All days", JSON.stringify(m));
+        assert.equal(m.words, w <= 350 ? "All" : "All days", JSON.stringify(m));
         assert.equal(m.mark, "true");
         assert.equal(m.after, true, "the mark follows the word: " + JSON.stringify(m));
         assert.equal(m.popup, "dialog");
@@ -71,7 +71,7 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
     async run({ page }) {
       await ready(page, { defs: [] });
       const m = await measure(page);
-      assert.equal(m.words, w <= 350 ? "全日程" : "全日程 All days", JSON.stringify(m));
+      assert.equal(m.words, w <= 350 ? "All" : "All days", JSON.stringify(m));
       assert.equal(m.sameLine && m.inside && m.clearOfSquares && m.side, true, JSON.stringify(m));
     },
   });

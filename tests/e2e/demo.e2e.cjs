@@ -3,12 +3,12 @@
 // 23:30). Only Days follows it: Money, the register's day, History times and
 // everything sent to the backend use the real time (R28). Nothing is stored,
 // so a reload ends it. The plan is tests/fixtures/plan.json over the seed; the
-// real time is Nov 15, 12:00 in Japan, before the trip.
+// real time is Nov 15, 12:00 in Chicago, before the trip.
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
-const NOV15 = Date.parse("2037-11-15T12:00:00+09:00");
+const NOV15 = Date.parse("2037-11-15T12:00:00-06:00");
 const row = (id) => '.r[data-id="' + id + '"]';
 const MEIJI = "planstop1201";
 const SKY = "planstop1203";
@@ -119,7 +119,7 @@ module.exports = [
       await expectText(page, "#xDay", "Before");
       assert.equal(writes(backend).length, 0, "opening the register sends nothing");
       await page.fill("#xWhat", "Ramen");
-      await page.click("#kCur"); // dollars to yen
+      await page.click("#kCur"); // $ to US$
       for (const k of "5 0 0".split(" ")) await page.click('#pad .key[data-k="' + k + '"]');
       await until(() => page.evaluate(() => !document.getElementById("kGo").disabled), "Ring it up is ready");
       await page.click("#kGo");
@@ -135,7 +135,7 @@ module.exports = [
       await until(() => page.evaluate(() => document.querySelectorAll("#tape .tp-row").length > 0), "History has rows");
       const first = await page.$eval("#tape .tp-row time", (t) => t.textContent);
       assert.equal(first, "12:01", "History shows the real time");
-      assert.equal(await text(page, "#tape .tp-row .tp-s"), "Mika rang up Ramen ¥500");
+      assert.equal(await text(page, "#tape .tp-row .tp-s"), "Mika rang up Ramen US$500.00");
     },
   },
   {
@@ -288,7 +288,7 @@ module.exports = [
   {
     name: "R34 b: back on another real trip-zone day, the demo has ended",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00-06:00") });
       await tryDay(page, "Sat 12");
       await setHidden(page, true);
       await advance(page, backend, 8 * 60000); // 00:03 on Nov 16
@@ -339,7 +339,7 @@ module.exports = [
   {
     name: "R34 b: a visible phone on Days ends the demo when the real day rolls over, and its timers stop",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00-06:00") });
       // Every interval set from here on, with how often its callback has run.
       await page.evaluate(() => {
         const orig = window.setInterval.bind(window);
@@ -374,7 +374,7 @@ module.exports = [
   {
     name: "R34 b: with Money showing on a visible page, the demo ends at the date change too",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-11-15T23:55:00-06:00") });
       await tryDay(page, "Sat 12");
       await page.click('[data-tab="money"]');
       await advance(page, backend, 600000);

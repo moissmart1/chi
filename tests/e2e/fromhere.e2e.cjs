@@ -1,8 +1,8 @@
 // Directions from here (location build, item 1): the stop's Directions key
 // opens Google Maps with no starting point, so Maps starts from wherever the
 // phone is; the first stop opened in a visit says so in one line under the
-// keys. MAT asks the phone for nothing for this. The plan is
-// tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Japan (Day 3),
+// keys. Wendy’s asks the phone for nothing for this. The plan is
+// tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Chicago (Day 3),
 // where Shibuya Sky is the next stop and open by itself.
 
 const assert = require("node:assert/strict");
@@ -57,7 +57,7 @@ async function laidOut(page, id, maxLines = 1) {
   // The key's words stay on one line.
   const lines = await page.evaluate((sel) => {
     const a = document.querySelector(sel + " a.r-map");
-    // The words only: the small Japanese word beside them (Q3 B) sits a little off the line, which is not a line.
+    // The words only (its text nodes).
     const tops = new Set();
     for (const t of a.childNodes) {
       if (t.nodeType !== 3 || !t.textContent.trim()) continue;
@@ -68,7 +68,7 @@ async function laidOut(page, id, maxLines = 1) {
     return tops.size;
   }, row(id));
   // On a 320 phone the stop's column is narrower than the words: two even lines, never cut.
-  assert.ok(lines <= maxLines, "地図 Directions from here ↗ is on " + lines + " line(s), at most " + maxLines);
+  assert.ok(lines <= maxLines, "Directions from here ↗ is on " + lines + " line(s), at most " + maxLines);
 }
 
 const SIZES = [
@@ -90,7 +90,7 @@ module.exports = [
         const a = document.querySelector(sel + " a.r-map");
         return { text: a.textContent, href: a.getAttribute("href"), target: a.target, rel: a.rel };
       }, row(SKY));
-      assert.deepEqual(link, { text: "地図 Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" });
+      assert.deepEqual(link, { text: "Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" });
       assert.deepEqual(await why(page, SKY), { shown: true, text: WHY });
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row(SKY) + " .r-why");
       await laidOut(page, SKY, tag === "320" ? 2 : 1);
@@ -106,7 +106,7 @@ module.exports = [
       // Another stop, opened by hand: the same key, no line.
       await page.dispatchEvent(row(DINNER) + " .r-b", "click");
       await openDone(page, DINNER);
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " a.r-map").textContent, row(DINNER)), "地図 Directions from here ↗");
+      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " a.r-map").textContent, row(DINNER)), "Directions from here ↗");
       assert.equal((await why(page, DINNER)).shown, false, "no line on the second stop opened");
       await page.dispatchEvent(row(MEIJI) + " .r-b", "click");
       await openDone(page, MEIJI);
@@ -123,7 +123,7 @@ module.exports = [
   {
     name: "with no next stop, the first stop a person opens carries the line",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2037-12-12T23:00:00+09:00") });
+      await ready(page, { nowMs: Date.parse("2037-12-12T23:00:00-06:00") });
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r.is-open").length), 0, "nothing opens by itself");
       await page.dispatchEvent(row(DINNER) + " .r-b", "click");
       await openDone(page, DINNER);

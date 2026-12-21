@@ -9,7 +9,7 @@ const { WITH_PLAN, open, advance, until, atRest, expectText } = require("./helpe
 
 const D11 = "2037-12-11";
 const D12 = "2037-12-12";
-const AT_1320 = Date.parse("2037-12-12T13:20:00+09:00");
+const AT_1320 = Date.parse("2037-12-12T13:20:00-06:00");
 const TIMES = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:30", "15:00", "17:00"];
 const stopsOf = (over = {}) =>
   TIMES.map((time, i) => ({
@@ -45,7 +45,7 @@ module.exports = [
         const box = b.getBoundingClientRect();
         return { text: b.innerText.replace(/\s+/g, " ").trim(), row: getComputedStyle(row).opacity, name: getComputedStyle(row.querySelector(".r-n")).opacity, h: Math.round(box.height), done: row.classList.contains("is-done"), other: getComputedStyle(document.querySelector('.r[data-id="tenstop00006"]')).opacity };
       });
-      assert.equal(r.text, "支払 Who paid? Add expense");
+      assert.equal(r.text, "Who paid? Add expense");
       assert.equal(r.done, true, "the row is a past one");
       assert.equal(r.row, "1", "the ask prints at full strength");
       assert.equal(r.name, "0.45", "its own name stays dim");
@@ -118,7 +118,7 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       assert.deepEqual(await asked(page), [ID(7)]);
-      const r = await backend.fake({ key: "test-key", actor: "Aron", action: "addExpense", args: { expense: { id: "paidask00001", day: D12, title: "Made-up lunch", amount: 900, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [] } } });
+      const r = await backend.fake({ key: "test-key", actor: "Aron", action: "addExpense", args: { expense: { id: "paidask00001", day: D12, title: "Made-up lunch", amount: 6, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [] } } });
       assert.equal(r.ok, true, r.message);
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await until(async () => (await asked(page)).length === 0, "someone rang something up: the question goes for everyone");
@@ -130,7 +130,7 @@ module.exports = [
       // Stops 8 to 10 are on the day before: stop 7 (12:00) is the day's last.
       const over = { 6: { place: "Made-up corner gate" }, 7: { date: D11 }, 8: { date: D11 }, 9: { date: D11 } };
       const one = () => page.evaluate(() => ({ lost: [...document.querySelectorAll("#rail .r-lost")].map((b) => b.closest(".r").dataset.id), who: [...document.querySelectorAll("#rail .r-who")].map((b) => b.closest(".r").dataset.id) }));
-      const backend = await open(page, { seed: seedOf(over), tab: "days", nowMs: Date.parse("2037-12-12T12:40:00+09:00") });
+      const backend = await open(page, { seed: seedOf(over), tab: "days", nowMs: Date.parse("2037-12-12T12:40:00-06:00") });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
       assert.deepEqual(await one(), { lost: [ID(7)], who: [] }, "+40: Lost? only");
       await advance(page, backend, 30 * 60000);
@@ -141,7 +141,7 @@ module.exports = [
     name: "(#188 B) a stop with no spot shows Who paid? from the start, no Lost?",
     async run({ page }) {
       const over = { 7: { date: D11 }, 8: { date: D11 }, 9: { date: D11 } };
-      await open(page, { seed: seedOf(over), tab: "days", nowMs: Date.parse("2037-12-12T12:40:00+09:00") });
+      await open(page, { seed: seedOf(over), tab: "days", nowMs: Date.parse("2037-12-12T12:40:00-06:00") });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
       assert.deepEqual(await asked(page), [ID(7)]);
       assert.equal(await page.locator("#rail .r-lost").count(), 0);

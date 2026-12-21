@@ -1,8 +1,8 @@
 // The stamp in the place (location build, item 8): pressed with a usable
-// position within 15 km of that day's coordinates, the press carries
-// here: true and the stamp gets the small square 現地 chop; held up it reads
+// position within a mile of that day's coordinates, the press carries
+// here: true and the stamp gets the small square HERE chop; held up it reads
 // "pressed in <place>". No position or elsewhere: no mark, no comment. It
-// never blocks a press. 13:20 on Dec 12 in Japan; the day is given
+// never blocks a press. 13:20 on Dec 12 in Chicago; the day is given
 // coordinates; the phone's position is stood in.
 
 const assert = require("node:assert/strict");
@@ -22,8 +22,8 @@ const DEFS = [
   { id: "s03", date: "2037-12-12", name_ja: "渋谷", name_en: "Shibuya", place: "Shibuya", motif: "tower", ink: "ai", shape: "round" },
   { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-// The day's place: 9 km south of the phone (inside 15 km), on a different longitude.
-const DAY_AT = { lat: String(HERE.lat - 9000 / 111195), lng: "135.7700" };
+// The day's place: 800 m south of the phone and a little west (about 900 m, inside a mile), on a different longitude.
+const DAY_AT = { lat: String(HERE.lat - 800 / 111195), lng: "135.7740" };
 
 function backendWith({ dayAt = DAY_AT } = {}) {
   const seed = JSON.parse(JSON.stringify(WITH_PLAN));
@@ -58,7 +58,7 @@ const SIZES = [
 
 module.exports = [
   ...SIZES.map(({ tag, viewport, mobile }) => ({
-    name: "pressed in the place: the 現地 chop, and held up it says so, at " + tag,
+    name: "pressed in the place: the HERE chop, and held up it says so, at " + tag,
     viewport,
     mobile,
     async run({ page }) {
@@ -79,9 +79,9 @@ module.exports = [
         const sp = ch.querySelector("span").getBoundingClientRect();
         return { text: ch.textContent, color: getComputedStyle(ch).color, w: [w.right, w.bottom], r: [r.right, r.bottom, r.width], fits: sp.height <= r.height + 0.5 && sp.width <= r.width + 0.5, sw: document.documentElement.scrollWidth, vw: innerWidth };
       }, cell("s03"));
-      assert.equal(c.text, "現地");
-      assert.equal(c.color, "rgb(214, 60, 30)");
-      assert.ok(c.r[2] > 12 && c.fits && c.sw <= c.vw, "the chop and its two characters fit: " + JSON.stringify(c));
+      assert.equal(c.text, "HERE");
+      assert.equal(c.color, "rgb(47, 74, 30)");
+      assert.ok(c.r[2] > 12 && c.fits && c.sw <= c.vw, "the chop and its word fit: " + JSON.stringify(c));
       // Held up (wait for the landing to settle, as a second tap at once is the same tap).
       await page.clock.fastForward(1000);
       await page.waitForTimeout(400); // the landing's own animation runs on real time
@@ -96,7 +96,7 @@ module.exports = [
     },
   })),
   ...[
-    ["far (20 km away)", { geo: { lat: HERE.lat + 11000 / 111195 } }],
+    ["far (about 12 km away)", { geo: { lat: HERE.lat + 11000 / 111195 } }],
     ["off", { where: "off" }],
     ["refused", { geo: { mode: "refused" } }],
     ["stale", { geo: { ageMs: 4 * 60000 } }],

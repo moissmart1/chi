@@ -3,14 +3,13 @@
 // their own link. Since version 50 (2A) there is no line on Days: only the
 // strip (#98 C) stands at the top of Days.
 // The plan is tests/fixtures/plan.json over the seed; the clock is 13:20 on
-// Sat Dec 12 in Japan (the trip: Dec 10 to 20). Every name and place is made
-// up. On that day the plan is missing 8 things:
+// Sat Dec 12 in Chicago (the trip: Dec 10 to 20). Every name and place is made
+// up. On that day the plan is missing 7 things:
 //   Dec 12  Asakusa hotel: no booking          (stay-booking:planstay0001)
 //   Dec 12  Lunch in Harajuku, 12:30: no place (place:planstop1202)
 //   Dec 12  Shibuya Sky, 14:00: no ticket      (ticket:planstop1203)
 //   Dec 12  Dinner, 19:00: no place            (place:planstop1204)
 //   Dec 12  Buy gloves: no place               (place:planstop1205)
-//   Dec 13  Niseko lodge: no Japanese name     (stay-jp:planstay0002)
 //   Dec 13  Niseko lodge: no booking           (stay-booking:planstay0002)
 //   Dec 16  four nights with no stay           (night:2037-12-16)
 // Pictures of the built screens are taken only when MAT_CHECK_SHOTS names a
@@ -40,7 +39,7 @@ const SKY = "planstop1203";
 const LUNCH = "planstop1202";
 const INN = "planstay0001";
 const LODGE = "planstay0002";
-const EIGHT = ["stay-booking:" + INN, "place:" + LUNCH, "ticket:" + SKY, "place:planstop1204", "place:planstop1205", "stay-jp:" + LODGE, "stay-booking:" + LODGE, "night:2037-12-16"];
+const SEVEN = ["stay-booking:" + INN, "place:" + LUNCH, "ticket:" + SKY, "place:planstop1204", "place:planstop1205", "stay-booking:" + LODGE, "night:2037-12-16"];
 
 const SHOTS = process.env.MAT_CHECK_SHOTS || "";
 // A picture at device scale 2 of the viewport the case runs in.
@@ -64,7 +63,7 @@ async function shot(page, name) {
 
 const asOwner = { seed: WITH_PLAN, own: "Mika", tab: "days" };
 
-// A backend on which Aron and Tess have each opened MAT once on their own
+// A backend on which Aron and Tess have each opened Wendy’s once on their own
 // link (as a phone's first load would): nobody needs a nudge.
 async function everyoneOpened(seed = WITH_PLAN, nowMs = NOON12) {
   const backend = makeBackend(seed, { now: nowMs });
@@ -115,13 +114,13 @@ const tk = (date) => '#rail .pg[data-date="' + date + '"]';
 const cases = [];
 
 cases.push({
-  name: "the owner's phone: no line on Days, only the strip; You's row says 8 missing",
+  name: "the owner's phone: no line on Days, only the strip; You's row says 7 missing",
   async run({ page }) {
     await owner(page);
     await thisPhone(page);
     assert.equal(await noLine(page), true, "no trip check line on Days");
     assert.deepEqual(await page.evaluate(() => [...document.querySelector("#vDays").children].filter((n) => !n.hidden).map((n) => (n.classList.contains("brd-wrap") ? "strip" : n.id === "rail" ? "rail" : n.className.split(" ")[0]))), ["bar", "strip", "rail"]);
-    assert.equal(await youCount(page), "8 missing");
+    assert.equal(await youCount(page), "7 missing");
   },
 });
 
@@ -137,7 +136,7 @@ for (const who of ["Aron", null]) {
       assert.equal(await page.evaluate(() => ["ckLine", "check", "ckScrim", "ckRows"].map((id) => document.getElementById(id))).then((n) => n.every((x) => x === null)), true, "nothing of it in the page");
       // .ck is also the reservation pad's paper: the booking sheet, the papers sheet and a meal's slip (#meal) wear it.
       assert.equal(await page.evaluate(() => document.querySelectorAll(".ck-line, .ck:not(#bks):not(#papers):not(#meal)").length), 0);
-      assert.equal(await page.evaluate(() => /Trip check|点検/.test(document.body.innerText)), false, "no word of it");
+      assert.equal(await page.evaluate(() => /Trip check/.test(document.body.innerText)), false, "no word of it");
     },
   });
 }
@@ -153,21 +152,21 @@ cases.push({
     assert.equal(await page.getAttribute("#check", "aria-modal"), "true");
     assert.equal(await page.getAttribute("#check", "aria-label"), "Trip check");
     assert.equal(await page.evaluate(() => document.getElementById("check").inert), false);
-    await expectText(page, "#check .sheet-top", "点検表Trip checkDone");
-    await expectText(page, "#ckMissT", "Still missing: 8");
+    await expectText(page, "#check .sheet-top", "Trip checkDone");
+    await expectText(page, "#ckMissT", "Still missing: 7");
     await expectText(page, "#ckMissH em", "by date · tap to fix");
-    assert.deepEqual(await rowIds(page), EIGHT);
-    await expectText(page, "#check .ck-foot", "Read from the trip as this phone holds it. A stay’s nights, Japanese name and address are typed in the Google Sheet, on the Stays tab.Open the Sheet ↗");
+    assert.deepEqual(await rowIds(page), SEVEN);
+    await expectText(page, "#check .ck-foot", "Read from the trip as this phone holds it. A stay’s nights, name and address are typed in the Google Sheet, on the Stays tab.Open the Sheet ↗");
     assert.equal(await page.getAttribute("#ckSheet", "href"), "https://example.test/sheet");
     assert.equal(await page.getAttribute("#ckSheet", "target"), "_blank");
     assert.equal(await page.getAttribute("#ckSheet", "rel"), "noopener");
     // Tab order: Done, the rows in order, the link.
     const order = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       await page.keyboard.press("Tab");
       order.push(await page.evaluate(() => { const a = document.activeElement; return a.id || a.dataset.id || a.tagName; }));
     }
-    assert.deepEqual(order.slice(0, 9), [...EIGHT, "ckSheet"], "rows in order, then the link");
+    assert.deepEqual(order.slice(0, 8), [...SEVEN, "ckSheet"], "rows in order, then the link");
     // Done.
     await page.click("#ckDone");
     await atRest(page, "#check", { open: false });
@@ -219,12 +218,6 @@ cases.push({
     await atRest(page, "#stay");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false });
-    // A Japanese name: the hotel card.
-    await tap("stay-jp:" + LODGE);
-    await atRest(page, "#stay");
-    await expectText(page, "#stay .sy-name", "Niseko lodge");
-    await page.click("#stayDone");
-    await atRest(page, "#stay", { open: false });
     // Nights with no stay: that day, on Days.
     await tap("night:2037-12-16");
     await until(() => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= -1 && r.left < 60; }, tk("2037-12-16")), "Dec 16's ticket is the one in view");
@@ -243,10 +236,10 @@ cases.push({
     await page.fill("#stPlace", "Takeshita Street cafe");
     await page.click("#stSave");
     await atRest(page, "#stop", { open: false });
-    await waitCount(page, "7 missing");
+    await waitCount(page, "6 missing");
     await openSheet(page);
-    await expectText(page, "#ckMissT", "Still missing: 7");
-    assert.deepEqual(await rowIds(page), EIGHT.filter((id) => id !== "place:" + LUNCH));
+    await expectText(page, "#ckMissT", "Still missing: 6");
+    assert.deepEqual(await rowIds(page), SEVEN.filter((id) => id !== "place:" + LUNCH));
   },
 });
 
@@ -256,20 +249,20 @@ cases.push({
     const backend = await owner(page);
     await openSheet(page);
     await page.focus('#ckRows .ck-r[data-id="ticket:' + SKY + '"]');
-    await page.evaluate(() => { document.querySelector('#ckRows .ck-r[data-id="ticket:planstop1203"]').dataset.mark = "kept"; document.querySelector('#ckRows .ck-r[data-id="stay-jp:planstay0002"]').dataset.mark = "kept"; });
+    await page.evaluate(() => { document.querySelector('#ckRows .ck-r[data-id="ticket:planstop1203"]').dataset.mark = "kept"; });
     // Someone fills in lunch's place on another phone: the next check of the trip takes its row away.
     const r = await backend.fake({ key: KEY, actor: "Aron", via: "app", action: "updateStop", args: { id: LUNCH, patch: { place: "Cafe Made-up" } } });
     assert.equal(r.ok, true, r.message);
     await advance(page, backend, 25000);
-    await expectText(page, "#ckMissT", "Still missing: 7");
-    assert.deepEqual(await rowIds(page), EIGHT.filter((id) => id !== "place:" + LUNCH));
+    await expectText(page, "#ckMissT", "Still missing: 6");
+    assert.deepEqual(await rowIds(page), SEVEN.filter((id) => id !== "place:" + LUNCH));
     assert.equal(await page.evaluate(() => document.querySelector('#ckRows .ck-r[data-id="ticket:planstop1203"]').dataset.mark), "kept", "the row is the same node");
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.dataset.id), "ticket:" + SKY, "focus stays on it");
     // The row that held focus is the one that goes: focus goes to Done.
     const r2 = await backend.fake({ key: KEY, actor: "Aron", via: "app", action: "updateStop", args: { id: SKY, patch: { tkRef: "MADE-UP-1" } } });
     assert.equal(r2.ok, true, r2.message);
     await advance(page, backend, 25000);
-    await expectText(page, "#ckMissT", "Still missing: 6");
+    await expectText(page, "#ckMissT", "Still missing: 5");
     assert.equal(await focusId(page), "ckDone");
   },
 });
@@ -280,8 +273,8 @@ cases.push({
     const seed = {
       ...WITH_PLAN,
       stops: WITH_PLAN.stops.map((s) => ({ ...s, place: s.place || "Somewhere", tkRef: s.fixed ? "MADE-UP-1" : s.tkRef })),
-      // Every stay named in Japanese and booked, and one for the nights from Dec 16 on, so no night is bare.
-      stays: [...WITH_PLAN.stays, { id: "planstay0003", name: "Kyoto inn", firstNight: "2037-12-16", lastNight: "2037-12-19" }].map((s) => ({ ...s, nameJp: s.nameJp || "宿", addressJp: s.addressJp || "住所", tkRef: "R-1" })),
+      // Every stay booked, and one for the nights from Dec 16 on, so no night is bare.
+      stays: [...WITH_PLAN.stays, { id: "planstay0003", name: "Kyoto inn", firstNight: "2037-12-16", lastNight: "2037-12-19" }].map((s) => ({ ...s, tkRef: "R-1" })),
     };
     await open(page, { backend: await everyoneOpened(seed), own: "Mika", tab: "days" });
     await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
@@ -309,13 +302,13 @@ cases.push({
     await page.click("#youBtn");
     await atRest(page, "#you");
     assert.equal(await visible(page, "#setCheck"), true);
-    await expectText(page, "#setCheck", "点検Trip checkWhat the trip is still missing, and who has opened8 missing");
+    await expectText(page, "#setCheck", "Trip checkWhat the trip is still missing, and who has opened7 missing");
     await page.evaluate(() => document.getElementById("setCheck").scrollIntoView({ block: "center" }));
     await shot(page, "1-you-row");
     await page.click("#setCheck");
     await atRest(page, "#you", { open: false });
     await atRest(page, "#check");
-    await expectText(page, "#ckMissT", "Still missing: 8");
+    await expectText(page, "#ckMissT", "Still missing: 7");
     assert.equal(await page.evaluate(() => document.getElementById("you").classList.contains("is-open")), false, "only one sheet is up");
     await page.click("#ckDone");
     await atRest(page, "#check", { open: false });
@@ -350,7 +343,7 @@ cases.push({
     });
     assert.equal(m.fits, true, "scrollWidth <= clientWidth");
     assert.deepEqual(m.over, []);
-    assert.equal(m.rows.length, 8);
+    assert.equal(m.rows.length, 7);
     assert.ok(m.rows.every((h) => h >= 44), "every row 44 px or more: " + m.rows);
     assert.ok(m.done >= 44, "Done is 44 px");
     assert.ok(m.link >= 44, "the Sheet link is 44 px or more: " + m.link);
@@ -418,12 +411,12 @@ cases.push({
   name: "the trip's day turns over: what is behind us goes",
   async run({ page }) {
     const backend = await owner(page);
-    assert.equal(await youCount(page), "8 missing");
-    // Midnight into Sun Dec 13: Dec 12's stops and Asakusa hotel are behind us; 3 things are left that day-or-later, and the night run.
+    assert.equal(await youCount(page), "7 missing");
+    // Midnight into Sun Dec 13: Dec 12's stops and Asakusa hotel are behind us; the lodge's booking is left, and the night run.
     await advance(page, backend, 11 * 3600 * 1000);
-    await waitCount(page, "3 missing");
+    await waitCount(page, "2 missing");
     await openSheet(page);
-    assert.deepEqual(await rowIds(page), ["stay-jp:" + LODGE, "stay-booking:" + LODGE, "night:2037-12-16"]);
+    assert.deepEqual(await rowIds(page), ["stay-booking:" + LODGE, "night:2037-12-16"]);
   },
 });
 
@@ -441,7 +434,7 @@ const rollRows = (page) => page.evaluate(() => [...document.querySelectorAll("#c
     cells[0].getAttribute("aria-label"),
     svg ? "stamp " + [...svg.querySelectorAll("textPath")].map((t) => t.textContent).join(" | ") : cells[0].querySelector(".ck-no") ? "empty " + cells[0].querySelector(".ck-no").textContent : "?",
     cells[1].getAttribute("aria-label"),
-    cells[1].querySelector(".ck-ok") ? "済" : cells[1].querySelector(".ck-no") ? "empty" : "?",
+    cells[1].querySelector(".ck-ok") ? "OK" : cells[1].querySelector(".ck-no") ? "empty" : "?",
   ];
 }));
 // The book of the roll-call cases: the issue stamp (stamp zero) and two day stamps, invented.
@@ -485,20 +478,20 @@ cases.push({
     assert.equal(await visible(page, "#ckRoll"), true);
     assert.equal(await page.getAttribute("#ckRoll", "role"), "table");
     assert.equal(await page.getAttribute("#ckRoll", "aria-label"), "Check-in");
-    await expectText(page, "#ckRoll .ck-rh", "点呼Check-in出発Stamp圏外Ready");
+    await expectText(page, "#ckRoll .ck-rh", "Check-inStampReady");
     assert.equal(await page.getAttribute("#ckRoll .ck-rh [role=columnheader]:nth-child(2)", "aria-label"), "Stamp");
     // The roll call sits above the missing list, the note under its last person.
     assert.deepEqual(await page.evaluate(() => [...document.getElementById("check").children].map((n) => n.id || n.className)), ["sheet-top", "ckRoll", "ckRollNote", "ckMissH", "ckRows", "ckNone", "ck-foot"]);
     await expectText(page, "#ckRollNote", "Each person presses the book’s stamp once. Each phone also says whether it is ready for no signal.");
     assert.deepEqual(await rollRows(page), [
-      ["Mika", "This phone", "No stamp yet", "empty 出", "Ready", "済"],
-      ["Aron", "!Not opened yet / Link made Dec 12", "No stamp yet", "empty 出", "Nothing said yet", "empty"],
-      ["Tess", "!No link yet", "No stamp yet", "empty 出", "Nothing said yet", "empty"],
+      ["Mika", "This phone", "No stamp yet", "empty –", "Ready", "OK"],
+      ["Aron", "!Not opened yet / Link made Dec 12", "No stamp yet", "empty –", "Nothing said yet", "empty"],
+      ["Tess", "!No link yet", "No stamp yet", "empty –", "Nothing said yet", "empty"],
     ]);
     // The owner's seal is on (red); rows are not buttons: nothing in the roll call takes focus.
     assert.equal(await page.evaluate(() => document.querySelector("#ckRoll .ck-p .seal").classList.contains("is-on")), true);
     assert.equal(await page.evaluate(() => document.querySelectorAll("#ckRoll button, #ckRoll a, #ckRoll [tabindex]").length), 0);
-    // Aron opens MAT on his own link.
+    // Aron opens Wendy’s on his own link.
     const aron = await ctx.newPhone();
     await open(aron, { backend, own: "Aron", tab: "days" });
     await until(() => seen(backend).Aron, "Aron's load is noted");
@@ -507,14 +500,14 @@ cases.push({
     assert.equal((await rollRows(page))[1][1], "!Not opened yet / Link made Dec 12");
     await mikaLoads(page);
     await until(async () => (await rollRows(page))[1][2] === "No stamp yet" && (await rollRows(page))[1][1] !== "!Not opened yet / Link made Dec 12", "Aron's row says he opened");
-    assert.deepEqual((await rollRows(page))[1], ["Aron", "!No stamp yet / Opened Dec 12", "No stamp yet", "empty 出", "Nothing said yet", "empty"]);
+    assert.deepEqual((await rollRows(page))[1], ["Aron", "!No stamp yet / Opened Dec 12", "No stamp yet", "empty –", "Nothing said yet", "empty"]);
     // Aron presses the book's first stamp: his own stamp, drawn small, in his cell after Mika's next load (Mika's own cell stays an empty ring).
     await pressZero(backend, "Aron");
     await mikaLoads(page);
     await until(async () => (await rollRows(page))[1][2] === "Stamped Dec 12", "Aron's row is stamped");
-    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 / Nothing said about no signal yet", "Stamped Dec 12", "stamp JAPAN 2037 ★ MAT | ARON ・ 12.12 ・ ALL ABOARD", "Nothing said yet", "empty"]);
-    assert.deepEqual((await rollRows(page))[2], ["Tess", "!No link yet", "No stamp yet", "empty 出", "Nothing said yet", "empty"], "Tess: the empty ring");
-    assert.deepEqual((await rollRows(page))[0], ["Mika", "This phone", "No stamp yet", "empty 出", "Ready", "済"], "the owner is never counted missing");
+    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 / Nothing said about no signal yet", "Stamped Dec 12", "stamp CHICAGO ★ WENDY’S | ARON · 12.12 · ALL ABOARD", "Nothing said yet", "empty"]);
+    assert.deepEqual((await rollRows(page))[2], ["Tess", "!No link yet", "No stamp yet", "empty –", "Nothing said yet", "empty"], "Tess: the empty ring");
+    assert.deepEqual((await rollRows(page))[0], ["Mika", "This phone", "No stamp yet", "empty –", "Ready", "OK"], "the owner is never counted missing");
     const box = await page.evaluate(() => { const c = getComputedStyle(document.querySelector("#ckRoll .ck-p:nth-child(2) .ck-mk svg")); return [c.width, c.height]; });
     assert.deepEqual(box, ["48px", "48px"], "48 px box (the tilt is not counted)");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#ckRoll .ck-ds").length), 0, "the round Opened date stamp is gone");
@@ -525,7 +518,7 @@ cases.push({
 });
 
 cases.push({
-  name: "Aron's phone says ready: Mika sees 済; says not ready: the circle is empty and his row says so",
+  name: "Aron's phone says ready: Mika sees OK; says not ready: the circle is empty and his row says so",
   async run(ctx) {
     const { page } = ctx;
     const backend = makeBackend(WITH_PLAN, { now: NOON12 });
@@ -543,13 +536,13 @@ cases.push({
     await thisPhone(page);
     await openSheet(page);
     // Opened and ready, no stamp yet.
-    assert.deepEqual((await rollRows(page))[1], ["Aron", "!No stamp yet / Opened Dec 12 · ready for no signal", "No stamp yet", "empty 出", "Ready", "済"]);
+    assert.deepEqual((await rollRows(page))[1], ["Aron", "!No stamp yet / Opened Dec 12 · ready for no signal", "No stamp yet", "empty –", "Ready", "OK"]);
     await closeSheet(page);
     await pressZero(backend, "Aron");
     await mikaLoads(page);
     await openSheet(page);
     await until(async () => (await rollRows(page))[1][2] === "Stamped Dec 12", "Aron is stamped");
-    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 · ready for no signal", "Stamped Dec 12", "stamp JAPAN 2037 ★ MAT | ARON ・ 12.12 ・ ALL ABOARD", "Ready", "済"]);
+    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 · ready for no signal", "Stamped Dec 12", "stamp CHICAGO ★ WENDY’S | ARON · 12.12 · ALL ABOARD", "Ready", "OK"]);
     await closeSheet(page);
     // A picture is added that Aron's phone does not fetch by itself: not ready.
     await addPic(backend, { stay: LODGE });
@@ -560,7 +553,7 @@ cases.push({
     await mikaLoads(page);
     await openSheet(page);
     await until(async () => (await rollRows(page))[1][5] === "empty", "Aron's ready box is empty");
-    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 / !Phone not ready yet, said Dec 12", "Stamped Dec 12", "stamp JAPAN 2037 ★ MAT | ARON ・ 12.12 ・ ALL ABOARD", "Not ready", "empty"]);
+    assert.deepEqual((await rollRows(page))[1], ["Aron", "Stamped Dec 12 / !Phone not ready yet, said Dec 12", "Stamped Dec 12", "stamp CHICAGO ★ WENDY’S | ARON · 12.12 · ALL ABOARD", "Not ready", "empty"]);
     await shot(page, "2-sheet");
   },
 });
@@ -577,10 +570,10 @@ cases.push({
     await open(page, { ...asOwner, backend });
     await thisPhone(page);
     await openSheet(page);
-    assert.deepEqual((await rollRows(page))[2], ["Tess", "!Not opened yet / Link made Nov 22", "No stamp yet", "empty 出", "Nothing said yet", "empty"]);
-    // Its words are bold black, not red (the red is kept for the stamps and the margin rule).
+    assert.deepEqual((await rollRows(page))[2], ["Tess", "!Not opened yet / Link made Nov 22", "No stamp yet", "empty –", "Nothing said yet", "empty"]);
+    // Its words are bold, in the name's own ink (the warning ink is not used here).
     const ink = await page.evaluate(() => { const n = document.querySelector("#ckRoll .ck-p:nth-child(3) small.is-not"); const c = getComputedStyle(n); return [c.fontWeight, c.color]; });
-    assert.deepEqual(ink, ["900", await page.evaluate(() => getComputedStyle(document.querySelector("#ckRoll .ck-n b")).color)]);
+    assert.deepEqual(ink, ["800", await page.evaluate(() => getComputedStyle(document.querySelector("#ckRoll .ck-n b")).color)]);
   },
 });
 
@@ -590,7 +583,7 @@ cases.push({
     const seed = {
       ...WITH_PLAN,
       stops: WITH_PLAN.stops.map((s) => ({ ...s, place: s.place || "Somewhere", tkRef: s.fixed ? "MADE-UP-1" : s.tkRef })),
-      stays: [...WITH_PLAN.stays, { id: "planstay0003", name: "Kyoto inn", firstNight: "2037-12-16", lastNight: "2037-12-19" }].map((s) => ({ ...s, nameJp: s.nameJp || "宿", addressJp: s.addressJp || "住所", tkRef: "R-1" })),
+      stays: [...WITH_PLAN.stays, { id: "planstay0003", name: "Kyoto inn", firstNight: "2037-12-16", lastNight: "2037-12-19" }].map((s) => ({ ...s, tkRef: "R-1" })),
     };
     const backend = makeBackend(seed, { now: NOON12 });
     await open(page, { backend, own: "Mika", tab: "days" });
@@ -600,13 +593,13 @@ cases.push({
     await openSheet(page);
     await expectText(page, "#ckMissT", "Still missing: nothing");
     assert.equal(await visible(page, "#ckRoll"), true);
-    // A book with no issue stamp: nobody is shown stamped, the ring says 印, the words are as they were.
+    // A book with no issue stamp: nobody is shown stamped, the ring is empty (–), the words are as they were.
     assert.deepEqual(await rollRows(page), [
-      ["Mika", "This phone", "No stamp yet", "empty 印", "Ready", "済"],
-      ["Aron", "!No link yet", "No stamp yet", "empty 印", "Nothing said yet", "empty"],
-      ["Tess", "!No link yet", "No stamp yet", "empty 印", "Nothing said yet", "empty"],
+      ["Mika", "This phone", "No stamp yet", "empty –", "Ready", "OK"],
+      ["Aron", "!No link yet", "No stamp yet", "empty –", "Nothing said yet", "empty"],
+      ["Tess", "!No link yet", "No stamp yet", "empty –", "Nothing said yet", "empty"],
     ]);
-    await expectText(page, "#ckRoll .ck-rh", "点呼Check-in点呼Stamp圏外Ready");
+    await expectText(page, "#ckRoll .ck-rh", "Check-inStampReady");
     await closeSheet(page);
     await page.click("#youBtn");
     await atRest(page, "#you");
@@ -625,7 +618,7 @@ cases.push({
     assert.equal(await aron.evaluate(() => globalThis.__matTest.store.state.roll), null);
     assert.equal(await aron.evaluate(() => JSON.parse(localStorage.getItem("chi.cache")).data.roll === undefined), true, "not in the saved copy");
     assert.equal(await aron.evaluate(() => document.querySelectorAll("#ckRoll, .ck-roll, .ck-rf, #check").length), 0);
-    assert.equal(await aron.evaluate(() => /点呼/.test(document.body.innerText)), false, "no check-in: its 点呼 sits beside every one of its words");
+    assert.equal(await aron.evaluate(() => /Check-in\s*Stamp\s*Ready/.test(document.body.innerText)), false, "no check-in: not its head row");
     assert.equal(await aron.evaluate(() => document.querySelectorAll('[aria-label="Check-in"]').length), 0, "nothing named Check-in");
     // Opened as the strip's words open it (all is well here, so they do not show).
     await aron.evaluate(() => globalThis.__matTest.ready.open());
@@ -693,32 +686,22 @@ cases.push({
   },
 });
 
-// #137 and #139 (made-up data): Dec 11 is put in Seoul, so Dec 12 (today) is
-// an arrival day in Japan with nobody's arrival papers in MAT; tonight's
-// dinner still says its table is not confirmed.
+// #137 (made-up data): tonight's dinner still says its table is not confirmed.
+// (#139's arrival-papers line was Japan's arrival form and is gone.)
 cases.push({
-  name: "(#137, #139) a stale note and no arrival papers: two more lines on the owner's sheet, each opening its thing",
+  name: "(#137) a stale note: one more line on the owner's sheet, opening the stop",
   async run({ page }) {
     const seed = JSON.parse(JSON.stringify(WITH_PLAN));
-    seed.days = { ...seed.days, "2037-12-11": { ...seed.days["2037-12-11"], tz: "Asia/Seoul" } };
     seed.stops = seed.stops.map((x) => (x.id === "planstop1204" ? { ...x, note: "Table for 3, not confirmed yet" } : x));
     await owner(page, { seed });
     await thisPhone(page);
-    await waitCount(page, "10 missing");
+    await waitCount(page, "8 missing");
     await openSheet(page);
     const ids = await rowIds(page);
-    assert.deepEqual(ids.slice(0, 2), ["papers:2037-12-12", "stay-booking:" + INN], "the papers line first on its day");
-    assert.ok(ids.includes("note:planstop1204"), ids.join());
+    assert.deepEqual(ids, ["stay-booking:" + INN, "place:" + LUNCH, "ticket:" + SKY, "place:planstop1204", "note:planstop1204", "place:planstop1205", "stay-booking:" + LODGE, "night:2037-12-16"]);
     const words = (id) => page.evaluate((i) => document.querySelector('#ckRows .ck-r[data-id="' + i + '"] .ck-b').textContent, id);
-    assert.equal(await words("papers:2037-12-12"), "書類 DocumentsNo arrival documents in Wendy’s for Mika, Aron and TessThe arrival form QR can go in Documents.");
-    assert.equal(await words("note:planstop1204"), "備考 NoteDinner, 19:00The note still says ‘not confirmed’. Still true?");
-    // The papers line opens Papers; the note's, the stop.
-    await page.click('#ckRows .ck-r[data-id="papers:2037-12-12"]');
-    await atRest(page, "#check", { open: false });
-    await atRest(page, "#papers", { message: "the papers sheet opens" });
-    await page.click("#papersDone");
-    await atRest(page, "#papers", { open: false });
-    await openSheet(page);
+    assert.equal(await words("note:planstop1204"), "NoteDinner, 19:00The note still says ‘not confirmed’. Still true?");
+    // The note's line opens the stop.
     await page.click('#ckRows .ck-r[data-id="note:planstop1204"]');
     await atRest(page, "#check", { open: false });
     await atRest(page, "#stop");
@@ -735,7 +718,7 @@ cases.push({
     await openSheet(page);
     await until(async () => (await rowIds(page)).includes("etransfer:Mika"), "the line is on the list");
     const row = '#ckRows .ck-r[data-id="etransfer:Mika"]';
-    assert.match(await text(page, row), /Mika is owed C\$1,343\.08 and has no e-Transfer address/);
+    assert.match(await text(page, row), /Mika is owed \$1,349\.01 and has no e-Transfer address/);
     await page.click(row);
     await atRest(page, "#you", { message: "You opens" });
     await until(async () => (await focusId(page)) === "setMail", "the address field has the focus");
@@ -755,7 +738,7 @@ cases.push({
     const id = "flightmark:" + SKY;
     await until(async () => (await rowIds(page)).includes(id), "the line is on the list");
     const row = '#ckRows .ck-r[data-id="' + id + '"] .ck-b';
-    assert.equal(await text(page, row), "航空券 FlightKumo Air 204 to Sapporo, 14:00Looks like a flight, not marked Boarding pass");
+    assert.equal(await text(page, row), "FlightKumo Air 204 to Sapporo, 14:00Looks like a flight, not marked Boarding pass");
     await page.click('#ckRows .ck-r[data-id="' + id + '"]');
     await atRest(page, "#check", { open: false });
     await atRest(page, "#stop");

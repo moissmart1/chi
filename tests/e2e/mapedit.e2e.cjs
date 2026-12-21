@@ -2,7 +2,7 @@
 // one row, On the map / Not on the map, with a field to paste a Google Maps
 // link; the position is read from the link (@lat,lng or !3d…!4d…) and sent as
 // the stop's lat and lng. A new place takes the old position off. The plan is
-// tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Japan.
+// tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Chicago.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");

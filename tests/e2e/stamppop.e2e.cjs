@@ -1,11 +1,11 @@
-// The stamp that comes up when MAT is opened (version 51, look C): stamp zero,
+// The stamp that comes up when the app is opened (version 51, look C): stamp zero,
 // the book's first stamp and the answer to Mika's roll call, until it is pressed;
 // on a trip day, that day's stamp the same way. Eleven day stamps (Dec 10 to 20)
 // and the issue stamp, every name invented. The fake backend runs the real
 // backend code, so a press is a row in its Stamps tab.
 //
-// Nov 28 23:00 in Japan is Nov 28 09:00 in Toronto: before the trip, a stamp
-// pressed then is dated Nov 28. Dec 12 08:20 in Japan is the trip's third day.
+// Nov 28 23:00 in Chicago: before the trip, a stamp pressed then (on a phone
+// on Chicago time) is dated Nov 28. Dec 12 08:20 in Chicago is the trip's third day.
 // Pictures are taken only when MAT_SPOP_SHOTS names a folder (390 x 844, as
 // built-*.png).
 
@@ -18,9 +18,9 @@ const { geoStub, HERE } = require("./geostub.cjs");
 
 const HOUR = 3600000;
 const MIN = 60000;
-const FIRST = Date.parse("2037-12-10T00:00:00+09:00");
-const NOV28 = Date.parse("2037-11-28T23:00:00+09:00");
-const DEC12 = Date.parse("2037-12-12T08:20:00+09:00");
+const FIRST = Date.parse("2037-12-10T00:00:00-06:00");
+const NOV28 = Date.parse("2037-11-28T23:00:00-06:00");
+const DEC12 = Date.parse("2037-12-12T08:20:00-06:00");
 const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain", "lantern", "onsen", "temple", "plane"];
 const INK = ["ai", "shu", "matsu"];
 const NAME = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo"];
@@ -108,9 +108,9 @@ module.exports = [
       await up(page);
       assert.equal(await focusId(page), "spop", "focus is on the dialog, so no ring is drawn round the press button");
       assert.equal(await page.getAttribute("#spop", "aria-label"), "Check-in");
-      assert.equal(await text(page, ".rcc-top"), "点呼Check-inNot now");
+      assert.equal(await text(page, ".rcc-top"), "Check-inNot now");
       assert.equal(await text(page, "#spopNo"), "No. 0 · before we go");
-      assert.equal(await text(page, "#spopPress"), "出発PRESSDeparture stamp");
+      assert.equal(await text(page, "#spopPress"), "StartPRESSDeparture stamp");
       assert.equal(await text(page, "#spopCap"), "The first stamp in your bookPress it and Mika knows you’re in.");
       await expectText(page, "#spopSay", "Mika is checking that everyone has Wendy’s working before the trip.This phone is ready for no signal.");
       assert.equal(await page.locator("#spopSay .lamp").count(), 1, "the lamp");
@@ -159,9 +159,9 @@ module.exports = [
       const drawn = await page.evaluate(() => document.querySelector("#spopWell svg").textContent);
       assert.match(drawn, /ARON/);
       assert.match(drawn, /11\.28/);
-      assert.match(drawn, /出発/);
-      assert.match(drawn, /JAPAN 2037/);
-      assert.equal(await text(page, "#spopCap"), "Stamped Nov 28The first stamp in your book. Eleven more wait in Japan.");
+      assert.match(drawn, /DEPARTURE/);
+      assert.match(drawn, /CHICAGO 2037/);
+      assert.equal(await text(page, "#spopCap"), "Stamped Nov 28The first stamp in your book. Eleven more wait in Chicago.");
       await expectText(page, "#spopSay", "You’re in, Aron. Mika’s check-in shows your stamp, and this won’t come up again.This phone is ready for no signal.");
       assert.equal(await text(page, ".rcc-top button"), "Done");
       assert.equal(await text(page, ".rcc-done"), "Done");
@@ -241,14 +241,14 @@ module.exports = [
       await up(page);
       assert.equal(await page.getAttribute("#spop", "aria-label"), "Today’s stamp");
       assert.equal(await page.evaluate(() => document.getElementById("spop").classList.contains("is-day")), true);
-      assert.equal(await text(page, ".rcc-top"), "今日Today’s stampNot now");
+      assert.equal(await text(page, ".rcc-top"), "Today’s stampNot now");
       assert.equal(await text(page, "#spopNo"), "No. 3 · Sat Dec 12");
       assert.equal(await text(page, "#spopPress"), "12PRESSPlace Charlie");
       assert.equal(await page.getAttribute("#spopPress", "aria-label"), "Press the stamp for Dec 12");
       assert.equal(await text(page, "#spopCap"), "Dec 12 · Place CharlieToday’s stamp. It closes tonight.");
       assert.equal(await text(page, "#spopSay"), "One stamp a day, pressed on the day, in the place.");
       assert.equal(await page.locator("#spopSay .lamp").count(), 0, "no ready line on a day's stamp");
-      assert.equal(await text(page, "#spopTH"), "今日 Today");
+      assert.equal(await text(page, "#spopTH"), "Today");
       const who = await page.evaluate(() => [...document.querySelectorAll("#spopWho .bk-p")].map((p) => p.querySelector("b").textContent + "|" + p.querySelector("span i").textContent));
       assert.deepEqual(who, ["You|not yet", "Aron|not yet", "Tess|08:00"]);
       await shot(page, "day");
@@ -266,11 +266,11 @@ module.exports = [
     },
   },
   {
-    name: "a phone at home on Toronto time presses the departure stamp the afternoon before: dated by the phone's own day, not Japan's next one (#175)",
+    name: "a phone at home on Toronto time presses the departure stamp just after midnight: dated by the phone's own day, not Chicago's (#175)",
     timezoneId: "America/Toronto",
     async run({ page }) {
-      // Dec 8 15:00 in Toronto is Dec 9 05:00 in Japan, still before the trip's first day (stamp zero comes up only then, #183).
-      const AT_HOME = Date.parse("2037-12-08T15:00:00-05:00");
+      // Dec 9 00:30 in Toronto is Dec 8 23:30 in Chicago, still before the trip's first day (stamp zero comes up only then, #183).
+      const AT_HOME = Date.parse("2037-12-09T00:30:00-05:00");
       const be = backendWith({ nowMs: AT_HOME });
       await phone(page, be, { nowMs: AT_HOME });
       await up(page);
@@ -278,8 +278,8 @@ module.exports = [
       await page.click("#spopPress");
       await until(() => stampsDrawn(page).then((n) => n === 1), "the stamp is drawn");
       await idle(page);
-      assert.match(await page.evaluate(() => document.querySelector("#spopWell svg").textContent), /ARON ・ 12\.08 ・/);
-      assert.equal(await text(page, "#spopCap"), "Stamped Dec 8The first stamp in your book. Eleven more wait in Japan.");
+      assert.match(await page.evaluate(() => document.querySelector("#spopWell svg").textContent), /ARON · 12\.09 ·/);
+      assert.equal(await text(page, "#spopCap"), "Stamped Dec 9The first stamp in your book. Eleven more wait in Chicago.");
       await page.click(".rcc-done");
       await shut(page);
     },
@@ -472,7 +472,7 @@ module.exports = [
       const be = backendWith({ defs: odd, nowMs: DEC12 - 3 * 24 * HOUR });
       await phone(page, be, { nowMs: DEC12 - 3 * 24 * HOUR });
       await up(page);
-      assert.equal(await text(page, "#spopPress"), "出発PRESSDeparture stamp", "stamp zero's words are fixed, whatever the Sheet row says");
+      assert.equal(await text(page, "#spopPress"), "StartPRESSDeparture stamp", "stamp zero's words are fixed, whatever the Sheet row says");
       assert.equal(await page.getAttribute("#spopPress", "aria-label"), "Press the departure stamp");
       await page.click("#spopPress");
       await until(() => stampsDrawn(page).then((n) => n === 1), "the stamp is drawn");
@@ -540,7 +540,7 @@ module.exports = [
     async run({ page }) {
       // Dec 11 at 23:50: Not now puts off Dec 11's stamp; the returns are on Dec 12, whose stamp is due
       // (on the trip stamp zero no longer comes up, #183, so the day's stamp is what is tried).
-      const late = Date.parse("2037-12-11T23:50:00+09:00");
+      const late = Date.parse("2037-12-11T23:50:00-06:00");
       const be = await withTicket(late);
       await phone(page, be, { who: "Aron", nowMs: late });
       await up(page);
@@ -559,7 +559,7 @@ module.exports = [
   {
     name: "never over the next ticket: a ticket 2 hours away, nothing; the same ticket 5 hours away, the stamp",
     async run({ page, newPhone }) {
-      const noon = Date.parse("2037-12-12T12:00:00+09:00"); // Shibuya Sky is at 14:00
+      const noon = Date.parse("2037-12-12T12:00:00-06:00"); // Shibuya Sky is at 14:00
       const be = await withTicket(noon);
       await phone(page, be, { who: "Mika", nowMs: noon });
       await quiet(page);
@@ -582,7 +582,7 @@ module.exports = [
       await awayFor(page, pass, 31 * MIN);
       await quiet(page);
       // 14:20: Shibuya Sky (14:00) is 20 minutes past its time and still the next ticket (a started stop stays next for 30 minutes).
-      const late = Date.parse("2037-12-12T14:20:00+09:00");
+      const late = Date.parse("2037-12-12T14:20:00-06:00");
       const be = await withTicket(late);
       const p2 = await newPhone();
       await phone(p2, be, { who: "Mika", nowMs: late });
@@ -593,7 +593,7 @@ module.exports = [
   {
     name: "arrival night (#183): Dec 13 at 20:00, the night the stay changes, Aron has never pressed stamp zero: nothing comes up; the stamps wait in the book",
     async run({ page }) {
-      const nine = Date.parse("2037-12-13T20:00:00+09:00");
+      const nine = Date.parse("2037-12-13T20:00:00-06:00");
       const be = backendWith({ nowMs: nine });
       await phone(page, be, { nowMs: nine });
       await quiet(page);
@@ -609,7 +609,7 @@ module.exports = [
   {
     name: "arrival night, control: Dec 12 at 20:00, the same stay as the night before: today's stamp comes up",
     async run({ page }) {
-      const nine = Date.parse("2037-12-12T20:00:00+09:00");
+      const nine = Date.parse("2037-12-12T20:00:00-06:00");
       const be = backendWith({ nowMs: nine });
       await phone(page, be, { nowMs: nine });
       await up(page);
@@ -619,11 +619,11 @@ module.exports = [
   {
     name: "the hour after a ticket (#183): Shibuya Sky at 14:00; at 15:00 less a minute nothing, at 15:01 today's stamp",
     async run({ page, newPhone }) {
-      const just = Date.parse("2037-12-12T14:59:00+09:00");
+      const just = Date.parse("2037-12-12T14:59:00-06:00");
       const be = await withTicket(just);
       await phone(page, be, { who: "Mika", nowMs: just });
       await quiet(page);
-      const later = Date.parse("2037-12-12T15:01:00+09:00");
+      const later = Date.parse("2037-12-12T15:01:00-06:00");
       const be2 = await withTicket(later);
       const p2 = await newPhone();
       await phone(p2, be2, { who: "Mika", nowMs: later });
@@ -637,9 +637,9 @@ module.exports = [
     name: "arrival night after the last ticket, 390 x 844: what the first screen of Days shows",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
-      const nine = Date.parse("2037-12-13T20:00:00+09:00");
+      const nine = Date.parse("2037-12-13T20:00:00-06:00");
       const seed = JSON.parse(JSON.stringify(WITH_PLAN));
-      Object.assign(seed.stays.find((x) => x.id === "planstay0002"), { nameJp: "ニセコロッジ", addressJp: "北海道虻田郡ニセコ町1-1", selfCheckin: true, entry: "4271 #\nKey box left of the door." });
+      Object.assign(seed.stays.find((x) => x.id === "planstay0002"), { addressEn: "1-1 Lodge Road, Testville", selfCheckin: true, entry: "4271 #\nKey box left of the door." });
       seed.stops.push({ id: "planstop1301", date: "2037-12-13", time: "15:00", title: "Train to Testville", detail: "", travelMin: 20, fixed: true, place: "Testville station" });
       const be = backendWith({ nowMs: nine, seed });
       const r = await be.fake({ key: "test-key", actor: "Mika", action: "addTicket", args: { ticket: { id: "tkt51000013", stop: "planstop1301", who: "", seat: "", page: 1, mime: "image/png", w: 120, h: 120, data: png(120, 120, 33) } } });

@@ -1,8 +1,8 @@
 // Ring up's money fixes from the Dec 3 pilot: what the line under the amount
-// says (#143), C$ and US$ (#144, with #141's yen-first rule still holding),
-// a chip on a typed name (#147), "Already rung up" (#148), the seals' on or
-// off for a screen reader (#149 part), and "¥60 or C$60?" for a small yen
-// amount. The seed trip (made-up names), Dec 10 to 20 in Japan, at noon Dec 12.
+// says (#143), US$ and $ on the currency key (#144, with #141's rule: a
+// Chicago day opens in US$), a chip on a typed name (#147), "Already rung up"
+// (#148), and the seals' on or off for a screen reader (#149 part). The seed
+// trip (made-up names), Dec 10 to 20 in Chicago, at noon Dec 12.
 
 const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
@@ -19,10 +19,10 @@ async function keys(page, seq) {
   for (const k of seq.split(" ")) await page.click('#pad .key[data-k="' + k + '"]');
 }
 
-// The seed at noon Dec 12; usd: US$ per C$ from the backend's load (null: none known).
-async function ready(page, { usd = null } = {}) {
+// The seed at noon Dec 12, today's rate 0.72 US$ per $.
+async function ready(page) {
   const backend = makeBackend(SEED, { now: NOON12 });
-  backend.fake.setRate(111, "live", usd);
+  backend.fake.setRate(0.72, "live");
   await open(page, { backend, nowMs: NOON12 });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length === 8), "the receipt");
   return backend;
@@ -45,73 +45,58 @@ async function ringUp(page, title) {
 }
 
 const dupShows = (page) => visible(page, "#xDup");
-const askShows = (page) => visible(page, "#xAsk");
 
 module.exports = [
   {
-    name: "#143: the line under the amount says the total in C$ and each share in C$; one person, the total only",
+    name: "#143: the line under the amount says the total in $ and each share in $; one person, the total only",
     async run({ page }) {
       await ready(page);
       await ringOpen(page);
-      await expectText(page, "#xAmt", "¥0");
-      await keys(page, "9 6 0 0");
-      // ¥9,600 at 111: C$86.49 (8648.6 cents), 2883 cents each as the money page splits it.
-      await expectText(page, "#xConv", "≈ C$86.49 · C$28.83 each");
+      await expectText(page, "#xAmt", "US$0");
+      await keys(page, "9 6");
+      // US$96 at 0.72: $133.33 (13333.3 cents), 4444 or 4445 cents each as the money page splits it.
+      await expectText(page, "#xConv", "≈ $133.33 · $44.44–44.45 each");
       await page.click(seal("xSplit", "Aron"));
-      await expectText(page, "#xConv", "≈ C$86.49 · C$43.24–43.25 each");
+      await expectText(page, "#xConv", "≈ $133.33 · $66.66–66.67 each");
       await page.click(seal("xSplit", "Tess"));
-      await expectText(page, "#xConv", "≈ C$86.49");
+      await expectText(page, "#xConv", "≈ $133.33");
     },
   },
   {
-    name: "#144: C$ on the key and the amount; US$ offered on any day, only with a rate; saved as C$ with the original in the note",
+    name: "#144: US$ and $ on the key and the amount; a Chicago day opens in US$, before the trip in $; a US$ line is saved in US$",
     async run({ page }) {
-      const backend = await ready(page, { usd: 0.73 });
+      const backend = await ready(page);
       await ringOpen(page);
-      // #141 still: a day in Japan opens in yen (never US$), and US$ is a stop on the key (#144: Dec 20 at Dulles).
+      // #141: a day in Chicago opens in US$; the key goes to $ and back.
       await expectText(page, "#xDay", "Sat 12");
-      await expectText(page, "#xAmt", "¥0");
-      await expectText(page, "#kCur", "¥ → C$");
+      await expectText(page, "#xAmt", "US$0");
+      await expectText(page, "#kCur", "US$ → $");
       await page.click("#kCur");
-      await expectText(page, "#kCur", "C$ → US$");
+      await expectText(page, "#xAmt", "$0");
+      await expectText(page, "#kCur", "$ → US$");
       await page.click("#kCur");
       await expectText(page, "#xAmt", "US$0");
-      await page.click("#kCur");
-      await expectText(page, "#xAmt", "¥0");
-      // Before the trip: C$ first (never US$), then US$, then ¥.
+      // Before the trip: $ first, then US$.
       await page.click("#regDone");
       await atRest(page, "#reg", { open: false });
       await ringOpen(page);
       await stepTo(page, "Before");
-      await expectText(page, "#xAmt", "C$0");
-      await expectText(page, "#kCur", "C$ → US$");
+      await expectText(page, "#xAmt", "$0");
+      await expectText(page, "#kCur", "$ → US$");
       await page.click("#kCur");
       await expectText(page, "#xAmt", "US$0");
-      await expectText(page, "#kCur", "US$ → ¥");
+      await expectText(page, "#kCur", "US$ → $");
       await keys(page, "4 1 . 8 5");
-      // 4185 / 0.73 = 5732.9 cents.
-      await expectText(page, "#xConv", "≈ C$57.33 · C$19.11 each");
+      // 4185 / 0.72 = 5812.5 cents.
+      await expectText(page, "#xConv", "≈ $58.13 · $19.37–19.38 each");
       await ringUp(page, "Sandwiches");
       await idle(page);
       const [line] = titled(backend, "Sandwiches");
-      assert.deepEqual([line.currency, line.amount, line.note, line.day], ["CAD", 57.33, "US$41.85 → C$57.33", "pre"]);
+      assert.deepEqual([line.currency, line.amount, line.day], ["USD", 41.85, "pre"]);
       const row = '#rc .rc-row[data-id="' + line.id + '"]';
-      await expectText(page, row + " .rc-amt", "C$57.33");
-      await expectText(page, row + " .rc-note", "US$41.85 → C$57.33");
-      // The next entry starts in C$ again, by its day.
-      await expectText(page, "#xAmt", "C$0");
-    },
-  },
-  {
-    name: "#144: with no US dollar rate known, US$ is never offered",
-    async run({ page }) {
-      await ready(page);
-      await ringOpen(page);
-      await stepTo(page, "Before");
-      await expectText(page, "#kCur", "C$ → ¥");
-      await page.click("#kCur");
-      await expectText(page, "#xAmt", "¥0");
-      await expectText(page, "#kCur", "¥ → C$");
+      await expectText(page, row + " .rc-amt", "US$41.85");
+      // The next entry starts in $ again, by its day.
+      await expectText(page, "#xAmt", "$0");
     },
   },
   {
@@ -142,43 +127,43 @@ module.exports = [
       const before = saved(backend).length;
       await ringOpen(page);
       await stepTo(page, "Thu 10");
-      await keys(page, "7 7 4 0");
+      await keys(page, "5 0 . 2 5");
       await ringUp(page, "Train");
       await until(() => dupShows(page), "the question shows");
-      await expectText(page, "#xDupQ", "Already added: Skyliner ¥7,740 by Tess. Add another?");
+      await expectText(page, "#xDupQ", "Already added: Skyliner US$50.25 by Tess. Add another?");
       assert.equal(await visible(page, "#pad"), false, "the keys are put away");
       await advance(page, backend, GUARD);
       await page.click("#dupNo");
       await idle(page);
       assert.equal(saved(backend).length, before, "Don't saves nothing");
-      await expectText(page, "#xAmt", "¥0");
+      await expectText(page, "#xAmt", "US$0");
       assert.equal(await visible(page, "#pad"), true);
 
       // Again, then Escape (back to the keys): the next Ring it up adds without asking again.
       await advance(page, backend, GUARD);
-      await keys(page, "7 7 4 0");
+      await keys(page, "5 0 . 2 5");
       await ringUp(page, "Train");
       await until(() => dupShows(page), "asked for the new receipt");
       await page.keyboard.press("Escape");
       await until(async () => !(await dupShows(page)), "back to the keys");
-      await expectText(page, "#xAmt", "¥7,740");
+      await expectText(page, "#xAmt", "US$50.25");
       await advance(page, backend, GUARD);
       await page.click("#kGo");
       await idle(page);
       assert.equal(titled(backend, "Train").length, 1, "added, asked once");
 
-      // A deleted line does not count (the seed's Konbini snacks ¥1,200 is deleted).
-      await keys(page, "1 2 0 0");
+      // A deleted line does not count (the seed's Konbini snacks US$7.80 is deleted).
+      await keys(page, "7 . 8 0");
       await ringUp(page, "Snacks");
       await idle(page);
       assert.equal(await dupShows(page), false);
       assert.equal(titled(backend, "Snacks").length, 1);
 
       // A line just rung up on this phone counts too; Add it adds it.
-      await keys(page, "1 2 0 0");
+      await keys(page, "7 . 8 0");
       await ringUp(page, "Snacks again");
       await until(() => dupShows(page), "the question shows");
-      await expectText(page, "#xDupQ", "Already added: Snacks ¥1,200 by you. Add another?");
+      await expectText(page, "#xDupQ", "Already added: Snacks US$7.80 by you. Add another?");
       await advance(page, backend, GUARD);
       await page.click("#dupAdd");
       await idle(page);
@@ -197,7 +182,7 @@ module.exports = [
       await keys(page, "7 7 7");
       await ringUp(page, "Gum");
       await until(() => dupShows(page), "the question shows");
-      await expectText(page, "#xDupQ", "Already added: Gum ¥777 by you. Add another?");
+      await expectText(page, "#xDupQ", "Already added: Gum US$777.00 by you. Add another?");
       assert.equal(titled(backend, "Gum").length, 0, "nothing reached the backend");
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.expenses.find((e) => e.title === "Gum").pending), true, "queued");
     },
@@ -213,45 +198,6 @@ module.exports = [
       await page.click(seal("xPayer", "Tess"));
       await until(async () => (await pressed(page, "xSplit")).join() === "Mika:true,Aron:false,Tess:true", "Aron off");
       assert.deepEqual(await pressed(page, "xPayer"), ["Mika:false", "Aron:false", "Tess:true"]);
-    },
-  },
-  {
-    name: "small yen: ¥60 on a Japan day asks '¥60 or C$60?' once; C$ saves C$60; ¥450 never asks",
-    async run({ page }) {
-      const backend = await ready(page);
-      await ringOpen(page);
-      await expectText(page, "#xAmt", "¥0");
-      await keys(page, "6 0");
-      await ringUp(page, "Taxi home");
-      await until(() => askShows(page), "the question shows");
-      await expectText(page, "#xConv", "¥60 or C$60?");
-      await advance(page, backend, GUARD);
-      await page.click("#askHome");
-      await idle(page);
-      const [taxi] = titled(backend, "Taxi home");
-      assert.deepEqual([taxi.currency, taxi.amount], ["CAD", 60]);
-
-      await advance(page, backend, GUARD);
-      await expectText(page, "#xAmt", "¥0");
-      await keys(page, "4 5 0");
-      await ringUp(page, "Coffee to go");
-      await idle(page);
-      assert.equal(await askShows(page), false, "¥450 never asks");
-      const [coffee] = titled(backend, "Coffee to go");
-      assert.deepEqual([coffee.currency, coffee.amount], ["JPY", 450]);
-
-      // Back to the keys: the next Ring it up saves in yen, not asked twice.
-      await keys(page, "8 0");
-      await ringUp(page, "Candy");
-      await until(() => askShows(page), "asked");
-      await advance(page, backend, GUARD);
-      await page.click("#askBack");
-      await until(async () => !(await askShows(page)), "back to the keys");
-      await advance(page, backend, GUARD);
-      await page.click("#kGo");
-      await idle(page);
-      const [candy] = titled(backend, "Candy");
-      assert.deepEqual([candy.currency, candy.amount], ["JPY", 80]);
     },
   },
 ];

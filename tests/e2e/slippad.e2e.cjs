@@ -1,4 +1,4 @@
-// The Before list drawn as a pad of reservation slips (mock-up 1A, 予約票): a
+// The Before list drawn as a pad of reservation slips (mock-up 1A): a
 // bound pad, each booking a slip with its counterfoil (number and who is on
 // it) on the left behind a dotted tear line, the done ones as torn-off slips.
 // Every word and control the list had stays and works (tests/e2e/todos.e2e.cjs
@@ -193,12 +193,12 @@ module.exports = [
       assert.deepEqual(await counterfoils(page), [
         ["1", "blue AR", "Yours (mine)", ""],
         ["2", "red MI", "Mika", ""],
-        ["3", "blue 全", "All of us", ""],
+        ["3", "blue All", "All of us", ""],
         ["4", "blue AR + red TE", "", "Waiting on you · Tess’s doing it"],
         ["5", "empty", "", ""],
       ]);
       assert.deepEqual(await bandCounts(page), { open: "5 open", mine: "2 yours", said: "5open, 2yours", key: "To-do, 5 open, 2 yours", pill: "5" });
-      // The inks: the form's blue for the planner, red for a stamp; 全 in the seal face; the red one on top, turned.
+      // The inks: the planner's seal and a stamp both print in the green (--ai, --shu); All in the seal face; the stamp on top, turned.
       const ink = await page.evaluate(() => {
         const c = (s) => getComputedStyle(document.querySelector(s));
         const two = document.querySelector('#bwOpen .bw-r[data-id="4"] .rv-two');
@@ -214,7 +214,7 @@ module.exports = [
           bold: document.querySelector('#bwOpen .bw-r[data-id="4"] .bw-on b').textContent,
         };
       });
-      assert.deepEqual(ink, { blue: "rgb(40, 64, 143)", red: "rgb(214, 60, 30)", all: true, yours: "rgb(214, 60, 30)", overlap: true, turned: true, order: [true, false], bold: "you" });
+      assert.deepEqual(ink, { blue: "rgb(47, 74, 30)", red: "rgb(47, 74, 30)", all: true, yours: "rgb(47, 74, 30)", overlap: true, turned: true, order: [true, false], bold: "you" });
       // Screen readers: the head of each slip says it (the counterfoil is print).
       const heads = await page.$$eval("#bwOpen .bw-r .bw-b", (n) => n.map((b) => b.textContent));
       assert.ok(heads[0].endsWith(", waiting on you"), heads[0]);
@@ -250,7 +250,7 @@ module.exports = [
       assert.deepEqual(await counterfoils(page), [
         ["1", "blue AR", "Aron", ""],
         ["2", "red MI", "You", ""],
-        ["3", "blue 全", "All of us", ""],
+        ["3", "blue All", "All of us", ""],
         ["4", "blue AR + red TE", "", "Waiting on Aron · Tess’s doing it"],
         ["5", "empty", "", ""],
       ]);
@@ -275,13 +275,13 @@ module.exports = [
     },
   })),
   {
-    name: "#91 A at 320 × 568: both counts on the first row beside 予約票, two seals inside the counterfoil, nothing wraps or leaves the pad",
+    name: "#91 A at 320 × 568: both counts on the first row beside the title, two seals inside the counterfoil, nothing wraps or leaves the pad",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await pictureReady(page, { me: "Aron" });
       assert.deepEqual(await fits(page), []);
       const row1 = await page.evaluate(() => {
-        const t = document.querySelector("#bwTitle span").getBoundingClientRect();
+        const t = document.querySelector("#bwTitle i").getBoundingClientRect();
         return [...document.querySelectorAll("#bwCard .bw-band .num")].map((n) => { const r = n.getBoundingClientRect(); return r.top < t.bottom && r.bottom > t.top && r.left >= t.right; });
       });
       assert.deepEqual(row1, [true, true]);
@@ -293,19 +293,19 @@ module.exports = [
     },
   },
   {
-    name: "the pad's form: a binding, 予約票 under a double rule in indigo, a counterfoil per slip with its number and seal, 予約するもの on each slip, torn-off slips below a dashed tear",
+    name: "the pad's form: a binding, the title under a double rule in the green, a counterfoil per slip with its number and seal, Booking on each slip, torn-off slips below a dashed tear",
     async run({ page }) {
       await ready(page, { claims: { 5: "Aron" } });
       assert.equal(await page.evaluate(() => document.getElementById("bwCard").classList.contains("rv")), true);
       assert.equal(await page.$$eval("#bwCard > .rv-bind > i", (n) => n.length), 6, "six holes in the binding");
-      await expectText(page, "#bwTitle", "予約票Reservation slips · Before we go");
+      await expectText(page, "#bwTitle", "Reservation slips · Before we go");
       const head = await page.evaluate(() => {
         const h = getComputedStyle(document.querySelector("#bwCard .bw-band"));
-        const t = getComputedStyle(document.querySelector("#bwTitle span"));
+        const t = getComputedStyle(document.querySelector("#bwTitle i"));
         const card = getComputedStyle(document.getElementById("bwCard"));
         return { rule: h.borderBottomStyle + " " + h.borderBottomWidth, ink: t.color, bg: h.backgroundColor, paper: card.backgroundColor };
       });
-      assert.deepEqual(head, { rule: "double 3px", ink: "rgb(40, 64, 143)", bg: "rgba(0, 0, 0, 0)", paper: "rgb(244, 241, 232)" });
+      assert.deepEqual(head, { rule: "double 3px", ink: "rgb(47, 74, 30)", bg: "rgba(0, 0, 0, 0)", paper: "rgb(230, 215, 179)" });
       // The counterfoil: the planner's number, then who is on it; a dotted tear line between it and the slip.
       const nos = await page.$$eval("#bwOpen .bw-r .rv-no", (n) => n.map((x) => x.textContent));
       assert.deepEqual(nos, ["No.04", "No.05", "No.06", "No.07"]);
@@ -318,9 +318,9 @@ module.exports = [
       });
       assert.deepEqual(stub, { w: 62, tear: "dotted 2px", full: true, seal: true, sealText: true });
       assert.equal(await page.evaluate(() => document.querySelector('#bwOpen .bw-r[data-id="6"] .bw-seal').classList.contains("is-empty")), true, "nobody on it: the empty ring");
-      await expectText(page, row(6) + " .rv-l", "予約するもの Booking");
+      await expectText(page, row(6) + " .rv-l", "Booking");
       assert.equal(await page.evaluate((s) => document.querySelector(s).getAttribute("aria-hidden"), row(6) + " .rv-l"), "true", "the label is print, not part of the button's name");
-      assert.equal(await page.evaluate((s) => document.querySelector(s).textContent.includes("予約"), row(6) + " .bw-b"), true);
+      assert.equal(await page.evaluate((s) => document.querySelector(s).textContent.includes("Booking"), row(6) + " .bw-b"), true);
       // The done slips: numbered, sealed, below the dashed tear.
       await page.dispatchEvent("#bwDoneB", "click");
       await until(() => visible(page, "#bwDone"), "done opens");
@@ -332,7 +332,7 @@ module.exports = [
         return { line: p.borderTopStyle + " " + p.borderTopWidth, below: b.top >= rows.bottom - 0.5 };
       });
       assert.deepEqual(tear, { line: "dashed 2px", below: true });
-      await expectText(page, "#bwDoneB", "済 Done (3)");
+      await expectText(page, "#bwDoneB", "Done (3)");
     },
   },
   {

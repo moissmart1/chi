@@ -14,12 +14,12 @@ const { WITH_PLAN, makeBackend, open, advance, until, atRest, expectText } = req
 const { png } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_PUNCH_SHOTS || "";
-const jp = (iso) => Date.parse(iso + "+09:00");
+const jp = (iso) => Date.parse(iso + "-06:00");
 const D10 = "2037-12-10";
 const D11 = "2037-12-11";
 const D12 = "2037-12-12";
 const D13 = "2037-12-13";
-// 09:30 on Fri Dec 11 in Japan: Day 2.
+// 09:30 on Fri Dec 11 in Chicago: Day 2.
 const DAY2 = jp("2037-12-11T09:30:00");
 const MIN = 60000;
 const NONE = { "chi.punch": "" };
@@ -506,7 +506,7 @@ module.exports = [
       await page.click("#ring");
       await atRest(page, "#reg", { message: "the register opens" });
       for (const k of ["1", "2", "0", "0"]) await page.click('#pad .key[data-k="' + k + '"]');
-      await expectText(page, "#xAmt", "¥1,200");
+      await expectText(page, "#xAmt", "US$1,200");
       // 00:21 on Dec 12: a new trip day and 31 minutes away, with the receipt kept.
       await awayFor(page, be, 31 * MIN);
       await run(page, 1);

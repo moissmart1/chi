@@ -13,10 +13,10 @@ const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, visible } = require
 
 const KEY = "test-key";
 const HOUR = 3600000;
-const FIRST = Date.parse("2037-12-10T00:00:00+09:00");
-const PRE = Date.parse("2037-12-08T12:00:00+09:00"); // two days before the first day
-const DEC19 = Date.parse("2037-12-19T12:00:00+09:00"); // Day 10 of 11
-const DEC21 = Date.parse("2037-12-21T10:00:00+09:00"); // the day after the last day
+const FIRST = Date.parse("2037-12-10T00:00:00-06:00");
+const PRE = Date.parse("2037-12-08T12:00:00-06:00"); // two days before the first day
+const DEC19 = Date.parse("2037-12-19T12:00:00-06:00"); // Day 10 of 11
+const DEC21 = Date.parse("2037-12-21T10:00:00-06:00"); // the day after the last day
 const FRAMES = [
   [1, "2037-12-12", "", "A cat on a wall"],
   [2, "2037-12-12", "yes", "The same face, every day"],
@@ -173,7 +173,7 @@ module.exports = [
     async run({ page }) {
       await phone(page, { be: await backend() });
       assert.equal(await shows(page, "#youBtn"), false, "You has left the bar");
-      assert.equal(await page.evaluate(() => document.getElementById("photosBtn").textContent), "Photos写真部");
+      assert.equal(await page.evaluate(() => document.getElementById("photosBtn").textContent), "Photos");
       await page.click("#photosBtn");
       await atRest(page, "#photoDesk");
       await until(() => page.evaluate(() => !!document.querySelector('#photoDesk .pd-roll .pd-c[data-n="1"]')), "the frames draw");
@@ -211,7 +211,7 @@ module.exports = [
         assert.deepEqual(await seal(id), { text: "MISettings", ring: "MI", word: "Settings", popup: "dialog", hidden: "true" }, id);
         await page.click("#" + id);
         await atRest(page, "#you");
-        assert.equal(await page.evaluate(() => document.querySelector("#you .sheet-top span").textContent), "Settings設定");
+        assert.equal(await page.evaluate(() => document.querySelector("#you .sheet-top span").textContent), "Settings");
         await page.click("#youDone");
         await atRest(page, "#you", { open: false });
         assert.equal(await focusId(page), id, tab + ": Done gives focus back to the seal");
@@ -275,7 +275,7 @@ module.exports = [
       await until(() => page.evaluate(() => (document.querySelector("#photoDesk #pdBody .pd-empty") || {}).textContent === "The frames aren’t in yet."), "it says the frames aren't in");
       await until(() => page.evaluate(() => document.getElementById("photosBtn").hidden), "the Photos key goes");
       assert.equal(await shows(page, "#youBtn"), true, "Settings is back in the bar");
-      assert.equal(await page.evaluate(() => document.getElementById("youBtn").textContent), "Settings設定");
+      assert.equal(await page.evaluate(() => document.getElementById("youBtn").textContent), "Settings");
       assert.equal(await shows(page, "#sealDays"), true, "the seal stays at the head of Days");
       assert.deepEqual((await measure(page)).keys, ["days", "tickets", "ring", "money", "youBtn"]);
       await page.click("#pdDone");

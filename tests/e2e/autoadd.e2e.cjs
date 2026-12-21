@@ -3,7 +3,7 @@
 // and the ticket folder (listTickets), shows "N new tickets from the list" in
 // You, fetches only what needs something after he opens it (listTicketFile,
 // up to two at a time) and adds through the same addTicket path, each picture with
-// its tie, after 入鋏. Everything is made up: the list's lines, the files
+// its tie, after Add. Everything is made up: the list's lines, the files
 // (tests/e2e/pictures.cjs), the desk (a stand-in answering in Node), the
 // people are the test trip's own. 13:20 on Dec 12.
 
@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
 const { SEED, PLAN, makeBackend, open, ownKey, until, atRest, text, expectText, visible, refusedAMinuteAgo } = require("./helpers.cjs");
 const { pngBytes, pdfBytes } = require("./pictures.cjs");
 
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const SENSO = "planstop1101";
 const MEIJI = "planstop1201";
 const SKY = "planstop1203";
@@ -26,7 +26,7 @@ const LINES = [
   line({ ticket_id: "T009", start_date: "2037-12-15", start_time: "10:00", type: "train", title: "No file yet", status: "active" }),
   line({ ticket_id: "T010", start_date: "2037-12-12", start_time: "14:00", title: "Old booking", status: "cancelled" }),
   line({ ticket_id: "T019", start_date: "2037-12-16", start_time: "19:30", title: "Lantern boat", status: "active" }),
-  line({ ticket_id: "T030", start_date: "2037-11-30", start_time: "08:00", title: "Before Japan", status: "active" }),
+  line({ ticket_id: "T030", start_date: "2037-11-30", start_time: "08:00", title: "Before the trip", status: "active" }),
 ];
 const b64 = (buf) => buf.toString("base64");
 const H = (n) => String(n).padStart(2, "0").repeat(16); // 32 hex characters
@@ -84,7 +84,7 @@ const added = (page) => until(() => page.evaluate(() => !!document.querySelector
 const cases = [];
 
 cases.push({
-  name: "the owner's phone: the notice in You, only the files that need something fetched after Check, sure ones bundled, a card left out, 入鋏 adds each with its tie",
+  name: "the owner's phone: the notice in You, only the files that need something fetched after Check, sure ones bundled, a card left out, Add adds each with its tie",
   async run({ page }) {
     const backend = tripWith();
     // A stop someone filled by hand: Senso-ji (T008's) has a picture with no tie.
@@ -97,7 +97,7 @@ cases.push({
     assert.deepEqual(calls(backend, "listTickets")[0].args, { force: false });
     await openYou(page);
     await until(() => visible(page, "#setListNt"), "the notice shows");
-    await expectText(page, "#setListNt", "検札3 new tickets from the listCheck ›");
+    await expectText(page, "#setListNt", "3 new tickets from the listCheck ›");
     assert.equal(deskCalls(backend, "ticketFile").length, 0, "no file is fetched before the notice is opened");
     assert.equal(calls(backend, "addTicket").length, addsBefore);
 
@@ -106,7 +106,7 @@ cases.push({
     await listSorted(page);
     // Requested in order: T001, T005, T019; not T008 (its stop was filled by hand), T010 (cancelled), T030 (before the trip), receipt.png (not on the list).
     assert.deepEqual(deskCalls(backend, "ticketFile").map((c) => c.h), [H(1), H(5), H(19)]);
-    await expectText(page, "#bulk .sheet-top i", "一括");
+    await expectText(page, "#bulk .sheet-top > span", "Add tickets");
     await expectText(page, "#bulk .sl-h", "Will add · 2 ticketson 2 stops");
     await expectText(page, "#bulk .sl-q .sl-qt b", "Lantern boat: Day 7 has no stop for it");
     const asides = await page.evaluate(() => [...document.querySelectorAll("#bulk .sl-notes > span")].map((a) => a.textContent.replace(/\s+/g, " ").trim()));
@@ -230,7 +230,7 @@ cases.push({
 });
 
 cases.push({
-  name: "two phones of the owner: the second's 入鋏 of a ticket the first already added is refused as already there, never a second picture",
+  name: "two phones of the owner: the second's Add of a ticket the first already added is refused as already there, never a second picture",
   async run({ page }) {
     const backend = tripWith({ lines: [LINES[0]], folder: [FOLDER()[0]] });
     await ready(page, backend);
@@ -262,7 +262,7 @@ cases.push({
     await ready(page, backend);
     await openYou(page);
     await until(() => visible(page, "#setListNt"), "the notice shows");
-    await expectText(page, "#setListNt", "検札2 tickets changed in the listCheck ›");
+    await expectText(page, "#setListNt", "2 tickets changed in the listCheck ›");
     await page.dispatchEvent("#setListNt", "click");
     await listSorted(page);
     assert.deepEqual(deskCalls(backend, "ticketFile").map((c) => c.h), [H(1)]);
@@ -323,7 +323,7 @@ cases.push({
     await expectText(page, "#bulk .ba-vh[role=status]", "The list’s ticket files can’t be reached right now. Try again later.");
     await page.dispatchEvent("#bulkTop", "click");
     await openYou(page);
-    await expectText(page, "#setListNt", "検札The list’s ticket files can’t be reached right now. Try again later.Check ›");
+    await expectText(page, "#setListNt", "The list’s ticket files can’t be reached right now. Try again later.Check ›");
   },
 });
 
@@ -406,7 +406,7 @@ cases.push({
 });
 
 cases.push({
-  name: "issue 124: a line dated on the eve (前夜) is offered and goes on the eve's stop; never Day 0",
+  name: "issue 124: a line dated on the eve is offered and goes on the eve's stop; never Day 0",
   async run({ page }) {
     // The evening before Day 1 (Days.kind "eve") with a stop on it; invented.
     const BUS = "planstop0901";
@@ -423,7 +423,7 @@ cases.push({
     await ready(page, backend);
     await openYou(page);
     await until(() => visible(page, "#setListNt"), "the notice shows");
-    await expectText(page, "#setListNt", "検札1 new ticket from the listCheck ›");
+    await expectText(page, "#setListNt", "1 new ticket from the listCheck ›");
     await page.dispatchEvent("#setListNt", "click");
     await until(() => sheetUp(page, "bulk"), "the sheet opens");
     await listSorted(page);
@@ -490,7 +490,7 @@ cases.push({
     await ready(page, backend);
     await openYou(page);
     await until(() => visible(page, "#setListNt"), "the notice shows");
-    await expectText(page, "#setListNt", "検札1 ticket changed in the listCheck ›");
+    await expectText(page, "#setListNt", "1 ticket changed in the listCheck ›");
     await page.dispatchEvent("#setListNt", "click");
     await listSorted(page);
     await page.click('#bulk [data-lchoice="chg:T050|replace"]');
@@ -548,7 +548,7 @@ cases.push({
 });
 
 cases.push({
-  name: "key page: a connection's file already on the trip whole (8 pages, first leg, for all) is offered to be replaced by its first page on each leg, one 入鋏",
+  name: "key page: a connection's file already on the trip whole (8 pages, first leg, for all) is offered to be replaced by its first page on each leg, one Add",
   async run({ page }) {
     const { ids, trip } = KEY_LEGS();
     const lines = [keyLines("ALL", "T050", "T051")[0]];
@@ -560,7 +560,7 @@ cases.push({
     await ready(page, backend);
     await openYou(page);
     await until(() => visible(page, "#setListNt"), "the notice shows");
-    await expectText(page, "#setListNt", "検札1 ticket changed in the listCheck ›");
+    await expectText(page, "#setListNt", "1 ticket changed in the listCheck ›");
     await page.dispatchEvent("#setListNt", "click");
     await listSorted(page);
     const said = await page.evaluate(() => document.getElementById("bulk").textContent);

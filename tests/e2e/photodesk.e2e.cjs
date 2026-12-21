@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Photos (写真部), look A, the contact sheet, on the phone. The Now card
+// Photos, look A, the contact sheet, on the phone. The Now card
 // follows the frames' windows on the trip's clock; today's strip, the whole
 // roll and the dump draw from the index; a frame opens on its own page and
 // Back gives focus to the cell it came from; a star moves a frame's lead
@@ -37,7 +37,7 @@ const BIG = [];
 for (let i = 0; i < 22; i++) BIG.push([i + 1, "2037-12-" + (12 + Math.floor(i / 4)), "", "Invented frame number " + (i + 1)]);
 for (let i = 0; i < 9; i++) BIG.push([23 + i, "2037-12-" + (12 + i), "yes", "The same face, day " + (i + 1)]);
 
-const at = (hhmm, day = "12") => Date.parse("2037-12-" + day + "T" + hhmm + ":00+09:00");
+const at = (hhmm, day = "12") => Date.parse("2037-12-" + day + "T" + hhmm + ":00-06:00");
 const deskBackend = (over = {}, now = NOON12) => makeBackend({ ...WITH_PLAN, photoDesk: { frames: FRAMES, ...over } }, { now });
 
 let n = 0;
@@ -213,7 +213,7 @@ module.exports = [
       assert.equal(await text(page, '#photoDesk .pd-fr[data-n="1"] .pd-more'), "2 shots");
       assert.equal(await page.evaluate(() => document.querySelector('#photoDesk .pd-fr[data-n="1"]').getAttribute("aria-label")), "Frame 01. A cat on a wall. 2 shots.");
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-big .is-up")].map((b) => b.dataset.n)), ["2"]);
-      assert.match(await text(page, '#photoDesk .pd-fr[data-n="4"] .pd-ln'), /^毎日 ?The same face, every day$/);
+      assert.match(await text(page, '#photoDesk .pd-fr[data-n="4"] .pd-ln'), /^Daily ?The same face, every day$/);
       const early = await newPhone();
       await ready(early, be, "Aron", at("09:00", "10"));
       await openDesk(early);
@@ -221,7 +221,7 @@ module.exports = [
     },
   },
   {
-    name: "the roll: a row a date, 済 on a full day, the counts; a cell opens the frame page and Back gives focus to the cell",
+    name: "the roll: a row a date, Done on a full day, the counts; a cell opens the frame page and Back gives focus to the cell",
     async run({ page }) {
       const be = deskBackend();
       assert.equal((await addAs(be, "Aron", 9)).ok, true);
@@ -361,7 +361,7 @@ module.exports = [
       const small = await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-pr20 .pd-g")].map((c) => c.dataset.lead || ""));
       assert.deepEqual(big, [a, "", b, "", "", "", "", "", ""]);
       assert.deepEqual(small, big);
-      assert.equal(await text(page, "#photoDesk .pd-pr20 u"), "20 毎日");
+      assert.equal(await text(page, "#photoDesk .pd-pr20 u"), "20 Daily");
       assert.equal(await page.evaluate(() => document.querySelector("#photoDesk .pd-pr20").dataset.n), "24", "slide 20 opens the first daily frame with no shot");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#photoDesk .pd-grid button.pd-g").length), 9);
     },
@@ -654,7 +654,7 @@ module.exports = [
       await openDesk(page);
       await choose(page, "#photoDesk .pd-now .pd-lib");
       await until(() => sent(be, "addPhoto").length === 1, "the upload is on its way");
-      await page.evaluate(() => globalThis.__matTest.store.addExpense({ day: "pre", title: "Onigiri", amount: 450, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" }));
+      await page.evaluate(() => globalThis.__matTest.store.addExpense({ day: "pre", title: "Onigiri", amount: 3, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" }));
       await until(() => be.fake.tables.Expenses.some((e) => e.title === "Onigiri"), "the expense lands", 10000);
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       assert.equal(indexRows(be).length, 0, "the photo is still hanging");
@@ -889,7 +889,7 @@ module.exports = [
       await page.evaluate(() => { const sc = document.getElementById("pdScroll"); sc.scrollTop += document.querySelector("#photoDesk .pd-dump").getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; });
       // The prints row at its end: the last empty slides and slide 20, the daily grid.
       await page.evaluate(() => { const r = document.querySelector("#photoDesk .pd-prints"); r.style.scrollSnapType = "none"; r.scrollLeft = r.scrollWidth; });
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-pr")].slice(-3).map((p) => (p.querySelector("u") || p.querySelector(".pd-none b")).textContent)), ["18", "19", "20 毎日"]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-pr")].slice(-3).map((p) => (p.querySelector("u") || p.querySelector(".pd-none b")).textContent)), ["18", "19", "20 Daily"]);
       await page.evaluate(() => document.activeElement && document.activeElement.blur());
       await page.waitForTimeout(400);
       if (dir) await page.screenshot({ path: path.join(dir, "built-1b-dump.png") });

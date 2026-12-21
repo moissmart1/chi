@@ -364,7 +364,7 @@ module.exports = [
   {
     name: "Dec 21 00:30 in Japan, after the trip: Ring up opens on Sun 20, a day in Japan, in yen (#141, fix round 1)",
     async run({ page }) {
-      await readyAt(page, Date.parse("2037-12-21T00:30:00+09:00"));
+      await readyAt(page, Date.parse("2037-12-21T00:30:00-06:00"));
       await ringOpen(page);
       await expectText(page, "#xDay", "Sun 20");
       await expectText(page, "#xAmt", "¥0");
@@ -374,7 +374,7 @@ module.exports = [
   {
     name: "left open untouched across 30 minutes away into a day in Japan: put away, and Ring up opens on today's day in yen; a switched entry stays up and keeps its dollars (#141 fix round 1, #161)",
     async run({ page }) {
-      const backend = await readyAt(page, Date.parse("2037-12-09T23:50:00+09:00"));
+      const backend = await readyAt(page, Date.parse("2037-12-09T23:50:00-06:00"));
       await ringOpen(page);
       await expectText(page, "#xDay", "Before");
       await expectText(page, "#xAmt", "C$0");
@@ -394,7 +394,7 @@ module.exports = [
   {
     name: "left open with an amount typed across 30 minutes away: its day and currency stay (#141, fix round 1)",
     async run({ page }) {
-      const backend = await readyAt(page, Date.parse("2037-12-09T23:50:00+09:00"));
+      const backend = await readyAt(page, Date.parse("2037-12-09T23:50:00-06:00"));
       await ringOpen(page);
       await keys(page, "4 5");
       await awayFor(page, backend, 31 * 60000);
@@ -824,9 +824,9 @@ const SHOTS = process.env.MAT_TAB_SHOTS || "";
 // follows its day when stepped (fix round 1), so the question is left for
 // digits typed in dollars on a dollar day and then stepped onto a day in
 // Japan: the question's cases ring up on Sat 12 that way (ringOpen12).
-const EVE = Date.parse("2037-12-09T20:40:00+09:00");
+const EVE = Date.parse("2037-12-09T20:40:00-06:00");
 // 20:40 on Sat Dec 12 in Japan, for a case that needs that day's receipt.
-const SAT12 = Date.parse("2037-12-12T20:40:00+09:00");
+const SAT12 = Date.parse("2037-12-12T20:40:00-06:00");
 const DEC9 = JSON.parse(fs.readFileSync(require("node:path").join(__dirname, "..", "fixtures", "dec9.json"), "utf8"));
 const et = (iso) => Date.parse(iso + ":00-05:00");
 

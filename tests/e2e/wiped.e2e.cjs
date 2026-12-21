@@ -147,7 +147,7 @@ async function openTicketed(page, how) {
   const backend = await ticketed();
   await open(page, { backend, tab: "days" });
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), mrow), "the stop is drawn");
-  await until(() => page.evaluate((sel) => { const b = document.querySelector(sel + " .tk-mark b"); return !!b && !b.classList.contains("is-dash"); }, mrow), "the picture is on this phone", 10000);
+  await until(() => page.evaluate((sel) => { const m = document.querySelector(sel + " .tk-mark"); return !!m && !/needs signal/.test(m.textContent); }, mrow), "the picture is on this phone", 10000);
   await page.dispatchEvent(mrow + " .r-b", "click");
   await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), mrow), "the stop opens");
   if (how === "stub") {

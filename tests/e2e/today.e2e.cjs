@@ -8,7 +8,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const { WITH_PLAN, SEED, NOON12, makeBackend, open, advance, until, text, expectText } = require("./helpers.cjs");
 
-const jp = (iso) => Date.parse(iso + "+09:00");
+const jp = (iso) => Date.parse(iso + "-06:00");
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });

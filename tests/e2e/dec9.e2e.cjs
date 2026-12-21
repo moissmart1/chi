@@ -1,4 +1,4 @@
-// Dec 9 keeps its own clock (T1 現地時刻) with the evening before (E1 前夜):
+// Dec 9 keeps its own clock (T1 local time) with the evening before (E1):
 // a 12-day trip (tests/fixtures/dec9.json, laid over the seed) whose eve
 // (Dec 8) and Day 1 (Dec 9) are in America/New_York. The page's clock is set
 // by instant; the phone itself is on Eastern time, as it would be there.
@@ -101,14 +101,14 @@ async function day0700(page) {
   await expectText(page, "#dayCount", /^Day 1 of 12 ?today$/);
   assert.equal(await count(page, "#pager .sq"), 12);
   await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
-  // Eastern time is home's offset: the strip shows Toronto with Japan beside it, as before the trip. The ticket says what is next.
-  await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Wed", "07:00"], ["東京 Tokyo · Wed", "21:00"]]), "the strip: Toronto, then Tokyo");
+  // Eastern time is home's offset: the strip shows Toronto with Chicago beside it, as before the trip. The ticket says what is next.
+  await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Wed", "07:00"], ["Chicago · Wed", "06:00"]]), "the strip: Toronto, then Chicago");
   assert.equal(await text(page, row(SHUTTLE) + " .r-lv"), "Leave by 07:25, in 25 min.");
-  assert.deepEqual(await clocks(page, D1), ["07:00", "21:00水 Wed"]);
-  assert.equal(await text(page, D1 + " .zc small"), "現地Eastern");
-  assert.equal(await text(page, D1 + " .zc.is-dim small"), "日本Japan");
-  assert.equal(await text(page, D1 + " .zs-vh"), "Local time 07:00, Eastern. Japan 21:00, Wednesday.");
-  assert.equal(await text(page, D1 + " .zs-say"), "現地Times on this ticket are local, Eastern.");
+  assert.deepEqual(await clocks(page, D1), ["07:00", "06:00Wed"]);
+  assert.equal(await text(page, D1 + " .zc small"), "Local · Eastern");
+  assert.equal(await text(page, D1 + " .zc.is-dim small"), "Chicago");
+  assert.equal(await text(page, D1 + " .zs-vh"), "Local time 07:00, Eastern. Chicago 06:00, Wednesday.");
+  assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
   assert.equal(await page.evaluate((s) => [...document.querySelectorAll(s + " .zc")].every((c) => c.getAttribute("aria-hidden") === "true"), D1), true);
   // Every word of both clocks inside the ticket (the weekday goes under the time when it must).
   assert.equal(await page.evaluate((s) => {
@@ -117,9 +117,9 @@ async function day0700(page) {
   }, D1), true, "the clocks fit");
   // The clocks sit at the end of the head, after the date row.
   assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-head").lastElementChild.className, D1), "zs");
-  // 前夜: between the band and the head, two past rows, 現地 on the right.
+  // The evening before: between the band and the head, two past rows, Local time on the right.
   assert.deepEqual(await page.evaluate((s) => [...document.querySelector(s + " .tk").children].slice(0, 3).map((n) => n.className), D1), ["tk-band", "eve", "tk-head"]);
-  assert.equal(await text(page, D1 + " .eve-h"), "前夜The evening before · Tue Dec 8現地");
+  assert.equal(await text(page, D1 + " .eve-h"), "The evening before · Tue Dec 8Local time");
   assert.equal(await count(page, D1 + " .eve .r"), 2);
   for (const id of [TRAIN, INN]) assert.equal(await has(page, D1 + " .eve " + row(id), "is-done"), true, id + " is past");
   assert.equal(await count(page, D1 + " .eve .tk-add"), 0, "no Add a stop for the eve");
@@ -133,7 +133,7 @@ async function day0700(page) {
 
 const cases = [
   {
-    name: "Dec 9 07:00 Eastern: Day 1 of 12, no strip at the top (home's offset), the two clocks, the 前夜 strip with two past rows",
+    name: "Dec 9 07:00 Eastern: Day 1 of 12, no strip at the top (home's offset), the two clocks, the evening before's strip with two past rows",
     timezoneId: ET,
     async run({ page }) {
       await ready(page, et("2037-12-09T07:00"));
@@ -143,14 +143,14 @@ const cases = [
     },
   },
   {
-    name: "Dec 9 11:45 Eastern: still Day 1, the 12:20 flight next in 35 min, the clocks 11:45 and 01:45 木; the first pass Earlier today, the second in the window",
+    name: "Dec 9 11:45 Eastern: still Day 1, the 12:20 flight next in 35 min, the clocks 11:45 and 10:45 Wed; the first pass Earlier today, the second in the window",
     timezoneId: ET,
     async run({ page }) {
       await ready(page, et("2037-12-09T11:45"), { backend: await ticketedTwelve(et("2037-12-09T11:45")) });
       await expectText(page, "#dayCount", /^Day 1 of 12 ?today$/);
       await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
-      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Wed", "11:45"], ["東京 Tokyo · Thu", "01:45"]]), "Eastern time: Toronto, then Tokyo");
-      assert.deepEqual(await clocks(page, D1), ["11:45", "01:45木 Thu"]);
+      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Wed", "11:45"], ["Chicago · Wed", "10:45"]]), "Eastern time: Toronto, then Chicago");
+      assert.deepEqual(await clocks(page, D1), ["11:45", "10:45Wed"]);
       assert.equal(await has(page, row(FLIGHT1), "is-done"), true);
       assert.equal(await has(page, row(FLIGHT2), "is-next"), true);
       assert.equal(await text(page, row(FLIGHT2) + " .r-lv"), "Next, in 35 min.");
@@ -160,7 +160,7 @@ const cases = [
       await page.evaluate((s) => { document.querySelector(s + " .tk-head").__kept = true; }, D1);
       await page.clock.fastForward(60000);
       await until(async () => (await clocks(page, D1))[0] === "11:46", "the clock moves");
-      assert.deepEqual(await clocks(page, D1), ["11:46", "01:46木 Thu"]);
+      assert.deepEqual(await clocks(page, D1), ["11:46", "10:46Wed"]);
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-head").__kept === true, D1), true, "the head was not redrawn");
       // Tickets: the first flight in Used, the second in the window.
       await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
@@ -174,21 +174,21 @@ const cases = [
     },
   },
   {
-    name: "Dec 9 12:50 Eastern: Day 2 of 12; Day 1 punched and stamped, no clocks on it, only the 現地 line",
+    name: "Dec 10 01:30 Eastern (00:30 in Chicago): Day 2 of 12; Day 1 punched and stamped, no clocks on it, only the local time line",
     timezoneId: ET,
     async run({ page }) {
-      await ready(page, et("2037-12-09T12:50"));
+      await ready(page, et("2037-12-10T01:30"));
       await expectText(page, "#dayCount", /^Day 2 of 12 ?today$/);
       await until(async () => (await inView(page)) === "2037-12-10", "Day 2 is in view");
       await until(async () => (await board(page)) !== null, "the strip is up");
-      assert.deepEqual(await board(page), [["東京 Tokyo · Thu", "02:50"], ["Toronto · Wed", "12:50"]], "Japan's clock, then home's");
+      assert.deepEqual(await board(page), [["Chicago · Thu", "00:30"], ["Toronto · Thu", "01:30"]], "Chicago's clock, then home's");
       assert.equal(await has(page, "#pager .sq[data-i='0']", "is-done"), true, "Day 1 is used");
       assert.equal(await count(page, D1 + " .insp"), 1, "stamped");
       assert.equal(await count(page, D1 + " .punch"), 1, "punched");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks on a used day");
-      assert.equal(await text(page, D1 + " .zs-say"), "現地Times on this ticket are local, Eastern.");
+      assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
       assert.equal(await count(page, D2 + " .zs"), 0);
-      await shot(page, "day-1250.png", { top: true });
+      await shot(page, "day-0130.png", { top: true });
       await page.click("#pager .sq[data-i='0']");
       await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
       await expectText(page, "#dayCount", /^Day 1 of 12 ?used$/);
@@ -203,30 +203,30 @@ const cases = [
       await ready(page, et("2037-12-08T17:00"), { backend: await ticketedTwelve(et("2037-12-08T17:00")) });
       await expectText(page, "#dayCount", /^Day 1 of 12 ?tomorrow$/);
       await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
-      assert.equal(await text(page, D1 + " .tk-date > span:last-child"), "あと1日Valid tomorrow");
+      assert.equal(await text(page, D1 + " .tk-date > span:last-child"), "Valid tomorrow");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks: Day 1 is not today");
-      assert.equal(await text(page, D1 + " .zs-say"), "現地Times on this ticket are local, Eastern.");
+      assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
       // The eve's rows judged by its own clock: the train next with its line, the inn to come.
       assert.equal(await has(page, row(TRAIN), "is-next"), true);
       assert.equal(await text(page, row(TRAIN) + " .r-lv"), "Next, in 10 min.");
       assert.equal(await has(page, row(TRAIN), "is-open"), true, "the eve's next stop is open");
       assert.equal(await has(page, row(INN), "is-done"), false);
       assert.equal(await has(page, row(SHUTTLE), "is-next"), false, "Day 1's rows wait for Day 1");
-      // That evening the strip shows Toronto with Japan beside it.
+      // That evening the strip shows Toronto with Chicago beside it.
       await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are on this phone");
-      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Tue", "17:00"], ["東京 Tokyo · Wed", "07:00"]]), "the eve: Toronto, then Tokyo");
+      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Tue", "17:00"], ["Chicago · Tue", "16:00"]]), "the eve: Toronto, then Chicago");
       const k = await keys(page);
       assert.ok(k.includes("tickets") && !k.includes("before"), "the Tickets key takes Before's place: " + k.join(","));
       await shot(page, "eve-1700.png", { top: true });
       await page.click("#ticketsBtn");
       await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active") && !!document.querySelector("#vTickets .pc-case")), "the pass case shows");
       await expectText(page, "#pcWin .pc-tk .pc-title", "Evening train to Lakeport");
-      // An eve stop's Edit opens the stop sheet reading 前夜, the day kept.
+      // An eve stop's Edit opens the stop sheet reading The evening before, the day kept.
       await page.click('[data-tab="days"]');
       await until(() => page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), "back on Days");
       await page.click(row(TRAIN) + " .r-edit");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
-      await expectText(page, "#stDay", "前夜 Tue Dec 8");
+      await expectText(page, "#stDay", "The evening before · Tue Dec 8");
     },
   },
   {
@@ -241,29 +241,29 @@ const cases = [
     },
   },
   {
-    name: "offline from 11:45 to 12:50 Eastern: it turns over to Day 2 the same",
+    name: "offline from 11:45 Eastern to past Chicago's midnight: it turns over to Day 2 the same",
     timezoneId: ET,
     async run({ page }) {
       const backend = await ready(page, et("2037-12-09T11:45"));
       await expectText(page, "#dayCount", /^Day 1 of 12 ?today$/);
       backend.failWith = "network";
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      await advance(page, backend, 64 * 60000);
+      await advance(page, backend, et("2037-12-09T23:59") - et("2037-12-09T11:45"));
       await expectText(page, "#dayCount", /^Day 1 of 12 ?today$/);
-      assert.deepEqual(await clocks(page, D1), ["12:49", "02:49木 Thu"]);
-      // The phone put away at 12:49 and taken out after 12:50, still with no signal.
+      assert.deepEqual(await clocks(page, D1), ["23:59", "22:59Wed"]);
+      // The phone put away at 23:59 and taken out an hour later (00:00 in Chicago), still with no signal.
       const shown = (v) => page.evaluate((v) => {
         Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
         document.dispatchEvent(new Event("visibilitychange"));
       }, v);
       await shown("hidden");
-      await advance(page, backend, 60000);
+      await advance(page, backend, 61 * 60000);
       await shown("visible");
       await expectText(page, "#dayCount", /^Day 2 of 12 ?today$/);
       assert.equal(await has(page, "#pager .sq[data-i='0']", "is-done"), true, "Day 1 is used");
       assert.equal(await count(page, D1 + " .insp"), 1, "Day 1 stamped");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks once used");
-      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["東京 Tokyo · Thu", "02:50"], ["Toronto · Wed", "12:50"]]), "the strip shows Japan's clock and home's");
+      await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Chicago · Thu", "00:00"], ["Toronto · Thu", "01:00"]]), "the strip shows Chicago's clock and home's");
       assert.equal(await visible(page, "#net"), true, "the no-signal strip");
       await until(async () => (await inView(page)) === "2037-12-10", "Day 2 is in view");
     },
@@ -299,16 +299,16 @@ const cases = [
   },
 ];
 
-// The seed's 11-day trip at the same instants: no clocks, no strip, Japan's day.
+// The seed's 11-day trip at the same instants: no clocks, no strip, Chicago's day.
 const SAME = [
-  { at: "2037-12-08T17:00", count: /^Day 1 of 11 ?tomorrow$/, day: "2037-12-10" },
+  { at: "2037-12-08T17:00", count: /^Day 1 of 11 ?in 2 days$/, day: "2037-12-10" },
   { at: "2037-12-09T07:00", count: /^Day 1 of 11 ?tomorrow$/, day: "2037-12-10" },
-  { at: "2037-12-09T11:45", count: /^Day 1 of 11 ?today$/, day: "2037-12-10" },
-  { at: "2037-12-09T12:50", count: /^Day 1 of 11 ?today$/, day: "2037-12-10" },
+  { at: "2037-12-09T11:45", count: /^Day 1 of 11 ?tomorrow$/, day: "2037-12-10" },
+  { at: "2037-12-10T01:30", count: /^Day 1 of 11 ?today$/, day: "2037-12-10" },
 ];
 for (const t of SAME) {
   cases.push({
-    name: "the seed's 11-day trip at " + t.at + " Eastern is unchanged: Japan's day, no clocks, no strip",
+    name: "the seed's 11-day trip at " + t.at + " Eastern is unchanged: Chicago's day, no clocks, no zone strip",
     timezoneId: ET,
     async run({ page }) {
       await open(page, { seed: SEED, tab: "days", nowMs: et(t.at) });
@@ -327,7 +327,7 @@ cases.push(
   {
     name: "a phone holding the 11-day trip that then loads the 12-day one keeps the day in view by its date",
     async run({ page }) {
-      const at = Date.parse("2037-12-12T13:20:00+09:00");
+      const at = Date.parse("2037-12-12T13:20:00-06:00");
       const backend = await open(page, { seed: SEED, tab: "days", nowMs: at });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the eleven tickets draw");
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
@@ -374,14 +374,14 @@ cases.push(
       for (const [id, date, n] of [["d9", "2037-12-09", "Day one"], ["d10", "2037-12-10", "Day two"]]) {
         backend.fake.tables.StampDefs.push({ id, date, name_ja: "試", name_en: "Testville " + n, place: "Place " + n, motif: "plane", ink: "ai", shape: "round" });
       }
-      // Mika pressed Dec 9's stamp at 10:30 Eastern (00:30 on Dec 10 in Japan); Dec 10's is untouched.
+      // Mika pressed Dec 9's stamp at 10:30 Eastern (09:30 in Chicago); Dec 10's is untouched.
       backend.fake.tables.Stamps.push({ id: "d9|Mika", def: "d9", who: "Mika", at: new Date(et("2037-12-09T10:30")).toISOString(), gone: "" });
       await ready(page, now, { backend });
       await page.click("#stampBtn");
       await atRest(page, "#book", { message: "the book opens" });
-      assert.equal(await text(page, "#bookTH"), "今日 Today");
+      assert.equal(await text(page, "#bookTH"), "Today");
       const mine = await page.evaluate(() => { const p = document.querySelector("#bookWho .bk-p:nth-child(1)"); return p.querySelector("b").textContent + "|" + p.querySelector("span i").textContent; });
-      assert.equal(mine, "You|00:30", "Today is Dec 9's stamp (pressed), not Dec 10's (not yet)");
+      assert.equal(mine, "You|09:30", "Today is Dec 9's stamp (pressed), not Dec 10's (not yet)");
     },
   },
   {
@@ -392,7 +392,7 @@ cases.push(
     async run({ page }) {
       await ready(page, et("2037-12-09T07:00"));
       await expectText(page, "#dayCount", /^Day 1 of 12 ?today$/);
-      assert.deepEqual(await clocks(page, D1), ["07:00", "21:00水 Wed"]);
+      assert.deepEqual(await clocks(page, D1), ["07:00", "06:00Wed"]);
       assert.equal(await count(page, D1 + " .eve .r"), 2);
       assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
       await shot(page, "desktop.png");
@@ -400,7 +400,7 @@ cases.push(
   },
 );
 
-// #93: the strip ends with that night's 宿泊 row.
+// #93: the strip ends with that night's Tonight row.
 const INN_STAY = DEC9.stays[0];
 const withStay = (extra) => ({ ...TWELVE, stays: [{ ...INN_STAY, ...extra }] });
 const EVE_STAY = D1 + " .eve .tk-stay";
@@ -428,8 +428,7 @@ cases.push(
       const n = await stayRowShape(page);
       assert.equal(n.last, true, "the row ends the strip");
       assert.equal(n.stay, "dec9stay0801");
-      assert.match(n.text, /宿泊/);
-      assert.match(n.text, /Tonight/);
+      assert.match(n.text, /^Tonight/);
       assert.match(n.text, /Lakeside Airport Inn/);
       assert.equal(n.bk, false);
       assert.equal(await count(page, D1 + " .tk-stay"), 1, "one stay row on the ticket");
@@ -445,16 +444,15 @@ cases.push(
     },
   },
   {
-    name: "the eve's stay with a booking carries 券 and 1泊",
+    name: "the eve's stay with a booking carries Reference only and 1 night",
     timezoneId: ET,
     async run({ page }) {
       await ready(page, et("2037-12-08T21:00"), { seed: withStay({ tkRef: "LK-20418" }) });
       const n = await stayRowShape(page);
       assert.equal(n.last, true);
       assert.equal(n.bk, true);
-      assert.match(n.text, /券/);
       assert.match(n.text, /Reference only/);
-      assert.match(n.text, /1泊/);
+      assert.match(n.text, /1 night/);
       assert.equal(n.label, "Tonight: Lakeside Airport Inn. Booking, 1 night.");
       await shot(page, "eve-stay-booked-390.png", { top: true });
       await stayOpens(page);

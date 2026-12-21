@@ -19,12 +19,12 @@ const { WITH_PLAN, makeBackend, open, until, atRest, advance, ownKey, text } = r
 const { pngBytes } = require("./pictures.cjs");
 
 const D = "2037-12-12";
-const at = (hhmm) => Date.parse(D + "T" + hhmm + ":00+09:00");
+const at = (hhmm) => Date.parse(D + "T" + hhmm + ":00-06:00");
 const MIN = 60000;
 const LUNCH = "planstop1202"; // 12:30, a plain stop
 const SKY = "planstop1203"; // 14:00, a ticket when the case adds one
 const RIDE = "planride0101"; // 15:00, a ride with a picture
-const RIDE_LINE = "board=はやて 503 川辺; en=Hayate 503 for Kawabe; kind=shinkansen; from=港 Minato; to=川辺 Kawabe; arr=15:45; track=12; car=7; seats=4A Mika, 4B Aron";
+const RIDE_LINE = "board=Hayate 503; en=Hayate 503 for Kawabe; kind=train; from=Minato; to=Kawabe; arr=15:45; track=12; car=7; seats=4A Mika, 4B Aron";
 
 // [n, date, daily, line, from, to, stop, cue, tip], as typed into the Frames tab.
 const F2 = [2, D, "", "The first bowl, from above. Before anyone touches it.", "12:00", "13:30", LUNCH, "", "before anyone touches it"];
@@ -36,7 +36,7 @@ const ALL = [F2, F4, F6, F7];
 function seed(door = false) {
   const s = JSON.parse(JSON.stringify(WITH_PLAN));
   // Arrival night on Dec 13 (the door slip's own fixture, tests/e2e/door.e2e.cjs): a code to get in.
-  if (door) Object.assign(s.stays.find((x) => x.id === "planstay0002"), { nameJp: "ニセコロッジ", addressJp: "北海道虻田郡ニセコ町1-1", selfCheckin: true, entry: "4271 #\nKey box left of the door." });
+  if (door) Object.assign(s.stays.find((x) => x.id === "planstay0002"), { addressEn: "1-1 Lodge Road, Testville", selfCheckin: true, entry: "4271 #\nKey box left of the door." });
   s.stops.push({ id: RIDE, date: D, time: "15:00", title: "Train to Kawabe", ride: RIDE_LINE });
   return s;
 }
@@ -130,7 +130,7 @@ module.exports = [
       assert.equal(sent(be, "photos").length, 0, "nothing before the 10-second mark");
       assert.equal(await page.locator("#rail .r-fr").count(), 0);
       await asked(page, be);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · until 13:30", "the line on the lunch stop");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · until 13:30", "the line on the lunch stop");
       assert.equal(await page.locator('#rail .r[data-id="' + LUNCH + '"] .r-fr').getAttribute("aria-label"), "Frame 02. The first bowl, from above. until 13:30. Open Photos.");
       await until(() => slipUp(page), "the slip comes up once the frames are in, nothing touched");
       assert.deepEqual(await band(page), ["FRAME 02 OF 4", "UNTIL 13:30"]);
@@ -141,7 +141,7 @@ module.exports = [
       assert.equal(await page.evaluate(() => document.querySelector(".fr-slip").nextElementSibling === document.querySelector(".here-slip") && document.querySelector(".door-slip").nextElementSibling === document.querySelector(".fr-slip")), true, "after the door's place, before the rail");
       // Each on the stop it belongs to, from 30 minutes before its window: the tower's (13:30) is listed, the ride's (14:30) not yet.
       assert.equal(await page.locator('#rail .r[data-id="' + RIDE + '"] .r-fr').count(), 0);
-      assert.equal(await lineOf(page, SKY), "写真Frame 07 · The view from the top · from 13:30");
+      assert.equal(await lineOf(page, SKY), "Frame 07 · The view from the top · from 13:30");
       if (process.env.MAT_FC_SHOTS) await page.evaluate(() => (document.getElementById("vDays").scrollTop = 0));
       await shot(page, "built-cards-slip.png");
       await page.locator('#rail .r[data-id="' + LUNCH + '"] .r-fr').scrollIntoViewIfNeeded();
@@ -158,7 +158,7 @@ module.exports = [
       await page.reload();
       await started(page);
       await until(() => slipUp(page), "the slip at the start, from the kept frames");
-      assert.equal(await lineOf(page, LUNCH), "写真Frame 02 · The first bowl, from above · until 13:30");
+      assert.equal(await lineOf(page, LUNCH), "Frame 02 · The first bowl, from above · until 13:30");
       await advance(page, be, 11000);
       await page.evaluate(() => globalThis.__matTest.store.idle());
       assert.equal(sent(be, "photos").length, before, "no quiet ask within 3 hours");
@@ -171,12 +171,12 @@ module.exports = [
       await shotOn(be, "Mika", 2);
       await phone(page, be, { nowMs: at("13:20") });
       await asked(page, be);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · added", "the line says added");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · added", "the line says added");
       // Lunch has passed (its row dim): the added line is as dim as the row.
       assert.equal(await page.locator('#rail .r[data-id="' + LUNCH + '"] .r-fr').evaluate((b) => b.classList.contains("is-done") && Number(getComputedStyle(b).opacity) < 1), true);
       await until(() => slipUp(page), "the daily frame's slip");
       assert.deepEqual(await band(page), ["FRAME 04 OF 4", "UNTIL 19:00"]);
-      assert.equal(await text(page, "#vDays .fr-slip .fr-h"), "毎日The same face, every day");
+      assert.equal(await text(page, "#vDays .fr-slip .fr-h"), "DailyThe same face, every day");
       assert.equal(await text(page, "#vDays .fr-slip .fr-s"), "Same order, same straight face.");
       await page.click("#vDays .fr-slip .fr-add");
       await deskOpen(page);
@@ -196,11 +196,11 @@ module.exports = [
       const be = await backend({ nowMs: at("11:50"), frames: [F2] });
       await phone(page, be, { nowMs: at("11:50") });
       await asked(page, be);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · from 12:00", "listed 30 minutes before, from 12:00");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · from 12:00", "listed 30 minutes before, from 12:00");
       assert.equal(await slipUp(page), false);
       await advance(page, be, 11 * MIN);
       await twoTicks(page, be);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · until 13:30", "the tick moves the line on");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · until 13:30", "the tick moves the line on");
       assert.equal(await slipUp(page), false, "nothing comes up while the app is in use");
       await awayFor(page, be, 6 * MIN);
       await until(() => slipUp(page), "6 minutes away is an open: the slip");
@@ -224,7 +224,7 @@ module.exports = [
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.frameNo"))), { date: D, ns: [2] });
       await page.reload();
       await started(page);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · until 13:30", "the line is still there");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · until 13:30", "the line is still there");
       await awayFor(page, be, 6 * MIN);
       await twoTicks(page, be);
       assert.equal(await slipUp(page), false, "not that frame again today");
@@ -236,7 +236,7 @@ module.exports = [
       const be = await backend({ nowMs: at("13:20"), quiet: [[D, "13:00", "13:45", "invented"]] });
       await phone(page, be, { nowMs: at("13:20") });
       await asked(page, be);
-      await until(async () => (await lineOf(page, LUNCH)) === "写真Frame 02 · The first bowl, from above · until 13:30", "the line");
+      await until(async () => (await lineOf(page, LUNCH)) === "Frame 02 · The first bowl, from above · until 13:30", "the line");
       await twoTicks(page, be);
       assert.equal(await slipUp(page), false);
     },
@@ -258,7 +258,7 @@ module.exports = [
       const be = await backend({ nowMs: at("13:45"), ticket: true });
       await phone(page, be, { nowMs: at("13:45") });
       await asked(page, be);
-      await until(async () => (await lineOf(page, SKY)) === "写真Frame 07 · The view from the top · until 14:30", "the line on the ticket's stop");
+      await until(async () => (await lineOf(page, SKY)) === "Frame 07 · The view from the top · until 14:30", "the line on the ticket's stop");
       await twoTicks(page, be);
       assert.equal(await slipUp(page), false, "15 minutes before a ticket: no slip");
       const be2 = await backend({ nowMs: at("13:35"), ticket: true });
@@ -268,7 +268,7 @@ module.exports = [
       await until(() => slipUp(p2), "25 minutes before: the slip");
       assert.deepEqual(await band(p2), ["FRAME 04 OF 4", "UNTIL 19:00"], "frame 07 is open but on the ticket's stop: the next one");
       await showTicket(p2, SKY);
-      await until(async () => (await text(p2, "#tix .oa-fr .r-fr")) === "写真Frame 07 · The view from the top · until 14:30", "the line under the stub");
+      await until(async () => (await text(p2, "#tix .oa-fr .r-fr")) === "Frame 07 · The view from the top · until 14:30", "the line under the stub");
       await p2.click("#tix .oa-fr .r-fr");
       await deskOpen(p2);
       assert.equal(await p2.evaluate(() => document.getElementById("tix").hidden), true, "the stub is put away");
@@ -281,16 +281,16 @@ module.exports = [
       const be = await backend({ nowMs: at("14:05") });
       await phone(page, be, { nowMs: at("14:05") });
       await asked(page, be);
-      await until(async () => (await lineOf(page, RIDE)) === "写真Frame 06 · The nose of the train coming in · from 14:30", "the line on the ride's row");
+      await until(async () => (await lineOf(page, RIDE)) === "Frame 06 · The nose of the train coming in · from 14:30", "the line on the ride's row");
       await showTicket(page, RIDE);
       await page.locator("#tix .rd").waitFor();
-      assert.equal(await text(page, "#tix .oa-fr .r-fr"), "写真Frame 06 · The nose of the train coming in · from 14:30");
+      assert.equal(await text(page, "#tix .oa-fr .r-fr"), "Frame 06 · The nose of the train coming in · from 14:30");
       assert.equal(await page.evaluate(() => { const f = document.querySelector("#tix .oa-fr"); return !!f && f.previousElementSibling === document.querySelector("#tix .rd"); }), true, "under the card");
       await shot(page, "built-cards-ride.png");
       const face = await page.locator("#tix .rd").elementHandle();
       await advance(page, be, 26 * MIN);
       await advance(page, be, 16000);
-      await until(async () => (await text(page, "#tix .oa-fr .r-fr")) === "写真Frame 06 · The nose of the train coming in · until 15:10", "the line moves on while the ticket is up");
+      await until(async () => (await text(page, "#tix .oa-fr .r-fr")) === "Frame 06 · The nose of the train coming in · until 15:10", "the line moves on while the ticket is up");
       assert.equal(await face.evaluate((n) => n.isConnected), true, "the card itself is not drawn again");
       await page.click("#tix .oa-fr .r-fr");
       await deskOpen(page);
@@ -354,7 +354,7 @@ module.exports = [
     name: "a return after 30+ minutes on a new trip day inside a window: the punch plays first, the slip is neither shown nor counted under it, and comes once it is gone",
     async run({ page }) {
       const F9 = [9, D, "", "The first light on the street", "00:00", "02:00", "", "", ""];
-      const late = Date.parse("2037-12-11T23:50:00+09:00");
+      const late = Date.parse("2037-12-11T23:50:00-06:00");
       const be = await backend({ nowMs: late, frames: [F9] });
       await phone(page, be, { nowMs: late, storage: { "chi.punch": "2037-12-11" } });
       await asked(page, be);
@@ -378,7 +378,7 @@ module.exports = [
     name: "the door slip showing (arrival night): no frame slip, at the start or on a return",
     async run({ page }) {
       const F9 = [9, "2037-12-13", "", "The first snow on the roof", "19:30", "21:30", "", "", ""];
-      const night = Date.parse("2037-12-13T20:00:00+09:00");
+      const night = Date.parse("2037-12-13T20:00:00-06:00");
       const be = await backend({ nowMs: night, frames: [F9], door: true });
       await phone(page, be, { nowMs: night });
       await until(() => page.evaluate(() => !!document.querySelector(".door-slip:not([hidden])")), "the door is drawn");
@@ -425,7 +425,7 @@ module.exports = [
       await page.reload();
       await started(page);
       await until(() => slipUp(page), "the slip from the kept frames");
-      assert.equal(await lineOf(page, LUNCH), "写真Frame 02 · The first bowl, from above · until 13:30");
+      assert.equal(await lineOf(page, LUNCH), "Frame 02 · The first bowl, from above · until 13:30");
     },
   },
   ...[[393, 852], [320, 568]].map(([w, h]) => ({

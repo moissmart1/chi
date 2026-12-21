@@ -3,7 +3,7 @@
 // (Days.main, typed in the Sheet), else the day's main stop with its time
 // (js/plan.js mainStop), else the day's title, else the date. The plan is
 // tests/fixtures/plan.json over the seed; the clock is 13:20 on Dec 12 in
-// Japan, Day 3. Every name here is made up.
+// Chicago, Day 3. Every name here is made up.
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, makeBackend, open, advance, until, atRest, text, expectText, NOON12 } = require("./helpers.cjs");
@@ -69,7 +69,7 @@ module.exports = [
         const px = (el) => parseFloat(getComputedStyle(el).fontSize);
         return { hd: px(r.querySelector(".ad-hd")), time: px(r.querySelector(".ad-hd small")), sub: px(r.querySelector(".ad-sub")), weight: getComputedStyle(r.querySelector(".ad-hd")).fontWeight, hdTop: r.querySelector(".ad-hd").getBoundingClientRect().top, subTop: r.querySelector(".ad-sub").getBoundingClientRect().top };
       });
-      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [17.5, 13, 13, "900"]);
+      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [17.5, 14, 13, "800"]);
       assert.ok(look.hdTop < look.subTop, "the main thing is above the date");
       const rows = await page.$$eval("#allDaysList .ad-row", (rs) => rs.map((r) => r.textContent));
       assert.equal(rows.length, 11);

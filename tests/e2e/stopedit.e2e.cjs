@@ -1,7 +1,7 @@
 // Adding, changing and removing stops: the ＋ Add a stop row on each ticket,
 // the Edit button on an open stop, the stop sheet (#stop) they open, the undo
 // bar and History. The plan is tests/fixtures/plan.json over the seed; the
-// clock is 13:20 on Dec 12 in Japan, Day 3 (Shibuya Sky at 14:00 is next).
+// clock is 13:20 on Dec 12 in Chicago, Day 3 (Shibuya Sky at 14:00 is next).
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
@@ -35,7 +35,7 @@ async function shot(page, name) {
   await page.screenshot({ path: SHOTS + "/" + name });
 }
 
-// The stop names on a ticket, without the こんど tag the next stop carries.
+// The stop names on a ticket, without the Next tag the next stop carries.
 const rowTitles = (page, date) => page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id] .r-n")].map((n) => n.lastChild.textContent), tk(date));
 const value = (page, sel) => page.evaluate((s) => document.querySelector(s).value, sel);
 const disabled = (page, sel) => page.evaluate((s) => document.querySelector(s).disabled, sel);
@@ -144,8 +144,8 @@ const removeDay = (backend, date) => {
   days.splice(i, 1);
 };
 // Everything in the sheet as typed, and whether each field can be changed.
-const sheetFields = (page) => page.evaluate(() => ["stWhat", "stTime", "stDetail", "stGo", "stMin", "stPlace", "stLink", "stSign"].map((id) => [id, document.getElementById(id).value, document.getElementById(id).disabled]));
-const TOWER = { "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors", "#stGo": "Walk down Jingumae", "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stSign": "タワーレコード" };
+const sheetFields = (page) => page.evaluate(() => ["stWhat", "stTime", "stDetail", "stGo", "stMin", "stPlace", "stLink"].map((id) => [id, document.getElementById(id).value, document.getElementById(id).disabled]));
+const TOWER = { "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors", "#stGo": "Walk down Jingumae", "#stMin": "15", "#stPlace": "Tower Records Shibuya" };
 async function typeTower(page) {
   await openAdd(page);
   for (const [sel, v] of Object.entries(TOWER)) await page.fill(sel, v);
@@ -503,7 +503,7 @@ module.exports = [
       await openAdd(page);
       const typed = {
         "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors of records", "#stGo": "Walk from Shibuya Sky",
-        "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stLink": "javascript:alert(1)", "#stSign": "タワーレコード",
+        "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stLink": "javascript:alert(1)",
       };
       for (const [sel, v] of Object.entries(typed)) await page.fill(sel, v);
       await page.click("#stFixed");
@@ -607,16 +607,16 @@ module.exports = [
     },
   },
   {
-    name: "Escape while composing Japanese does not close the sheet",
+    name: "Escape while composing (an input method) does not close the sheet",
     async run({ page }) {
       await ready(page);
       await openAdd(page);
-      await page.fill("#stSign", "たわ");
-      await page.evaluate(() => document.getElementById("stSign").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true })));
+      await page.fill("#stWhat", "Tow");
+      await page.evaluate(() => document.getElementById("stWhat").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true })));
       await page.waitForTimeout(100);
       assert.equal(await isOpen(page, "stop"), true);
-      assert.equal(await value(page, "#stSign"), "たわ");
-      await page.press("#stSign", "Escape");
+      assert.equal(await value(page, "#stWhat"), "Tow");
+      await page.press("#stWhat", "Escape");
       await waitSheetClosed(page);
     },
   },
@@ -647,10 +647,10 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       await openAdd(page);
-      await page.focus("#stSign");
+      await page.focus("#stLink");
       await page.evaluate(() => { document.getElementById("stop").scrollTop = 0; });
       const below = () => page.evaluate(() => {
-        const f = document.getElementById("stSign").getBoundingClientRect();
+        const f = document.getElementById("stLink").getBoundingClientRect();
         return f.bottom > document.getElementById("stop").getBoundingClientRect().bottom;
       });
       assert.equal(await below(), true, "the field starts out of the sheet's view");
@@ -754,7 +754,7 @@ module.exports = [
   {
     name: "back after a night away with the stop sheet open: the rail and the sheet stay (R32)",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00-06:00") });
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await openAdd(page);
       await page.fill("#stWhat", "Late ramen");

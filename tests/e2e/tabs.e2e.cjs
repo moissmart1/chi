@@ -4,9 +4,9 @@
 const assert = require("node:assert/strict");
 const { WITH_PLAN, open, advance, until, atRest, expectText, visible } = require("./helpers.cjs");
 
-const NOV15 = Date.parse("2037-11-15T12:00:00+09:00");
-// 10:00 on Mon Dec 21 in Japan: the day after the last day (the seed's trip: Dec 10 to 20).
-const DEC21 = Date.parse("2037-12-21T10:00:00+09:00");
+const NOV15 = Date.parse("2037-11-15T12:00:00-06:00");
+// 10:00 on Mon Dec 21 in Chicago: the day after the last day (the seed's trip: Dec 10 to 20).
+const DEC21 = Date.parse("2037-12-21T10:00:00-06:00");
 
 const isActive = (page, sel) => page.evaluate((s) => document.querySelector(s).classList.contains("is-active"), sel);
 const isInert = (page, sel) => page.evaluate((s) => document.querySelector(s).inert === true, sel);
@@ -126,7 +126,7 @@ module.exports = [
   {
     name: "#99 the last day itself with money open: opens on the screen kept, Days",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, nowMs: Date.parse("2037-12-20T12:00:00+09:00"), tab: null, storage: { "chi.tab": "days", "chi.tabDay": "2037-12-20" } });
+      await open(page, { seed: WITH_PLAN, nowMs: Date.parse("2037-12-20T12:00:00-06:00"), tab: null, storage: { "chi.tab": "days", "chi.tabDay": "2037-12-20" } });
       await showing(page, "#vDays");
     },
   },

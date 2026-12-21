@@ -1,9 +1,9 @@
-// Issue 88, look A: the hotel card's "For forms" part, 記入用. Under the
-// driver's key, after a tear line: the stay's address in Latin letters and its
-// phone, as the arrival card's two boxes, one Copy each. On the phone with no
-// signal like the rest of the card; the driver's screen stays Japanese only.
-// Edit stay has the two fields. The plan is tests/fixtures/plan.json over the
-// seed; 13:20 on Dec 12 in Japan (Day 3). Every address and number is made up.
+// Issue 88, look A: the hotel card's "For forms" part. Under the driver's
+// key, after a tear line: the stay's address in Latin letters and its phone,
+// as two boxes, one Copy each. On the phone with no signal like the rest of
+// the card; the driver's screen shows the address, never the phone. Edit stay
+// has the two fields. The plan is tests/fixtures/plan.json over the seed;
+// 13:20 on Dec 12 in Chicago (Day 3). Every address and number is made up.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -49,18 +49,17 @@ const denyClipboard = (page) =>
 
 module.exports = [
   {
-    name: "both set: For forms comes after Show to driver, two boxes; each Copy puts its own text on the clipboard and says Copied ✓ for 2 s; the driver's screen has neither",
+    name: "both set: For forms comes after Show to driver, two boxes; each Copy puts its own text on the clipboard and says Copied ✓ for 2 s; the driver's screen has the address, never the phone",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
       const backend = await ready(page, { seed: seedWith({ addressEn: ADDRESS, phone: PHONE }) });
       await openCard(page);
       const order = await page.evaluate(() => [...document.querySelectorAll("#stayBody > *")].map((n) => n.className));
       assert.ok(order.indexOf("sy-ff") > order.indexOf("drv"), "after the driver's key: " + order);
-      await expectText(page, "#stay .sy-ff-h", "記入用For formsWhat the arrival card asks for");
-      assert.equal(await page.getAttribute("#stay .sy-ff-h b", "aria-hidden"), "true");
+      await expectText(page, "#stay .sy-ff-h", "For forms");
       assert.deepEqual(await boxes(page), [
-        ["日本の連絡先 Address in Japan", "Asakusa hotel, " + ADDRESS, "Copy"],
-        ["電話番号 Phone", PHONE, "Copy"],
+        ["Address", "Asakusa hotel, " + ADDRESS, "Copy"],
+        ["Phone", PHONE, "Copy"],
       ]);
       for (const b of await page.$$("#stay .sy-box button")) {
         assert.equal(await b.getAttribute("type"), "button");
@@ -85,12 +84,13 @@ module.exports = [
       await expectText(page, '#stay [data-copy="phone"]', "Copied ✓");
       assert.equal(await clipboard(page), PHONE);
 
-      // The driver's screen: Japanese only, no Latin address, no phone.
+      // The driver's screen: the address in Latin letters, never the phone.
       await page.evaluate(() => document.querySelector("#stay .drv").scrollIntoView({ block: "center" }));
       await page.click("#stay .drv");
       await atRest(page, "#driver", { message: "the driver's screen opens" });
       const drv = await text(page, "#driver");
-      for (const s of [ADDRESS, PHONE, "Example-cho", "5550"]) assert.equal(drv.includes(s), false, "the driver's screen holds " + s + ": " + drv);
+      assert.ok(drv.includes(ADDRESS), "the driver's screen holds the address: " + drv);
+      for (const s of [PHONE, "5550"]) assert.equal(drv.includes(s), false, "the driver's screen holds " + s + ": " + drv);
     },
   },
   {
@@ -98,7 +98,7 @@ module.exports = [
     async run({ page }) {
       await ready(page, { seed: seedWith({ addressEn: "Asakusa Hotel, " + ADDRESS }) });
       await openCard(page);
-      assert.deepEqual(await boxes(page), [["日本の連絡先 Address in Japan", "Asakusa Hotel, " + ADDRESS, "Copy"]]);
+      assert.deepEqual(await boxes(page), [["Address", "Asakusa Hotel, " + ADDRESS, "Copy"]]);
       await page.click('#stay [data-copy="address"]');
       await expectText(page, '#stay [data-copy="address"]', "Copied ✓");
       assert.equal(await clipboard(page), "Asakusa Hotel, " + ADDRESS, "exactly what the box shows");
@@ -109,7 +109,7 @@ module.exports = [
     async run({ page }) {
       await ready(page, { seed: seedWith({ phone: PHONE }) });
       await openCard(page);
-      assert.deepEqual(await boxes(page), [["電話番号 Phone", PHONE, "Copy"]]);
+      assert.deepEqual(await boxes(page), [["Phone", PHONE, "Copy"]]);
       // The phone can be called from the card (#171): a key beside Map, digits only in its link.
       const call = await page.evaluate(() => {
         const a = document.querySelector("#stay .r-btns a.sy-tel");
@@ -117,7 +117,7 @@ module.exports = [
         return a && { text: a.textContent, number: no && no.textContent, href: a.getAttribute("href"), target: a.target, cls: a.className, inRow: a.parentElement === document.querySelector("#stay .sy-map").parentElement };
       });
       // The number it dials is printed in the key, as typed (#179 A).
-      assert.deepEqual(call, { text: "電話 Call" + PHONE, number: PHONE, href: "tel:0355500000", target: "", cls: "r-map alt sy-tel", inRow: true });
+      assert.deepEqual(call, { text: "Call" + PHONE, number: PHONE, href: "tel:0355500000", target: "", cls: "r-map alt sy-tel", inRow: true });
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "the card closes" });
       await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-13"]').scrollIntoView());

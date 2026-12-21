@@ -151,16 +151,16 @@ for (const size of [BIG, LAPTOP]) {
         await waitOpen(page, "reg");
         inside(await rect(page, "#reg"), await rect(page, "#vMoney"), "the register");
         assert.equal(await visible(page, "#nav #youBtn"), true, "the rail stays while the register is open");
-        // Dec 12 is a day in Japan, so it opens in yen (issue #141): dollars, for the decimal point.
+        // Dec 12 is a trip day in Chicago, so it opens in US$ (issue #141): the currency key turns it to $.
         await page.click("#kCur");
         for (const k of ["1", "2", "5", "9", "Backspace", ".", "5"]) await page.keyboard.press(k);
-        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "C$125.5", "the keyboard typed the amount");
+        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "$125.5", "the keyboard typed the amount");
         await page.click("#xWhat");
         await page.keyboard.type("Desk tea");
         await page.keyboard.press("Enter");
         // As on a phone, the register stays open for the next one, its display cleared.
         await until(() => page.evaluate(() => [...document.querySelectorAll("#rc .rc-row")].some((r) => r.textContent.includes("Desk tea"))), "the line is on the receipt");
-        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "¥0", "the next one starts in yen again");
+        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "US$0", "the next one starts in US$ again");
         await until(() => backend.fake.tables.Expenses.some((e) => e.title === "Desk tea" && Number(e.amount) === 125.5), "the backend has it");
         const l = await layout(page);
         assert.ok(l.daysShown && l.moneyShown, "the ticket is still beside the receipt");
@@ -263,7 +263,8 @@ for (const size of [BIG, LAPTOP]) {
             const a = document.activeElement;
             if (!a || a === document.body) return null;
             const s = getComputedStyle(a);
-            const ink = ["rgb(244, 240, 234)", "rgb(21, 18, 15)"];
+            // The light print (--text), the green print on buff (--print) and the light green on the table (--go-lt).
+            const ink = ["rgb(237, 228, 207)", "rgb(47, 74, 30)", "rgb(207, 224, 188)"];
             return { tag: a.tagName, id: a.id, ok: a.matches(":focus-visible") && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2 && ink.includes(s.outlineColor), color: s.outlineColor };
           });
           if (f) seen.push(f);
@@ -275,7 +276,7 @@ for (const size of [BIG, LAPTOP]) {
         await page.focus("#histBtn");
         await page.keyboard.press("Shift+Tab");
         await page.keyboard.press("Tab");
-        assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineColor), "rgb(244, 240, 234)");
+        assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineColor), "rgb(237, 228, 207)");
         // Hover: a key on the rail changes under the mouse.
         const bg = () => page.evaluate(() => getComputedStyle(document.getElementById("youBtn")).backgroundColor);
         const plain = await bg();
@@ -353,15 +354,15 @@ cases.push(
       await page.click("#xWhat");
       await page.keyboard.type("Half typed");
       const amt = () => page.evaluate(() => document.getElementById("xAmt").textContent.replace(/\s+/g, ""));
-      assert.equal(await amt(), "¥42");
+      assert.equal(await amt(), "US$42");
       await page.setViewportSize(PHONE);
       await until(async () => (await rect(page, "#phone")).width === 390, "the phone fills the window");
       assert.equal(await isOpen(page, "reg"), true, "still open on the phone");
-      assert.equal(await amt(), "¥42");
+      assert.equal(await amt(), "US$42");
       await page.setViewportSize(BIG);
       await until(async () => (await layout(page)).moneyShown && (await layout(page)).daysShown, "two panes again");
       assert.equal(await isOpen(page, "reg"), true, "still open");
-      assert.equal(await amt(), "¥42", "the amount is kept");
+      assert.equal(await amt(), "US$42", "the amount is kept");
       assert.equal(await page.inputValue("#xWhat"), "Half typed", "the title is kept");
       inside(await rect(page, "#reg"), await rect(page, "#vMoney"), "the register lands in the Money pane");
     },
@@ -473,7 +474,7 @@ cases.push(
         for (const key of ["7", "0", "Enter"]) document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
       });
       for (const k of ["7", "0", "Enter"]) await page.keyboard.press(k);
-      assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "¥0", "nothing typed");
+      assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "US$0", "nothing typed");
       const n = backend.fake.tables.Expenses.length;
       await page.waitForTimeout(300);
       assert.equal(backend.fake.tables.Expenses.length, n, "nothing rung up");
@@ -491,11 +492,11 @@ cases.push(
       await page.click("#ring");
       await waitOpen(page, "reg");
       for (const k of ["1", "2"]) await page.keyboard.press(k);
-      assert.equal(await amt(), "¥12");
+      assert.equal(await amt(), "US$12");
       // From a field: the digit is the field's.
       await page.click("#xWhat");
       await page.keyboard.type("Tea 5");
-      assert.equal(await amt(), "¥12", "a digit typed in the title stays in the title");
+      assert.equal(await amt(), "US$12", "a digit typed in the title stays in the title");
       assert.equal(await page.inputValue("#xWhat"), "Tea 5");
       // A conversion being confirmed: Safari sends Enter with keyCode 229.
       await page.evaluate(() => {
@@ -505,7 +506,7 @@ cases.push(
       await page.waitForTimeout(300);
       assert.equal(count(), n, "a confirming Enter rings nothing up");
       assert.equal(await page.evaluate(() => document.activeElement.id), "xWhat", "and the title keeps focus");
-      assert.equal(await amt(), "¥12");
+      assert.equal(await amt(), "US$12");
       await page.evaluate(() => {
         document.activeElement.blur();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true }));
@@ -514,13 +515,13 @@ cases.push(
       assert.equal(count(), n, "nor on the page");
       // With a modifier: the browser's, not the register's.
       for (const k of ["Meta+3", "Control+3", "Alt+3"]) await page.keyboard.press(k);
-      assert.equal(await amt(), "¥12", "no digit with a modifier");
+      assert.equal(await amt(), "US$12", "no digit with a modifier");
       // Enter on a ticket row opens or closes the row, nothing else.
       await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-12"] .r[data-id="planstop1204"] .r-b').focus());
       await page.keyboard.press("Enter");
       await page.waitForTimeout(300);
       assert.equal(count(), n, "Enter on a ticket row rings nothing up");
-      assert.equal(await amt(), "¥12");
+      assert.equal(await amt(), "US$12");
     },
   },
   {
@@ -552,8 +553,8 @@ cases.push(
       const BHEAD = ["#", "Item", "Who", "Book by", "Status", "Notes", "Booking link"];
       const CHEAD = ["#", "Date / time", "Agent / session", "Tab", "Cell(s)", "Item", "Old value", "New value", "Why", "Proof / source", "Verified?"];
       const items = [{ "#": 2, Item: "Tea ceremony class", "Book by": "2037-11-18", Status: "Pending" }, { "#": 5, Item: "Pocket wifi pickup", "Book by": "2037-11-10", Status: "Booked" }];
-      // A minute to midnight before the first day (Dec 10) in Japan: the last minute Before has its key.
-      const EVE = Date.parse("2037-12-09T23:59:00+09:00");
+      // A minute to midnight before the first day (Dec 10) in Chicago: the last minute Before has its key.
+      const EVE = Date.parse("2037-12-09T23:59:00-06:00");
       const backend = makeBackend({ ...WITH_PLAN, plannerId: "fakePlannerSheet_desk", plannerTabs: { "Book Now": [["Before we go: bookings"], BHEAD, ...items.map((o) => BHEAD.map((h) => (o[h] === undefined ? "" : o[h])))], "Change Log": [CHEAD] } }, { now: EVE - 300000 });
       assert.equal((await backend.fake({ key: "test-key", actor: "Mika", action: "syncTodos", args: {} })).ok, true);
       backend.now = EVE;

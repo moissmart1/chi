@@ -1,10 +1,10 @@
 // A picture is a ticket or a booking (version 50, 1A, the owner's pick on
-// 2026-11-28). A ticket is torn off as before (切符 Show ticket); a booking is
-// the cream slip of the reservation pad on an open stop (.r-bk, 控 and its
+// 2026-11-28). A ticket is torn off as before (Show ticket); a booking is
+// the buff slip of the reservation pad on an open stop (.r-bk, Booking and its
 // number) that opens a sheet of the pad (#bks), never a stub. A stop with only
-// a booking has 予 under its name; a number alone is a booking too. At the
+// a booking has Booking under its name; a number alone is a booking too. At the
 // four sizes the owner uses. The plan is tests/fixtures/plan.json; 13:20 on Dec 12
-// in Japan. Every picture is drawn by the test (tests/e2e/pictures.cjs) and
+// in Chicago. Every picture is drawn by the test (tests/e2e/pictures.cjs) and
 // every number and name is made up. Pictures of the screens only when
 // MAT_BOOKING_SHOTS names a folder.
 
@@ -19,7 +19,7 @@ const MEIJI = "planstop1201"; // 09:00: one code for all three
 const LUNCH = "planstop1202"; // 12:30: a booking alone, two pages
 const SKY = "planstop1203"; // 14:00: three per-person codes and a booking page
 const DINNER = "planstop1204"; // 19:00: a number alone
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const KEY = "test-key";
 
 const SIZES = [
@@ -69,9 +69,9 @@ async function ready(page, opts) {
   return backend;
 }
 const row = (id) => '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + id + '"]';
-// Every picture of the day reached this phone's keep (the slips say their pages, the 券 boxes are solid).
+// Every picture of the day reached this phone's keep (the slips say their pages, the ticket lines no longer say needs signal).
 const allKept = (page) => until(() => page.evaluate((sels) => {
-  const solid = (s) => { const b = document.querySelector(s + " .tk-mark b"); return !!b && !b.classList.contains("is-dash"); };
+  const solid = (s) => { const m = document.querySelector(s + " .tk-mark"); return !!m && !/needs signal/.test(m.textContent); };
   const lunch = document.querySelector(sels.lunch + " .tk-mark span");
   return solid(sels.meiji) && solid(sels.sky) && !!lunch && lunch.textContent === "Booking · 2 pages";
 }, { meiji: row(MEIJI), sky: row(SKY), lunch: row(LUNCH) }), "every picture is on this phone", 10000);
@@ -84,7 +84,7 @@ async function openRow(page, id) {
     return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
   }, row(id)), "the stop opens");
 }
-// The parts of an open stop after its note, in order (Show ticket, the slip, 行先, the keys).
+// The parts of an open stop after its note, in order (Show ticket, the slip, the keys).
 const parts = (page, id) => page.evaluate((sel) => [...document.querySelector(sel + " .r-more > div").children].map((n) => n.className.split(" ")[0]), row(id));
 const sheetUp = (page) => atRest(page, "#bks", { message: "the booking sheet opens" });
 const sheetDown = (page) => atRest(page, "#bks", { open: false, message: "the booking sheet closes" });
@@ -113,16 +113,16 @@ const cases = [];
 for (const size of SIZES) {
   const base = { viewport: size.viewport, ...(size.mobile === false ? { mobile: false } : {}) };
   cases.push({
-    name: size.tag + ": a booking alone has 予 and the slip, no Show ticket; a stop with both has Show ticket then the slip; a number alone has the slip with its number; the slip opens the sheet of the pad",
+    name: size.tag + ": a booking alone has its Booking line and the slip, no Show ticket; a stop with both has Show ticket then the slip; a number alone has the slip with its number; the slip opens the sheet of the pad",
     ...base,
     async run({ page }) {
       const backend = await booked();
       await ready(page, { backend });
       await allKept(page);
-      // Closed: 予 and the words in indigo; a number alone says its number; the stop with both reads as a ticket.
-      await expectText(page, row(LUNCH) + " .tk-mark", "予 Booking · 2 pages");
+      // Closed: the booking words in the booking ink (--ai); a number alone says its number; the stop with both reads as a ticket.
+      await expectText(page, row(LUNCH) + " .tk-mark", "Booking · 2 pages");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark").classList.contains("bk-mark"), row(LUNCH)), true);
-      await expectText(page, row(DINNER) + " .tk-mark", "予 Booking · TEST6K");
+      await expectText(page, row(DINNER) + " .tk-mark", "Booking · TEST6K");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark").classList.contains("bk-mark"), row(SKY)), false);
       const ink = await page.evaluate((s) => {
         const probe = document.createElement("div");
@@ -132,14 +132,14 @@ for (const size of SIZES) {
         probe.remove();
         return { mark: getComputedStyle(document.querySelector(s + " .bk-mark")).color, ai };
       }, row(LUNCH));
-      assert.equal(ink.mark, ink.ai, "indigo");
+      assert.equal(ink.mark, ink.ai, "the booking ink");
       await page.evaluate(() => document.getElementById("vDays").scrollTo(0, 0));
       await shot(page, "1A-closed-" + size.tag);
 
       // Lunch: the slip, no Show ticket.
       await openRow(page, LUNCH);
       assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(LUNCH)), 0, "no Show ticket for a booking");
-      await expectText(page, row(LUNCH) + " .r-bk", "控予約 BookingTEST-12302 pages ›");
+      await expectText(page, row(LUNCH) + " .r-bk", "BookingTEST-12302 pages ›");
       assert.equal(await page.getAttribute(row(LUNCH) + " .r-bk", "aria-label"), "Booking, reference TEST-1230, 2 pages. Open");
       assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-bk").getBoundingClientRect().height, row(LUNCH))) >= 44, "44 px to touch");
       assert.deepEqual((await parts(page, LUNCH)).filter((c) => c !== "r-go" && c !== "r-note" && c !== "r-ph"), ["r-bk", "r-btns", "r-why"]);
@@ -151,17 +151,16 @@ for (const size of SIZES) {
       assert.equal(await focusIs(page, "#bksDone"), true, "focus on Done");
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("bk-open")), true);
       assert.equal(await page.getAttribute("#bks", "aria-label"), "Booking: Lunch in Harajuku");
-      await expectText(page, "#bks .sheet-top span", "予約票Booking");
-      await expectText(page, "#bks .rv-stub", "12:30控");
+      await expectText(page, "#bks .sheet-top span", "Booking");
+      await expectText(page, "#bks .rv-stub", "12:30");
       await expectText(page, "#bks .rv-l", "Sat Dec 12 · 12:30");
       await expectText(page, "#bks .bks-t", "Lunch in Harajuku");
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#bks .bks-f > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])), [["予約番号 Booking ref", "TEST-1230"], ["名義 Name", "SAM"]]);
-      await expectText(page, "#bks .bks-say b", "SAM の名前で、12:30に予約しています。");
-      assert.equal(await page.getAttribute("#bks .bks-say b", "lang"), "ja");
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#bks .bks-f > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])), [["Booking ref", "TEST-1230"], ["Name", "SAM"]]);
+      assert.equal(await page.locator("#bks .bks-say b").count(), 0, "the sentence for staff is English only");
       await expectText(page, "#bks .bks-say span", "We have a booking at 12:30 under SAM.");
-      await expectText(page, "#bks .bks-cap", "予約確認書 Confirmation, 2 pagesTap to enlarge");
+      await expectText(page, "#bks .bks-cap", "Confirmation, 2 pagesTap to enlarge");
       await pagesDrawn(page, 2);
-      await expectText(page, "#bks .bks-kept", "保存済On this phone. Works with no signal.");
+      await expectText(page, "#bks .bks-kept", "On this phone. Works with no signal.");
       assert.deepEqual(await noSideways(page), { doc: true, rail: true, sheet: [] });
       await shot(page, "1A-sheet-" + size.tag);
       // The next ticket's slot hides while it is open.
@@ -178,20 +177,20 @@ for (const size of SIZES) {
       await openRow(page, SKY);
       assert.deepEqual((await parts(page, SKY)).filter((c) => c === "r-tk" || c === "r-bk"), ["r-tk", "r-bk"]);
       assert.equal(await page.evaluate((s) => !!document.querySelector(s + " .r-tk + .r-bk"), row(SKY)), true, "the slip right under Show ticket");
-      await expectText(page, row(SKY) + " .r-bk", "控予約 BookingTEST-30011 page ›");
-      await expectText(page, row(SKY) + " .r-tk", /^切符Show ticket/);
+      await expectText(page, row(SKY) + " .r-bk", "BookingTEST-30011 page ›");
+      await expectText(page, row(SKY) + " .r-tk", /^Show ticket/);
       await shot(page, "1A-sky-open-" + size.tag);
 
       // Dinner: a number alone is a booking: the slip with the number, no pages, Text only.
       await openRow(page, DINNER);
       assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0);
-      await expectText(page, row(DINNER) + " .r-bk", "控予約 BookingTEST6K›");
+      await expectText(page, row(DINNER) + " .r-bk", "BookingTEST6K›");
       await page.click(row(DINNER) + " .r-bk");
       await sheetUp(page);
-      await expectText(page, "#bks .bks-say b", "SAM の名前で、19:00に予約しています。");
+      assert.equal(await page.locator("#bks .bks-say b").count(), 0, "English only");
       await expectText(page, "#bks .bks-say span", "We have a booking for 3 at 19:00 under SAM.");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#bks .bks-cap, #bks .bks-pages").length), 0, "no pages");
-      await expectText(page, "#bks .bks-kept", "文字Text only, always on this phone.");
+      await expectText(page, "#bks .bks-kept", "Text only, always on this phone.");
       await page.click("#bksDone");
       await sheetDown(page);
       assert.equal(await focusIs(page, row(DINNER) + " .r-bk"), true);
@@ -216,7 +215,7 @@ cases.push({
     await sheetUp(page);
     await pagesDrawn(page, 2);
     assert.equal(backend.requests.filter((b) => b.action === "ticket").length, asked, "nothing asked: from the keep");
-    await expectText(page, "#bks .bks-kept", "保存済On this phone. Works with no signal.");
+    await expectText(page, "#bks .bks-kept", "On this phone. Works with no signal.");
     // A page enlarges on its own, over the sheet.
     await page.click("#bks .bks-pages .can-zoom >> nth=1");
     await until(() => page.evaluate(() => { const z = document.querySelector("#tix .zoom img"); return !!z && z.naturalWidth > 0 && !document.getElementById("tix").hidden; }), "the page is enlarged");
@@ -278,7 +277,7 @@ cases.push({
     await page.dispatchEvent(row(SKY) + " .r-tk", "click");
     await until(() => page.evaluate(() => !document.getElementById("tix").hidden && !!document.querySelector("#tix .tstub")), "the stub is up");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .stub-code").length), 3, "three codes, no booking page");
-    await expectText(page, "#tix .stub-k > span:first-child", "切符Ticket");
+    await expectText(page, "#tix .stub-k > span:first-child", "Ticket");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .ref-big").length), 0);
     await expectText(page, "#tix .facts", /TEST-3001/);
     const booking = backend.fake.tables.Tickets.find((r) => r.stop === SKY && r.role === "booking").id;
@@ -303,7 +302,7 @@ cases.push({
 });
 
 cases.push({
-  name: "in Edit: a tap on 予約 Booking on a picture already on the stop marks it at once; Undo puts it back",
+  name: "in Edit: a tap on Booking on a picture already on the stop marks it at once; Undo puts it back",
   viewport: { width: 375, height: 812 }, // the session asked for a 375 px picture of this part
   async run({ page }) {
     const backend = await booked();
@@ -312,7 +311,7 @@ cases.push({
     await openRow(page, MEIJI);
     await page.dispatchEvent(row(MEIJI) + " .r-edit", "click");
     await atRest(page, "#stop", { message: "the stop sheet opens" });
-    await expectText(page, "#stTix .tkp-h", /^券Ticket or booking/);
+    await expectText(page, "#stTix .tkp-h", /^Ticket or booking/);
     const pill = (v) => "#stTix .tkp-have .file .file-role [data-setrole$='|" + v + "']";
     assert.equal(await page.getAttribute(pill(""), "aria-pressed"), "true", "a ticket by default");
     assert.deepEqual(await short44(page, "#stTix .file-role button, #stTix .tkp-later button"), [], "every pill 44 px to touch");
@@ -335,7 +334,7 @@ cases.push({
 });
 
 cases.push({
-  name: "in Edit: a picked file marked 予約 Booking loses its For row and is sent as a booking, on a second page",
+  name: "in Edit: a picked file marked Booking loses its For row and is sent as a booking, on a second page",
   viewport: { width: 375, height: 812 }, // the session asked for a 375 px picture of this part
   async run({ page, newPhone }) {
     const backend = await booked();
@@ -372,21 +371,21 @@ cases.push({
 
 for (const size of [SIZES[0], SIZES[1]]) {
   cases.push({
-    name: size.tag + ": a ticket still to come: the dashed 券 and its words, the empty place and its sentence, then the slip; no Show ticket; the empty place opens Edit at the Ticket part",
+    name: size.tag + ": a ticket still to come: its words, the empty place and its sentence, then the slip; no Show ticket; the empty place opens Edit at the Ticket part",
     viewport: size.viewport,
     async run({ page }) {
       const backend = await booked();
       assert.equal((await as(backend, "updateStop", { id: DINNER, patch: { tkLater: "boarding" } })).ok, true);
       await ready(page, { backend });
-      await expectText(page, row(DINNER) + " .tk-mark", "券 Boarding pass comes at check-in");
-      assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark b").classList.contains("is-dash"), row(DINNER)), true, "the dashed box: not here yet");
+      await expectText(page, row(DINNER) + " .tk-mark", "Boarding pass comes at check-in");
+      assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark b"), row(DINNER)), null, "the words alone, no box");
       await openRow(page, DINNER);
       assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0);
-      await expectText(page, row(DINNER) + " .r-tk0", "搭乗券Boarding passNot yet");
+      await expectText(page, row(DINNER) + " .r-tk0", "Boarding passNot yet");
       assert.equal(await page.getAttribute(row(DINNER) + " .r-tk0", "aria-label"), "Boarding pass, not issued yet. Add it");
       await expectText(page, row(DINNER) + " .r-tk0n", "It comes from the airline’s app when you check in. Add it here then, and this becomes Show ticket.");
       assert.deepEqual((await parts(page, DINNER)).filter((c) => /^r-(tk0|tk0n|bk|tk)$/.test(c)), ["r-tk0", "r-tk0n", "r-bk"]);
-      await expectText(page, row(DINNER) + " .r-bk", "控予約 BookingTEST6K›");
+      await expectText(page, row(DINNER) + " .r-bk", "BookingTEST6K›");
       assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-tk0").getBoundingClientRect().height, row(DINNER))) >= 44);
       assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
       await shot(page, "1A-flight-" + size.tag);
@@ -428,22 +427,22 @@ cases.push({
     await page.click("#stTix [data-later='pickup']");
     await save();
     await until(() => dinnerRow().tk_later === "pickup", "saved");
-    await expectText(page, row(DINNER) + " .tk-mark", "券 Ticket is collected there");
+    await expectText(page, row(DINNER) + " .tk-mark", "Ticket is collected there");
     await openRow(page, DINNER);
-    await expectText(page, row(DINNER) + " .r-tk0", "引換Ticket to collectNot yet");
+    await expectText(page, row(DINNER) + " .r-tk0", "Ticket to collectNot yet");
     await expectText(page, row(DINNER) + " .r-tk0n", "You collect it there, with the booking below.");
     // Cleared: a number alone again.
     await editDinner();
     await page.click("#stTix [data-later='']");
     await save();
     await until(() => dinnerRow().tk_later === "", "cleared");
-    await expectText(page, row(DINNER) + " .tk-mark", "予 Booking · TEST6K");
+    await expectText(page, row(DINNER) + " .tk-mark", "Booking · TEST6K");
     // Later, then a picture added as a ticket: Show ticket, no empty place; tk_later is kept.
     await editDinner();
     await page.click("#stTix [data-later='later']");
     await save();
     await until(() => dinnerRow().tk_later === "later", "set to later");
-    await expectText(page, row(DINNER) + " .tk-mark", "券 Ticket still to come");
+    await expectText(page, row(DINNER) + " .tk-mark", "Ticket still to come");
     await editDinner();
     await page.setInputFiles("#stTkFile", [{ name: "ticket.png", mimeType: "image/png", buffer: pngBytes(300, 300, 91) }]);
     await until(() => page.evaluate(() => document.querySelectorAll("#stTix .tkp-picked .file").length === 1), "picked");

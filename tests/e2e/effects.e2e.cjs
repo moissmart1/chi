@@ -1,9 +1,12 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Task 24: small effects. Paper has weight (shadows and grain), the table has a
-// lamp, the current day is lit, the register's display is glass, keys have an
-// edge and travel, a stamp that has just landed is wet, tickets are notched,
-// a count that changes rolls in, and nothing costs scrolling (no backdrop
-// filter, no CSS filter inside a list). Every item and name here is made up.
+// Task 24: small effects, in the transfer look (buff paper and green print on
+// MAT's dark table): paper has weight (the matte --lift, three layers) and the
+// fine dot grain, no sheen; the current day's square is filled with the buff
+// stock; keys have an edge and travel, a stamp that has just landed is wet,
+// tickets are notched where the tear line meets the edge, a count that changes
+// rolls in, and nothing costs scrolling (no backdrop filter, no CSS filter
+// inside a list). The table's lamp and the register's glass are gone with the
+// old look. Every item and name here is made up.
 
 const assert = require("node:assert/strict");
 const { SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible } = require("./helpers.cjs");
@@ -41,6 +44,10 @@ async function moneyReady(page, opts = {}) {
 
 // How many layers a computed box-shadow has: every layer has exactly one colour, and a computed colour is rgb( or rgba(.
 const layers = (v) => (String(v).match(/rgba?\(/g) || []).length;
+// The paper's weight: --lift (css/base.css), three matte layers.
+const LIFT = 3;
+// The paper's grain: --grain, a fine dot (css/base.css).
+const GRAIN = /radial-gradient\(rgba\(90, 70, 30, 0\.1\) 1px/;
 const style = (page, sel, pseudo = null) => page.evaluate(([s, p]) => {
   const c = getComputedStyle(document.querySelector(s), p);
   return { shadow: c.boxShadow, bg: c.backgroundImage, filter: c.filter, backdrop: c.backdropFilter, content: c.content, width: c.width, pos: c.position, anim: c.animationName, transform: c.transform };
@@ -48,27 +55,27 @@ const style = (page, sel, pseudo = null) => page.evaluate(([s, p]) => {
 
 module.exports = [
   {
-    name: "paper sits on the table: tickets, the Before paper, the slip and the receipt have four or more shadow layers and the grain; the day stubs and hotel card too",
+    name: "paper sits on the table: tickets, the Before paper and the day stubs have the paper's weight and the grain, no sheen",
     async run({ page }) {
       await daysReady(page);
       const tk = await style(page, "#rail .tk");
-      assert.ok(layers(tk.shadow) >= 4, "ticket: " + tk.shadow);
-      assert.match(tk.bg, /url\("data:image\/svg\+xml/, "the ticket has the grain");
-      assert.match(tk.bg, /linear-gradient/, "the ticket has its sheen");
+      assert.equal(layers(tk.shadow), LIFT, "ticket: " + tk.shadow);
+      assert.match(tk.bg, GRAIN, "the ticket has the grain");
+      assert.doesNotMatch(tk.bg, /linear-gradient/, "no sheen on the ticket");
       // The fan motion is still on the ticket where the browser has it.
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#rail .tk")).animationName !== undefined), true);
       await page.click('#nav button[data-tab="before"]');
       await until(() => visible(page, "#bwCard"), "the Before paper shows");
       const bw = await style(page, "#bwCard");
-      assert.ok(layers(bw.shadow) >= 4, "Before paper: " + bw.shadow);
-      assert.match(bw.bg, /url\("data:image\/svg\+xml/);
+      assert.equal(layers(bw.shadow), LIFT, "Before paper: " + bw.shadow);
+      assert.match(bw.bg, GRAIN);
       // The all-days stubs.
       await page.click('#nav button[data-tab="days"]');
       await page.click("#dayCount");
       await until(() => visible(page, ".ad-row"), "the all-days list shows");
       const ad = await style(page, ".ad-row");
-      assert.ok(layers(ad.shadow) >= 4, "day stub: " + ad.shadow);
-      assert.match(ad.bg, /url\("data:image\/svg\+xml/);
+      assert.equal(layers(ad.shadow), LIFT, "day stub: " + ad.shadow);
+      assert.match(ad.bg, GRAIN);
     },
   },
   {
@@ -76,11 +83,11 @@ module.exports = [
     async run({ page }) {
       await moneyReady(page);
       const slip = await style(page, ".slip");
-      assert.ok(layers(slip.shadow) >= 4, "slip: " + slip.shadow);
-      assert.match(slip.bg, /url\("data:image\/svg\+xml/);
+      assert.equal(layers(slip.shadow), LIFT, "slip: " + slip.shadow);
+      assert.match(slip.bg, GRAIN);
       const rc = await style(page, ".rc");
-      assert.ok(layers(rc.shadow) >= 4, "receipt: " + rc.shadow);
-      assert.match(rc.bg, /url\("data:image\/svg\+xml/);
+      assert.equal(layers(rc.shadow), LIFT, "receipt: " + rc.shadow);
+      assert.match(rc.bg, GRAIN);
       // The receipt keeps its serrated edges.
       for (const p of ["::before", "::after"]) assert.equal((await style(page, ".rc", p)).content, '""', "serration " + p);
       // History tape.
@@ -89,8 +96,8 @@ module.exports = [
       await page.click("#setHist");
       await until(() => visible(page, "#tape"), "the tape shows");
       const tape = await style(page, "#tape");
-      assert.ok(layers(tape.shadow) >= 4, "tape: " + tape.shadow);
-      assert.match(tape.bg, /url\("data:image\/svg\+xml/);
+      assert.equal(layers(tape.shadow), LIFT, "tape: " + tape.shadow);
+      assert.match(tape.bg, GRAIN);
     },
   },
   {
@@ -100,54 +107,26 @@ module.exports = [
       await page.click("#rail .tk-stay");
       await atRest(page, "#stay", { message: "the hotel card opens" });
       const s = await style(page, "#stay");
-      assert.ok(layers(s.shadow) >= 4, "hotel card: " + s.shadow);
-      assert.match(s.bg, /url\("data:image\/svg\+xml/);
+      // The paper's weight and, while open, the shadow it casts up over the screen.
+      assert.equal(layers(s.shadow), LIFT + 1, "hotel card: " + s.shadow);
+      assert.match(s.bg, GRAIN);
     },
   },
   {
-    name: "the lamp sits on the table behind the screens, not on the content, and does not scroll",
-    async run({ page }) {
-      await moneyReady(page);
-      const phone = await style(page, "#phone");
-      assert.match(phone.bg, /radial-gradient/, "the phone has the lamp");
-      for (const sel of ["#vMoney", "#vDays", ".slip"]) {
-        const s = await style(page, sel);
-        assert.doesNotMatch(s.bg, /radial-gradient/, sel + " has no lamp of its own, so it does not scroll");
-      }
-      // A sheet is opaque ground: the lamp is not over it.
-      const sheet = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet")).backgroundImage);
-      assert.doesNotMatch(sheet, /radial-gradient/);
-    },
-  },
-  {
-    name: "the current day's square is lit; the others have no shadow",
+    name: "the current day's square is filled with the buff stock and larger; no square glows",
     async run({ page }) {
       await daysReady(page);
-      const sq = await page.evaluate(() => [...document.querySelectorAll("#pager .sq")].map((b) => [b.classList.contains("is-cur"), getComputedStyle(b, "::before").boxShadow, getComputedStyle(b).boxShadow]));
+      const sq = await page.evaluate(() => [...document.querySelectorAll("#pager .sq")].map((b) => { const c = getComputedStyle(b, "::before"); return [b.classList.contains("is-cur"), c.boxShadow, getComputedStyle(b).boxShadow, c.backgroundColor, c.transform]; }));
       assert.ok(sq.length >= 3);
       assert.equal(sq.filter((s) => s[0]).length, 1, "one current square");
-      for (const [cur, before, own] of sq) {
+      for (const [cur, before, own, bg, transform] of sq) {
         assert.equal(own, "none", "the button itself has no shadow");
+        assert.equal(before, "none", "no glow");
         if (cur) {
-          assert.equal(layers(before), 2, "lit: " + before);
-          assert.match(before, /10px/, "the glow is 10 px");
-        } else assert.equal(before, "none", "the others are not lit");
+          assert.equal(bg, "rgb(230, 215, 179)", "filled with the stock (--stock)");
+          assert.equal(transform, "matrix(1.35, 0, 0, 1.35, 0, 0)", "a size up");
+        } else assert.notEqual(bg, "rgb(230, 215, 179)", "the others are not filled with the stock");
       }
-    },
-  },
-  {
-    name: "the register's display is glass: an outer glow, the inset sheen and the amount's shadow",
-    async run({ page }) {
-      await moneyReady(page);
-      await page.click("#ring");
-      await atRest(page, "#reg", { message: "the register opens" });
-      const lcd = await style(page, ".lcd");
-      const parts = lcd.shadow.split(/,\s*(?=rgba?\()/).map((p) => p.trim());
-      assert.ok(parts.some((p) => !/inset/.test(p) && /rgb/.test(p)), "an outer shadow layer: " + lcd.shadow);
-      assert.ok(parts.some((p) => /inset/.test(p)), "an inset layer: " + lcd.shadow);
-      assert.match(lcd.bg, /linear-gradient/, "the top sheen");
-      const amt = await page.evaluate(() => getComputedStyle(document.getElementById("xAmt")).textShadow);
-      assert.match(amt, /1\.5px 1\.5px/, "the amount's shadow: " + amt);
     },
   },
   {
@@ -163,7 +142,8 @@ module.exports = [
       assert.ok(layers(key.shadow) >= 3);
       assert.equal(key.transform, "none");
       const go = await style(page, "#kGo");
-      assert.ok(layers(go.shadow) >= 3 && /inset/.test(go.shadow), "main key edge: " + go.shadow);
+      // The paper's edge (--paper-edge): an inset line at its foot and a drop.
+      assert.ok(layers(go.shadow) === 2 && /inset/.test(go.shadow), "main key edge: " + go.shadow);
       const chip = await style(page, "#xQuick .chip");
       assert.match(chip.shadow, /inset/, "chip: " + chip.shadow);
       const before = await rects();
@@ -236,7 +216,7 @@ module.exports = [
     },
   },
   {
-    name: "every tear line has two notches: half-moons 14 px across, in the table's colour, shaded on their upper inside; the Before paper too",
+    name: "every tear line meets the paper's right edge in a notch: a half-moon 14 px across, in the table's colour, shaded on its upper inside; on the left it starts at the date column's rule",
     async run({ page }) {
       await daysReady(page);
       const perfs = await page.$$eval("#rail .tk-perf", (els) => els.map((e) => ["::before", "::after"].map((p) => { const c = getComputedStyle(e, p); return [c.content, c.width, c.height, c.backgroundColor, c.boxShadow, c.position]; })));
@@ -247,15 +227,17 @@ module.exports = [
         assert.equal(n[3], "rgb(26, 22, 20)", "the table's colour");
         assert.match(n[4], /inset/);
       }
-      // Centred on the paper's side edges: the notch's centre is on the ticket's left and right edge.
+      // The right notch is centred on the paper's right edge; on the left the line starts at the date column's rule, no notch.
       const geo = await page.evaluate(() => {
         const perf = document.querySelector("#rail .tk-perf");
-        const tk = perf.closest(".tk").getBoundingClientRect();
+        const tk = perf.closest(".tk");
+        const r = tk.getBoundingClientRect();
         const pr = perf.getBoundingClientRect();
-        // The circle is 14 px wide, its left (right) edge 16 px outside the line's.
-        return { left: pr.left - 16 + 7 - tk.left, right: tk.right - (pr.right + 16 - 7) };
+        const col = tk.querySelector(".tk-vd").getBoundingClientRect();
+        // The circle is 14 px wide, its right edge 16 px outside the line's.
+        return { right: r.right - (pr.right + 16 - 7), leftAtRule: pr.left - col.right, leftNotch: getComputedStyle(perf, "::before").display };
       });
-      assert.ok(Math.abs(geo.left) < 0.6 && Math.abs(geo.right) < 0.6, "centred on the edges: " + JSON.stringify(geo));
+      assert.ok(Math.abs(geo.right) < 0.6 && Math.abs(geo.leftAtRule) < 0.6 && geo.leftNotch === "none", "the right notch on the edge, the line from the rule: " + JSON.stringify(geo));
       await page.click('#nav button[data-tab="before"]');
       await until(() => visible(page, "#bwCard"), "the Before paper shows");
       assert.ok(await visible(page, ".bw-perf"), "a tear line in the Before paper");

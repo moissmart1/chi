@@ -41,8 +41,8 @@ const waitTape = (page, check, what) =>
   }, what);
 const waitRowsN = (page, n) => waitTape(page, (r) => r.length === n, "the tape shows " + n + " rows");
 const rowFor = (rows, sentence) => rows.find((r) => r.sentence === sentence);
-// Each heading as "English | Japanese".
-const days = (page) => page.$$eval("#tape .tp-day", (els) => els.map((e) => e.querySelector("span").textContent + " | " + e.querySelector("i").textContent));
+// Each heading's words (the day on the phone's own calendar).
+const days = (page) => page.$$eval("#tape .tp-day", (els) => els.map((e) => e.textContent));
 const undoBtn = (id) => '#tape .tp-row[data-id="' + id + '"] button.tp-undo';
 
 const receiptTitles = (page) => page.$$eval("#rc .rc-row .rc-t", (els) => els.map((e) => e.firstChild.textContent));
@@ -87,11 +87,11 @@ const idOfSeed = (title) => SEED.expenses.find((e) => e.title === title).id;
 const tables = (backend) => JSON.stringify(["Expenses", "Settlements", "Log"].map((t) => backend.fake.primitives.readTable_(t)));
 const savedExpense = (backend, id) => backend.fake.primitives.readTable_("Expenses").map(P.expenseFromRow).find((e) => e.id === id);
 
-const SHARED = (n) => ({ id: "bulk" + String(n).padStart(6, "0"), day: "pre", title: "Line " + n, amount: 100 + n, currency: "JPY", paidBy: "Mika", split: NAMES.slice() });
+const SHARED = (n) => ({ id: "bulk" + String(n).padStart(6, "0"), day: "pre", title: "Line " + n, amount: 100 + n, currency: "USD", paidBy: "Mika", split: NAMES.slice() });
 
 module.exports = [
   {
-    name: "History opens from its button, titled 履歴 History, with … until the ten entries arrive, newest first under day headings",
+    name: "History opens from its button, titled History, with … until the ten entries arrive, newest first under day headings",
     async run({ page }) {
       // Held from before the app starts, so nothing is on the phone yet when History opens.
       const backend = makeBackend(SEED, { now: NOON12 });
@@ -104,7 +104,7 @@ module.exports = [
       await waitHist(page);
       assert.equal(await page.getAttribute("#hist", "role"), "dialog");
       assert.equal(await page.getAttribute("#hist", "aria-modal"), "true");
-      assert.equal(await text(page, "#hist .hist-top span"), "履歴 History");
+      assert.equal(await text(page, "#hist .hist-top span"), "History");
       assert.equal(await page.evaluate(() => document.getElementById("hist").contains(document.activeElement)), true, "focus moves into the sheet");
       assert.equal(await text(page, "#tape"), "…");
       release();
@@ -113,53 +113,54 @@ module.exports = [
       assert.equal(histRequests(backend), 2, "the one after starting and the one for this opening");
       const ids = rows.map((r) => Number(r.id));
       assert.deepEqual(ids, ids.slice().sort((a, b) => b - a), "newest first");
-      // Every seeded change was made on 2037-11-20 in Japan: one heading, in English beside the Japanese date.
-      assert.deepEqual(await days(page), ["Fri Nov 20 | 11月20日(金)"]);
-      assert.equal(rows[0].time, "09:00");
+      // Every seeded change was made at 2037-11-20 00:00 UTC, 18:00 on Nov 19 on this phone in Chicago: one heading.
+      assert.deepEqual(await days(page), ["Thu Nov 19"]);
+      assert.equal(rows[0].time, "18:00");
 
-      assert.ok(rowFor(rows, "Aron deleted Konbini snacks ¥1,200"), "the delete reads as a sentence");
-      assert.ok(rowFor(rows, "Mika rang up Niseko lodge ¥288,000"), "so does the first add");
+      assert.ok(rowFor(rows, "Aron deleted Konbini snacks US$7.80"), "the delete reads as a sentence");
+      assert.ok(rowFor(rows, "Mika rang up Niseko lodge US$1,870.00"), "so does the first add");
       assert.equal(await page.locator("#histMore").count(), 0, "ten entries: no Show older");
     },
   },
   {
-    name: "an entry made through Claude ends with (through Claude); days are the day in Japan, newest day first",
+    name: "an entry made through Claude ends with (through Claude); days are the day on the phone (Chicago), newest day first",
     async run({ page }) {
       const backend = await ready(page);
-      // 01:00 on Dec 13 in Japan, still Dec 12 in UTC.
-      backend.now = Date.parse("2037-12-12T16:00:00Z");
+      // 21:00 on Dec 12 in Chicago, already Dec 13 in UTC.
+      backend.now = Date.parse("2037-12-13T03:00:00Z");
       // Through the connector's own path (a phone saying via claude is ignored since the security fix round); it writes as the owner.
       await backend.fake.claude("addExpense", { expense: { ...SHARED(1), id: "claudeline01", title: "Late ramen", day: "2037-12-12", paidBy: "Mika", splitMode: "equal", splitVals: [], note: "", kind: "" } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await openTape(page, 11);
       const rows = await tape(page);
-      assert.equal(rows[0].sentence, "Mika rang up Late ramen ¥101 (through Claude)");
-      assert.equal(rows[0].time, "01:00");
+      assert.equal(rows[0].sentence, "Mika rang up Late ramen US$101.00 (through Claude)");
+      assert.equal(rows[0].time, "21:00");
       assert.ok(!rows[1].sentence.includes("through Claude"));
-      assert.deepEqual(await days(page), ["Sun Dec 13 | 12月13日(日)", "Fri Nov 20 | 11月20日(金)"]);
+      assert.deepEqual(await days(page), ["Sat Dec 12", "Thu Nov 19"]);
     },
   },
   {
-    name: "on a phone in Toronto a change made at 13:20 Japan time reads 23:20 under Fri Dec 11, here and in the line sheet",
+    name: "on a phone in Toronto a change made at 23:20 Chicago time on Fri Dec 11 reads 00:20 under Sat Dec 12, here and in the line sheet",
     timezoneId: "America/Toronto",
     async run({ page }) {
       const backend = await ready(page);
-      // 13:20 on Sat Dec 12 in Japan is 23:20 on Fri Dec 11 in Toronto.
+      // 23:20 on Fri Dec 11 in Chicago is 00:20 on Sat Dec 12 in Toronto.
+      backend.now = Date.parse("2037-12-11T23:20:00-06:00");
       await otherPhone(backend, "addExpense", { expense: { ...SHARED(1), id: "torontoline1", title: "Tempura", day: "2037-12-11", paidBy: "Aron", splitMode: "equal", splitVals: [], note: "", kind: "" } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await openTape(page, 11);
       const rows = await tape(page);
-      assert.equal(rows[0].sentence, "Aron rang up Tempura ¥101");
-      assert.equal(rows[0].time, "23:20");
-      assert.deepEqual(await days(page), ["Fri Dec 11 | 12月11日(金)", "Thu Nov 19 | 11月19日(木)"]);
+      assert.equal(rows[0].sentence, "Aron rang up Tempura US$101.00");
+      assert.equal(rows[0].time, "00:20");
+      assert.deepEqual(await days(page), ["Sat Dec 12", "Thu Nov 19"]);
       await page.click("#histDone");
       await waitHistClosed(page);
 
       const id = await page.evaluate(() => [...document.querySelectorAll("#rc .rc-row")].find((r) => r.querySelector(".rc-t").firstChild.textContent === "Tempura").dataset.id);
       await page.click('#rc .rc-row[data-id="' + id + '"]');
       await atRest(page, "#line", { message: "the line sheet opens" });
-      await expectText(page, "#lnBy", "Added by Aron, Fri Dec 11");
-      await until(() => page.evaluate(() => /Fri Dec 11/.test(document.getElementById("lnLog").textContent)), "its history date");
+      await expectText(page, "#lnBy", "Added by Aron, Sat Dec 12");
+      await until(() => page.evaluate(() => /Sat Dec 12/.test(document.getElementById("lnLog").textContent)), "its history date");
     },
   },
   {
@@ -168,9 +169,9 @@ module.exports = [
       await ready(page);
       await openTape(page, 10);
       const rows = await tape(page);
-      assert.equal(rowFor(rows, "Aron deleted Konbini snacks ¥1,200").undo, true);
-      assert.equal(rowFor(rows, "Aron rang up Konbini snacks ¥1,200").undo, false, "older than the delete");
-      assert.equal(rowFor(rows, "Mika rang up Niseko lodge ¥288,000").undo, true, "its only change");
+      assert.equal(rowFor(rows, "Aron deleted Konbini snacks US$7.80").undo, true);
+      assert.equal(rowFor(rows, "Aron rang up Konbini snacks US$7.80").undo, false, "older than the delete");
+      assert.equal(rowFor(rows, "Mika rang up Niseko lodge US$1,870.00").undo, true, "its only change");
       assert.equal(await text(page, "#tape .tp-row button.tp-undo"), "Undo");
       const box = await page.locator("#tape button.tp-undo").first().boundingBox();
       assert.ok(box.height >= 40 && box.width >= 40, "a thumb can hit it: " + JSON.stringify(box));
@@ -182,11 +183,11 @@ module.exports = [
       const backend = await ready(page);
       await openTape(page, 10);
       const sayBefore = await text(page, "#say");
-      const del = rowFor(await tape(page), "Aron deleted Konbini snacks ¥1,200");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       await page.click(undoBtn(del.id));
 
       const rows = await waitRowsN(page, 11);
-      assert.equal(rows[0].sentence, "Mika undid: deleted Konbini snacks ¥1,200");
+      assert.equal(rows[0].sentence, "Mika undid: deleted Konbini snacks US$7.80");
       assert.equal(rows[0].undo, true, "the undo can itself be undone");
       const struck = rows.find((r) => r.id === del.id);
       assert.equal(struck.undone, true);
@@ -251,7 +252,7 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await openTape(page, 10);
-      const del = rowFor(await tape(page), "Aron deleted Konbini snacks ¥1,200");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       const release = hold(backend, "undo");
       await page.dblclick(undoBtn(del.id));
       assert.equal(await page.evaluate((s) => document.querySelector(s).disabled, undoBtn(del.id)), true, "disabled while it is sent");
@@ -453,7 +454,7 @@ module.exports = [
       await openTape(page, 10);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.getElementById("tape").scrollWidth > document.getElementById("tape").clientWidth);
       assert.equal(wide, false);
-      const del = rowFor(await tape(page), "Aron deleted Konbini snacks ¥1,200");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       await page.click(undoBtn(del.id));
       await expectText(page, "#ubarT", "Undone.");
       const top = await page.evaluate(() => document.getElementById("ubar").getBoundingClientRect().top);

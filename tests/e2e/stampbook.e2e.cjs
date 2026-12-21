@@ -11,7 +11,7 @@ const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expe
 
 const HOUR = 3600000;
 const KEY = "test-key";
-const FIRST = Date.parse("2037-12-10T00:00:00+09:00");
+const FIRST = Date.parse("2037-12-10T00:00:00-06:00");
 // An arbitrary spread of drawings and inks over the eleven days (invented).
 const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain", "lantern", "onsen", "temple", "plane"];
 const INK = ["ai", "shu", "matsu"];
@@ -102,8 +102,8 @@ module.exports = [
       assert.equal(await text(page, "#bookN"), "0 of 12");
       assert.equal(await text(page, "#bookSpan"), "2037.12.10 → 12.20");
       assert.equal(await text(page, ".bk-rule"), "One stamp a day, pressed on the day, in the place.");
-      assert.equal(await text(page, ".bk-title"), "スタンプ帳 Stamp book");
-      assert.equal(await text(page, ".bk-h b"), "MAT 記念スタンプ帳");
+      assert.equal(await text(page, ".bk-title"), "Stamp book");
+      assert.equal(await text(page, ".bk-h b"), "Wendy’s · Chicago stamp book");
       assert.match(await cellClass(page, TODAY), /is-open/);
       assert.match(await cellClass(page, "s02"), /is-missed/);
       assert.match(await cellClass(page, "s04"), /is-soon/);
@@ -132,8 +132,8 @@ module.exports = [
       assert.equal(await isOpen(page), true);
       assert.equal(await page.locator("#book .bk-look").count(), 0, "the second tap did not hold the stamp up");
       assert.match(await cellClass(page, TODAY), /is-have/);
-      // the Today row: me at 13:20 Japan time, the others not yet
-      assert.equal(await text(page, "#bookTH"), "今日 Today");
+      // the Today row: me at 13:20 Chicago time, the others not yet
+      assert.equal(await text(page, "#bookTH"), "Today");
       assert.equal(await who(page, 1), "You|13:20");
       assert.equal(await who(page, 2), "Aron|not yet");
       assert.equal(await page.locator("#bookWho .bk-p.is-in").count(), 1);
@@ -166,11 +166,11 @@ module.exports = [
   {
     name: "the issue stamp can be pressed before any day (and shows the book's year); the Today row then follows it",
     async run({ page }) {
-      // Dec 1 in Japan: before the trip
-      const nowMs = Date.parse("2037-12-01T12:00:00+09:00");
+      // Dec 1 in Chicago: before the trip
+      const nowMs = Date.parse("2037-12-01T12:00:00-06:00");
       const be = await ready(page, { nowMs });
       await openBook(page);
-      assert.equal(await text(page, "#bookTH"), "発行 The book");
+      assert.equal(await text(page, "#bookTH"), "The book");
       assert.match(await cellClass(page, "s01"), /is-soon/);
       assert.match(await cellClass(page, "iss"), /is-open/);
       await page.click(cell("iss"));
@@ -308,7 +308,7 @@ module.exports = [
       await idle(page);
       await page.click("#bookDone");
       await atRest(page, "#book", { open: false, message: "closed" });
-      // 03:20 on Dec 13 in Japan: Dec 12's window closed at 03:00
+      // 03:20 on Dec 13 in Chicago: Dec 12's window closed at 03:00
       await advance(page, be, 14 * HOUR);
       await page.click("#youBtn");
       await page.click("#setHist");
@@ -386,24 +386,24 @@ module.exports = [
     },
   },
   {
-    name: "a phone still on Toronto time: today's stamp is the Japan day's, not the phone's",
+    name: "a phone still on Toronto time: today's stamp is the Chicago day's, not the phone's",
     timezoneId: "America/Toronto",
     async run({ page }) {
-      // 20:00Z Dec 12 is 15:00 on Dec 12 in Toronto and 05:00 on Dec 13 in Japan.
-      const nowMs = Date.parse("2037-12-12T20:00:00Z");
+      // 23:30 on Dec 12 in Chicago is 00:30 on Dec 13 in Toronto.
+      const nowMs = Date.parse("2037-12-12T23:30:00-06:00");
       const be = await ready(page, { nowMs });
       await openBook(page);
-      assert.match(await cellClass(page, "s04"), /is-open/, "Dec 13 is open");
-      assert.match(await cellClass(page, TODAY), /is-missed/, "Dec 12 closed at 03:00 in Japan");
-      assert.equal(await text(page, "#bookTH"), "今日 Today");
-      await page.click(cell(TODAY));
-      assert.equal(await text(page, "#bookSay"), "Dec 12 has closed.");
+      assert.match(await cellClass(page, TODAY), /is-open/, "Dec 12 is still open in Chicago");
+      assert.match(await cellClass(page, "s04"), /is-soon/, "Dec 13 is not open yet, whatever the phone's own day");
+      assert.equal(await text(page, "#bookTH"), "Today");
       await page.click(cell("s04"));
-      await until(() => stampsDrawn(page).then((n) => n === 1), "Dec 13's stamp is pressed");
+      assert.equal(await text(page, "#bookSay"), "Dec 13 opens on the day.");
+      await page.click(cell(TODAY));
+      await until(() => stampsDrawn(page).then((n) => n === 1), "Dec 12's stamp is pressed");
       await idle(page);
-      assert.equal(be.fake.tables.Stamps[0].id, "s04|Mika");
-      // the time shown is Japan time
-      assert.equal(await who(page, 1), "You|05:00");
+      assert.equal(be.fake.tables.Stamps[0].id, TODAY + "|Mika");
+      // the time shown is Chicago time
+      assert.equal(await who(page, 1), "You|23:30");
     },
   },
   {

@@ -26,7 +26,7 @@ function withExtras(extra = {}) {
 }
 
 const BOARD = {
-  id: "seedexp010", day: "pre", title: "Board rental", amount: 730, currency: "CAD", rate: 111,
+  id: "seedexp010", day: "pre", title: "Board rental", amount: 730, currency: "CAD", rate: 0.72,
   paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Aron", deleted: false,
 };
 
@@ -65,7 +65,7 @@ module.exports = [
       await page.fill("#rcQuery", "  RAMEN  ");
       await waitRows(page, 1);
       await expectText(page, "#rcFindN", "Showing 1 of 8 items");
-      await expectText(page, "#rc .rc-tot span", "合計 Trip total");
+      await expectText(page, "#rc .rc-tot span", "Trip total");
       assert.match(await text(page, "#rc .rc-row"), /Ramen/);
       assert.equal(await page.locator("#rc .rc-group").count(), 1);
       assert.equal(await text(page, "#say"), balance);
@@ -75,13 +75,13 @@ module.exports = [
       await expectText(page, "#rc .rc-none span", "No item says “no such expense”.");
       await page.fill("#rcQuery", "");
       await waitRows(page, 8);
-      await expectText(page, "#rc .rc-tot span", "合計 Total");
+      await expectText(page, "#rc .rc-tot span", "Total");
       assert.equal(await visible(page, "#rcFindN"), false);
       assert.equal(await visible(page, "#rcClear"), false);
     },
   },
   {
-    name: "settlement summary: shut under the receipt, opens in the receipt's look, plain words, Japan time, nothing provisional when in sync",
+    name: "settlement summary: shut under the receipt, opens in the receipt's look, plain words, Chicago time, nothing provisional when in sync",
     async run({ page }) {
       await open(page);
       await waitRows(page, 8);
@@ -95,12 +95,12 @@ module.exports = [
       const body = await page.locator("#rcSumText").textContent();
       const lines = body.split("\n");
       assert.match(lines[0], / — Settlement summary$/);
-      assert.equal(lines[2], "Prepared Sat Dec 12, 13:21 Japan time", "prepared line: " + lines[2]);
-      assert.match(lines[3], /^Last loaded Sat Dec 12, 13:2\d Japan time$/);
+      assert.equal(lines[2], "Prepared Sat Dec 12, 13:21 Chicago time", "prepared line: " + lines[2]);
+      assert.match(lines[3], /^Last loaded Sat Dec 12, 13:2\d Chicago time$/);
       assert.ok(lines.some((l) => l.startsWith("Before the trip · ")), "Before the trip, not pre");
-      assert.ok(lines.some((l) => /paid ¥[\d,]+ \(C\$[\d,]+\.\d\d at [\d.]+ JPY\/CAD\)$/.test(l)), "a yen line with its rate");
-      for (const l of lines.filter((x) => / paid C\$/.test(x))) assert.doesNotMatch(l, /JPY\/CAD/, "no rate on a dollar line: " + l);
-      assert.doesNotMatch(body, /Provisional|\bpre\b|\d{4}-\d\d-\d\dT|undefined|NaN| JPY \(| CAD,/);
+      assert.ok(lines.some((l) => /paid US\$[\d,]+\.\d\d \(\$[\d,]+\.\d\d at [\d.]+ USD\/CAD\)$/.test(l)), "a US dollar line with its rate");
+      for (const l of lines.filter((x) => / paid \$/.test(x))) assert.doesNotMatch(l, /USD\/CAD/, "no rate on a Canadian dollar line: " + l);
+      assert.doesNotMatch(body, /Provisional|\bpre\b|\d{4}-\d\d-\d\dT|undefined|NaN| USD \(| CAD,/);
       // Drawn in the receipt's own style: the heading as a receipt day heading, Copy summary as Ring up.
       const look = await page.evaluate(() => {
         const st = (el) => getComputedStyle(el);
@@ -111,12 +111,12 @@ module.exports = [
       });
       assert.equal(look.hBorder, "none", "heading border " + JSON.stringify(look));
       assert.equal(look.hBg, "rgba(0, 0, 0, 0)", "heading background " + JSON.stringify(look));
-      assert.equal(look.hWeight, "900", "heading weight " + JSON.stringify(look));
+      assert.equal(look.hWeight, "800", "heading weight " + JSON.stringify(look));
       assert.equal(look.hColor, look.ink, "heading ink " + JSON.stringify(look));
       assert.equal(look.cBorder, "solid true", "copy border (1.5px is drawn as 1px on a 1x screen) " + JSON.stringify(look));
       assert.equal(look.cBg, "rgba(0, 0, 0, 0)", "copy background " + JSON.stringify(look));
-      assert.equal(look.cRadius, "3px", "copy radius " + JSON.stringify(look));
-      assert.equal(look.cWeight, "900", "copy weight " + JSON.stringify(look));
+      assert.equal(look.cRadius, "0px", "copy radius " + JSON.stringify(look));
+      assert.equal(look.cWeight, "800", "copy weight " + JSON.stringify(look));
       assert.equal(look.cColor, look.ink, "copy ink " + JSON.stringify(look));
       assert.ok(look.paper, "the summary is on the receipt's paper");
       for (const [w, h] of [[390, 844], [320, 568]]) {
@@ -198,16 +198,16 @@ module.exports = [
       const kept = await page.evaluate(() => document.getElementById("rcSumText").firstChild.__kept === true);
       assert.ok(kept, "the text was not rewritten");
       assert.equal(await page.locator("#rcSumText").textContent(), before);
-      await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "sumexp000001", title: "Tea", amount: 500, currency: "JPY", rate: 111, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
+      await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "sumexp000001", title: "Tea", amount: 3.5, currency: "USD", rate: 0.72, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
       await advance(page, backend, 20000);
-      await until(async () => (await page.locator("#rcSumText").textContent()).includes("· Tea · Aron paid ¥500"), "the new line is in the summary");
+      await until(async () => (await page.locator("#rcSumText").textContent()).includes("· Tea · Aron paid US$3.50"), "the new line is in the summary");
     },
   },
   {
     name: "within a day the newest line is at the top",
     async run({ page }) {
       const mk = (id, title, addedAt) => ({
-        id, day: "2037-12-11", title, amount: 1000, currency: "JPY", rate: 111, paidBy: "Mika", split: NAMES.slice(),
+        id, day: "2037-12-11", title, amount: 7, currency: "USD", rate: 0.72, paidBy: "Mika", split: NAMES.slice(),
         splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Mika", addedAt, deleted: false,
       });
       const seed = withExtras({ expenses: [mk("ordexp001", "Earlier snack", "2037-12-11T09:00:00.000Z"), mk("ordexp002", "Later snack", "2037-12-11T15:00:00.000Z")] });
@@ -237,14 +237,14 @@ module.exports = [
       const bal = balances(NAMES, exps, SEED.payments);
       await expectText(page, "#say", sentence(standing("Mika", owedList(NAMES, exps, SEED.payments, true), bal)));
       const cents = exps.reduce((a, e) => a + cadCents(e), 0);
-      await expectText(page, "#sayP", "The trip so far is " + dollars(cents) + ", about ¥438,340, across 8 receipts.");
-      assert.equal(dollars(cents), "C$3,949.01");
+      await expectText(page, "#sayP", "The trip so far is " + dollars(cents) + ", about US$2,850.00, across 8 receipts.");
+      assert.equal(dollars(cents), "$3,958.33");
       // Figures in the summary are bold and bright; the words around them stay dim.
       const figs = await page.$$eval("#sayP b", (els) => els.map((b) => [b.textContent, getComputedStyle(b).fontWeight, getComputedStyle(b).color]));
-      assert.deepEqual(figs.map((f) => f[0]), ["C$3,949.01", "¥438,340", "8"]);
+      assert.deepEqual(figs.map((f) => f[0]), ["$3,958.33", "US$2,850.00", "8"]);
       const textColour = await page.evaluate(() => getComputedStyle(document.body).color);
       for (const [, weight, colour] of figs) {
-        assert.equal(weight, "700");
+        assert.equal(weight, "600");
         assert.equal(colour, textColour);
       }
 
@@ -254,7 +254,7 @@ module.exports = [
       assert.match(heads[0], /Dec 12/);
       assert.match(heads[1], /Dec 11/);
       assert.match(heads[2], /Dec 10/);
-      assert.match(heads[3], /出発前/);
+      assert.match(heads[3], /Before the trip/);
 
       const rows = await page.$$eval("#rc .rc-row[data-id]", (els) => els.map((e) => e.textContent));
       assert.equal(rows.length, 8);
@@ -263,15 +263,15 @@ module.exports = [
       assert.equal(await page.locator('.rc-group[data-day="2037-12-12"] .rc-empty').count(), 1, "Dec 12 is empty");
       assert.equal(await page.locator('.rc-group[data-day="2037-12-12"] [data-addday="2037-12-12"]').count(), 1);
 
-      // Every day's subtotal: 小計, the day's yen and its dollars.
+      // Every day's subtotal: Subtotal, the day's US dollars and its Canadian dollars.
       for (const day of ["pre", "2037-12-10", "2037-12-11"]) {
         const list = exps.filter((e) => e.day === day);
         const sub = await text(page, '.rc-group[data-day="' + day + '"] .rc-sub');
-        assert.ok(sub.includes("小計"), day + " subtotal says 小計");
-        assert.ok(sub.includes(tripMoney(list.reduce((a, e) => a + tripCents(e), 0))), day + " subtotal yen: " + sub);
+        assert.ok(sub.includes("Subtotal"), day + " subtotal says Subtotal");
+        assert.ok(sub.includes(tripMoney(list.reduce((a, e) => a + tripCents(e), 0))), day + " subtotal US dollars: " + sub);
         assert.ok(sub.includes(dollars(list.reduce((a, e) => a + cadCents(e), 0))), day + " subtotal dollars: " + sub);
       }
-      assert.ok((await text(page, '.rc-group[data-day="2037-12-11"] .rc-sub')).includes("¥27,400"));
+      assert.ok((await text(page, '.rc-group[data-day="2037-12-11"] .rc-sub')).includes("US$182.45"));
 
       assert.ok((await text(page, '.rc-row[data-id="seedexp008"]')).includes("Aron + Tess only"));
       const onlyNames = await page.$$eval('.rc-row[data-id="seedexp008"] small b', (els) => els.map((b) => [b.textContent, getComputedStyle(b).fontWeight]));
@@ -280,8 +280,8 @@ module.exports = [
       assert.equal(await page.locator("#rc .rc-note").count(), 1, "only the line with a note has .rc-note");
 
       const tot = await text(page, "#rc .rc-tot");
-      assert.ok(tot.includes("合計") && tot.includes("¥438,340"), "total: " + tot);
-      assert.ok((await text(page, "#rc .rc-f")).includes("毎度ありがとうございます"));
+      assert.ok(tot.includes("Total") && tot.includes("US$2,850.00"), "total: " + tot);
+      assert.ok((await text(page, "#rc .rc-f")).includes("Thank you, come again."));
 
       assert.ok(await visible(page, "#nav #youBtn"));
       assert.ok(await visible(page, "#nav #ring"));
@@ -312,7 +312,7 @@ module.exports = [
       }
       // ...and the bar behind them is solid, so no paper shows through.
       const nav = await page.evaluate(() => ({ bg: getComputedStyle(document.getElementById("nav")).backgroundColor, image: getComputedStyle(document.getElementById("nav")).backgroundImage }));
-      assert.equal(nav.image, "linear-gradient(rgb(35, 29, 26), rgb(26, 22, 20) 60%)", "the bottom bar is the opaque --bar-top to --ground gradient");
+      assert.deepEqual(nav, { bg: "rgb(17, 14, 12)", image: "none" }, "the bottom bar is the opaque --bar-top");
     },
   },
   {
@@ -323,8 +323,8 @@ module.exports = [
       await waitRows(page, 9);
       await expectText(page, '.rc-group[data-day="2037-12-11"] .rc-day .rc-city', "Tokyo");
       assert.equal(await page.locator('.rc-group[data-day="2037-12-10"] .rc-city').count(), 0, "no city, none shown");
-      await expectText(page, '.rc-row[data-id="seedexp010"] .rc-amt', "C$730.00");
-      assert.ok((await text(page, '.rc-group[data-day="pre"] .rc-sub')).includes("¥480,030"));
+      await expectText(page, '.rc-row[data-id="seedexp010"] .rc-amt', "$730.00");
+      assert.ok((await text(page, '.rc-group[data-day="pre"] .rc-sub')).includes("US$3,115.60"));
     },
   },
   {
@@ -576,16 +576,16 @@ module.exports.push(
     },
   },
   {
-    name: "yen converted at the stand-in rate: one plain line under the trip summary",
+    name: "US dollars converted at the stand-in rate: one plain line under the trip summary",
     async run({ page }) {
       const backend = makeBackend(SEED, { now: NOON12 });
-      backend.fake.setRate(111, "fallback");
+      backend.fake.setRate(0.72, "fallback");
       await open(page, { backend, nowMs: NOON12 });
       await waitRows(page, 8);
-      await expectText(page, "#rateNote", "Yen is being converted at a stand-in rate of 111. Tell Mika.");
+      await expectText(page, "#rateNote", "US dollars are being converted at a stand-in rate of 0.72. Tell Mika.");
       const under = await page.evaluate(() => document.getElementById("sayP").getBoundingClientRect().bottom <= document.getElementById("rateNote").getBoundingClientRect().top);
       assert.ok(under, "under the trip summary");
-      backend.fake.setRate(108.4, "last");
+      backend.fake.setRate(0.74, "last");
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await until(async () => !(await visible(page, "#rateNote")), "nothing shown for an earlier day's rate");
     },

@@ -1,8 +1,9 @@
 // Leave by, from where you are (location build, item 5). Shibuya Sky (14:00,
 // next at 13:20 on Dec 12) is given coordinates; the phone is stood in 1.2 km
-// north of it: 20 minutes on foot. With a usable position within 3 km the
-// stop shows the 現在地 line and the leave line from the walking minutes;
-// otherwise (off, refused, stale, rough, far) today's line, unchanged.
+// north of it: 0.7 mi along the grid, 18 minutes on foot at a winter 70 m a
+// minute. With a usable position within a mile the stop shows the From here
+// line and the leave line from the walking minutes; otherwise (off, refused,
+// stale, rough, far) today's line, unchanged.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -18,7 +19,7 @@ const SKY = "planstop1203";
 const SKYAT = { lat: 35.6584421, lng: 139.7022205 };
 const north = (m) => ({ lat: SKYAT.lat + m / 111195, lng: SKYAT.lng });
 const row = (id) => '.r[data-id="' + id + '"]';
-const jp = (hhmm) => Date.parse("2037-12-12T" + hhmm + ":00+09:00");
+const jp = (hhmm) => Date.parse("2037-12-12T" + hhmm + ":00-06:00");
 
 function seed() {
   const s = JSON.parse(JSON.stringify(WITH_PLAN));
@@ -54,8 +55,8 @@ module.exports = [
     mobile,
     async run({ page }) {
       const backend = await ready(page);
-      await until(async () => (await lead(page)) === "Leave by 13:40, in 20 min.", "the leave line from the walk");
-      assert.deepEqual(await hereLine(page), { box: "現在地", dist: "1.2 km · 20 min on foot" });
+      await until(async () => (await lead(page)) === "Leave by 13:42, in 22 min.", "the leave line from the walk");
+      assert.deepEqual(await hereLine(page), { box: "From here", dist: "0.7 mi · 18 min walk" });
       const lay = await page.evaluate((sel) => {
         const r = document.querySelector(sel);
         const fx = r.querySelector(".r-fx.at").getBoundingClientRect();
@@ -79,21 +80,21 @@ module.exports = [
     },
   })),
   {
-    name: "cutting it close, then late in vermilion, as the minutes pass",
+    name: "cutting it close, then late in the warning ink, as the minutes pass",
     async run({ page }) {
       const backend = await ready(page);
-      await until(async () => (await lead(page)) === "Leave by 13:40, in 20 min.", "on time");
+      await until(async () => (await lead(page)) === "Leave by 13:42, in 22 min.", "on time");
       await page.evaluate((sel) => { document.querySelector(sel).__kept = 1; }, row(SKY));
-      await advance(page, backend, 15 * 60000); // 13:35
+      await advance(page, backend, 17 * 60000); // 13:37
       await until(async () => (await lead(page)) === "Leave now. 5 min to spare.", "close");
-      await advance(page, backend, 11 * 60000); // 13:46
-      await until(async () => (await lead(page)) === "About 6 min late. Leave now.", "late");
-      assert.equal(await page.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .r-lv")).color, row(SKY)), "rgb(214, 60, 30)");
+      await advance(page, backend, 9 * 60000); // 13:46
+      await until(async () => (await lead(page)) === "About 4 min late. Leave now.", "late");
+      assert.equal(await page.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .r-lv")).color, row(SKY)), "rgb(138, 42, 20)", "the warning ink (--warn)");
       assert.equal(await page.evaluate((sel) => document.querySelector(sel).__kept === 1, row(SKY)), true, "the row is patched, not redrawn");
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row(SKY));
       await shot(page, "1-leave-late");
       // At 14:00 the stop has started: today's Now.
-      await advance(page, backend, 14 * 60000);
+      await advance(page, backend, 14 * 60000); // 14:00
       await until(async () => (await lead(page)) === "Now.", "started");
       assert.equal(await hereLine(page), null);
     },
@@ -113,7 +114,7 @@ module.exports = [
       await new Promise((r) => setTimeout(r, 120));
       assert.equal(await lead(page), "Leave by 13:30, in 10 min.");
       assert.equal(await hereLine(page), null);
-      assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r .here:not(.is-off), #rail .r-lv.is-late").length), 0); // the hollow 現在地 of "From here? Turn on" (Q4 C) is the not-on line, not a position
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r .here:not(.is-off), #rail .r-lv.is-late").length), 0); // "From here? Turn on" (Q4 C) is the not-on line, not a position
       if (what.startsWith("stale")) await shot(page, "1-leave-fallback-stale");
     },
   })),
@@ -121,7 +122,7 @@ module.exports = [
     name: "the position going away puts today's line back",
     async run({ page }) {
       const backend = await ready(page);
-      await until(async () => (await lead(page)) === "Leave by 13:40, in 20 min.", "on time");
+      await until(async () => (await lead(page)) === "Leave by 13:42, in 22 min.", "on time");
       await page.evaluate(() => window.__geoSet({ mode: "silent" }));
       // No new position comes: after 3 minutes the old one is not used.
       await advance(page, backend, 3 * 60000 + 1000);

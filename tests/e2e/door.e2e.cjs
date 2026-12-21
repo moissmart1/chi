@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const { WITH_PLAN, open, advance, until, atRest } = require("./helpers.cjs");
 
-const T = (iso) => Date.parse(iso + "+09:00");
+const T = (iso) => Date.parse(iso + "-06:00");
 const SLIP = ".door-slip:not([hidden])";
 const shot = async (page, name) => {
   const dir = process.env.MAT_QUIET_SHOT;
@@ -21,7 +21,7 @@ const shot = async (page, name) => {
 
 function seedWith(patch = {}) {
   const seed = JSON.parse(JSON.stringify(WITH_PLAN));
-  Object.assign(seed.stays.find((s) => s.id === "planstay0002"), { nameJp: "ニセコロッジ", addressJp: "北海道虻田郡ニセコ町1-1", selfCheckin: true, entry: "4271 #\nKey box left of the door.", ...patch });
+  Object.assign(seed.stays.find((s) => s.id === "planstay0002"), { addressEn: "1-1 Lodge Road, Testville", selfCheckin: true, entry: "4271 #\nKey box left of the door.", ...patch });
   return seed;
 }
 async function ready(page, nowMs, opts = {}) {
@@ -73,17 +73,17 @@ module.exports = [
       }, SLIP);
       assert.equal(m.role, "group");
       assert.equal(m.label, "Tonight’s stay: how to get in");
-      assert.equal(m.head, "宿泊TonightNiseko lodge1 / 3泊");
+      assert.equal(m.head, "TonightNiseko lodge1 / 3 nights");
       assert.equal(m.code, "4271 #");
       assert.equal(m.how, "Key box left of the door.");
-      assert.equal(m.name, "ニセコロッジ");
-      assert.equal(m.address, "北海道虻田郡ニセコ町1-1");
-      assert.equal(m.drv, "運転手さんへShow to driver");
-      assert.equal(m.drvLabel, "運転手さんへ Show to driver");
-      assert.equal(m.map, "地図 Map ↗");
+      assert.equal(m.name, "Niseko lodge");
+      assert.equal(m.address, "1-1 Lodge Road, Testville");
+      assert.equal(m.drv, "Show to driver");
+      assert.equal(m.drvLabel, null, "named by its own words");
+      assert.equal(m.map, "Map ↗");
       assert.match(m.href, /^https:\/\/www\.google\.com\/maps\/search\//);
       assert.equal(m.card, "Phone, booking: Hotel card");
-      assert.equal(m.inKey, "済Done");
+      assert.equal(m.inKey, "Done");
       assert.equal(m.inLabel, "Done");
       assert.ok(m.keysRow && m.beforeRail && m.sw <= m.vw && m.scrollY === 0, JSON.stringify(m));
       for (const h of m.heights) assert.ok(h >= 44, "a key a finger can hit: " + m.heights);
@@ -101,12 +101,12 @@ module.exports = [
         const slip = document.querySelector(sel);
         return { box: !!slip.querySelector(".en-box"), first: slip.querySelector(".door-paper").firstElementChild.className, name: slip.querySelector(".door-ad b").textContent, keys: [...slip.querySelectorAll(".door-keys > *")].length, border: getComputedStyle(slip.querySelector(".door-ad")).borderTopWidth };
       }, SLIP);
-      assert.deepEqual(m, { box: false, first: "door-ad", name: "ニセコロッジ", keys: 2, border: "0px" });
+      assert.deepEqual(m, { box: false, first: "door-ad", name: "Niseko lodge", keys: 2, border: "0px" });
       await shot(page, "quiet-L2-C-front-desk");
     },
   },
   {
-    name: "empty entry: the owner's slip says not in MAT and Type it in opens Edit stay at Getting in; a friend's has no key",
+    name: "empty entry: the owner's slip says not in Wendy’s and Type it in opens Edit stay at Getting in; a friend's has no key",
     viewport: { width: 390, height: 844 },
     async run({ page, newPhone }) {
       await ready(page, T("2037-12-13T20:00:00"), { stay: { entry: "" } });
@@ -200,7 +200,7 @@ module.exports = [
     },
   },
   {
-    name: "Hotel card opens the card; Show to driver puts the Japanese on the driver's screen, Done gives focus back",
+    name: "Hotel card opens the card; Show to driver puts the stay's name and address on the driver's screen, Done gives focus back",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
       await ready(page, T("2037-12-13T20:00:00"));
@@ -208,14 +208,14 @@ module.exports = [
       await until(() => shown(page), "the door is drawn");
       await page.click(SLIP + " .door-card");
       await atRest(page, "#stay", { message: "the hotel card opens" });
-      assert.equal(await page.evaluate(() => document.querySelector("#stay .sy-name").textContent), "ニセコロッジ");
+      assert.equal(await page.evaluate(() => document.querySelector("#stay .sy-name").textContent), "Niseko lodge");
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "the card closes" });
       assert.equal(await page.evaluate(() => document.activeElement.className), "door-card", "focus goes back to the key it came from");
       await page.click(SLIP + " .door-k1");
       await until(() => page.evaluate(() => !!document.querySelector(".drvcard") && document.getElementById("phone").classList.contains("driver-open")), "the driver's screen is up");
-      assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /ニセコロッジ/);
-      assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /北海道虻田郡ニセコ町1-1/);
+      assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /Niseko lodge/);
+      assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /1-1 Lodge Road, Testville/);
     },
   },
 ];

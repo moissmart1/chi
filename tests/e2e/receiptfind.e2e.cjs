@@ -1,4 +1,4 @@
-// Find an item on the receipt (issue 26, look A): the 品名 Find line inside #rc.
+// Find an item on the receipt (issue 26, look A): the Find line inside #rc.
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -29,7 +29,7 @@ const emptyState = async (page) => {
   assert.equal(await page.inputValue("#rcQuery"), "");
   assert.equal(await visible(page, "#rcClear"), false);
   assert.equal(await visible(page, "#rcFindN"), false);
-  await expectText(page, "#rc .rc-tot span", "合計 Total");
+  await expectText(page, "#rc .rc-tot span", "Total");
 };
 const ready = async (page, extra = {}) => {
   const backend = await open(page, { seed: SEED, nowMs: NOON12, ...extra });
@@ -42,8 +42,7 @@ module.exports = [
     name: "find: empty line, label, placeholder, accessible name",
     async run({ page }) {
       await ready(page);
-      assert.equal(await text(page, "label[for=rcQuery]"), "品名Find");
-      assert.equal(await page.getAttribute("label[for=rcQuery] i", "aria-hidden"), "true");
+      assert.equal(await text(page, "label[for=rcQuery]"), "Find");
       assert.equal(await page.getAttribute("#rcQuery", "placeholder"), "an item, like ramen");
       assert.equal(await page.getAttribute("#rcQuery", "aria-label"), "Find an item on the receipt");
       assert.equal(await page.locator("[role=search] #rcQuery").count(), 1);
@@ -80,7 +79,7 @@ module.exports = [
       await page.keyboard.type("ramen");
       await waitRows(page, 1);
       await expectText(page, "#rcFindN", "Showing 1 of 8 items");
-      const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "findexp00001", title: "Ramen supper", amount: 800, currency: "JPY", rate: 111, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
+      const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "findexp00001", title: "Ramen supper", amount: 5.5, currency: "USD", rate: 0.72, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
       assert.ok(env.ok, JSON.stringify(env));
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await expectText(page, "#rcFindN", "Showing 2 of 9 items");
@@ -99,7 +98,7 @@ module.exports = [
       assert.equal(await page.locator("#rc .rc-group").count(), 0);
       assert.equal(await text(page, "#rcShowAll"), "Show all");
       await expectText(page, "#rcFindN", "Showing 0 of 8 items");
-      await expectText(page, "#rc .rc-tot span", "合計 Trip total");
+      await expectText(page, "#rc .rc-tot span", "Trip total");
       assert.deepEqual(await figures(page), before);
       await shot(page, "find-none.png");
     },
@@ -153,7 +152,7 @@ module.exports = [
       await waitRows(page, 8);
       assert.equal(await visible(page, "#rcClear"), false);
       assert.equal(await visible(page, "#rcFindN"), false);
-      await expectText(page, "#rc .rc-tot span", "合計 Total");
+      await expectText(page, "#rc .rc-tot span", "Total");
     },
   },
   {

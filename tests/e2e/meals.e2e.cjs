@@ -1,6 +1,6 @@
-// The meal line (option B, Mo's pick 2026-12-08): three boxes 朝食 昼食 夕食
-// under each day's heading, the next meal dark on today, a tap opens the
-// meal's slip (two picks, Show staff, Map). A made-up trip over the plan
+// The meal line (option B, Mo's pick 2026-12-08): three boxes Breakfast, Lunch,
+// Dinner under each day's heading, the next meal dark on today, a tap opens
+// the meal's slip (two picks, Map). A made-up trip over the plan
 // fixture: a normal day (Dec 12), a ryokan night (Dec 14), a travel day
 // (Dec 15). Every place is made up. The phone opens on Mika's own link
 // (the shared key's load has no meals).
@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const { WITH_PLAN, PLAN, open, until, advance, atRest } = require("./helpers.cjs");
 
 const D = (n) => "2037-12-" + n;
-const at = (d, hm) => Date.parse(`${d}T${hm}:00+09:00`);
+const at = (d, hm) => Date.parse(`${d}T${hm}:00-06:00`);
 const LONG = "Kissaten Hinode no Atsugiri Toast Honten"; // 40 letters
 const M = (date, meal, rank, name, name_jp, more = {}) => ({ date, meal, rank: String(rank), status: "", time: "", name, name_jp, order: "", walk: "", note: "", score: "", maps_q: "", img: "", credit: "", why: "", ...more });
 const S = (date, meal, status, time, name = "") => ({ date, meal, rank: "", status, time, name, name_jp: "", order: "", walk: "", note: "", score: "", maps_q: "", img: "", credit: "" });
@@ -58,7 +58,7 @@ module.exports = [
       await ready(page, at(D(12), "11:40"));
       const b = await boxes(page, D(12));
       assert.deepEqual(b.map((x) => [x.meal, x.tag]), [["breakfast", "BUTTON"], ["lunch", "BUTTON"], ["dinner", "BUTTON"]]);
-      assert.deepEqual(b.map((x) => x.text), ["朝食Breakfast Kissa Hinode 3 min · 2 picks", "昼食Lunch Kiri Soba 4 min · 2 picks", "夕食Dinner Yakitori Sumika 5 min · 2 picks"]);
+      assert.deepEqual(b.map((x) => x.text), ["Breakfast Kissa Hinode 3 min · 2 picks", "Lunch Kiri Soba 4 min · 2 picks", "Dinner Yakitori Sumika 5 min · 2 picks"]);
       assert.ok(b[0].cls.includes("is-past") && !b[0].cls.includes("is-next"));
       assert.ok(b[1].cls.includes("is-next"));
       assert.equal(b[1].label, "Lunch, next meal: Kiri Soba, 4 min, 2 picks");
@@ -74,7 +74,7 @@ module.exports = [
         const cs = getComputedStyle(n);
         return { bg: cs.backgroundColor, h: n.getBoundingClientRect().height };
       }, box(D(12), "lunch"));
-      assert.equal(looks.bg, "rgb(21, 18, 15)");
+      assert.equal(looks.bg, "rgb(47, 74, 30)");
       assert.ok(looks.h >= 76, "a full tap target");
     },
   },
@@ -84,9 +84,9 @@ module.exports = [
       await ready(page, at(D(14), "12:20"));
       const b = await boxes(page, D(14));
       assert.deepEqual(b.map((x) => x.tag), ["BUTTON", "BUTTON", "DIV"]);
-      assert.equal(b[2].text, "夕食Dinner With the room 18:30");
+      assert.equal(b[2].text, "Dinner With the room 18:30");
       assert.ok(b[2].cls.includes("is-st"));
-      assert.equal(b[0].text, "朝食Breakfast Kissa Hinode 3 min", "one pick: no count");
+      assert.equal(b[0].text, "Breakfast Kissa Hinode 3 min", "one pick: no count");
       const open = () => page.evaluate(() => [document.querySelectorAll("#rail .r.is-open").length, document.querySelector("#meal").classList.contains("is-open"), document.getElementById("phone").className]);
       const before = await open();
       await page.click(box(D(14), "dinner"));
@@ -99,7 +99,7 @@ module.exports = [
     async run({ page }) {
       await ready(page, at(D(15), "08:10"));
       const b = await boxes(page, D(15));
-      assert.deepEqual(b.map((x) => x.text), ["朝食Breakfast With the room 07:30", "昼食Lunch In flight", "夕食Dinner Planned 19:00"]);
+      assert.deepEqual(b.map((x) => x.text), ["Breakfast With the room 07:30", "Lunch In flight", "Dinner Planned 19:00"]);
       assert.deepEqual(b.map((x) => x.tag), ["DIV", "DIV", "DIV"]);
       assert.ok(b[0].cls.includes("is-next"), "a status meal can be next");
     },
@@ -119,13 +119,13 @@ module.exports = [
         foot: document.querySelector("#meal .mls-f").textContent,
         focus: document.activeElement.id,
       }));
-      assert.equal(slip.head, "食 Lunch Sat Dec 12 · 2 picks Close");
+      assert.equal(slip.head, "Lunch Sat Dec 12 · 2 picks Close");
       assert.equal(slip.picks.length, 2);
-      assert.match(slip.picks[0], /^First pick Tabelog 3\.6 Kiri Soba 霧そば Why Locals queue here at noon Order Ten-zaru: cold soba with tempura Walk 4 min from Kumo Stn Know Cash only · about ¥1,400 /i);
-      assert.match(slip.picks[1], /^Or Tabelog 3\.5 Tonkatsu Maru とんかつ まる Order Rosu katsu set Walk 6 min from Kumo Stn /i);
+      assert.match(slip.picks[0], /^First pick Tabelog 3\.6 Kiri Soba Why Locals queue here at noon Order Ten-zaru: cold soba with tempura Walk 4 min from Kumo Stn Know Cash only · about ¥1,400 /i);
+      assert.match(slip.picks[1], /^Or Tabelog 3\.5 Tonkatsu Maru Order Rosu katsu set Walk 6 min from Kumo Stn /i);
       assert.deepEqual(slip.maps[0], ["https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("霧そば 雲駅"), "_blank", "noopener"]);
       assert.equal(slip.maps[1][0], "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("とんかつ まる"), "no Maps words: the Japanese name");
-      assert.equal(slip.staff, 2);
+      assert.equal(slip.staff, 0, "no Show staff key");
       assert.equal(slip.foot, "Suggestions only. Nothing is booked.");
       assert.equal(slip.focus, "mealClose");
       await page.keyboard.press("Escape");
@@ -133,31 +133,6 @@ module.exports = [
       assert.equal(await focused(page), "ms-c is-next|lunch");
       // Not a stop: the open stop is as it was.
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#rail .r.is-open")].map((r) => r.dataset.id).join()), openId);
-    },
-  },
-  {
-    name: "Show staff holds up the shop's Japanese name with お店の方へ; Done comes back to the slip",
-    async run({ page }) {
-      await ready(page, at(D(12), "11:40"));
-      await page.click(box(D(12), "lunch"));
-      await slipUp(page);
-      await page.click("#meal .mls-staff >> nth=0");
-      await atRest(page, "#driver");
-      const card = await page.evaluate(() => ({
-        to: document.querySelector("#driver .dc-to").textContent,
-        name: document.querySelector("#driver .dc-name").textContent,
-        ask: document.querySelector("#driver .dc-ask").innerText.replace(/\s+/g, ""),
-        bot: document.querySelector("#driver .dc-bot").textContent,
-        mark: document.querySelector("#driver .dc-top i").textContent,
-        title: document.querySelector("#driver .dc-top span").textContent,
-        ad: document.querySelectorAll("#driver .dc-ad").length,
-      }));
-      assert.deepEqual([card.to, card.name, card.ask, card.mark, card.title, card.ad], ["お店の方へ", "霧そば", "このお店を探しています。", "食", "Kiri Soba", 0]);
-      assert.match(card.bot, /^Show this to ask the way, or at the door\./);
-      await page.click("#driverDone");
-      await atRest(page, "#driver", { open: false });
-      assert.equal(await page.evaluate(() => document.getElementById("meal").classList.contains("is-open")), true, "the slip is still up");
-      assert.equal(await page.evaluate(() => document.activeElement.className), "r-map mls-staff");
     },
   },
   {
@@ -221,7 +196,7 @@ module.exports = [
       assert.equal(m.full, true, "the rest is clipped");
       // A day with one meal: the other two boxes print their label only.
       const b = await boxes(page, D(13));
-      assert.deepEqual(b.map((x) => [x.tag, x.text]), [["DIV", "朝食Breakfast"], ["BUTTON", "昼食Lunch " + LONG + " 2 min"], ["DIV", "夕食Dinner"]]);
+      assert.deepEqual(b.map((x) => [x.tag, x.text]), [["DIV", "Breakfast"], ["BUTTON", "Lunch " + LONG + " 2 min"], ["DIV", "Dinner"]]);
     },
   },
   {

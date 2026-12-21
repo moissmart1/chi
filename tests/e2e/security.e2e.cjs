@@ -104,7 +104,7 @@ module.exports = [
       backend.failWith = "network";
       await store(page, () => {
         const s = globalThis.__matTest.store;
-        s.addExpense({ day: "2037-12-12", title: "Queued taxi", amount: 3000, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        s.addExpense({ day: "2037-12-12", title: "Queued taxi", amount: 20, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
       assert.equal(await store(page, () => JSON.parse(localStorage.getItem("chi.queue") || "[]").length), 1);
@@ -176,7 +176,7 @@ module.exports = [
       backend.failWith = "network";
       await store(page, () => {
         const s = globalThis.__matTest.store;
-        for (const title of ["One", "Two", "Three"]) s.addExpense({ day: "2037-12-12", title, amount: 1000, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        for (const title of ["One", "Two", "Three"]) s.addExpense({ day: "2037-12-12", title, amount: 7, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
       await openYou(page);
@@ -252,7 +252,7 @@ module.exports = [
       backend.failWith = "network";
       await store(page, () => {
         const s = globalThis.__matTest.store;
-        s.addExpense({ day: "2037-12-12", title: "Held taxi", amount: 3000, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        s.addExpense({ day: "2037-12-12", title: "Held taxi", amount: 20, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
       backend.failWith = null;

@@ -1,5 +1,5 @@
 // A flight's bags and cut-offs (the Bags tab, look B: the cut-off ladder and three figures). The flight is
-// Kumo Air ZZ204, made up, in Shibuya Sky's slot, departing 16:25 on Dec 12; it is 13:20 in Japan. Bags rows are
+// Kumo Air ZZ204, made up, in Shibuya Sky's slot, departing 16:25 on Dec 12; it is 13:20 in Chicago. Bags rows are
 // typed into the Sheet only: a person's own link reads them. Names, numbers and flights are made up.
 // MAT_BAGS_SHOT: a folder for the pictures of the stubs and the Days row at 390 and 320.
 
@@ -11,7 +11,7 @@ const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
 const SKY = "planstop1203";
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const KEY = "test-key";
 const SHOT_DIR = process.env.MAT_BAGS_SHOT || "";
 
@@ -19,7 +19,7 @@ let n = 0;
 const tid = () => "tkb9" + String(++n).padStart(8, "0");
 const as = (backend, action, args, actor = "Mika") => backend.fake({ key: KEY, actor, action, args });
 
-const bag = (over = {}) => ({ flight: "ZZ204", date: "", who: "", cabin_kg: "7", cabin_pcs: "2 pieces", cabin_size: "56 × 36 × 23 cm + 1 small item", checked_kg: "20", checked_pcs: "1 piece", board: "", board_note: "", drop_min: "30", checkin_min: "", gate_min: "15", where: "Main terminal, floor 2", notes: "!計量: Cabin bags are weighed at the gate.", checked_on: "2037-12-01", ...over });
+const bag = (over = {}) => ({ flight: "ZZ204", date: "", who: "", cabin_kg: "7", cabin_pcs: "2 pieces", cabin_size: "56 × 36 × 23 cm + 1 small item", checked_kg: "20", checked_pcs: "1 piece", board: "", board_note: "", drop_min: "30", checkin_min: "", gate_min: "15", where: "Main terminal, floor 2", notes: "!Note: Cabin bags are weighed at the gate.", checked_on: "2037-12-01", ...over });
 const ROWS = [bag(), bag({ who: "Tess", checked_kg: "0" })];
 
 // pictures: false is a flight whose boarding pass is still to come (no picture yet).
@@ -136,21 +136,21 @@ cases.push({
     const be = await flight();
     await ready(page, { backend: be });
     await showTicket(page);
-    await expectText(page, "#tix [data-bags] .bg-h", "手荷物Bags on your fare");
+    await expectText(page, "#tix [data-bags] .bg-h", "Bags on your fare");
     // Board left out: two figures, not a dash.
-    assert.deepEqual(await figs(page), ["機内Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "預けChecked20kg1 piece"]);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix [data-bags] .bg-nt li")].map((l) => l.textContent)), ["場所Main terminal, floor 2", "計量Cabin bags are weighed at the gate."]);
-    assert.equal(await page.evaluate(() => document.querySelector("#tix [data-bags] .bg-nt li.is-hot b").textContent), "計量", "a ! note is hot");
-    await expectText(page, "#tix [data-bags] .bg-on", "確認 Checked Dec 1 on the airline’s page.");
+    assert.deepEqual(await figs(page), ["Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "Checked20kg1 piece"]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix [data-bags] .bg-nt li")].map((l) => l.textContent)), ["WhereMain terminal, floor 2", "NoteCabin bags are weighed at the gate."]);
+    assert.equal(await page.evaluate(() => document.querySelector("#tix [data-bags] .bg-nt li.is-hot b").textContent), "Note", "a ! note is hot");
+    await expectText(page, "#tix [data-bags] .bg-on", "Checked Dec 1 on the airline’s page.");
     await pick(page, "Tess");
-    await until(async () => (await figs(page))[1] === "預けCheckedなし Noneon this fare", "Tess's page: none on this fare");
-    await expectText(page, "#tix [data-bags] .bg-h", "手荷物Bags on this fare");
-    assert.equal((await figs(page))[0], "機内Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "her blank cabin cells fall back to everyone's");
+    await until(async () => (await figs(page))[1] === "CheckedNoneon this fare", "Tess's page: none on this fare");
+    await expectText(page, "#tix [data-bags] .bg-h", "Bags on this fare");
+    assert.equal((await figs(page))[0], "Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "her blank cabin cells fall back to everyone's");
     // A swipe, not a seal tap.
     await pick(page, "Mika");
-    await until(async () => (await figs(page))[1] === "預けChecked20kg1 piece", "back on Mika's: 20 kg again");
+    await until(async () => (await figs(page))[1] === "Checked20kg1 piece", "back on Mika's: 20 kg again");
     await page.evaluate(() => { const pp = document.querySelector("#tix .pp"); pp.scrollLeft = 2 * pp.clientWidth; });
-    await until(async () => (await figs(page))[1] === "預けCheckedなし Noneon this fare", "a swipe to Tess follows");
+    await until(async () => (await figs(page))[1] === "CheckedNoneon this fare", "a swipe to Tess follows");
     await fits(page);
   },
 });
@@ -163,9 +163,9 @@ cases.push({
     await showTicket(page);
     const f = await figs(page);
     assert.equal(f.length, 3);
-    assert.equal(f[2], "板Snowboardin the 20 kgOversize desk, not the belt.");
+    assert.equal(f[2], "Snowboardin the 20 kgOversize desk, not the belt.");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#tix [data-bags] .fig.is-two").length), 0);
-    await expectText(page, "#tix [data-bags] .bg-h", "手荷物Bags on this flight");
+    await expectText(page, "#tix [data-bags] .bg-h", "Bags on this flight");
     await fits(page);
   },
 });
@@ -195,7 +195,7 @@ cases.push({
     await ready(page, { backend: be });
     await showLater(page);
     assert.equal((await ladder(page)).length, 3);
-    assert.deepEqual(await figs(page), ["機内Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "預けChecked20kg1 piece"]);
+    assert.deepEqual(await figs(page), ["Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "Checked20kg1 piece"]);
     await fits(page);
   },
 });
@@ -238,12 +238,12 @@ for (const w of [390, 320]) {
         if (zoom) await big(page);
         await fits(page);
         await pick(page, "Tess");
-        await until(async () => (await figs(page))[1] === "預けCheckedなし Noneon this fare", "Tess's page");
+        await until(async () => (await figs(page))[1] === "CheckedNoneon this fare", "Tess's page");
         if (zoom) await big(page);
         await fits(page);
         if (!zoom) {
           await pick(page, "Mika");
-          await until(async () => (await figs(page))[1] === "預けChecked20kg1 piece", "Mika's page");
+          await until(async () => (await figs(page))[1] === "Checked20kg1 piece", "Mika's page");
           await shot(page, "stub-pictures-" + w + "-top");
           await blockInView(page);
           await shot(page, "stub-pictures-" + w + "-bags", true);
@@ -290,14 +290,14 @@ cases.push({
     await ready(page, { backend: be });
     await showTicket(page);
     let l = await ladder(page);
-    assert.deepEqual(l.map((r) => r.text), ["15:55預け締切Bag drop closesin 2 h 35 min", "16:10搭乗口Gate closes", "16:25出発Departs"]);
+    assert.deepEqual(l.map((r) => r.text), ["15:55Bag drop closesin 2 h 35 min", "16:10Gate closes", "16:25Departs"]);
     assert.deepEqual(l.map((r) => r.cls), ["is-next", "", "is-dep"]);
     // 15:56: the bag drop has closed.
     await advance(page, be, (2 * 60 + 36) * 60000);
     await until(async () => (await ladder(page))[0].cls === "is-past", "the first row is past");
     l = await ladder(page);
     assert.deepEqual(l.map((r) => r.cls), ["is-past", "is-next", "is-dep"]);
-    assert.equal(l[1].text, "16:10搭乗口Gate closesin 14 min");
+    assert.equal(l[1].text, "16:10Gate closesin 14 min");
     // After the gate: nothing is next.
     await advance(page, be, 15 * 60000);
     await until(async () => (await ladder(page))[1].cls === "is-past", "the gate row is past");
@@ -309,13 +309,13 @@ cases.push({
 cases.push({
   name: "the ladder the day before: no row is next and none says a time left",
   async run({ page }) {
-    const be = await flight({ nowMs: Date.parse("2037-12-11T13:20:00+09:00") });
-    await ready(page, { backend: be, nowMs: Date.parse("2037-12-11T13:20:00+09:00") });
+    const be = await flight({ nowMs: Date.parse("2037-12-11T13:20:00-06:00") });
+    await ready(page, { backend: be, nowMs: Date.parse("2037-12-11T13:20:00-06:00") });
     await showTicket(page);
     const l = await ladder(page);
     assert.equal(l.length, 3);
     assert.deepEqual(l.map((r) => r.cls), ["", "", "is-dep"]);
-    assert.deepEqual(l.map((r) => r.text), ["15:55預け締切Bag drop closes", "16:10搭乗口Gate closes", "16:25出発Departs"]);
+    assert.deepEqual(l.map((r) => r.text), ["15:55Bag drop closes", "16:10Gate closes", "16:25Departs"]);
   },
 });
 
@@ -324,7 +324,7 @@ cases.push({
   async run({ page }) {
     const be = await flight();
     await ready(page, { backend: be });
-    await expectText(page, row + " .bgB-d", "荷 7 kg cabin, weighed · 20 kg checked · bag drop by 15:55");
+    await expectText(page, row + " .bgB-d", "7 kg cabin, weighed · 20 kg checked · bag drop by 15:55");
   },
 });
 
@@ -333,7 +333,7 @@ cases.push({
   async run({ page }) {
     const be = await flight();
     await ready(page, { backend: be, own: "Tess" });
-    await expectText(page, row + " .bgB-d", "荷 7 kg cabin, weighed · no checked bag · bag drop by 15:55");
+    await expectText(page, row + " .bgB-d", "7 kg cabin, weighed · no checked bag · bag drop by 15:55");
   },
 });
 
@@ -342,14 +342,14 @@ cases.push({
   async run({ page }) {
     const be = await flight({ bags: [bag({ cabin_kg: "", checked_kg: "", notes: "" })] });
     await ready(page, { backend: be });
-    await expectText(page, row + " .bgB-d", "荷 bag drop by 15:55");
+    await expectText(page, row + " .bgB-d", "bag drop by 15:55");
   },
 });
 
 cases.push({
   name: "no Days line on a used day",
   async run({ page }) {
-    const nowMs = Date.parse("2037-12-14T09:00:00+09:00");
+    const nowMs = Date.parse("2037-12-14T09:00:00-06:00");
     const be = await flight({ nowMs });
     await ready(page, { backend: be, nowMs });
     assert.equal(await page.evaluate((sel) => document.querySelectorAll(sel).length, row), 1, "the stop's row is there");

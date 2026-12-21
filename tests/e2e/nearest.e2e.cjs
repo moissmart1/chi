@@ -1,6 +1,6 @@
 // Nearest stop (location build, item 6): on today's ticket each stop still to
-// come with no time and coordinates within 3 km shows a 現在地 distance; the
-// nearest is tagged 近い; the order never changes. 13:20 on Dec 12 in Japan;
+// come with no time and coordinates within 3 km shows a From here distance; the
+// nearest is tagged Near; the order never changes. 13:20 on Dec 12 in Chicago;
 // four untimed stops are added around a stood-in position.
 
 const assert = require("node:assert/strict");
@@ -62,11 +62,11 @@ module.exports = [
       const got = await rows(page);
       assert.deepEqual(got.map((r) => r.id), before, "the order never changes");
       const by = Object.fromEntries(got.map((r) => [r.id, r]));
-      assert.deepEqual(by.loosestop002, { id: "loosestop002", dist: "650 m · 11 min on foot", near: "近い" });
-      assert.deepEqual(by.loosestop001, { id: "loosestop001", dist: "900 m · 15 min on foot", near: "" });
-      assert.equal(by.loosestop003.dist, "1.4 km · 23 min on foot");
-      assert.equal(by.loosestop004.dist, "1.1 km · 18 min on foot");
-      assert.equal(by.loosestop005.dist, "", "over 3 km: no distance");
+      assert.deepEqual(by.loosestop002, { id: "loosestop002", dist: "0.4 mi · 10 min walk", near: "Near" });
+      assert.deepEqual(by.loosestop001, { id: "loosestop001", dist: "0.6 mi · 13 min walk", near: "" });
+      assert.equal(by.loosestop003.dist, "0.9 mi · 21 min walk");
+      assert.equal(by.loosestop004.dist, "0.7 mi · 16 min walk");
+      assert.equal(by.loosestop005.dist, "", "over 3 km (about 1.9 mi): no distance");
       assert.equal(by.planstop1204.dist, "", "a timed stop gets none");
       assert.equal(by.planstop1205.dist, "", "no coordinates, none");
       assert.equal(got.filter((r) => r.near).length, 1);
@@ -113,12 +113,12 @@ module.exports = [
       await page.dispatchEvent(r3 + " .r-b", "click");
       await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), r3), "the monkey park opens");
       await page.evaluate((sel) => { document.querySelector(sel).__kept = 1; }, r3);
-      // Walk 1.3 km north: the monkey park (1.4 km) is now nearest, 100 m off.
+      // Walk 1.3 km north: the monkey park (1.4 km) is now nearest, 100 m (0.1 mi) off.
       await page.evaluate((lat) => window.__geoSet({ lat }), HERE.lat + 1300 / 111195);
       await advance(page, backend, 2 * 60000 + 1000);
-      await until(async () => (await rows(page)).find((r) => r.id === "loosestop003").near === "近い", "the tag moves");
+      await until(async () => (await rows(page)).find((r) => r.id === "loosestop003").near === "Near", "the tag moves");
       const by = Object.fromEntries((await rows(page)).map((r) => [r.id, r]));
-      assert.equal(by.loosestop003.dist, "100 m · 2 min on foot");
+      assert.equal(by.loosestop003.dist, "0.1 mi · 2 min walk");
       assert.equal(by.loosestop002.near, "");
       assert.equal(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), r3), true, "still open");
       // Its tag changed, so its row was drawn again; a row whose distance alone changed is kept.
@@ -126,14 +126,14 @@ module.exports = [
       await page.evaluate((sel) => { document.querySelector(sel).__kept = 1; }, r4);
       await page.evaluate((lat) => window.__geoSet({ lat }), HERE.lat + 1310 / 111195);
       await advance(page, backend, 2 * 60000 + 1000);
-      await until(async () => (await rows(page)).find((r) => r.id === "loosestop004").dist === "210 m · 4 min on foot", "the bridge's distance moves");
+      await until(async () => (await rows(page)).find((r) => r.id === "loosestop004").dist === "0.1 mi · 4 min walk", "the bridge's distance moves");
       assert.equal(await page.evaluate((sel) => document.querySelector(sel).__kept === 1, r4), true, "patched in place");
     },
   },
   {
     name: "only another day's ticket: nothing",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2037-12-11T13:20:00+09:00") });
+      await ready(page, { nowMs: Date.parse("2037-12-11T13:20:00-06:00") });
       await new Promise((r) => setTimeout(r, 120));
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r-fx.at, #rail .tag.near").length), 0, "Dec 12 is not today");
     },

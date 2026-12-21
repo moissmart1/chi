@@ -4,7 +4,7 @@
 // the days (a swipe, a square) keeps the reader's place (the owner, 2026-11-28): a
 // swipe to a short day after scrolling down a long one shows the end of the
 // new ticket, not blank ground and not its top, and back is the long day's end.
-// Dec 12 has ten stops; at 13:20 in Japan the next is the 8th (13:30).
+// Dec 12 has ten stops; at 13:20 in Chicago the next is the 8th (13:30).
 // Dec 11 has two.
 
 const assert = require("node:assert/strict");

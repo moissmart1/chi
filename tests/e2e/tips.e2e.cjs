@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible } = require("./helpers.cjs");
 
-const DAY12 = Date.parse("2037-12-12T13:20:00+09:00");
+const DAY12 = Date.parse("2037-12-12T13:20:00-06:00");
 const SQUARES = "Tap a square to jump to that day.";
 const NOSIGNAL = "No signal is fine. Everything is on this phone, and what you add is sent when it’s back.";
 const FIND_STOP = "Type part of a name or place to find a stop on any day.";

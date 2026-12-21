@@ -23,8 +23,8 @@ const EXPRESS = "planstop1301"; // Sun Dec 13, 10:08: three per-person codes
 const SNOW = "planstop1401"; // Mon Dec 14, 09:30: only Mika and Tess have codes
 const KAISEKI = "planstop1501"; // Tue Dec 15, 18:00: one code for all of us
 
-const BEFORE = Date.parse("2037-11-21T10:00:00+09:00");
-const at = (iso) => Date.parse(iso + "+09:00");
+const BEFORE = Date.parse("2037-11-21T10:00:00-06:00");
+const at = (iso) => Date.parse(iso + "-06:00");
 
 const PLANNER_ID = "fakePlannerSheet_nextticket";
 const BHEAD = ["#", "Item", "Who", "Book by", "Status", "Notes", "Booking link"];
@@ -166,7 +166,7 @@ async function ready(page, opts = {}) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw", 15000);
   return backend;
 }
-const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark b:not(.is-dash)')), ids), "the pictures reach this phone", 10000);
+const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), ids), "the pictures reach this phone", 10000);
 const ALL_KEPT = [LUNCH, SKY, TEA, EXPRESS, SNOW, KAISEKI];
 
 // The slot as the person sees it.
@@ -275,16 +275,16 @@ cases.push({
       { whose: s.whose, label: s.label, tag: s.tag, title: s.title, line: s.line, go: s.go, aria: s.aria },
       {
         whose: "mine",
-        label: "あなたの切符 Your next ticket",
+        label: "Your next ticket",
         tag: "",
         title: "Shibuya Sky",
         line: "Sat Dec 12 · 14:00 · Car 7 · 10B",
-        go: "切符Show",
+        go: "Show",
         aria: "Show your ticket: Shibuya Sky, Sat Dec 12 14:00, Car 7 · 10B",
       },
     );
     assert.equal(s.sealImg, backend.photos.Aron, "your own picture in the seal");
-    assert.ok(s.seal.includes("is-me"), "the vermilion ring");
+    assert.ok(s.seal.includes("is-me"), "the heavier ring");
     // It stands directly above the bar, 76 px high, one button.
     const g = await page.evaluate(() => {
       const n = document.getElementById("nextTicket").getBoundingClientRect();
@@ -295,8 +295,7 @@ cases.push({
     });
     assert.deepEqual({ gap: g.gap, h: g.h, buttons: g.buttons }, { gap: 0, h: 76, buttons: 1 });
     assert.ok(g.bh >= 44, "a full tap target");
-    assert.ok(g.hidden.includes("あなたの切符 ") && g.hidden.includes("切符"), "the Japanese is decoration");
-    assert.equal(g.ring, "rgb(214, 60, 30)");
+    assert.equal(g.ring, "rgb(237, 228, 207)");
     // No rise: it simply shows.
     assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest("#nextTicket")).length), 0);
     // Before the trip the Before key is there, and the slot is on Days only.
@@ -315,7 +314,7 @@ cases.push({
       const pg = pp.querySelector(".pp-pg");
       return { who: pg.dataset.who, at: pp.scrollLeft, head: pg.querySelector(".stub-who").textContent.replace(/\s+/g, " ").trim() };
     });
-    assert.deepEqual(first, { who: "Aron", at: 0, head: "ARONあなたの券 Your codeCar 7 · 10B" });
+    assert.deepEqual(first, { who: "Aron", at: 0, head: "ARONYour codeCar 7 · 10B" });
     assert.equal(await slotGone(page), true, "the slot is not over the stub");
     await torn(page);
     await shot(page, "stub-yours.jpg");
@@ -326,13 +325,13 @@ cases.push({
 });
 
 cases.push({
-  name: "a trip day at 13:20: こんど and the leave line; past the stop, the next ticket; past the last, gone",
+  name: "a trip day at 13:20: Next and the leave line; past the stop, the next ticket; past the last, gone",
   async run({ page }) {
     const backend = await ready(page, { nowMs: NOON12 });
     await kept(page, ALL_KEPT);
     await waitSlot(page);
     const s = await slot(page);
-    assert.deepEqual([s.whose, s.tag, s.title, s.line], ["mine", "こんど", "Shibuya Sky", "Leave by 13:30 · in 10 min"]);
+    assert.deepEqual([s.whose, s.tag, s.title, s.line], ["mine", "Next", "Shibuya Sky", "Leave by 13:30 · in 10 min"]);
     assert.equal(s.aria, "Show your ticket: Shibuya Sky, Leave by 13:30 · in 10 min, Car 7 · 10B");
     await shot(page, "slot-today.jpg");
     // The minute passes: the words change in place; focus stays on the button.
@@ -345,7 +344,7 @@ cases.push({
     await advance(page, backend, 69 * 60 * 1000);
     await until(async () => (await slot(page)).title === "Tea ceremony", "the slot moves on");
     const t = await slot(page);
-    assert.deepEqual([t.whose, t.label, t.tag, t.sealText], ["all", "全員 Next ticket · all of us", "こんど", "全"]);
+    assert.deepEqual([t.whose, t.label, t.tag, t.sealText], ["all", "Next ticket · all of us", "Next", "All"]);
     // 17:31: the dinner booking (a number alone) is not a ticket: the slot passes over it.
     await advance(page, backend, 180 * 60 * 1000);
     await until(async () => (await slot(page)).title !== "Tea ceremony", "the slot moves on");
@@ -354,14 +353,14 @@ cases.push({
 });
 
 cases.push({
-  name: "whose: one code for all of us (全); the dinner booking is passed over; the slot opens your ticket",
+  name: "whose: one code for all of us (All); the dinner booking is passed over; the slot opens your ticket",
   async run({ page }) {
     // 15:00 on Dec 12: the tea ceremony, one code for all of us.
     const backend = await ready(page, { nowMs: at("2037-12-12T15:00:00") });
     await kept(page, ALL_KEPT);
     await waitSlot(page);
     const all = await slot(page);
-    assert.deepEqual([all.whose, all.label, all.title, all.sealText], ["all", "全員 Next ticket · all of us", "Tea ceremony", "全"]);
+    assert.deepEqual([all.whose, all.label, all.title, all.sealText], ["all", "Next ticket · all of us", "Tea ceremony", "All"]);
     assert.match(all.aria, /^Show the ticket for all of us: Tea ceremony, In 2 h/);
     await shot(page, "slot-all.jpg");
     // 17:31: Dinner is a booking (a number alone): never in the slot.
@@ -379,7 +378,7 @@ cases.push({
 });
 
 cases.push({
-  name: "yours first: the lift pass where only Mika and Tess have codes is passed over for your next ticket, and said in vermilion in the label's place; past it, no warning",
+  name: "yours first: the lift pass where only Mika and Tess have codes is passed over for your next ticket, and said in the warning ink in the label's place; past it, no warning",
   async run({ page }) {
     const backend = await ready(page, { nowMs: at("2037-12-13T12:00:00") });
     await kept(page, [SNOW, KAISEKI]);
@@ -387,14 +386,14 @@ cases.push({
     const w = await slot(page);
     assert.deepEqual(
       [w.whose, w.warn, w.label, w.title, w.line, w.sealText],
-      ["all", "No code for you at Snow park lift pass · Mon 14", "No code for you at Snow park lift pass · Mon 14", "Kaiseki dinner", "All of us · Tue Dec 15 · 18:00", "全"],
+      ["all", "No code for you at Snow park lift pass · Mon 14", "No code for you at Snow park lift pass · Mon 14", "Kaiseki dinner", "All of us · Tue Dec 15 · 18:00", "All"],
     );
     assert.equal(w.aria, "Show the ticket for all of us: Kaiseki dinner, Tue Dec 15 18:00. No code for you at Snow park lift pass, Mon Dec 14 09:30");
     const look = await page.evaluate(() => {
       const st = getComputedStyle(document.querySelector("#nextTicket .ntk-w"));
-      return { colour: st.color, weight: st.fontWeight, jp: getComputedStyle(document.querySelector("#nextTicket .ntk-lj")).display };
+      return { colour: st.color, weight: st.fontWeight };
     });
-    assert.deepEqual(look, { colour: "rgb(184, 50, 24)", weight: "900", jp: "none" });
+    assert.deepEqual(look, { colour: "rgb(235, 163, 141)", weight: "800" });
     await shot(page, "slot-none.jpg");
     // One tap opens your ticket, not the lift pass.
     await page.click("#ntBtn");
@@ -406,12 +405,12 @@ cases.push({
     await advance(page, backend, (22 * 60 + 31) * 60 * 1000);
     await until(async () => (await slot(page)).warn === "", "the warning goes once the lift pass is past");
     const after = await slot(page);
-    assert.deepEqual([after.title, after.label, after.line], ["Kaiseki dinner", "全員 Next ticket · all of us", "Tue Dec 15 · 18:00"]);
+    assert.deepEqual([after.title, after.label, after.line], ["Kaiseki dinner", "Next ticket · all of us", "Tue Dec 15 · 18:00"]);
   },
 });
 
 cases.push({
-  name: "none for you yet, with no ticket of yours at all: a dashed seal and the words; the stub opens on Mika’s code, not yours, in vermilion; past it the slot goes",
+  name: "none for you yet, with no ticket of yours at all: a dashed seal and the words; the stub opens on Mika’s code, not yours, in the warning ink; past it the slot goes",
   async run({ page }) {
     const backend = await ready(page, { nowMs: at("2037-12-13T12:00:00"), only: [SNOW] });
     await kept(page, [SNOW]);
@@ -419,7 +418,7 @@ cases.push({
     const none = await slot(page);
     assert.deepEqual(
       [none.whose, none.warn, none.label, none.title, none.line, none.aria],
-      ["none", "", "つぎの切符 Next ticket", "Snow park lift pass", "Mon Dec 14 · 09:30 · none for you yet", "Show ticket: Snow park lift pass, Mon Dec 14 09:30, no code for you yet"],
+      ["none", "", "Next ticket", "Snow park lift pass", "Mon Dec 14 · 09:30 · none for you yet", "Show ticket: Snow park lift pass, Mon Dec 14 09:30, no code for you yet"],
     );
     assert.ok(none.seal.includes("is-none"), "the empty dashed seal");
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#nextTicket .wh-s")).borderTopStyle), "dashed");
@@ -431,7 +430,7 @@ cases.push({
       const st = getComputedStyle(small);
       return { who: pg.dataset.who, words: small.textContent, colour: st.color, weight: st.fontWeight, size: parseFloat(st.fontSize), img: pg.querySelector(".wh-head .wh-s img").getAttribute("src") };
     });
-    assert.deepEqual({ who: head.who, words: head.words, colour: head.colour, weight: head.weight }, { who: "Mika", words: "Mika’s code, not yours", colour: "rgb(184, 50, 24)", weight: "900" });
+    assert.deepEqual({ who: head.who, words: head.words, colour: head.colour, weight: head.weight }, { who: "Mika", words: "Mika’s code, not yours", colour: "rgb(138, 42, 20)", weight: "800" });
     assert.ok(head.size >= 12, "12 px or more");
     assert.equal(head.img, backend.photos.Mika, "Mika’s own picture by his name");
     await torn(page);
@@ -474,7 +473,7 @@ cases.push({
     await ready(page, { nowMs: at("2037-12-12T10:00:00"), only: [GLOVES] });
     await until(async () => (await slotShown(page)) && (await slot(page)).line === "Today", "the slot says Today");
     const t = await slot(page);
-    assert.deepEqual([t.title, t.tag, t.line, t.aria], ["Buy gloves", "こんど", "Today", "Show the ticket for all of us: Buy gloves, today"]);
+    assert.deepEqual([t.title, t.tag, t.line, t.aria], ["Buy gloves", "Next", "Today", "Show the ticket for all of us: Buy gloves, today"]);
   },
 });
 
@@ -644,7 +643,7 @@ cases.push({
   },
 });
 // At 320 × 568: what the slot holds is read the same way in each of the three cases below.
-const look320 = (p) => p.evaluate(() => ({ seal: document.querySelector("#nextTicket .wh-s").getBoundingClientRect().width, jp: getComputedStyle(document.querySelector("#nextTicket .ntk-lj")).display, h: document.getElementById("ntBtn").getBoundingClientRect().height }));
+const look320 = (p) => p.evaluate(() => ({ seal: document.querySelector("#nextTicket .wh-s").getBoundingClientRect().width, h: document.getElementById("ntBtn").getBoundingClientRect().height }));
 cases.push({
   name: "nothing behind the slot at 320 × 568; seal 34 px",
   viewport: { width: 320, height: 568 },
@@ -656,14 +655,14 @@ cases.push({
   },
 });
 cases.push({
-  name: "320 × 568, your own ticket: the Japanese label stays; nothing runs off the side",
+  name: "320 × 568, your own ticket: seal 34 px; nothing runs off the side",
   viewport: { width: 320, height: 568 },
   async run({ page }) {
     await ready(page, { nowMs: BEFORE, only: [SKY] });
     await kept(page, [SKY]);
     await waitSlot(page);
     const g = await look320(page);
-    assert.deepEqual({ seal: g.seal, jp: g.jp }, { seal: 34, jp: "inline" });
+    assert.equal(g.seal, 34);
     assert.ok(g.h >= 44);
     const off = await page.evaluate(() => [...document.querySelectorAll("#nextTicket *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className));
     assert.deepEqual(off, []);
@@ -775,18 +774,18 @@ cases.push({
     await kept(page, ALL_KEPT);
     await goTickets(page);
     // The window: Aron's own code.
-    await expectText(page, "#pcWin .wh-name", "ARON様Car 7 · 10B");
+    await expectText(page, "#pcWin .wh-name", "ARONCar 7 · 10B");
     assert.equal(await page.evaluate(() => document.querySelector("#pcWin .wh-name").dataset.whose), "mine");
     assert.deepEqual(await srcs(page, "#pcWin .wh-name > .wh-s"), [backend.photos.Aron]);
     assert.deepEqual(await srcs(page, "#pcWin .wh-oth .wh-s"), [backend.photos.Mika, backend.photos.Tess], "the other holders, in trip order, in colour");
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#pcWin .wh-oth .wh-s img")).filter), "none");
     await expectText(page, "#pcWin .pc-seat", "Car 7 · 10B");
-    await expectText(page, "#pcWin .pc-st", "券3 codes · on this phone");
-    await expectText(page, "#pcShow", "切符Show ticketYours · Car 7 · 10B");
+    await expectText(page, "#pcWin .pc-st", "3 codes · on this phone");
+    await expectText(page, "#pcShow", "Show ticketYours · Car 7 · 10B");
     assert.equal(await attr(page, "#pcShow", "aria-label"), "Show ticket: Shibuya Sky, yours, Car 7 · 10B");
     assert.equal(await attr(page, "#pcWin .pc-tk", "aria-label"), "Show ticket: Shibuya Sky, 14:00, 3 codes, on this phone, yours, Car 7 · 10B");
     // Every slot's whose column.
-    await expectText(page, pk(TEA) + " .wh-col", "全All of us");
+    await expectText(page, pk(TEA) + " .wh-col", "AllAll of us");
     assert.equal(await page.evaluate((s) => !!document.querySelector(s), pk(DINNER)), false, "a booking has no slot");
     await expectText(page, pk(EXPRESS) + " .wh-col", "Yours");
     await expectText(page, pk(EXPRESS) + " .pc-t", "10:08Sun 13");
@@ -798,12 +797,12 @@ cases.push({
     assert.equal(await attr(page, pk(TEA), "aria-label"), "Show ticket: Tea ceremony, 17:00, 1 code, on this phone, one code for all of us");
     // Earlier-today slots carry the same mark.
     await expectText(page, pk(MEIJI) + " .wh-col", "Yours");
-    await expectText(page, pk(LUNCH) + " .wh-col", "全All of us");
+    await expectText(page, pk(LUNCH) + " .wh-col", "AllAll of us");
     assert.equal(await attr(page, pk(LUNCH), "aria-label"), "Earlier today: Lunch in Harajuku, 12:30, 50 minutes ago, 2 pages, on this phone, 2 pages for all of us");
     // Every whose seal is decoration: the words are in the labels.
     assert.equal(await page.evaluate(() => [...document.querySelectorAll("#vTickets .wh-s")].every((x) => x.getAttribute("aria-hidden") === "true" && [...x.querySelectorAll("img")].every((i) => i.alt === ""))), true);
     await shot(page, "case-marks.jpg");
-    // The stub: every seal in colour; yours ringed in vermilion, the others in ink.
+    // The stub: every seal in colour; yours ringed in green, the others in ink.
     await page.click("#pcShow");
     await stubUp(page);
     await torn(page);
@@ -817,9 +816,9 @@ cases.push({
     // (A border is drawn in whole device pixels: 2.5 px shows as 2, 1.5 as 1 here.)
     assert.ok(three[0].w > three[1].w && three[1].w === three[2].w, "the one in view has the heavier ring");
     assert.deepEqual(three.map(({ w, ...x }) => x), [
-      { on: true, filter: "none", opacity: "1", ring: "rgb(214, 60, 30)" },
-      { on: false, filter: "none", opacity: "1", ring: "rgba(21, 18, 15, 0.45)" },
-      { on: false, filter: "none", opacity: "1", ring: "rgba(21, 18, 15, 0.45)" },
+      { on: true, filter: "none", opacity: "1", ring: "rgb(127, 163, 94)" },
+      { on: false, filter: "none", opacity: "1", ring: "rgba(47, 74, 30, 0.45)" },
+      { on: false, filter: "none", opacity: "1", ring: "rgba(47, 74, 30, 0.45)" },
     ]);
     await expectText(page, "#tix .who3", "YouMikaTess");
     // Mika's seal: his page, his picture by his name, not yours.
@@ -827,7 +826,7 @@ cases.push({
     // The ring's colour fades over 0.12 s (.seal's transition) each time is-on
     // moves, and while the pages glide it moves back to You until they are half
     // way: so wait for the seals to come to rest too, or a slow runner reads a
-    // colour part way between ink and vermilion (CI 2026-11-28, run 46118348947).
+    // colour part way between ink and green (CI 2026-11-28, run 46118348947).
     await until(() => page.evaluate(() => {
       const pp = document.querySelector("#tix [data-pp]");
       const seals = [...document.querySelectorAll("#tix .who3 .seal")];
@@ -837,8 +836,8 @@ cases.push({
       const pg = document.querySelector('#tix .pp-pg[data-who="Mika"]');
       return { head: pg.querySelector(".stub-who").textContent.replace(/\s+/g, " ").trim(), img: pg.querySelector(".wh-head .wh-s img").getAttribute("src"), ring: getComputedStyle(pg.querySelector(".wh-head .wh-s")).borderTopColor };
     });
-    assert.deepEqual(mika, { head: "MIKAMika’s code, not yoursCar 7 · 10A", img: backend.photos.Mika, ring: "rgb(21, 18, 15)" });
-    assert.equal((await seals())[1].ring, "rgb(214, 60, 30)", "the one in view ringed in vermilion");
+    assert.deepEqual(mika, { head: "MIKAMika’s code, not yoursCar 7 · 10A", img: backend.photos.Mika, ring: "rgb(47, 74, 30)" });
+    assert.equal((await seals())[1].ring, "rgb(127, 163, 94)", "the one in view ringed in green");
     await shot(page, "stub-friend.jpg");
     await closeStub(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), "pcShow");
@@ -852,8 +851,8 @@ cases.push({
     await ready(page, { nowMs: at("2037-12-12T15:00:00") });
     await kept(page, ALL_KEPT);
     await goTickets(page);
-    await expectText(page, "#pcWin .wh-name", "全ALL OF US");
-    await expectText(page, "#pcShow", "切符Show ticketAll of us");
+    await expectText(page, "#pcWin .wh-name", "AllALL OF US");
+    await expectText(page, "#pcShow", "Show ticketAll of us");
     assert.equal(await attr(page, "#pcShow", "aria-label"), "Show ticket: Tea ceremony, one code for all of us");
   },
 });
@@ -869,7 +868,7 @@ cases.push({
     await goTickets(other);
     await expectText(other, "#pcWin .wh-name", "NONE FOR YOU YETTE");
     assert.deepEqual(await srcs(other, "#pcWin .wh-oth .wh-s"), [faces3.Mika, "text:TE"], "Mika’s picture, Tess’s initials");
-    await expectText(other, "#pcShow", "切符Show ticketNot yours");
+    await expectText(other, "#pcShow", "Show ticketNot yours");
     assert.equal(await attr(other, "#pcShow", "aria-label"), "Show ticket: Snow park lift pass, no code for you yet, Mika and Tess have theirs");
     await other.click("#pcShow");
     await stubUp(other);
@@ -880,19 +879,19 @@ cases.push({
 });
 
 cases.push({
-  name: "Days: the 券 line and Show ticket say whose, for every kind",
+  name: "Days: the ticket line and Show ticket say whose, for every kind",
   async run({ page }) {
     const backend = await ready(page, { nowMs: at("2037-12-12T15:00:00") });
     await kept(page, ALL_KEPT);
     const mark = (id) => text(page, '#rail .r[data-id="' + id + '"] .tk-mark');
-    await until(async () => (await mark(GLOVES)) === "券 全All of us · needs signal once", "the gloves still need signal");
-    assert.equal(await mark(MEIJI), "券 Yours · needs signal once");
-    assert.equal(await mark(LUNCH), "券 全2 pages for all of us");
-    assert.equal(await mark(SKY), "券 Yours · Car 7 · 10B");
-    assert.equal(await mark(TEA), "券 全One code for all of us");
-    assert.equal(await mark(DINNER), "予 Booking · TEST-0412", "a number alone is a booking");
-    assert.equal(await mark(EXPRESS), "券 Yours · Car 5 · 3B");
-    assert.equal(await mark(SNOW), "券 None for you yet");
+    await until(async () => (await mark(GLOVES)) === "AllAll of us · needs signal once", "the gloves still need signal");
+    assert.equal(await mark(MEIJI), "Yours · needs signal once");
+    assert.equal(await mark(LUNCH), "All2 pages for all of us");
+    assert.equal(await mark(SKY), "Yours · Car 7 · 10B");
+    assert.equal(await mark(TEA), "AllOne code for all of us");
+    assert.equal(await mark(DINNER), "Booking · TEST-0412", "a number alone is a booking");
+    assert.equal(await mark(EXPRESS), "Yours · Car 5 · 3B");
+    assert.equal(await mark(SNOW), "None for you yet");
     const seal = (id) => page.evaluate((i) => {
       const x = document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark .wh-s');
       return x ? { cls: x.className, img: x.querySelector("img") ? x.querySelector("img").getAttribute("src") : "", w: x.getBoundingClientRect().width, style: getComputedStyle(x).borderTopStyle } : null;
@@ -908,7 +907,7 @@ cases.push({
     assert.ok(sky.cls.includes("is-me"));
     assert.equal((await seal(SNOW)).style, "dashed");
     assert.equal(await seal(DINNER), null, "a booking has no seal");
-    assert.equal(await page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark b').classList.contains("is-dash"), MEIJI), true, "the box dashed while it needs signal");
+    assert.match(await page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark').textContent, MEIJI), /needs signal once/, "the line says it needs signal");
     // Show ticket's right side.
     const key = (id) => text(page, '#rail .r[data-id="' + id + '"] .r-tk i');
     assert.equal(await key(SKY), "Yours · 1 of 3");
@@ -957,7 +956,7 @@ const stubFirst = (page) => page.evaluate(() => {
   const pp = document.querySelector("#tix [data-pp]");
   const pg = pp.querySelector(".pp-pg");
   const on = [...document.querySelectorAll("#tix .who3 button")].filter((b) => b.querySelector(".seal").classList.contains("is-on"));
-  const seat = [...document.querySelectorAll("#tix [data-facts] dl > div")].find((d) => d.querySelector("dt").textContent.startsWith("座席"));
+  const seat = [...document.querySelectorAll("#tix [data-facts] dl > div")].find((d) => d.querySelector("dt").textContent.startsWith("Seat"));
   return {
     who: pg.dataset.who,
     pic: pg.querySelector(".stub-code").dataset.id,
@@ -981,7 +980,7 @@ for (const order of MIXED_ORDERS) {
       const s = await slot(page);
       assert.equal(s.whose, "all");
       assert.match(s.aria, /^Show the ticket for all of us: Kaiseki dinner/);
-      const want = { who: "", pic: ids.all, at: 0, on: ["全All"], seat: "Counter 1–3", pages: [ids.all, ids.mika] };
+      const want = { who: "", pic: ids.all, at: 0, on: ["AllAll"], seat: "Counter 1–3", pages: [ids.all, ids.mika] };
       // From the slot.
       await page.click("#ntBtn");
       await stubUp(page);
@@ -999,7 +998,7 @@ for (const order of MIXED_ORDERS) {
       await closeStub(page);
       // From the Tickets tab: the window's picture and Show ticket.
       await goTickets(page);
-      await expectText(page, "#pcWin .wh-name", "全ALL OF USCounter 1–3");
+      await expectText(page, "#pcWin .wh-name", "AllALL OF USCounter 1–3");
       await until(() => page.evaluate(() => !!document.querySelector("#pcWin .pc-th img")), "the window's picture draws");
       assert.equal(await page.evaluate(() => document.querySelector("#pcWin .pc-th").dataset.id), ids.all, "the window shows the code for everyone");
       await page.click("#pcShow");
@@ -1021,7 +1020,7 @@ for (const order of MIXED_ORDERS) {
       await page.click("#ntBtn");
       await stubUp(page);
       assert.deepEqual(await stubFirst(page), want, "from the slot");
-      await expectText(page, "#tix .who3", "You全AllMika");
+      await expectText(page, "#tix .who3", "YouAllAllMika");
       await closeStub(page);
       await goTickets(page);
       await until(() => page.evaluate(() => !!document.querySelector("#pcWin .pc-th img")), "the window's picture draws");

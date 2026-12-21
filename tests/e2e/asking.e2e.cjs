@@ -1,7 +1,7 @@
-// Asking (location build, item 4; Q4 C): the line "現在地 From here? Turn on"
-// under the next stop's leave-by line, no box and no Not now, the phone's own prompt only after the tap, the 現在地
+// Asking (location build, item 4; Q4 C): the line "From here? Turn on"
+// under the next stop's leave-by line, no box and no Not now, the phone's own prompt only after the tap, the
 // Location row in You, and the rules that keep a position on the phone. The
-// plan is tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Japan
+// plan is tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Chicago
 // (Day 3, Shibuya Sky next). navigator.geolocation is stood in (geostub.cjs).
 
 const assert = require("node:assert/strict");
@@ -56,10 +56,9 @@ module.exports = [
         const r = a.getBoundingClientRect();
         const after = getComputedStyle(a, "::after");
         return {
-          here: a.querySelector(".here").textContent,
+          here: !!a.querySelector(".here"),
           words: a.querySelector("span:not(.here)").textContent,
           label: a.getAttribute("aria-label"),
-          hollow: getComputedStyle(a.querySelector(".here")).backgroundColor,
           next: row.classList.contains("is-next"),
           afterLeaveBy: !!lv && lv.getBoundingClientRect().bottom <= r.top + 1,
           outsideButton: !a.closest(".r-b"),
@@ -70,10 +69,9 @@ module.exports = [
           vw: innerWidth,
         };
       }, D12);
-      assert.equal(ask.here, "現在地");
+      assert.equal(ask.here, false, "no From here box on the ask: the box is printed only where the position was used");
       assert.equal(ask.words, "From here? Turn on");
       assert.equal(ask.label, "Use where you are for leave-by times. Turn on");
-      assert.equal(ask.hollow, "rgba(0, 0, 0, 0)", "the 現在地 box is hollow: not on");
       assert.ok(ask.next && ask.afterLeaveBy && ask.outsideButton && !ask.box && ask.inside && ask.sw <= ask.vw, JSON.stringify(ask));
       assert.ok(ask.hit >= 44, "a hit area a finger can reach: " + ask.hit);
       // Only the next stop asks; nothing was asked of the phone.
@@ -134,7 +132,7 @@ module.exports = [
       await openYou(page);
       assert.equal(await text(page, "#setWhereV"), "Phone said no");
       assert.equal(await text(page, "#setWhereS"), "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.");
-      assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("setWhereV")).color), "rgb(214, 60, 30)");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("setWhereV")).color), "rgb(235, 163, 141)", "the warning ink (--warn-lt)");
       await shot(page, "6-you-phone-said-no");
       // Nothing says no on the ticket or anywhere else: no notice.
       assert.equal(await page.evaluate(() => !!document.querySelector(".ubar:not([hidden])") && document.querySelector(".ubar").textContent.includes("location")), false);
@@ -224,12 +222,12 @@ module.exports = [
       await until(() => askShown(page), "today's Not now from before: still asks");
       assert.equal(await calls(page), 0, "nothing asked of the phone by itself");
       assert.equal(await choice(page), "notnow", "reading it changes nothing");
-      // Dec 13, 08:00 in Japan: the next day's next stop asks the same way.
-      await advance(page, backend, Date.parse("2037-12-13T08:00:00+09:00") - Date.parse("2037-12-12T13:20:00+09:00"));
+      // Dec 13, 08:00 in Chicago: the next day's next stop asks the same way.
+      await advance(page, backend, Date.parse("2037-12-13T08:00:00-06:00") - Date.parse("2037-12-12T13:20:00-06:00"));
       await until(() => page.evaluate(() => !!document.querySelector('#rail .pg[data-date="2037-12-13"] .r-hereoff')), "the next day asks too", 10000);
       await openYou(page);
       assert.equal(await text(page, "#setWhereV"), "Not now");
-      assert.equal(await text(page, "#setWhere > span"), "現在地Location" + "For leave-by, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark the others can see.");
+      assert.equal(await text(page, "#setWhere > span"), "Location" + "For leave-by, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark the others can see.");
       await shot(page, "6-you-notnow");
       await page.click("#setWhere");
       await until(async () => (await text(page, "#setWhereV")) === "On", "On");
@@ -244,7 +242,7 @@ module.exports = [
     },
   },
   {
-    name: "(Q4 C) Location On: the line gives way to the 現在地 distance line; no ask is left",
+    name: "(Q4 C) Location On: the line gives way to the From here distance line; no ask is left",
     async run({ page }) {
       await geoStub(page);
       await ready(page, { storage: { "chi.where": "on" } });

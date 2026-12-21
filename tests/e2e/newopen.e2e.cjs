@@ -1,4 +1,4 @@
-// MAT opens on today (issues #161 and #162, behaviour only). A new open is a
+// The app opens on today (issues #161 and #162, behaviour only). A new open is a
 // return after 30 minutes or more away (the stamp's rule, js/app.js), or a
 // return on another trip day. It puts away what was left up: a ticket whose
 // stop is over or not today, an enlarged page, a booking sheet, a stay card,
@@ -7,7 +7,7 @@
 // does a receipt with anything typed. Under 30 minutes on the same day
 // nothing changes. #162: a ticket kept up across midnight, then put back,
 // shows today. The plan is tests/fixtures/plan.json (Shibuya Sky at 14:00 on
-// Dec 12, Japan time). Every picture is drawn by the test
+// Dec 12, Chicago time). Every picture is drawn by the test
 // (tests/e2e/pictures.cjs); names and data are made up.
 
 const assert = require("node:assert/strict");
@@ -21,7 +21,7 @@ const SKY = "planstop1203"; // 14:00
 const DINNER = "planstop1204"; // 19:00 (moved to Dec 13 08:30 for #162)
 const MIN = 60000;
 const KEY = "test-key";
-const jp = (iso) => Date.parse(iso + "+09:00");
+const jp = (iso) => Date.parse(iso + "-06:00");
 
 let n = 0;
 const tid = () => "tkn" + String(++n).padStart(9, "0");
@@ -158,14 +158,14 @@ module.exports = [
       await page.click("#ring");
       await atRest(page, "#reg", { message: "the register opens again" });
       for (const k of ["1", "2", "0", "0"]) await page.click('#pad .key[data-k="' + k + '"]');
-      await expectText(page, "#xAmt", "¥1,200");
+      await expectText(page, "#xAmt", "US$1,200");
       await awayFor(page, be, 31 * MIN);
       await idle(page);
       assert.equal(await regOpen(page), true, "a half-typed receipt stays up");
-      await expectText(page, "#xAmt", "¥1,200");
+      await expectText(page, "#xAmt", "US$1,200");
       // A title alone counts as typed.
       for (let i = 0; i < 4; i++) await page.click('#pad .key[data-k="del"]');
-      await expectText(page, "#xAmt", "¥0");
+      await expectText(page, "#xAmt", "US$0");
       await page.fill("#xWhat", "Gyoza");
       await awayFor(page, be, 31 * MIN);
       await idle(page);

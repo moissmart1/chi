@@ -54,9 +54,9 @@ async function keys(page, seq) {
   for (const k of seq.split(" ")) await page.click('#pad .key[data-k="' + k + '"]');
 }
 
-// The seed lines were rung up at SEEDED_AT; the phone is on Japan time.
+// The seed lines were rung up at SEEDED_AT; the phone is on Chicago time.
 const SEEDED_DAY = (() => {
-  const f = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short", month: "short", day: "numeric" }).formatToParts(new Date(SEEDED_AT));
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric" }).formatToParts(new Date(SEEDED_AT));
   const v = (t) => f.find((x) => x.type === t).value;
   return v("weekday") + " " + v("month") + " " + v("day");
 })();
@@ -75,13 +75,13 @@ module.exports = [
       const { dollars } = await import("../../js/format.js");
       const e = SEED.expenses.find((x) => x.title === "Shibuya dinner");
       const mine = dollars(expenseShares({ ...e, deleted: false })["Mika"]);
-      assert.equal(mine, "C$43.55");
+      assert.equal(mine, "$43.59");
       await expectText(page, "#lnShare", "Your share " + mine);
       const body = await text(page, "#lineBody");
       assert.ok(body.includes("Shibuya dinner"), body);
-      assert.ok(body.includes("¥14,500"), body);
+      assert.ok(body.includes("US$94.15"), body);
       assert.ok(body.includes("Tess paid"), body);
-      assert.equal(SEEDED_DAY, "Fri Nov 20");
+      assert.equal(SEEDED_DAY, "Thu Nov 19");
       await expectText(page, "#lnBy", "Added by Tess, " + SEEDED_DAY);
       // Focus moves to the sheet (not the note field), which is a modal dialog.
       assert.equal(await page.evaluate(() => document.activeElement.id), "lnDone");
@@ -123,16 +123,16 @@ module.exports = [
       await waitRegOpen(page);
       await expectText(page, "#regTitle", "Edit expense");
       assert.equal(await page.inputValue("#xWhat"), "Shibuya dinner");
-      await keys(page, "del del del del del 1 5 0 0 0");
-      await expectText(page, "#xAmt", "¥15,000");
+      await keys(page, "del del del del del 1 0 0");
+      await expectText(page, "#xAmt", "US$100");
       await page.click("#kGo");
       await atRest(page, "#reg", { open: false, message: "the register closes after Save" });
-      await waitRow(page, "Shibuya dinner", (r) => r.amt === "¥15,000", "has the new amount");
+      await waitRow(page, "Shibuya dinner", (r) => r.amt === "US$100.00", "has the new amount");
       await page.evaluate(() => globalThis.__matTest.store.idle());
 
       await openLine(page, "Shibuya dinner");
       const after = await waitSentences(page, (s) => s.length === 2, "the edit shows in the line's history");
-      assert.equal(after[0], "Mika changed Shibuya dinner ¥14,500 → ¥15,000", "newest first");
+      assert.equal(after[0], "Mika changed Shibuya dinner US$94.15 → US$100.00", "newest first");
       assert.match(after[1], /^Tess rang up /);
 
       // A change made through Claude, seen from another phone, is marked as such.
@@ -217,7 +217,7 @@ module.exports = [
       await waitRegOpen(page);
       await expectText(page, "#regTitle", "Edit expense");
       assert.equal(await page.inputValue("#xWhat"), "Taxi back");
-      await expectText(page, "#xAmt", "¥3,600");
+      await expectText(page, "#xAmt", "US$23.40");
       assert.equal(await page.evaluate(() => document.querySelector('#xSplit .seal[data-p="Mika"]').classList.contains("is-on")), false, "Mika is not in this one");
     },
   },

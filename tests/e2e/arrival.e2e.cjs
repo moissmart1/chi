@@ -1,4 +1,4 @@
-// The arrival board (effect 3B, js/views/arrival.js): on the first open in Japan a board opens over
+// The arrival board (effect 3B, js/views/arrival.js): on the first open in Chicago a board opens over
 // the top of Days, its cells flicker and lock, it holds, then it closes back to the strip. Once per
 // phone (chi.arrived holds "clock"); laid over Days, nothing under it moves. Every name and time is made up.
 // The page's clock is paused: the case moves it with page.clock.runFor, which runs the board's timers.
@@ -12,12 +12,12 @@ const { SEED, WITH_PLAN, makeBackend, ownKey, open, advance, until, atRest, text
 const SHOTS = process.env.MAT_ARRIVAL_SHOTS || "";
 const DEC9 = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "dec9.json"), "utf8"));
 const TWELVE = { ...SEED, ...DEC9 };
-// 15:00 on Thu Dec 10 in Japan: the arrival day.
-const ARRIVAL = Date.parse("2037-12-10T15:00:00+09:00");
-const NEXTDAY = Date.parse("2037-12-11T09:30:00+09:00");
+// 15:00 on Thu Dec 10 in Chicago: the arrival day (16:00 at home in Toronto).
+const ARRIVAL = Date.parse("2037-12-10T15:00:00-06:00");
+const NEXTDAY = Date.parse("2037-12-11T09:30:00-06:00");
 const DEC9_AM = Date.parse("2037-12-09T07:00:00-05:00");
 const BEFORE = Date.parse("2037-11-21T19:00:00-05:00");
-const DEC12 = Date.parse("2037-12-12T08:20:00+09:00");
+const DEC12 = Date.parse("2037-12-12T08:20:00-06:00");
 const MIN = 60000;
 const NONE = { "chi.arrived": "" };
 
@@ -113,7 +113,7 @@ const STAMP = { id: "s03", date: "2037-12-12", name_ja: "試3", name_en: "Testvi
 
 module.exports = [
   {
-    name: "first open in Japan: the board opens over the strip, fills and locks, closes; chi.arrived holds clock",
+    name: "first open in Chicago: the board opens over the strip, fills and locks, closes; chi.arrived holds clock",
     async run({ page }) {
       await phone(page);
       assert.equal(await arv(page), 1, "the board is over the strip");
@@ -123,7 +123,7 @@ module.exports = [
       await runTo(page, () => document.querySelectorAll(".arv-city u.k").length > 0 && document.querySelectorAll(".arv-city u.k").length < 5, "the city flickers");
       await shot(page, "3B-390x844-1-flicker");
       await full(page);
-      assert.deepEqual(await words(page), { row1: ["到着 ARRIVAL", "12.10 THU"], inv: "到着", city: "Tokyo", local: ["現地 Local", "15:00"], home: ["自宅 Home", "01:00"], locked: true });
+      assert.deepEqual(await words(page), { row1: ["ARRIVAL", "12.10 THU"], inv: "ARR", city: "Chicago", local: ["Local", "15:00"], home: ["Home", "16:00"], locked: true });
       await shot(page, "3B-390x844-2-full", { lamp: true });
       await runTo(page, () => !document.querySelector(".arv"), "the board closes");
       await shot(page, "3B-390x844-3-strip");
@@ -188,7 +188,7 @@ module.exports = [
     name: "never on the arrival day while the phone is still on Toronto time",
     timezoneId: "America/Toronto",
     async run({ page }) {
-      await phone(page, { seed: TWELVE, nowMs: Date.parse("2037-12-10T12:00:00+09:00"), count: 12 });
+      await phone(page, { seed: TWELVE, nowMs: Date.parse("2037-12-10T12:00:00-06:00"), count: 12 });
       assert.equal(await arv(page), 0);
       assert.equal(await mark(page), "");
     },
@@ -200,8 +200,8 @@ module.exports = [
       await phone(page, { nowMs: NEXTDAY });
       assert.equal(await arv(page), 1);
       await full(page);
-      assert.deepEqual((await words(page)).row1, ["到着 ARRIVAL", "12.11 FRI"]);
-      assert.deepEqual((await words(page)).home, ["自宅 Home", "19:30"]);
+      assert.deepEqual((await words(page)).row1, ["ARRIVAL", "12.11 FRI"]);
+      assert.deepEqual((await words(page)).home, ["Home", "10:30"]);
     },
   },
   {

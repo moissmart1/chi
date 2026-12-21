@@ -24,7 +24,7 @@ const ITEMS = [
 const BEFORE = Date.parse("2037-11-16T19:00:00Z");
 // A minute to midnight before the trip's first day (Dec 10) in Japan: from
 // midnight the Tickets key has Before's place (js/views/passcase.js).
-const EVE = Date.parse("2037-12-09T23:59:00+09:00");
+const EVE = Date.parse("2037-12-09T23:59:00-06:00");
 const MIN = 60000;
 
 function seedWith(items = ITEMS) {

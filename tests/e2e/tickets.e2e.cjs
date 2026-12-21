@@ -16,7 +16,7 @@ const SKY = "planstop1203"; // 14:00, the next stop: three per-person codes
 const MEIJI = "planstop1201"; // 09:00: one code for all three
 const LUNCH = "planstop1202"; // 12:30: a PDF's two pages
 const DINNER = "planstop1204"; // 19:00: a number alone: a booking (version 50), its slip, never a stub
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const KEY = "test-key";
 const JPEG = require("../fixtures/picture.json").jpeg;
 
@@ -59,8 +59,8 @@ async function ready(page, opts) {
 }
 const row = (id) => '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + id + '"]';
 const solid = (page, id) => page.evaluate((sel) => {
-  const b = document.querySelector(sel + " .tk-mark b");
-  return !!b && !b.classList.contains("is-dash");
+  const m = document.querySelector(sel + " .tk-mark");
+  return !!m && !/needs signal/.test(m.textContent);
 }, row(id));
 // Every picture of the day reached this phone's keep.
 const allKept = (page) => until(async () => (await Promise.all([SKY, MEIJI, LUNCH].map((id) => solid(page, id)))).every(Boolean), "every picture is on this phone", 10000);
@@ -315,13 +315,12 @@ for (const size of SIZES) {
         return real(body);
       };
       await ready(page, { backend });
-      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .tk-mark b.is-dash"), row(MEIJI)), "the box is dashed");
+      await until(() => page.evaluate((sel) => /needs signal/.test((document.querySelector(sel + " .tk-mark") || {}).textContent || ""), row(MEIJI)), "the line says it needs signal");
       await expectText(page, row(MEIJI) + " .tk-mark", "券 全All of us · needs signal once");
       await shot(page, "day-needs-signal-" + size.tag);
       await showTicket(page, MEIJI);
       await expectText(page, "#tix .miss", /The picture is not on this phone yet\..*Until then, show the booking ref below/);
-      await expectText(page, "#tix .kept", "未保存Not on this phone yet. Needs signal once.");
-      assert.equal(await page.evaluate(() => document.querySelector("#tix .kept b").classList.contains("is-dash")), true);
+      await expectText(page, "#tix .kept", "Not on this phone yet. Needs signal once.");
       await expectText(page, "#tix .facts", /TEST-1101/);
       await noSideways(page);
       await shot(page, "stub-needs-signal-" + size.tag);
@@ -412,7 +411,7 @@ cases.push({
     const backend = await ticketed();
     await ready(page, { backend, storage: { "chi.tixFetch": "open" } });
     await advance(page, backend, 21000);
-    await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .tk-mark b.is-dash"), row(SKY)), "the box is dashed");
+    await until(() => page.evaluate((sel) => /needs signal/.test((document.querySelector(sel + " .tk-mark") || {}).textContent || ""), row(SKY)), "the line says it needs signal");
     assert.equal(backend.requests.filter((b) => b.action === "ticket").length, 0, "nothing in the background");
     await showTicket(page, SKY);
     await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .stub-code img")].length === 3), "the stub fetches its three codes", 10000);
@@ -420,8 +419,8 @@ cases.push({
     const sky = backend.fake.tables.Tickets.filter((t) => t.stop === SKY).map((t) => t.id);
     assert.deepEqual(asked.sort(), sky.sort());
     await closeStub(page);
-    await until(() => solid(page, SKY), "its box turns solid");
-    assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-mark b.is-dash"), row(MEIJI)), true, "the others still need signal once");
+    await until(() => solid(page, SKY), "its line no longer says it needs signal");
+    assert.equal(await page.evaluate((sel) => /needs signal/.test(document.querySelector(sel + " .tk-mark").textContent), row(MEIJI)), true, "the others still need signal once");
   },
 });
 

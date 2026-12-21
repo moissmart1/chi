@@ -1,9 +1,9 @@
 // The strip at the top of Days (#98 C, #99 A; it took the departure board's
-// place): two clocks under the board's old glass (here amber, home green) and
-// tonight's hotel on a paper key that opens the compass (the owner's pick C: the
-// needle, "1.2 km · Hotel" over 方位 Compass); before the trip "Japan is 14 h
-// ahead"; after
-// the last day 全日程 終了 and what is left to settle, a tap opening Money.
+// place): two clocks on the table (here in the light print, home in the light
+// green) and tonight's hotel on a paper key that opens the compass (the owner's
+// pick C: the needle, "1.2 km · Hotel" over Compass); before the trip "Chicago
+// is 1 h behind"; after the last day All days Over and what is left to settle, a
+// tap opening Money.
 // Nothing on it moves or closes. Held at 390x844, 320x568 and with Reduce
 // Motion and in the computer's two panes. Every name, place and amount here is made up (the seed's).
 
@@ -13,19 +13,20 @@ const { geoStub } = require("./geostub.cjs");
 const fs = require("node:fs");
 // The 12-day trip whose evening before (Dec 8) and Day 1 (Dec 9) run on Eastern time (tests/fixtures/dec9.json).
 const DEC9 = JSON.parse(fs.readFileSync(require("node:path").join(__dirname, "..", "fixtures", "dec9.json"), "utf8"));
-// 13:12 on Mon Dec 7 in Toronto: already the eve's date in Japan, so the Days clock has moved to the eve's zone.
+// 13:12 on Mon Dec 7 in Toronto (12:12 in Chicago): two days out, the eve (Dec 8, Eastern time) still to come.
 const TWO_OUT = Date.parse("2037-12-07T13:12:00-05:00");
 
-// 08:20 on Sat Dec 12 in Japan: 18:20 on Fri Dec 11 in Toronto.
-const AM = Date.parse("2037-12-12T08:20:00+09:00");
-// 20:00 on Thu Dec 17 in Japan (06:00 in Toronto): no stay that night.
-const NOSTAY = Date.parse("2037-12-17T20:00:00+09:00");
+// 08:20 on Sat Dec 12 in Chicago: 09:20 in Toronto.
+const AM = Date.parse("2037-12-12T08:20:00-06:00");
+// 20:00 on Thu Dec 17 in Chicago (21:00 in Toronto): no stay that night.
+const NOSTAY = Date.parse("2037-12-17T20:00:00-06:00");
 // 19:00 on Sat Nov 21 in Toronto: before the trip.
 const BEFORE = Date.parse("2037-11-21T19:00:00-05:00");
-// 10:00 on Mon Dec 21 in Japan: the day after the last day.
-const AFTER = Date.parse("2037-12-21T10:00:00+09:00");
-const AMBER = "rgb(255, 176, 74)";
-const GREEN = "rgb(111, 224, 138)";
+// 10:00 on Mon Dec 21 in Chicago: the day after the last day.
+const AFTER = Date.parse("2037-12-21T10:00:00-06:00");
+// Here in the light print (--text #EDE4CF), home in the light green (--go-lt #CFE0BC).
+const LIGHT = "rgb(237, 228, 207)";
+const GREEN = "rgb(207, 224, 188)";
 // The hotel's spot, and one about 1.2 km west of it.
 const HOTEL = { lat: 35.7148, lng: 139.7967 };
 const NEAR = { lat: 35.7148, lng: 139.7834 };
@@ -87,18 +88,18 @@ const fits = (page) =>
 
 module.exports = [
   {
-    name: "a trip day at 08:20 with a hotel tonight: Tokyo and Toronto under one glass and the hotel's key (needle, Hotel, 方位 Compass), no call line; one button only, no ×; Location off: no distance and nothing asks where the phone is",
+    name: "a trip day at 08:20 with a hotel tonight: Chicago and Toronto side by side and the hotel's key (needle, Hotel, Compass), no call line; one button only, no ×; Location off: no distance and nothing asks where the phone is",
     async run({ page }) {
       await geoStub(page, { lat: NEAR.lat, lng: NEAR.lng, permission: "granted" });
       await ready(page);
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["Hotel", "Compass", true] });
       const a11y = await page.evaluate(() => {
         const g = document.querySelector("#vDays .brd.clk");
         return { role: g.getAttribute("role"), label: document.getElementById("brdSay").textContent, buttons: [...g.querySelectorAll("button")].map((b) => b.id), key: document.getElementById("brdKey").getAttribute("aria-label"), hidden: [...g.querySelectorAll(".clk-c, .clk-sep, .clk-say")].every((n) => n.getAttribute("aria-hidden") === "true") };
       });
-      assert.deepEqual(a11y, { role: "group", label: "Tokyo, Saturday 08:20. Toronto, Friday 18:20.", buttons: ["brdKey"], key: "Compass to the hotel", hidden: true });
+      assert.deepEqual(a11y, { role: "group", label: "Chicago, Saturday 08:20. Toronto, Saturday 09:20.", buttons: ["brdKey"], key: "Compass to the hotel", hidden: true });
       assert.equal(await page.$("#vDays .brd-x"), null, "no ×");
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#vDays .clk-c:not(.is-home) b")).color), AMBER, "here in amber");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#vDays .clk-c:not(.is-home) b")).color), LIGHT, "here in the light print");
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#vDays .clk-c.is-home b")).color), GREEN, "home in green");
       assert.equal(await page.evaluate(() => Math.round(document.querySelector("#vDays .brd").getBoundingClientRect().height)), 56);
       assert.deepEqual(await fits(page), []);
@@ -110,20 +111,20 @@ module.exports = [
     name: "the strip changes on the minute, and only its words: nothing is redrawn, nothing moves",
     async run({ page }) {
       const backend = await ready(page);
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["Hotel", "Compass", true] });
       await page.evaluate(() => { document.querySelector("#vDays .brd").__kept = true; document.getElementById("brdKey").__kept = true; });
       await advance(page, backend, 60000);
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:21"], ["Toronto · Fri", "18:21"]], say: [null, null], key: ["Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:21"], ["Toronto · Sat", "09:21"]], say: [null, null], key: ["Hotel", "Compass", true] });
       assert.equal(await page.evaluate(() => document.querySelector("#vDays .brd").__kept === true && document.getElementById("brdKey").__kept === true), true, "the same strip and key");
       assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest("#vDays .brd-wrap")).length), 0, "nothing on it moves");
     },
   },
   {
-    name: "Location on with a reading near the hotel: the key says 1.2 km · Hotel over 方位 Compass",
+    name: "Location on with a reading near the hotel: the key says 1.2 km · Hotel over Compass",
     async run({ page }) {
       await geoStub(page, { lat: NEAR.lat, lng: NEAR.lng, accuracy: 25, permission: "granted" });
       await ready(page, { where: "on" });
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["1.2 km · Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["1.2 km · Hotel", "Compass", true] });
       assert.equal(await page.getAttribute("#brdKey", "aria-label"), "Compass to the hotel, 1.2 km");
       assert.deepEqual(await fits(page), []);
     },
@@ -135,7 +136,7 @@ module.exports = [
       await until(() => visible(page, "#brdKey"), "the key shows");
       await page.click("#brdKey");
       await atRest(page, "#compass");
-      assert.equal(await text(page, "#cpName"), "浅草ホテル");
+      assert.equal(await text(page, "#cpName"), "Asakusa hotel");
       await page.click("#cpDone");
       await atRest(page, "#compass", { open: false });
       assert.equal(await page.evaluate(() => document.activeElement.id), "brdKey");
@@ -145,17 +146,17 @@ module.exports = [
     name: "a night with no stay: no key (the compass has no hotel to point at), the two clocks alone",
     async run({ page }) {
       await ready(page, { nowMs: NOSTAY });
-      await expectStrip(page, { clocks: [["東京 Tokyo · Thu", "20:00"], ["Toronto · Thu", "06:00"]], say: [null, null], key: null });
+      await expectStrip(page, { clocks: [["Chicago · Thu", "20:00"], ["Toronto · Thu", "21:00"]], say: [null, null], key: null });
       assert.deepEqual(await fits(page), []);
     },
   },
   {
-    name: "before the trip: Toronto first, then Tokyo, Japan is 14 h ahead; no key",
+    name: "before the trip: Toronto first, then Chicago, Chicago is 1 h behind; no key",
     timezoneId: "America/Toronto",
     async run({ page }) {
       await ready(page, { nowMs: BEFORE });
-      await expectStrip(page, { clocks: [["Toronto · Sat", "19:00"], ["東京 Tokyo · Sun", "09:00"]], say: ["Japan is", "14 h ahead"], key: null });
-      assert.equal(await text(page, "#brdSay"), "Toronto, Saturday 19:00. Tokyo, Sunday 09:00. Japan is 14 h ahead.");
+      await expectStrip(page, { clocks: [["Toronto · Sat", "19:00"], ["Chicago · Sat", "18:00"]], say: ["Chicago is", "1 h behind"], key: null });
+      assert.equal(await text(page, "#brdSay"), "Toronto, Saturday 19:00. Chicago, Saturday 18:00. Chicago is 1 h behind.");
       assert.deepEqual(await fits(page), []);
     },
   },
@@ -164,16 +165,16 @@ module.exports = [
     timezoneId: "America/Toronto",
     async run({ page }) {
       await ready(page, { nowMs: TWO_OUT, seed: { ...SEED, ...DEC9 } });
-      await expectStrip(page, { clocks: [["Toronto · Mon", "13:12"], ["東京 Tokyo · Tue", "03:12"]], say: ["Japan is", "14 h ahead"], key: null });
+      await expectStrip(page, { clocks: [["Toronto · Mon", "13:12"], ["Chicago · Mon", "12:12"]], say: ["Chicago is", "1 h behind"], key: null });
       assert.deepEqual(await fits(page), []);
     },
   },
   {
-    name: "the evening before at 17:00 in Toronto: Toronto with Japan beside it, 14 h ahead, no key",
+    name: "the evening before at 17:00 in Toronto: Toronto with Chicago beside it, 1 h behind, no key",
     timezoneId: "America/Toronto",
     async run({ page }) {
       await ready(page, { nowMs: Date.parse("2037-12-08T17:00:00-05:00"), seed: { ...SEED, ...DEC9 } });
-      await expectStrip(page, { clocks: [["Toronto · Tue", "17:00"], ["東京 Tokyo · Wed", "07:00"]], say: ["Japan is", "14 h ahead"], key: null });
+      await expectStrip(page, { clocks: [["Toronto · Tue", "17:00"], ["Chicago · Tue", "16:00"]], say: ["Chicago is", "1 h behind"], key: null });
       assert.deepEqual(await fits(page), []);
     },
   },
@@ -183,7 +184,7 @@ module.exports = [
     async run({ page }) {
       await geoStub(page, { lat: NEAR.lat, lng: NEAR.lng, accuracy: 25, permission: "granted" });
       await ready(page, { where: "on" });
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["1.2 km", "Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["1.2 km", "Compass", true] });
       assert.deepEqual(await fits(page), []);
       const key = await page.evaluate(() => { const r = document.getElementById("brdKey").getBoundingClientRect(); return r.height; });
       assert.ok(key >= 42, "the key is 42 px tall, its touch area more");
@@ -194,17 +195,17 @@ module.exports = [
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await ready(page);
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["Hotel", "Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["Hotel", "Compass", true] });
       assert.deepEqual(await fits(page), []);
     },
   },
   {
-    name: "320 px before the trip: the clocks and 14 h ahead fit",
+    name: "320 px before the trip: the clocks and 1 h behind fit",
     viewport: { width: 320, height: 568 },
     timezoneId: "America/Toronto",
     async run({ page }) {
       await ready(page, { nowMs: BEFORE });
-      await expectStrip(page, { clocks: [["Toronto · Sat", "19:00"], ["東京 Tokyo · Sun", "09:00"]], say: [null, "14 h ahead"], key: null });
+      await expectStrip(page, { clocks: [["Toronto · Sat", "19:00"], ["Chicago · Sat", "18:00"]], say: [null, "1 h behind"], key: null });
       assert.deepEqual(await fits(page), []);
     },
   },
@@ -215,7 +216,7 @@ module.exports = [
     async run({ page }) {
       await geoStub(page, { lat: NEAR.lat, lng: NEAR.lng, accuracy: 25, permission: "granted" });
       await ready(page, { where: "on" });
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["1.2 km · Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["1.2 km · Hotel", "Compass", true] });
       assert.deepEqual(await fits(page), []);
       const box = await page.evaluate(() => { const d = document.getElementById("vDays").getBoundingClientRect(); const k = document.getElementById("brdKey").getBoundingClientRect(); return { inside: k.left >= d.left && k.right <= d.right, w: Math.round(k.width) }; });
       assert.equal(box.inside, true, "inside the Days pane");
@@ -226,13 +227,13 @@ module.exports = [
     async run({ page }) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await ready(page);
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sat", "08:20"], ["Toronto · Fri", "18:20"]], say: [null, null], key: ["Hotel", "方位Compass", true] });
+      await expectStrip(page, { clocks: [["Chicago · Sat", "08:20"], ["Toronto · Sat", "09:20"]], say: [null, null], key: ["Hotel", "Compass", true] });
       assert.equal(await page.evaluate(() => Math.round(document.querySelector("#vDays .brd").getBoundingClientRect().height)), 56);
       assert.deepEqual(await fits(page), []);
     },
   },
   {
-    name: "#99 after the last day with money open: 全日程 終了, what is left for me; the strip is a button that opens Money",
+    name: "#99 after the last day with money open: All days Over, what is left for me; the strip is a button that opens Money",
     async run({ page }) {
       await ready(page, { nowMs: AFTER, tab: "days", me: "Aron" });
       // It opened on Money (what is left to settle); Days still says it.
@@ -242,7 +243,7 @@ module.exports = [
         const b = document.querySelector("#vDays .brd.is-over");
         return { tag: b.tagName, small: b.querySelector(".led-big small").textContent, big: b.querySelector(".led-big b").textContent, l1: b.querySelector(".led-1").textContent, l2: b.querySelector(".led-2").textContent, aria: b.getAttribute("aria-label"), clocks: document.querySelectorAll("#vDays .clk-c").length };
       });
-      assert.deepEqual(s, { tag: "BUTTON", small: "全日程", big: "終了", l1: "The trip is over.", l2: "You owe Mika C$221.73 · open Money", aria: "The trip is over. You owe Mika C$221.73. Open Money", clocks: 0 });
+      assert.deepEqual(s, { tag: "BUTTON", small: "All days", big: "Over", l1: "The trip is over.", l2: "You owe Mika $224.72 · open Money", aria: "The trip is over. You owe Mika $224.72. Open Money", clocks: 0 });
       await page.click("#brdOver");
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active") && !document.getElementById("vDays").classList.contains("is-active")), "Money shows");
       assert.equal(await page.evaluate(() => localStorage.getItem("chi.tab")), "days", "Money for what is left is not kept as the choice");
@@ -264,8 +265,8 @@ module.exports = [
   {
     name: "#99 the last day itself: the clocks, not the end",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2037-12-20T12:00:00+09:00") });
-      await expectStrip(page, { clocks: [["東京 Tokyo · Sun", "12:00"], ["Toronto · Sat", "22:00"]], say: [null, null], key: null });
+      await ready(page, { nowMs: Date.parse("2037-12-20T12:00:00-06:00") });
+      await expectStrip(page, { clocks: [["Chicago · Sun", "12:00"], ["Toronto · Sun", "13:00"]], say: [null, null], key: null });
       assert.equal(await page.$("#vDays .brd.is-over"), null);
     },
   },

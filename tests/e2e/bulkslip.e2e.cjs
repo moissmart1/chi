@@ -14,7 +14,7 @@ const { tabKey, SEED, PLAN, makeBackend, open, ownKey, until, atRest, text, expe
 const { pngBytes, pdfBytes } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
-const NOW = Date.parse("2037-12-12T09:12:00+09:00");
+const NOW = Date.parse("2037-12-12T09:12:00-06:00");
 const AQ = "slipstop-aq01";
 const MU = "slipstop-mu01";
 const KG = "slipstop-kg01";
@@ -141,7 +141,7 @@ cases.push({
     await addTickets(page);
     // While the files are fetched: the progress line, the list's own small line.
     await slipUp(page);
-    await expectText(page, "#bulk .sheet-top", "Add tickets一括Cancel");
+    await expectText(page, "#bulk .sheet-top", "Add ticketsCancel");
     await expectText(page, "#bulk .sl-hd", /^From the planner’s listread at \d\d:\d\d$/);
     await expectText(page, "#bulk .sl-key", "= will happen= won’tTap to changeA filled dot will happen, an empty one won’t. Tap to change.");
     assert.deepEqual(await texts(page, "#bulk .sl-h"), ["Will add · 8 ticketson 6 stops", "Check these 2the likely answer is picked"]);
@@ -703,7 +703,7 @@ cases.push({
     await page.click("#bulkByHand");
     await until(() => page.evaluate(() => !!document.querySelector("#bulk .ba-empty")), "the by-hand screen");
     assert.equal(await page.evaluate(() => !!document.querySelector("#bulk .sl")), false);
-    await expectText(page, "#bulk .sheet-top", "Add tickets一括Cancel");
+    await expectText(page, "#bulk .sheet-top", "Add ticketsCancel");
     assert.equal(await skipNow(page), null, "nothing remembered");
     assert.equal(backend.requests.filter((b) => b.action !== "listTickets" && b.action !== "listTicketFile").length, sent, "nothing sent");
     backend.now += 60 * 1000;

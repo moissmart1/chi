@@ -1,11 +1,11 @@
 // The flight stub (#140, the owner's pick C) and another person's code on a
 // stub (#142, the owner's pick A). A flight is a stop with ticket pictures
 // whose boarding pass is in the airline's app (tkLater "boarding"): its band
-// says 航空券 E-ticket, not a boarding pass, with the sentence and "Day N",
+// says E-ticket, not a boarding pass, with the sentence and "Day N",
 // and the boarding time (Stops.boards, typed in the Ticket part) is the head's
-// big figure. While another person's code is in view the band turns
-// vermilion and says whose. The plan is tests/fixtures/plan.json; it is 13:20
-// on Dec 12 in Japan. Names, flights and pictures are made up.
+// big figure. While another person's code is in view the band turns the
+// darkest green (--shu-deep) and says whose. The plan is tests/fixtures/plan.json; it is 13:20
+// on Dec 12 in Chicago. Names, flights and pictures are made up.
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -15,9 +15,10 @@ const { png, pngBytes } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
 const SKY = "planstop1203"; // 14:00 on Dec 12
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const KEY = "test-key";
-const VERMILION = "rgb(184, 50, 24)";
+// Another person's code: the band in the darkest green (--shu-deep, #1E2F12).
+const DEEP = "rgb(30, 47, 18)";
 // MAT_FLIGHT_SHOT: a folder for the picture of a flight stub on another person's code at 390.
 const SHOT_DIR = process.env.MAT_FLIGHT_SHOT || "";
 
@@ -170,7 +171,7 @@ module.exports = [
       const b = await band(page);
       assert.equal(b.fl, false, "not labelled an e-ticket");
       assert.equal(b.parts[1], "Day " + (await dayNo(page)));
-      await expectText(page, "#tix .stub-k", /^切符Ticket/);
+      await expectText(page, "#tix .stub-k", /^Ticket/);
     },
   },
   {
@@ -187,7 +188,7 @@ module.exports = [
       await until(() => skyRow(be).tk_later === "boarding" && be.fake.tables.Tickets.some((t) => t.stop === SKY && t.gone === ""), "saved, still boarding");
       await showTicket(page);
       assert.equal((await band(page)).fl, true, "the flight's e-ticket stub");
-      await expectText(page, "#tix .fl-t", "搭乗 Boards13:20departs 14:00");
+      await expectText(page, "#tix .fl-t", "Boards13:20departs 14:00");
     },
   },
   {
@@ -200,12 +201,12 @@ module.exports = [
       await showTicket(page);
       const no = await dayNo(page);
       const b = await band(page);
-      assert.deepEqual(b.parts, ["航空券E-ticket, not a boarding pass", "Day " + no, "Your boarding pass is in the airline app after check-in."]);
+      assert.deepEqual(b.parts, ["E-ticket, not a boarding pass", "Day " + no, "Your boarding pass is in the airline app after check-in."]);
       assert.equal(b.fl, true);
       assert.equal(b.ot, false, "Mika's own code: the band as drawn");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .stub-k").length), 0, "no kind line");
       await expectText(page, "#tix .fl-l", "Kumo Air 204 to SapporoHaneda T1 → New Chitose");
-      await expectText(page, "#tix .fl-t", "搭乗 Boards13:20departs 14:00");
+      await expectText(page, "#tix .fl-t", "Boards13:20departs 14:00");
       const w = await codeWidth(page);
       assert.ok(w >= 280, "the code is " + w + " px");
       await noSideways(page);
@@ -217,7 +218,7 @@ module.exports = [
       const be = await ticketed({ boards: "" });
       await ready(page, { backend: be, me: "Mika" });
       await showTicket(page);
-      await expectText(page, "#tix .fl-t", "出発 Departs14:00");
+      await expectText(page, "#tix .fl-t", "Departs14:00");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .fl-t span").length), 0, "no line under it");
     },
   },
@@ -233,7 +234,7 @@ module.exports = [
     },
   },
   {
-    name: "#140: a rail stub's band names its date and Day N (#169 B), 切符 Ticket, the time on the kind line",
+    name: "#140: a rail stub's band names its date and Day N (#169 B), Ticket, the time on the kind line",
     async run({ page }) {
       const be = await ticketed({ flight: false });
       await ready(page, { backend: be, me: "Mika" });
@@ -241,26 +242,26 @@ module.exports = [
       const no = await dayNo(page);
       const b = await band(page);
       assert.equal(b.fl, false);
-      assert.equal(b.parts[0], "12月12日(土)Sat Dec 12");
+      assert.equal(b.parts[0], "Sat Dec 12");
       assert.equal(b.parts[1], "Day " + no);
-      await expectText(page, "#tix .stub-k", "切符Ticket14:00");
+      await expectText(page, "#tix .stub-k", "Ticket14:00");
     },
   },
   {
-    name: "#142 A: on your own code the band is the day's; another's code in view (seal or swipe) turns it vermilion with the name; back again it is as before",
+    name: "#142 A: on your own code the band is the day's; another's code in view (seal or swipe) turns it the darkest green with the name; back again it is as before",
     async run({ page }) {
       const be = await ticketed({ flight: false });
       await ready(page, { backend: be, me: "Aron" });
       await showTicket(page);
       const own = await band(page);
       assert.equal(own.ot, false);
-      assert.notEqual(own.bg, VERMILION);
+      assert.notEqual(own.bg, DEEP);
       // A seal tap: Mika's code.
       await pick(page, "Mika");
       await until(async () => (await band(page)).ot, "the band turns");
       const mika = await band(page);
-      assert.deepEqual(mika.parts, ["MIKA’S CODE", "他人の券Not yours"]);
-      assert.equal(mika.bg, VERMILION);
+      assert.deepEqual(mika.parts, ["MIKA’S CODE", "Not yours"]);
+      assert.equal(mika.bg, DEEP);
       await expectText(page, '#tix .pp-pg[data-who="Mika"] .stub-who small', "Mika’s code, not yours");
       // Back on his own: the band as before, the same children.
       await pick(page, "Aron");
@@ -274,7 +275,7 @@ module.exports = [
       });
       await settled(page, 2, "a swipe to Tess's page");
       assert.equal((await band(page)).parts[0], "TESS’S CODE", "a swipe turns it too");
-      assert.equal((await band(page)).bg, VERMILION);
+      assert.equal((await band(page)).bg, DEEP);
       await noSideways(page);
     },
   },
@@ -287,12 +288,12 @@ module.exports = [
       await showTicket(page);
       await pick(page, "Christabella");
       await until(async () => (await band(page)).ot, "the band turns");
-      assert.deepEqual((await band(page)).parts, ["CHRISTABELLA", "他人の券’s code, not yours"]);
+      assert.deepEqual((await band(page)).parts, ["CHRISTABELLA", "’s code, not yours"]);
       await noSideways(page);
     },
   },
   {
-    name: "#140 C with #142 A: a flight's stub on another person's code: the band vermilion with the name, the sentence kept under it",
+    name: "#140 C with #142 A: a flight's stub on another person's code: the band the darkest green with the name, the sentence kept under it",
     async run({ page }) {
       const be = await ticketed();
       // This flight departs 14:00 and it is 13:20: check-in is still open, so tick it off to see the plain stub.
@@ -302,10 +303,10 @@ module.exports = [
       await pick(page, "Aron");
       await until(async () => (await band(page)).ot, "the band turns");
       const b = await band(page);
-      assert.deepEqual(b.parts, ["ARON’S CODE", "他人の券Not yours", "Your boarding pass is in the airline app after check-in."]);
+      assert.deepEqual(b.parts, ["ARON’S CODE", "Not yours", "Your boarding pass is in the airline app after check-in."]);
       assert.equal(b.fl, true);
-      assert.equal(b.bg, VERMILION);
-      await expectText(page, "#tix .fl-t", "搭乗 Boards13:20departs 14:00");
+      assert.equal(b.bg, DEEP);
+      await expectText(page, "#tix .fl-t", "Boards13:20departs 14:00");
       await noSideways(page);
       if (SHOT_DIR) {
         fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -315,7 +316,7 @@ module.exports = [
       // Back on Mika's own code: the flight's band again.
       await pick(page, "Mika");
       await until(async () => !(await band(page)).ot, "the band goes back");
-      assert.equal((await band(page)).parts[0], "航空券E-ticket, not a boarding pass");
+      assert.equal((await band(page)).parts[0], "E-ticket, not a boarding pass");
     },
   },
   // ---- #180 C: online check-in ----
@@ -327,17 +328,17 @@ module.exports = [
       await ready(page, { backend: be, me: "Mika" });
       // The pictures are saved first (the saving line has the strip until they are all here), then check-in is said.
       await until(() => page.evaluate(() => { const n = document.getElementById("net"); return !n.hidden && n.classList.contains("is-amber") && /Check-in is open/.test(n.textContent); }), "the amber strip says check-in is open");
-      assert.equal(await text(page, "#netWords"), "搭乗手続Check-in is open · Kumo Air 204 to Sapporo · airline app");
+      assert.equal(await text(page, "#netWords"), "Check-in is open · Kumo Air 204 to Sapporo · airline app");
       assert.equal(await page.evaluate(() => document.getElementById("netKey").hidden), true, "no key on the strip");
       // Every tab.
       await page.click('#nav button[data-tab="money"]');
-      assert.equal(await text(page, "#netWords"), "搭乗手続Check-in is open · Kumo Air 204 to Sapporo · airline app");
+      assert.equal(await text(page, "#netWords"), "Check-in is open · Kumo Air 204 to Sapporo · airline app");
       await page.click('#nav button[data-tab="days"]');
       // A tap opens that flight's stub, with the row in place of the sentence.
       await page.click("#netWords");
       await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub .fl-ci")), "the stub shows the check-in row");
       assert.deepEqual((await band(page)).parts.slice(2), [], "the sentence about the airline's app stands aside while the row says it");
-      await expectText(page, "#tix .fl-ci", "搭乗手続Online check-in is openDo it in the airline app. Your boarding pass comes there.済Checked in");
+      await expectText(page, "#tix .fl-ci", "Online check-in is openDo it in the airline app. Your boarding pass comes there.Checked in");
       assert.equal(await page.getAttribute("#flCheckedIn", "aria-label"), "I have checked in for Kumo Air 204 to Sapporo");
       assert.ok((await page.evaluate(() => document.getElementById("flCheckedIn").getBoundingClientRect().height)) >= 43, "44 px to touch");
       await torn(page);
@@ -399,7 +400,7 @@ module.exports = [
       await until(() => page.evaluate(() => /Check-in is open/.test(document.getElementById("net").textContent)), "the strip says check-in is open");
       await page.click("#netWords");
       await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub.is-later .fl-ci")), "the paper has the row");
-      await expectText(page, "#tix .fl-ci", "搭乗手続Online check-in is openDo it in the airline app. Your boarding pass comes there.済Checked in");
+      await expectText(page, "#tix .fl-ci", "Online check-in is openDo it in the airline app. Your boarding pass comes there.Checked in");
       await page.click("#flCheckedIn");
       await until(() => page.evaluate(() => !document.querySelector("#tix .fl-ci")), "ticked");
     },
@@ -442,7 +443,7 @@ module.exports = [
       await atRest(page, "#stop", { open: false, timeout: 15000, message: "the sheet closes" });
       await until(() => (be.fake.tables.Stops.find((s) => s.id === SKY) || {}).boards === "13:20", "saved in Stops.boards");
       await showTicket(page);
-      await expectText(page, "#tix .fl-t", "搭乗 Boards13:20departs 14:00");
+      await expectText(page, "#tix .fl-t", "Boards13:20departs 14:00");
       assert.equal(await text(page, "#tix .fl-t b"), "13:20");
     },
   },

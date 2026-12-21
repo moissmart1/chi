@@ -140,7 +140,7 @@ cases.push({
     assert.equal(be.requests.every((r) => r.key === viewerKey(be, "Nana")), true, "nothing under another key");
     await nothingOf(page, "after ten minutes");
     // The first day in Japan, nothing marked as played: no arrival board, no punch, no stamp.
-    const other = await viewerOn(await ctx.newPhone(), Date.parse("2037-12-10T15:00:00+09:00"));
+    const other = await viewerOn(await ctx.newPhone(), Date.parse("2037-12-10T15:00:00-06:00"));
     await other.page.clock.runFor(5000);
     await nothingOf(other.page, "the arrival day");
     assert.deepEqual([...new Set(fromKey(other.be, viewerKey(other.be, "Nana")))].sort().filter((a) => a !== "rev"), ["load"]);

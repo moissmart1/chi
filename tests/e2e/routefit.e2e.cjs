@@ -22,6 +22,6 @@ module.exports = [{
           complete: name.scrollWidth <= name.clientWidth + 1 };
       });
     });
-    assert.deepEqual(names, ["レイクポート", "東京"].map(text => ({ text, lines: 1, clear: true, complete: true })));
+    assert.deepEqual(names, ["Lakeport", "Tokyo"].map(text => ({ text, lines: 1, clear: true, complete: true })));
   },
 }];

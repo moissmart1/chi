@@ -100,7 +100,7 @@ module.exports = [
   {
     name: "#151 after the trip's last day the line says On the trip:",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2037-12-21T10:00:00+09:00") });
+      await ready(page, { nowMs: Date.parse("2037-12-21T10:00:00-06:00") });
       await expectText(page, "#sayPre", "Before the trip: C$3,468.00 in 5 bookings. See them" + "On the trip: C$312.00 in 4 receipts.");
     },
   },

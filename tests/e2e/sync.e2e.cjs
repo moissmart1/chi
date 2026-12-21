@@ -12,7 +12,7 @@ const POLL_MS = 20000;
 // offline copy (helpers.cjs open() stands in for the worker) shows issue 84's
 // green strip in place of "No signal. Showing what this phone last saw.", which
 // stays for a phone not ready for no signal (tests/e2e/phoneready.e2e.cjs).
-const NO_SIGNAL = "圏外No signal · everything is on this phone";
+const NO_SIGNAL = "No signal · everything is on this phone";
 
 const waitOpen = (page) => atRest(page, "#reg", { message: "the register opens" });
 const waitClosed = (page) => atRest(page, "#reg", { open: false, message: "the register closes" });
@@ -148,8 +148,6 @@ module.exports = [
     name: "coming back to the app checks at once",
     async run(ctx) {
       const { a, b } = await twoPhones(ctx);
-      // ¥800, not ¥80: since version 60 a yen amount under ¥100 asks "¥80 or C$80?"
-      // first (the small-yen guard, ringmoney.e2e.cjs); this case is about the check on return.
       await ringUp(a, "Gyoza", "8 0 0");
       await waitRow(a, "Gyoza", (r) => !r.cls.includes("is-pending"), "saved on A");
       await idle(a);
@@ -272,7 +270,7 @@ module.exports = [
       backend.failWith = "network";
       await advance(page, backend, POLL_MS);
       await until(() => page.evaluate(() => globalThis.__matTest.store.state.online === false), "no signal");
-      await page.evaluate(() => globalThis.__matTest.store.addExpense({ day: "pre", title: "Onigiri", amount: 450, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" }));
+      await page.evaluate(() => globalThis.__matTest.store.addExpense({ day: "pre", title: "Onigiri", amount: 3, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" }));
       await until(() => visible(page, "#moneyProvisional"), "Money says the balance is provisional");
       assert.equal(await visible(page, "#slipProvisional"), true);
       // Clearing once synced is covered by the case above (a phone with a name).

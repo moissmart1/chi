@@ -4,7 +4,7 @@
 // put away when there is none; under 30 minutes nothing changes. And while
 // the stub covers the bottom bar, a tap where the bar is puts the stub away
 // and does nothing else; the next tap reaches the bar. The plan is
-// tests/fixtures/plan.json; it is 13:20 on Dec 12 in Japan. Every picture is
+// tests/fixtures/plan.json; it is 13:20 on Dec 12 in Chicago. Every picture is
 // drawn by the test (tests/e2e/pictures.cjs); names and data are made up.
 
 const assert = require("node:assert/strict");
@@ -13,7 +13,7 @@ const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
 const SKY = "planstop1203"; // 14:00: per-person codes
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const MIN = 60000;
 const KEY = "test-key";
 
@@ -134,7 +134,7 @@ module.exports = [
       assert.equal(await stubUp(page), true, "the same ticket stays up");
       const same = await page.evaluate((id) => document.querySelector("#tix .stub-t").textContent === globalThis.__matTest.store.state.stops.find((s) => s.id === id).title, SKY);
       assert.equal(same, true, "the stub is still Shibuya Sky's");
-      await expectText(page, "#tix .facts", /座席SeatCar 7 · 10B/);
+      await expectText(page, "#tix .facts", /SeatCar 7 · 10B/);
     },
   },
   {

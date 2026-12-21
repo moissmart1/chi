@@ -14,7 +14,7 @@ const { SEED, makeBackend, open, until, text, visible } = require("./helpers.cjs
 const { png } = require("./pictures.cjs");
 
 const WAYHOME = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "wayhome.json"), "utf8"));
-const jst = (iso) => Date.parse(iso + ":00+09:00");
+const jst = (iso) => Date.parse(iso + ":00-06:00");
 const et = (iso) => Date.parse(iso + ":00-05:00");
 
 const MUSEUM = "wayhstop1901";
@@ -103,7 +103,7 @@ async function check(page, who, [name, nowMs, want]) {
   await until(async () => /^Day 11 of 11 ?today$/.test((await text(page, "#dayCount")) || ""), say + "Day 11 of 11 today (" + (await text(page, "#dayCount")) + ")");
   await until(async () => (await inView(page)) === "2037-12-20", say + "the last day is in view");
   // The pictures reach the phone (the slot shows only a ticket with a picture).
-  await until(() => page.evaluate((ids) => ids.every((id) => document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark b:not(.is-dash)')), [LONG, SHORT]), say + "the codes reach this phone", 10000);
+  await until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), [LONG, SHORT]), say + "the codes reach this phone", 10000);
   // The rows: in the order they happen, each at its own clock's time, nothing done early.
   const r = await rows(page);
   assert.deepEqual(r.map((x) => x.id), ORDER, say + "the rows in the order they happen");

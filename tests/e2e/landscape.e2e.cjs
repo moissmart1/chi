@@ -221,8 +221,7 @@ for (const size of [...SIZES, TAB]) {
         await page.click("#ring");
         await waitOpen(page, "reg");
         await page.fill("#xWhat", "Sideways tea");
-        // ¥800, not ¥80: since version 60 a yen amount under ¥100 asks "¥80 or C$80?"
-        // first (the small-yen guard, ringmoney.e2e.cjs); this case is ringing up an ordinary line.
+        // Dec 12 is a trip day in Chicago: US$800, an ordinary line.
         await keys(page, "8 0 0");
         await page.click('#xPayer .seal[data-p="Aron"]');
         await until(() => page.evaluate(() => !document.getElementById("kGo").disabled), "Ring it up is on");
@@ -337,29 +336,29 @@ for (const size of [...SIZES, TAB]) {
         await money(page);
         await page.click("#ring");
         await waitOpen(page, "reg");
-        // Dec 12 is a day in Japan: it opens in yen (issue #141).
+        // Dec 12 is a trip day in Chicago: it opens in US$ (issue #141).
         await keys(page, "4 5 0");
         const amount = () => page.evaluate(() => document.getElementById("xAmt").textContent);
-        assert.equal(await amount(), "¥450");
+        assert.equal(await amount(), "US$450");
         await page.setViewportSize(size);
         for (const sel of ["#kGo", "#regDone"]) await expectReach(page, sel);
         assert.equal(await isOpen(page, "reg"), true, "still open sideways");
-        assert.equal(await amount(), "¥450");
+        assert.equal(await amount(), "US$450");
         await page.setViewportSize(PORTRAIT);
         for (const sel of ["#kGo", "#regDone"]) await expectReach(page, sel);
-        assert.equal(await amount(), "¥450");
+        assert.equal(await amount(), "US$450");
         // The uneven panel, opened in portrait where it has the most room.
         await page.click("#xUneven");
         await until(() => visible(page, "#un"), "the panel opens");
         await page.setViewportSize(size);
         assert.equal(await isOpen(page, "reg"), true, "still open sideways");
-        assert.equal(await amount(), "¥450");
+        assert.equal(await amount(), "US$450");
         assert.equal(await visible(page, "#un"), true, "the panel is still open sideways");
         for (const sel of ["#unDone", "#kGo", "#regDone"]) await expectReach(page, sel);
         await page.setViewportSize(PORTRAIT);
         for (const sel of ["#unDone", "#kGo", "#regDone"]) await expectReach(page, sel);
         assert.equal(await isOpen(page, "reg"), true, "still open in portrait");
-        assert.equal(await amount(), "¥450");
+        assert.equal(await amount(), "US$450");
         assert.equal(await visible(page, "#un"), true, "the panel is still open");
       },
     },

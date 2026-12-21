@@ -1,7 +1,9 @@
 // Where you sleep, and the shape of the trip: the stay row at the foot of a
 // ticket, the hotel card it opens (#stay), and the list of every day (#allDays)
 // opened from the day counter. The plan is tests/fixtures/plan.json over the
-// seed; the clock is 13:20 on Dec 12 in Japan, Day 3.
+// seed, with a made-up street address on the Asakusa hotel (the card prints
+// the address and Show to driver only with one); the clock is 13:20 on Dec 12
+// in Chicago, Day 3.
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, open, advance, until, atRest, railOn, text, expectText } = require("./helpers.cjs");
@@ -10,14 +12,20 @@ const { WITH_PLAN, open, advance, until, atRest, railOn, text, expectText } = re
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
 const PHOTO = "https://example.test/hotel.png";
 const BAD_PHOTO = "https://example.test/gone.png";
-function seedWithPhoto(photo) {
+const ADDRESS = "1-1-1 Lantern Street, Testville";
+function withAddress() {
   const seed = JSON.parse(JSON.stringify(WITH_PLAN));
+  seed.stays.find((s) => s.id === "planstay0001").addressEn = ADDRESS;
+  return seed;
+}
+function seedWithPhoto(photo) {
+  const seed = withAddress();
   seed.stays.find((s) => s.id === "planstay0001").photo = photo;
   return seed;
 }
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
+  const backend = await open(page, { seed: withAddress(), tab: "days", ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
@@ -54,13 +62,13 @@ const links = (page) => page.evaluate(() => [...document.querySelectorAll("#stay
 
 async function expectFullCard(page) {
   const t = await cardText(page);
-  for (const s of ["浅草ホテル", "Asakusa hotel", "東京都台東区浅草1-1-1", "ここまでお願いします", "Please take me here."]) {
+  for (const s of ["Asakusa hotel", ADDRESS, "Show to driver"]) {
     assert.ok(t.includes(s), "the card reads " + s + ": " + t);
   }
   const ls = await links(page);
-  const map = ls.find((l) => l.text.startsWith("地図"));
+  const map = ls.find((l) => l.text.startsWith("Map"));
   assert.ok(map, "a map link: " + JSON.stringify(ls));
-  assert.equal(map.text, "地図 Map ↗");
+  assert.equal(map.text, "Map ↗");
   assert.equal(map.href, "https://www.google.com/maps/search/?api=1&query=Asakusa%20hotel%20Tokyo");
   const booking = ls.find((l) => l.text === "Booking ↗");
   assert.ok(booking, "a booking link: " + JSON.stringify(ls));
@@ -106,7 +114,7 @@ module.exports = [
       await ready(page);
       const d12 = await lastPart(page, "2037-12-12");
       assert.ok(d12 && d12.cls.split(" ").includes("tk-stay"), "Dec 12 ends with the stay: " + JSON.stringify(d12));
-      for (const s of ["宿泊", "Tonight", "Asakusa hotel"]) assert.ok(d12.text.includes(s), "Dec 12's stay reads " + s + ": " + d12.text);
+      for (const s of ["Tonight", "Asakusa hotel"]) assert.ok(d12.text.includes(s), "Dec 12's stay reads " + s + ": " + d12.text);
       assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").tagName, tk("2037-12-12")), "BUTTON");
       assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").dataset.stay, tk("2037-12-12")), "planstay0001");
       const d13 = await lastPart(page, "2037-12-13");
@@ -119,7 +127,7 @@ module.exports = [
   {
     name: "after midnight on a hotel-change day, last night's stay (R37)",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-12-13T00:30:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-12-13T00:30:00-06:00") });
       await expectText(page, "#dayCount", /^Day 4 of 11 ?today$/);
       const stayOf = (date) => page.evaluate((sel) => {
         const b = document.querySelector(sel + " .tk-stay");
@@ -127,13 +135,13 @@ module.exports = [
       }, tk(date));
       const d13 = await stayOf("2037-12-13");
       assert.equal(d13.id, "planstay0001");
-      for (const s of ["宿泊", "Tonight", "Asakusa hotel"]) assert.ok(d13.text.includes(s), d13.text);
+      for (const s of ["Tonight", "Asakusa hotel"]) assert.ok(d13.text.includes(s), d13.text);
       // Other tickets are as they were.
       assert.equal((await stayOf("2037-12-14")).id, "planstay0002");
       assert.equal((await stayOf("2037-12-12")).id, "planstay0001");
       await openCard(page, "2037-12-13");
       const t = await cardText(page);
-      for (const s of ["浅草ホテル", "東京都台東区浅草1-1-1"]) assert.ok(t.includes(s), "the card reads " + s + ": " + t);
+      for (const s of ["Asakusa hotel", ADDRESS]) assert.ok(t.includes(s), "the card reads " + s + ": " + t);
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "the card closed" });
       await advance(page, backend, 3.5 * 3600000); // 04:00
@@ -146,8 +154,8 @@ module.exports = [
     name: "after midnight on a phone in Toronto, last night's stay (R37)",
     timezoneId: "America/Toronto",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2037-12-13T00:30:00+09:00") });
-      assert.notEqual(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "Asia/Tokyo");
+      await ready(page, { nowMs: Date.parse("2037-12-13T00:30:00-06:00") });
+      assert.notEqual(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "America/Chicago");
       await expectText(page, "#dayCount", /^Day 4 of 11 ?today$/);
       assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").dataset.stay, tk("2037-12-13")), "planstay0001");
     },
@@ -158,8 +166,9 @@ module.exports = [
       await ready(page);
       await openCard(page, "2037-12-12");
       await expectFullCard(page);
-      assert.ok((await size(page, "#stay .sy-name")) >= 28, "the Japanese name is large: " + (await size(page, "#stay .sy-name")));
-      assert.equal(await text(page, "#stay .sy-name"), "浅草ホテル");
+      assert.ok((await size(page, "#stay .sy-name")) >= 28, "the name is large: " + (await size(page, "#stay .sy-name")));
+      assert.equal(await text(page, "#stay .sy-name"), "Asakusa hotel");
+      assert.equal(await text(page, "#stay .sy-ad"), ADDRESS);
       assert.ok((await size(page, "#stay .sy-ad")) >= 20, "the address is large: " + (await size(page, "#stay .sy-ad")));
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stayDone", "focus on Done");
       await page.click("#stayDone");
@@ -261,11 +270,11 @@ module.exports = [
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-ad").length), 0, "no empty address line");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-en").length), 0, "the name is not printed twice");
       const t = await cardText(page);
-      assert.ok(t.includes("ここまでお願いします") && t.includes("Please take me here."), t);
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .drv").length), 0, "no address: no Show to driver");
       assert.equal(t.includes("undefined"), false);
       const ls = await links(page);
       assert.equal(ls.some((l) => l.text === "Booking ↗"), false, "no booking link");
-      const map = ls.find((l) => l.text === "地図 Map ↗");
+      const map = ls.find((l) => l.text === "Map ↗");
       assert.ok(map && map.href.endsWith("query=Niseko%20lodge"), JSON.stringify(ls));
       const empty = await page.evaluate(() => [...document.querySelectorAll("#stay *")].filter((n) => !n.children.length && !n.textContent.trim() && n.tagName !== "BR").map((n) => n.tagName + "." + n.className));
       assert.deepEqual(empty, [], "no empty lines on the card");
@@ -329,7 +338,7 @@ module.exports = [
   {
     name: "the list's today and used follow the clock when it opens",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00+09:00") });
+      const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00-06:00") });
       await page.click("#dayCount");
       await atRest(page, "#allDays", { message: "the list opens" });
       assert.ok((await dayRows(page))[2].includes("today"));

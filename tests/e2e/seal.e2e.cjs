@@ -1,5 +1,5 @@
 // The settled seal (effect 1A, Mo 2026-12-06, then mock-up 2B): when the
-// last open payment is stamped, 900 ms later a 精算済 seal as wide as the
+// last open payment is stamped, 900 ms later a PAID seal as wide as the
 // receipt comes down across the payments (a thud 330 ms after it starts), the
 // paper dips, the ink spreads and the receipt tears off the head; 3700 ms
 // after the seal started the slip folds to one filed line with two binder
@@ -19,11 +19,11 @@ const shot = async (page, name) => {
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
 };
 
-// The seed's open transfers (Simplify on): Tess → Mika C$1,121.35, Aron → Mika C$221.73.
+// The seed's open transfers (Simplify on): Tess → Mika $1,124.29, Aron → Mika $224.72.
 // TESS already stamped leaves Aron's as the last one open.
 const pay = (n, from, cad, at) => ({ id: "sealpay" + n + "aaaa", from, to: "Mika", cad, seed: 300 + n, rot: 3, stampedBy: "Mika", stampedAt: at, removed: false });
-const TESS = pay(1, "Tess", 1121.35, "2037-12-11T03:00:00.000Z");
-const ARON = pay(2, "Aron", 221.73, "2037-12-12T03:00:00.000Z");
+const TESS = pay(1, "Tess", 1124.29, "2037-12-11T03:00:00.000Z");
+const ARON = pay(2, "Aron", 224.72, "2037-12-12T03:00:00.000Z");
 const LAST_OPEN = { ...SEED, payments: [TESS] };
 const SETTLED = { ...SEED, payments: [TESS, ARON] };
 const SPOT = '#slip button.spot[data-key="Aron>Mika"]';
@@ -188,7 +188,7 @@ module.exports = [
       assert.equal(await thuds(page), 1, "no thud until it hits the paper");
       assert.equal(await page.evaluate(() => document.querySelector("#slip .tp.bot").inert), true, "nothing on the receipt can be tapped");
       const svg = await page.evaluate(() => document.getElementById("bigSeal").innerHTML);
-      assert.ok(svg.includes("精算済") && svg.includes("SETTLED 2037.12.12"), "精算済 and today's date");
+      assert.ok(svg.includes("PAID") && svg.includes("2037.12.12"), "PAID and today's date");
       await advance(page, backend, IMPACT_MS);
       assert.equal(await thuds(page), 2, "the seal thuds as it hits, with the stamp's sound");
       // Filed 3700 ms after the seal started: the receipt has gone, the fold closes.
@@ -200,7 +200,7 @@ module.exports = [
       assert.equal(filed.inert, true, "the folded payments cannot be reached");
       assert.ok(await visible(page, "#unfile"));
       await expectText(page, "#slip .stub b", "Settled Sat Dec 12");
-      await expectText(page, "#slip .stub > span", "Settled Sat Dec 122 payments, C$1,343.08 in all");
+      await expectText(page, "#slip .stub > span", "Settled Sat Dec 122 payments, $1,349.01 in all");
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#slip .holes")).display), "flex");
       await expectText(page, "#say", "You’re square.");
       await advance(page, backend, 5000);
@@ -216,7 +216,7 @@ module.exports = [
       await sealStarts(page, backend);
       assert.equal((await state(page)).big, "land");
       // A load brings a change the slip shows (the rate's source): the slip is drawn again.
-      backend.fake.setRate(111, "fallback");
+      backend.fake.setRate(0.72, "fallback");
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await until(async () => (await state(page)).big === "set", "drawn again, at its end state");
       const s = await state(page);
@@ -255,13 +255,13 @@ module.exports = [
       await sealStarts(page, backend);
       await advance(page, backend, FILE_MS);
       await until(async () => (await state(page)).filed, "filed");
-      await expectText(page, "#ubarT", "Stamped C$221.73 to Mika.");
+      await expectText(page, "#ubarT", "Stamped $224.72 to Mika.");
       await page.click("#ubarU");
       await until(async () => (await state(page)).open === 1, "the open row is back");
       assert.deepEqual(await state(page), PLAIN);
       assert.equal(await page.locator("#slip .holes, #slip .stub, #slip .tp, #bigSeal").count(), 0);
       assert.equal(await page.evaluate(() => document.getElementById("slip").className), "slip cf");
-      await expectText(page, "#say", "Aron owes you C$221.73.");
+      await expectText(page, "#say", "Aron owes you $224.72.");
     },
   },
   {

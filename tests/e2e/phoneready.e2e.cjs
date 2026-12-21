@@ -2,7 +2,7 @@
 // top of Days about it unless something is wrong). The strip at the top of
 // the phone, on every tab, Days too (one and two days before it is the only
 // place that says it since the departure board and its face left, #98 C);
-// the sheet "This phone"; and the never-loaded screen (調整中). Nothing of it
+// the sheet "This phone"; and the never-loaded screen (SETTING UP). Nothing of it
 // stands on Days itself: the sheet (#rdy) carries the model's kind in its
 // data-kind even while closed, so these tests can follow what is said.
 //
@@ -30,18 +30,19 @@ const CHEAD = ["#", "Date / time", "Agent / session", "Tab", "Cell(s)", "Item", 
 const ITEMS = [{ "#": 1, Item: "Made-up pocket wifi", "Book by": "2037-12-01", Status: "Not booked" }];
 const withPlanner = (items = ITEMS) => ({ ...WITH_PLAN, plannerId: PLANNER_ID, plannerTabs: { "Book Now": [["Before we go: bookings"], BHEAD, ...items.map(brow)], "Change Log": [CHEAD] } });
 
-// 10:00 on Sun Nov 22 in Japan: 18 days before the trip (Thu Dec 10).
-const WEEKS = Date.parse("2037-11-22T10:00:00+09:00");
-// 10:00 on Tue Dec 8 in Japan: two days before.
-const TWO = Date.parse("2037-12-08T10:00:00+09:00");
+// 10:00 on Sun Nov 22 in Chicago: 18 days before the trip (Thu Dec 10).
+const WEEKS = Date.parse("2037-11-22T10:00:00-06:00");
+// 10:00 on Tue Dec 8 in Chicago: two days before.
+const TWO = Date.parse("2037-12-08T10:00:00-06:00");
 // 10:00 on Wed Dec 9: one day before. Mon Dec 7: three days before.
-const ONE = Date.parse("2037-12-09T10:00:00+09:00");
-const THREE = Date.parse("2037-12-07T10:00:00+09:00");
+const ONE = Date.parse("2037-12-09T10:00:00-06:00");
+const THREE = Date.parse("2037-12-07T10:00:00-06:00");
 // 13:20 on Sat Dec 12: on the trip, the next stop Shibuya Sky at 14:00.
-const DAY12 = Date.parse("2037-12-12T13:20:00+09:00");
+const DAY12 = Date.parse("2037-12-12T13:20:00-06:00");
 const MIN = 60000;
-const GREEN = "rgb(111, 224, 138)";
-const AMBER = "rgb(255, 176, 74)";
+// The green line's lamp (--go-lt); the amber line prints in the cream text (--text).
+const GREEN = "rgb(207, 224, 188)";
+const AMBER = "rgb(237, 228, 207)";
 
 const SKY = "planstop1203";
 const MEIJI = "planstop1201";
@@ -162,6 +163,9 @@ const colorOf = (page, sel) => page.evaluate((s) => {
   const n = document.querySelector(s);
   return n ? getComputedStyle(n).color : null;
 }, sel);
+
+// The You row's lamp beside its word: a ring of the warning ink while pictures are missing (css/ready.css).
+const lampOf = (page) => page.evaluate(() => getComputedStyle(document.getElementById("setPhoneV"), "::before").boxShadow);
 
 const height = (page, sel) => page.evaluate((s) => {
   const n = document.querySelector(s);
@@ -292,7 +296,7 @@ module.exports = [
       await openSheet(page);
       assert.equal(await page.evaluate(() => document.activeElement.id), "rdyDone");
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("rdy-open")), true);
-      assert.equal(await text(page, "#rdy .sheet-top span"), "端末This phone");
+      assert.equal(await text(page, "#rdy .sheet-top span"), "This phone");
       assert.equal(await text(page, "#rdyVerdict"), "Ready for no signal.");
       assert.deepEqual(await sheetRows(page), [
         "The trip on this phone",
@@ -338,7 +342,7 @@ module.exports = [
         "Here in Safari. Safari can clear a site it has not seen for a week, so open Wendy’s now and then. The Home Screen app keeps its own copy: open it once with signal too.",
         "Ticket pictures are set to “Only when I open one”. Change it in Settings, Ticket pictures.",
       ]);
-      assert.equal(await text(page, "#rdyGo"), "取込Download now");
+      assert.equal(await text(page, "#rdyGo"), "Download now");
       await shot(page, "sheet-missing");
       // The key in the sheet fetches; the sheet redraws while open.
       await page.click("#rdyGo");
@@ -360,7 +364,7 @@ module.exports = [
       await page.evaluate(() => document.getElementById("vDays").scrollTo(0, 0));
       await until(() => amberStrip(page), "the amber strip shows at scroll 0");
       assert.equal(await text(page, "#netWords"), "1 picture could not be downloaded");
-      assert.equal(await text(page, "#netKey"), "取込Retry");
+      assert.equal(await text(page, "#netKey"), "Retry");
       assert.equal(await page.getAttribute("#netKey", "aria-label"), "Retry: download 1 ticket picture");
       assert.equal(await colorOf(page, "#net"), AMBER);
       assert.deepEqual(await calmTop(page), { ...CALM, strip: true }, "the strip alone: no line on Days");
@@ -405,7 +409,7 @@ module.exports = [
       back();
       const h = hold(backend);
       await page.click("#netKey");
-      await until(async () => (await text(page, "#netWords")) === "保存中Saving tickets for no signal · 1 of 1", "the strip says it is fetching");
+      await until(async () => (await text(page, "#netWords")) === "Saving tickets for no signal · 1 of 1", "the strip says it is fetching");
       assert.equal(await page.evaluate(() => document.querySelector("#rdySay").textContent), "Saving 1 ticket picture for no signal");
       h.release();
       h.restore();
@@ -443,7 +447,7 @@ module.exports = [
       await until(() => amberStrip(page), "the amber strip");
       assert.equal(await page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), true, "on Days");
       assert.equal(await text(page, "#netWords"), "12 tickets not saved for no signal yet");
-      assert.equal(await text(page, "#netKey"), "取込Download now");
+      assert.equal(await text(page, "#netKey"), "Download now");
       assert.equal(await page.getAttribute("#netKey", "aria-label"), "Download 12 ticket pictures now");
       assert.deepEqual(await calmTop(page), { ...CALM, strip: true }, "the strip alone: nothing of it on Days itself");
       assert.equal(await page.$("#rdyNote, #rdyBigKey, #vDays .rdy"), null, "no face, no foot");
@@ -453,14 +457,14 @@ module.exports = [
       await page.click("#netWords");
       await sheetAtRest(page);
       assert.equal(await text(page, "#rdyVerdict"), "Not ready for no signal yet.");
-      assert.equal(await text(page, "#rdyGo"), "取込Download all 12");
+      assert.equal(await text(page, "#rdyGo"), "Download all 12");
       await page.click("#rdyDone");
       await sheetAtRest(page, false);
       assert.equal(await page.evaluate(() => document.activeElement.id), "netWords");
 
       const h = hold(backend);
       await page.click("#netKey");
-      await until(async () => (await text(page, "#netWords")) === "保存中Saving tickets for no signal · 1 of 12", "the strip says it is fetching");
+      await until(async () => (await text(page, "#netWords")) === "Saving tickets for no signal · 1 of 12", "the strip says it is fetching");
       assert.equal(await page.evaluate(() => document.querySelector("#rdySay").textContent), "Saving 12 ticket pictures for no signal");
       await shot(page, "two-days-fetching");
       h.release();
@@ -481,7 +485,7 @@ module.exports = [
       await waitKind(page, "failed");
       await until(() => amberStrip(page), "the amber strip");
       assert.equal(await text(page, "#netWords"), "12 pictures could not be downloaded");
-      assert.equal(await text(page, "#netKey"), "取込Retry");
+      assert.equal(await text(page, "#netKey"), "Retry");
       assert.deepEqual(await calmTop(page), { ...CALM, strip: true });
       await shot(page, "two-days-strip");
       back();
@@ -514,7 +518,7 @@ module.exports = [
       await page.click("#netKey");
       await waitKind(page, "failed");
       await until(async () => (await text(page, "#netWords")) === "1 picture could not be downloaded", "the strip says so");
-      assert.equal(await text(page, "#netKey"), "取込Retry");
+      assert.equal(await text(page, "#netKey"), "Retry");
       assert.equal(await page.evaluate(() => document.querySelector("#rdySay").textContent), "1 picture could not be downloaded");
       // Refused again: still failed, no toast, no alert, no sheet opened by itself.
       await page.click("#netKey");
@@ -534,7 +538,7 @@ module.exports = [
       await waitKind(page, "ready");
       await noSignal(page, backend);
       await waitKind(page, "ready-off");
-      await expectText(page, "#net", "圏外No signal · everything is on this phone");
+      await expectText(page, "#net", "No signal · everything is on this phone");
       assert.equal(await page.evaluate(() => document.getElementById("net").classList.contains("is-led")), true);
       const ring = await page.evaluate(() => {
         const b = getComputedStyle(document.getElementById("net"), "::before");
@@ -544,7 +548,7 @@ module.exports = [
       assert.deepEqual(await calmTop(page), { ...CALM, strip: true }, "the strip alone: no line on Days");
       await shot(page, "nosignal-ready-strip");
       await page.click('#nav button[data-tab="money"]');
-      await expectText(page, "#net", "圏外No signal · everything is on this phone");
+      await expectText(page, "#net", "No signal · everything is on this phone");
       await page.click('#nav button[data-tab="days"]');
 
       // Signal back; another phone adds three pictures; this phone is set to fetch only when one is opened... then no signal.
@@ -649,7 +653,7 @@ module.exports = [
       await until(() => page.evaluate(() => globalThis.__matTest.store.state.online === false), "the phone knows it has no signal", 10000);
       await expectText(page, sky, "15:30");
       await waitKind(page, "ready-off");
-      await expectText(page, "#net", "圏外No signal · everything is on this phone");
+      await expectText(page, "#net", "No signal · everything is on this phone");
     },
   },
   {
@@ -778,7 +782,7 @@ module.exports = [
       await until(() => page.evaluate(() => globalThis.__matTest.store.state.online === false), "the phone knows it has no signal", 10000);
       await expectText(page, sky, "15:30");
       await waitKind(page, "ready-off");
-      await expectText(page, "#net", "圏外No signal · everything is on this phone");
+      await expectText(page, "#net", "No signal · everything is on this phone");
       // Signal back and localStorage has room again: the next save (a newer plan) goes back there, the mark and the IndexedDB copy go.
       await page.evaluate(() => sessionStorage.removeItem("e2e.cacheFull"));
       backend.failWith = null;
@@ -881,12 +885,12 @@ module.exports = [
     },
   },
   {
-    name: "never loaded, the Home Screen app: the board's glass reads 調整中 over the paper",
+    name: "never loaded, the Home Screen app: the board's glass reads SETTING UP over the paper",
     async run({ page }) {
       await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
       await open(page, { nowMs: WEEKS, key: null });
       await until(() => visible(page, "#gateGlass"), "the glass shows");
-      assert.equal(await text(page, "#gateGlass"), "調整中Not set up yetNeeds your link and signal, once");
+      assert.equal(await text(page, "#gateGlass"), "SETTING UPNot set up yetNeeds your link and signal, once");
       assert.equal(await page.getAttribute("#gateGlass b", "aria-hidden"), "true");
       assert.equal(await text(page, "#gate p"), "The Home Screen app keeps its own sign-in. Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.");
       assert.equal(await text(page, "#gateNote"), "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.");
@@ -991,7 +995,7 @@ module.exports = [
       await page.click("#youBtn");
       await atRest(page, "#you");
       assert.equal(await visible(page, "#setPhone"), true);
-      assert.equal(await text(page, "#setPhone"), "端末This phoneWorks with no signal: the trip and all 12 ticketsReady");
+      assert.equal(await text(page, "#setPhone"), "This phoneWorks with no signal: the trip and all 12 ticketsReady");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
       assert.ok(await touch44(page, "#setPhone"), "44 px to touch");
       await shot(page, "you-row-ready");
@@ -1011,9 +1015,9 @@ module.exports = [
       const backend = await nineThenThree(page, WEEKS);
       await page.click("#youBtn");
       await atRest(page, "#you");
-      assert.equal(await text(page, "#setPhone"), "端末This phone3 pictures are not on this phone yet3 to download");
+      assert.equal(await text(page, "#setPhone"), "This phone3 pictures are not on this phone yet3 to download");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), true);
-      assert.equal(await colorOf(page, "#setPhoneV"), AMBER);
+      assert.match(await lampOf(page), /rgb\(235, 163, 141\)/, "the warning lamp beside its word");
       await shot(page, "you-row-missing");
       const reads = () => backend.requests.filter((b) => b.action === "ticket").length;
       const before = reads();
@@ -1029,7 +1033,7 @@ module.exports = [
       await atRest(page, "#you");
       await expectText(page, "#setPhoneV", "Ready");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
-      assert.notEqual(await colorOf(page, "#setPhoneV"), AMBER, "no longer amber");
+      assert.equal(await lampOf(page), "none", "no longer the warning lamp");
 
       // While You stays open: another picture arrives, and the row changes without closing You.
       await addPic(backend, { stop: MEIJI }, "", 2, 61);
@@ -1061,7 +1065,7 @@ module.exports = [
       });
       await until(async () => !!(await slip()), "the notice shows");
       const s1 = await slip();
-      assert.equal(s1.text, "ご案内 Your tickets, seats and door codes are here, saved so they work with no signal. 保存中Saving 1 of 12 about a minute");
+      assert.equal(s1.text, "Your tickets, seats and door codes are here, saved so they work with no signal. Saving 1 of 12 about a minute");
       assert.equal(s1.at, "0%");
       assert.ok(s1.bottom <= s1.railTop, "the notice stands above the rail, covering nothing");
       assert.equal(await visible(page, "#net"), false, "on Days the notice says it: no strip");
@@ -1070,7 +1074,7 @@ module.exports = [
       // Money: no notice there, the one-line strip with the mark.
       await page.click('#nav button[data-tab="money"]');
       await until(() => amberStrip(page), "the amber strip on Money");
-      assert.equal(await text(page, "#netWords"), "保存中Saving tickets for no signal · 1 of 12");
+      assert.equal(await text(page, "#netWords"), "Saving tickets for no signal · 1 of 12");
       assert.equal(await page.getAttribute("#netWords", "aria-label"), "Saving ticket pictures so they work with no signal, 1 of 12. Details");
       assert.equal(await text(page, "#netKey"), "", "no key while it saves");
       await page.click('#nav button[data-tab="days"]');
@@ -1078,7 +1082,7 @@ module.exports = [
       h.release();
       h.restore();
       await waitKind(page, "ready");
-      await until(async () => (await slip()) && (await slip()).text.endsWith("保存済All 12 saved. Close Wendy’s whenever you like."), "All 12 saved");
+      await until(async () => (await slip()) && (await slip()).text.endsWith(" All 12 saved. Close Wendy’s whenever you like."), "All 12 saved");
       assert.equal((await slip()).at, null, "no scale once saved");
       assert.equal(await page.evaluate(() => localStorage.getItem("chi.readyOnce")), "1", "this phone has been ready");
       await shot(page, "first-open-saved");
@@ -1129,11 +1133,11 @@ module.exports = [
       await waitKind(page, "ready");
       await noSignal(page, backend);
       await waitKind(page, "ready-off");
-      await expectText(page, "#net", "圏外No signal · plan and tickets saved here. Boarding pass: airline app");
+      await expectText(page, "#net", "No signal · plan and tickets saved here. Boarding pass: airline app");
       assert.equal(await page.evaluate(() => /everything/i.test(document.getElementById("net").textContent)), false);
       assert.equal(await noSideways(page), true, "nothing off the side");
       await page.click('#nav button[data-tab="money"]');
-      await expectText(page, "#net", "圏外No signal · plan and tickets saved here. Boarding pass: airline app");
+      await expectText(page, "#net", "No signal · plan and tickets saved here. Boarding pass: airline app");
     },
   },
   {

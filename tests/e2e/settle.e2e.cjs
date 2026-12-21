@@ -6,17 +6,17 @@ const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
 const { NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
-// Aron owes Mika C$100.00.
-const line = (o) => ({ day: "2037-12-11", currency: "CAD", rate: 111, splitMode: "equal", splitVals: [], note: "", kind: "", deleted: false, ...o });
+// Aron owes Mika $100.00.
+const line = (o) => ({ day: "2037-12-11", currency: "CAD", rate: 0.72, splitMode: "equal", splitVals: [], note: "", kind: "", deleted: false, ...o });
 const OWES = { expenses: [line({ id: "owesexp001", title: "Lodge", amount: 200, paidBy: "Mika", split: ["Mika", "Aron"] })], payments: [] };
-// #182: Aron owes Mika C$100.00 and Tess C$100.00 (one payer, two people owed).
+// #182: Aron owes Mika $100.00 and Tess $100.00 (one payer, two people owed).
 const TWO_OWED = { expenses: [
   line({ id: "twoexp001", title: "Lodge", amount: 200, paidBy: "Mika", split: ["Mika", "Aron"] }),
   line({ id: "twoexp002", title: "Ferry", amount: 200, paidBy: "Tess", split: ["Tess", "Aron"] }),
 ], payments: [] };
-// #182: Aron and Tess each owe Mika C$100.00 (two payers, one person owed).
+// #182: Aron and Tess each owe Mika $100.00 (two payers, one person owed).
 const TWO_PAYERS = { expenses: [line({ id: "twopay001", title: "Onsen", amount: 300, paidBy: "Mika", split: ["Mika", "Aron", "Tess"] })], payments: [] };
-// Task 2's chain: Mika owes Aron C$10, Aron owes Tess C$10.
+// Task 2's chain: Mika owes Aron $10, Aron owes Tess $10.
 const CHAIN = { expenses: [
   line({ id: "chainexp001", title: "Izakaya", amount: 20, paidBy: "Aron", split: ["Mika", "Aron"] }),
   line({ id: "chainexp002", title: "Karaoke", amount: 20, paidBy: "Tess", split: ["Aron", "Tess"] }),
@@ -52,14 +52,14 @@ module.exports = [
       const backend = await slipReady(page, { seed: OWES, me: "Mika" });
       const other = await newPhone();
       await slipReady(other, { backend, me: "Aron" });
-      await waitRows(page, ["Aron → you C$100.00"]);
-      await waitRows(other, ["You → Mika C$100.00"]);
+      await waitRows(page, ["Aron → you $100.00"]);
+      await waitRows(other, ["You → Mika $100.00"]);
 
       await stampIt(page, "Aron>Mika");
       await until(() => saved(backend).length === 1, "Mika's stamp is saved");
       await idle(page);
       // Aron's phone has not loaded since: it still shows the transfer open.
-      await waitRows(other, ["You → Mika C$100.00"]);
+      await waitRows(other, ["You → Mika $100.00"]);
       const before = backend.fake.tables.Settlements.length;
       await stampIt(other, "Aron>Mika");
       await expectText(other, "#ubarT", "Mika already stamped this at 13:20");
@@ -78,7 +78,7 @@ module.exports = [
       const backend = await slipReady(page, { seed: OWES, me: "Mika" });
       const other = await newPhone();
       await slipReady(other, { backend, me: "Aron" });
-      await waitRows(other, ["You → Mika C$100.00"]);
+      await waitRows(other, ["You → Mika $100.00"]);
       await stampIt(page, "Aron>Mika");
       await until(() => saved(backend).length === 1, "Mika's stamp is saved");
       await idle(page);
@@ -98,21 +98,21 @@ module.exports = [
     },
   },
   {
-    name: "#164 more than is owed, typed into the stamp: said at the spot, nothing stamped or sent; within C$1.00 it stamps",
+    name: "#164 more than is owed, typed into the stamp: said at the spot, nothing stamped or sent; within $1.00 it stamps",
     async run({ page }) {
       const backend = await slipReady(page, { seed: OWES, me: "Aron" });
-      await waitRows(page, ["You → Mika C$100.00"]);
+      await waitRows(page, ["You → Mika $100.00"]);
       await page.click(spot("Aron>Mika"));
       await until(() => page.locator("#stampAmt").count(), "armed");
       await page.fill("#stampAmt", "102");
       await page.click(spot("Aron>Mika"));
-      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-err', "That is more than you owe now (C$100.00)");
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-err', "That is more than you owe now ($100.00)");
       await idle(page);
       assert.equal(backend.requests.filter((r) => r.action === "addPayment").length, 0, "nothing sent");
       assert.equal(await page.locator("#slip .s-row.is-paid").count(), 0, "nothing drawn");
       await page.fill("#stampAmt", "101");
       await page.click(spot("Aron>Mika"));
-      await until(() => saved(backend).length === 1, "C$101 is stamped");
+      await until(() => saved(backend).length === 1, "$101 is stamped");
     },
   },
   {
@@ -181,12 +181,12 @@ module.exports = [
     name: "#166 the line is not there for the one who owes, nor once the address is there",
     async run({ page, newPhone }) {
       const backend = await slipReady(page, { seed: OWES, own: "Aron" });
-      await waitRows(page, ["You → Mika C$100.00"]);
+      await waitRows(page, ["You → Mika $100.00"]);
       assert.equal(await page.locator("#slip .s-noaddr").count(), 0, "Aron is owed nothing");
       backend.fake.tables.People.find((p) => p.name === "Mika").etransfer = "mika@example.test";
       const other = await newPhone();
       await slipReady(other, { backend, own: "Mika" });
-      await waitRows(other, ["Aron → you C$100.00"]);
+      await waitRows(other, ["Aron → you $100.00"]);
       assert.equal(await other.locator("#slip .s-noaddr").count(), 0, "Mika has an address");
     },
   },
@@ -204,18 +204,18 @@ module.exports = [
       await expectText(other, "#simpLine", "Simplify is on for everyone (Mika’s setting)");
       assert.equal(await other.locator("#simp").count(), 0, "no switch on Aron's phone");
       assert.equal(await page.locator("#simpLine").count(), 0, "the owner has the switch");
-      await waitRows(other, ["Mika → Tess C$10.00"]);
+      await waitRows(other, ["Mika → Tess $10.00"]);
 
       await page.click("#simp");
       await until(() => visible(page, "#simpAsk"), "the question");
       await page.click("#simpOff");
       await until(() => person(backend, "Mika").simplify === false, "Mika's setting is saved off");
-      await waitRows(page, ["You → Aron C$10.00", "Aron → Tess C$10.00"]);
+      await waitRows(page, ["You → Aron $10.00", "Aron → Tess $10.00"]);
 
       await other.reload();
       await until(() => other.evaluate(() => document.querySelectorAll("#slip .s-row").length > 0), "the slip draws again");
       await expectText(other, "#simpLine", "Simplify is off for everyone (Mika’s setting)");
-      await waitRows(other, ["Mika → you C$10.00", "You → Tess C$10.00"]);
+      await waitRows(other, ["Mika → you $10.00", "You → Tess $10.00"]);
       assert.equal(person(backend, "Aron").simplify, false, "Aron's old value stays in the Sheet");
     },
   },

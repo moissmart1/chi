@@ -1,4 +1,4 @@
-// A stay's booking, look A (予約票): the ruled form on the hotel card, the
+// A stay's booking, look A: the ruled form on the hotel card, the
 // stay at the top of the Tickets tab and the white stub held up (js/views/
 // staycard.js, passcase.js, stub.js; the words are js/staywords.js). Every
 // name, number and picture here is made up: the hotel Tsubame Stay
@@ -14,8 +14,8 @@ const SHOTS = process.env.MAT_TAB_SHOTS || "";
 const KEY = "test-key";
 const INN = "planstay0001";
 const D10 = "2037-12-10";
-const EVE10 = Date.parse("2037-12-10T17:05:00+09:00");
-const EVE9 = Date.parse("2037-12-09T17:05:00+09:00");
+const EVE10 = Date.parse("2037-12-10T17:05:00-06:00");
+const EVE9 = Date.parse("2037-12-09T17:05:00-06:00");
 const PHOTO = "https://example.test/hotel.png";
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
 
@@ -155,14 +155,14 @@ cases.push({
     await openCard(page);
     await photoLoaded(page);
     // The card: photo, name, form (no address, no driver key), the key.
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)), ["sy-ph", "sy-name", "bk-form", "sy-ask", "sy-note", "r-btns", "bk-key", "sy-tkline"]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)), ["sy-ph", "sy-name", "bk-form", "sy-note", "r-btns", "bk-key", "sy-tkline"]);
     assert.equal(await page.getAttribute("#stay .bk-form", "aria-label"), "Booking");
-    await expectText(page, "#stay .bk-hd", "予約 BookingDec 10 → Dec 13Dec 10 to 13");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .bk-g > div")].map((d) => d.textContent)), ["予約番号Booking no.55302917408621", "泊Night1 / 3泊Night 1 of 3"]);
-    await expectText(page, "#stay .bk-key", "予約票Show bookingNight 1 of 3 ›");
+    await expectText(page, "#stay .bk-hd", "BookingDec 10 → Dec 13Dec 10 to 13");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .bk-g > div")].map((d) => d.textContent)), ["Booking no.55302917408621", "Night1 / 3 nightsNight 1 of 3"]);
+    await expectText(page, "#stay .bk-key", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, night 1 of 3");
     assert.ok((await rectOf(page, "#stay .bk-key")).height >= 56);
-    await until(async () => (await text(page, "#stay .sy-tkline")) === "券2 pages · on this phone", "the pages are on this phone");
+    await until(async () => (await text(page, "#stay .sy-tkline")) === "2 pages · on this phone", "the pages are on this phone");
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "A-1-390.png");
     await page.click("#stayDone");
@@ -171,10 +171,10 @@ cases.push({
     // The Tickets tab.
     await goTickets(page);
     await until(() => page.evaluate(() => !!document.querySelector("#vTickets .pc-case > .pc-foot:last-child > .pc-stay:first-child")), "the stay is a line in the foot of the case, after the pockets");
-    await expectText(page, "#vTickets .pc-stay-l", "今夜の宿 Tonight’s stay1 / 3泊");
+    await expectText(page, "#vTickets .pc-stay-l", "Tonight’s stay1 / 3 nights");
     await expectText(page, "#vTickets .pc-stay-n", "Tsubame Stay Akebonocho");
-    await expectText(page, "#vTickets .pc-stay-r", "予約番号 Booking no.55302917408621");
-    await expectText(page, "#vTickets .pc-stay-b", "予約票Show bookingNight 1 of 3 ›");
+    await expectText(page, "#vTickets .pc-stay-r", "Booking no.55302917408621");
+    await expectText(page, "#vTickets .pc-stay-b", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#vTickets .pc-stay-b", "aria-label"), "Show booking: Tsubame Stay Akebonocho, night 1 of 3");
     assert.ok((await rectOf(page, "#vTickets .pc-stay-b")).height >= 44);
     // Calmer tab: the booking number and the nights count are in the page but not shown on the tab (they are on the booking and the hotel card).
@@ -184,19 +184,18 @@ cases.push({
     // The booking, open.
     await page.click("#vTickets .pc-stay-b");
     await until(() => tixUp(page), "the booking is held up");
-    await expectText(page, "#tix .oa-top", "予約票 Booking · Thu Dec 10Close");
-    await expectText(page, "#tix .stub-band", "宿泊StayD 01–03");
-    await expectText(page, "#tix .stub-k", "予約票BookingNight 1 of 3 · 1 / 3泊");
+    await expectText(page, "#tix .oa-top", "Booking · Thu Dec 10Close");
+    await expectText(page, "#tix .stub-band", "StayD 01–03");
+    await expectText(page, "#tix .stub-k", "BookingNight 1 of 3 · 1 / 3 nights");
     await expectText(page, "#tix .stub-t", "Tsubame Stay Akebonocho");
     assert.equal(await page.evaluate(() => !!document.querySelector("#tix .stub-w")), false);
-    await expectText(page, "#tix .ref-big small", "予約番号 Booking number");
+    await expectText(page, "#tix .ref-big small", "Booking number");
     await expectText(page, "#tix .ref-big b", "55302917408621");
-    await expectText(page, "#tix .ref-big p", "M. EXAMPLE の名前で、本日から3泊予約しています。");
-    await expectText(page, "#tix .ref-big span", "We have a booking for 3 nights from today under M. EXAMPLE.");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["お名前Name on bookingM. EXAMPLE", "人数In the room3名", "部屋RoomApartment for 3", "泊数Nights1 / 3泊Dec 10 to 13"]);
-    await expectText(page, "#tix .pg-cap", "予約確認書 Confirmation, 2 pagesTap to enlarge");
+    await expectText(page, "#tix .ref-big p", "We have a booking for 3 nights from today under M. EXAMPLE.");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Name on bookingM. EXAMPLE", "In the room3 people", "RoomApartment for 3", "Nights1 / 3 nightsDec 10 to 13"]);
+    await expectText(page, "#tix .pg-cap", "Confirmation, 2 pagesTap to enlarge");
     await pagesLoaded(page, 2);
-    await expectText(page, "#tix .stub-foot", "保存済On this phone. Works with no signal.12.10 → 12.13");
+    await expectText(page, "#tix .stub-foot", "On this phone. Works with no signal.12.10 → 12.13");
     await shot(page, "A-3-390.png");
     await page.click("#tix [data-close]");
     await until(() => page.evaluate(() => document.getElementById("tix").hidden && document.activeElement.classList.contains("pc-stay-b")), "Put it back: focus on the stay's key");
@@ -295,7 +294,7 @@ cases.push({
     const { page } = ctx;
     await start(ctx, { over: { tkRef: "" } });
     await openCard(page);
-    await expectText(page, "#stay .bk-g > div:first-child", "予約確認書Confirmation2 pages");
+    await expectText(page, "#stay .bk-g > div:first-child", "Confirmation2 pages");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
     await goTickets(page);
@@ -304,8 +303,8 @@ cases.push({
     await page.click("#vTickets .pc-stay-b");
     await until(() => tixUp(page), "the booking is held up");
     assert.equal(await page.evaluate(() => !!document.querySelector("#tix .ref-big small, #tix .ref-big b")), false);
-    await expectText(page, "#tix .ref-big p", "M. EXAMPLE の名前で、本日から3泊予約しています。");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["お名前Name on bookingM. EXAMPLE", "人数In the room3名", "部屋RoomApartment for 3", "泊数Nights1 / 3泊Dec 10 to 13"]);
+    await expectText(page, "#tix .ref-big p", "We have a booking for 3 nights from today under M. EXAMPLE.");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Name on bookingM. EXAMPLE", "In the room3 people", "RoomApartment for 3", "Nights1 / 3 nightsDec 10 to 13"]);
   },
 });
 
@@ -315,17 +314,17 @@ cases.push({
     const { page, newPhone } = ctx;
     await start(ctx, { over: { tkRef: "", tkName: "", tkPeople: "" }, pages: 0 });
     await openCard(page);
-    await expectText(page, "#stay .bk-g > div:first-child", "予約BookingBooked");
-    await expectText(page, "#stay .sy-tkline", "券Reference only");
+    await expectText(page, "#stay .bk-g > div:first-child", "BookingBooked");
+    await expectText(page, "#stay .sy-tkline", "Reference only");
     await page.click("#stay .bk-key");
     await until(() => tixUp(page), "the booking is held up");
     assert.equal(await page.evaluate(() => !!document.querySelector("#tix .ref-big, #tix .stub-f")), false);
-    await expectText(page, "#tix .stub-foot", "文字Text only, always on this phone.12.10 → 12.13");
+    await expectText(page, "#tix .stub-foot", "Text only, always on this phone.12.10 → 12.13");
     // With the name on it too.
     const other = await newPhone();
     await start(ctx, { over: { tkRef: "", tkPeople: "" }, pages: 0, phone: other });
     await openCard(other);
-    await expectText(other, "#stay .bk-g > div:first-child", "予約BookingM. EXAMPLE");
+    await expectText(other, "#stay .bk-g > div:first-child", "BookingM. EXAMPLE");
   },
 });
 
@@ -335,19 +334,18 @@ cases.push({
     const { page } = ctx;
     await start(ctx, { over: { lastNight: "2037-12-10" } });
     await openCard(page);
-    await expectText(page, "#stay .bk-g > div + div", "泊Night1泊1 night");
+    await expectText(page, "#stay .bk-g > div + div", "Night1 night1 night");
     await expectText(page, "#stay .bk-hd i", "Dec 10 → Dec 11Dec 10 to 11");
-    await expectText(page, "#stay .bk-key", "予約票Show booking1 night ›");
+    await expectText(page, "#stay .bk-key", "Show booking1 night ›");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
     await goTickets(page);
-    await expectText(page, "#vTickets .pc-stay-l", "今夜の宿 Tonight’s stay1泊");
+    await expectText(page, "#vTickets .pc-stay-l", "Tonight’s stay1 night");
     await page.click("#vTickets .pc-stay-b");
     await until(() => tixUp(page), "the booking is held up");
-    await expectText(page, "#tix .stub-band", "宿泊StayD 01");
-    await expectText(page, "#tix .stub-k", "予約票Booking1 night · 1泊");
-    await expectText(page, "#tix .ref-big p", "M. EXAMPLE の名前で、本日から1泊予約しています。");
-    await expectText(page, "#tix .ref-big span", "We have a booking for 1 night from today under M. EXAMPLE.");
+    await expectText(page, "#tix .stub-band", "StayD 01");
+    await expectText(page, "#tix .stub-k", "Booking1 night · 1 night");
+    await expectText(page, "#tix .ref-big p", "We have a booking for 1 night from today under M. EXAMPLE.");
     await expectText(page, "#tix .stub-foot", /12\.10 → 12\.11$/);
   },
 });
@@ -358,12 +356,12 @@ cases.push({
     const { page } = ctx;
     await start(ctx, { nowMs: EVE9 });
     await openCard(page);
-    await expectText(page, "#stay .bk-g > div + div", "泊Nights3泊3 nights");
-    await expectText(page, "#stay .bk-key", "予約票Show booking3 nights ›");
+    await expectText(page, "#stay .bk-g > div + div", "Nights3 nights3 nights");
+    await expectText(page, "#stay .bk-key", "Show booking3 nights ›");
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, 3 nights");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
-    await expectText(page, tk(D10) + " .tk-stay .tk-stay-nt", "1 / 3泊");
+    await expectText(page, tk(D10) + " .tk-stay .tk-stay-nt", "1 / 3 nights");
   },
 });
 
@@ -374,7 +372,7 @@ cases.push({
     await start(ctx);
     const gone = () => page.evaluate(() => document.querySelector('[class*="kt-"], .kt, .sy-hang, .sy-nm, .pc-hook, .pc-peg, svg.kt-cord') === null);
     const still = (root) => page.evaluate((r) => [...document.querySelectorAll(r + " *")].filter((e) => !e.matches(".tstub") && getComputedStyle(e).transform !== "none").map((e) => e.className), root);
-    await until(() => page.evaluate(() => !!document.querySelector(".tk-stay.has-bk")), "the 宿泊 line");
+    await until(() => page.evaluate(() => !!document.querySelector(".tk-stay.has-bk")), "the stay line");
     assert.equal(await gone(), true, "the day line");
     await openCard(page);
     assert.equal(await gone(), true, "the card");

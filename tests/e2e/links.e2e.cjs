@@ -147,7 +147,7 @@ cases.push({
     const be = await owner(page);
     await page.click("#youBtn");
     await atRest(page, "#you");
-    assert.equal(await text(page, "#setLinks"), "合鍵LinksA new link for someone, or revoke oneOpen");
+    assert.equal(await text(page, "#setLinks"), "LinksA new link for someone, or revoke oneOpen");
     await page.keyboard.press("Escape");
     await atRest(page, "#you", { open: false });
     await openSheet(page);
@@ -372,7 +372,7 @@ cases.push({
     await openSheet(page);
     await toMade(page, "Aron");
     assert.match(await text(page, ".lk-lead"), /^Aron has a new link\. The old one stopped working at 13:20\.$/);
-    assert.match(await text(page, ".lk-tk"), /乗車証Own linkJapan 2037AronMade Dec 12 · 13:20再発行The link ends…[0-9a-f]{4}$/);
+    assert.match(await text(page, ".lk-tk"), /^Own linkChicago 2037AronMade Dec 12 · 13:20NEWThe link ends…[0-9a-f]{4}$/);
     await shot(page, "made");
     await noKey(page, be, "made: nowhere");
     assert.equal(await page.evaluate(() => history.length), length);
@@ -532,7 +532,7 @@ cases.push({
       globalThis.MAT_FAKE_API = async () => { throw new Error("No signal"); };
       globalThis.__back = () => (globalThis.MAT_FAKE_API = api);
       const s = globalThis.__matTest.store;
-      s.addExpense({ day: "2037-12-12", title: "Kept taxi", amount: 3000, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+      s.addExpense({ day: "2037-12-12", title: "Kept taxi", amount: 20, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
       return s.idle();
     });
     await openSheet(page);
@@ -540,7 +540,7 @@ cases.push({
     await tap(page, "Aron", "Revoke link");
     await tap(page, "Aron", "Revoke");
     await until(async () => /No link/.test(await rowText(page, "Aron")), "No link");
-    assert.equal(await text(page, rowSel("Aron") + " .lk-mk.is-void"), "無効");
+    assert.equal(await text(page, rowSel("Aron") + " .lk-mk.is-void"), "VOID");
     assert.deepEqual(await buttons(page, "Aron"), ["New link"]);
     await shot(page, "cancelled");
     await refusedAMinuteAgo(friend);

@@ -1,6 +1,6 @@
-// 一括 Add tickets (js/views/bulkadd.js, js/bulk.js): many files and the list
+// Add tickets (js/views/bulkadd.js, js/bulk.js): many files and the list
 // at once, opened from You. The sure ones go in a bundle, the odd ones are
-// cards, 入鋏 adds them through the same addTicket path as a stop's Edit
+// cards, Add adds them through the same addTicket path as a stop's Edit
 // sheet. Everything is made up: the files are drawn here
 // (tests/e2e/pictures.cjs), the list's operators, references and seats are
 // invented, the people are the test trip's own. The plan is
@@ -13,7 +13,7 @@ const { SEED, PLAN, makeBackend, open, until, atRest, text, expectText, visible,
 const { pngBytes, pdfBytes } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const SENSO = "planstop1101";
 const MEIJI = "planstop1201";
 const SKY = "planstop1203";
@@ -99,14 +99,14 @@ const toTop = (page) => page.evaluate(() => { document.getElementById("bulk").sc
 const cases = [];
 
 cases.push({
-  name: "390: the list and nine files; the sure ones bundle, a card answered and one left; 入鋏 adds through addTicket, facts only where empty; Not added; Open Day",
+  name: "390: the list and nine files; the sure ones bundle, a card answered and one left; Add adds through addTicket, facts only where empty; Not added; Open Day",
   async run({ page }) {
     const backend = makeBackend(TRIP, { now: NOON12 });
     await ready(page, { backend });
     await openBulk(page);
     // Empty: the drop zone, the two keys, nothing sent.
     assert.equal(await page.getAttribute("#bulk", "role"), "dialog");
-    await expectText(page, "#bulk .sheet-top", "Add tickets一括Cancel");
+    await expectText(page, "#bulk .sheet-top", "Add ticketsCancel");
     await expectText(page, "#bulk .ba-empty", "Drop the ticket files here.PDFs and pictures, all at once. Add the list (.csv) too if you have it: fewer to check by hand.Choose filesPDF · PNG · JPGChoose list.csv, optional");
     await expectText(page, "#bulk .ba-say", /Nothing is sent until you press Add\.$/);
     assert.equal(await page.evaluate(() => document.activeElement.id), "bulkTop");
@@ -117,16 +117,16 @@ cases.push({
     const before = backend.requests.length;
     await page.setInputFiles("#bulkFiles", FILES());
     await sorted(page, 9);
-    assert.equal(backend.requests.slice(before).some((b) => b.action === "addTicket" || b.action === "updateStop"), false, "nothing is sent before 入鋏");
+    assert.equal(backend.requests.slice(before).some((b) => b.action === "addTicket" || b.action === "updateStop"), false, "nothing is sent before Add");
     await expectText(page, "#bulk .sheet-top i", "9 files · list of 9");
-    await expectText(page, "#bulk .ba-band", "帯5 sortedD2 to D3 · 3 stops · 3 one eachUngroup ›");
+    await expectText(page, "#bulk .ba-band", "5 sortedD2 to D3 · 3 stops · 3 one eachUngroup ›");
     // The top ticket of the bundle: the stop with one each, three seals.
     await expectText(page, "#bulk .ba-bundle .ba-k", "D3 Sat 09:00 · one each");
     await expectText(page, "#bulk .ba-bundle .ba-n", "Meiji Shrine");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#bulk .ba-bundle .ba-seal").length), 3);
     // The first card: the file with no line, two stops by its name.
-    await expectText(page, "#bulk .ba-h", /^検札 To look at · 1 of 2/);
-    await expectText(page, "#bulk .ba-card .ba-q", "どちら？ Which one?not on the list");
+    await expectText(page, "#bulk .ba-h", /^To look at · 1 of 2/);
+    await expectText(page, "#bulk .ba-card .ba-q", "Which one?not on the list");
     await expectText(page, "#bulk .ba-card .ba-ask", "Two stops have this name.");
     await expectText(page, "#bulk .ba-card .ba-fn", "A picture");
     await expectText(page, "#bulk .ba-card .ba-cap", "hoshizora ropeway.png");
@@ -136,12 +136,12 @@ cases.push({
     // The quiet lines.
     const asides = await page.evaluate(() => [...document.querySelectorAll("#bulk .ba-aside")].map((a) => a.textContent.replace(/\s+/g, " ").trim()));
     assert.deepEqual(asides, [
-      "外1 file isn’t a ticket file: T020 cal.ics. Left out.",
-      "止1 not active on the list: T010 · Old booking (cancelled). Left out.",
-      "表1 line on the list has no file here.",
+      "1 file isn’t a ticket file: T020 cal.ics. Left out.",
+      "1 not active on the list: T010 · Old booking (cancelled). Left out.",
+      "1 line on the list has no file here.",
       "120Pictures on the trip: 0 now, 6 after this.",
     ]);
-    await expectText(page, "#bulkPunch", "入鋏Add 5 nowthe 2 not looked at stay out · on every phone›");
+    await expectText(page, "#bulkPunch", "Add 5 nowthe 2 not looked at stay out · on every phone›");
     await toTop(page);
     await shot(page, "phone-sorted.png");
 
@@ -156,19 +156,19 @@ cases.push({
 
     // The card: D4.
     await page.click('#bulk .ba-card [data-choice$="|0"]');
-    await expectText(page, "#bulk .ba-h", /^検札 To look at · 2 of 2/);
+    await expectText(page, "#bulk .ba-h", /^To look at · 2 of 2/);
     await expectText(page, "#bulk .ba-card .ba-ask", "No stop on Day 7 at 19:30.");
     await expectText(page, "#bulk .ba-card .ba-fn", "T019 · Lantern boat");
-    await expectText(page, "#bulk .ba-band", /^帯6 sorted/);
-    await expectText(page, "#bulkPunch", "入鋏Add 6 nowthe 1 not looked at stays out · on every phone›");
+    await expectText(page, "#bulk .ba-band", /^6 sorted/);
+    await expectText(page, "#bulkPunch", "Add 6 nowthe 1 not looked at stays out · on every phone›");
 
-    // 入鋏: through the same path as a stop's Edit sheet.
+    // Add: through the same path as a stop's Edit sheet.
     await page.click("#bulkPunch");
     await added(page);
     await expectText(page, "#bulk .sheet-top", "Add ticketsaddedDone");
     await expectText(page, "#bulk .ba-done-h", "6 tickets added to 4 stops.");
     await expectText(page, "#bulk .ba-done-s", "7 pictures, kept in the trip. Every phone shows them on its stubs the next time it opens Wendy’s with signal.");
-    await expectText(page, "#bulk .ba-band", "済6 added5 sorted + 1 you checkedSee all ›");
+    await expectText(page, "#bulk .ba-band", "6 added5 sorted + 1 you checkedSee all ›");
     assert.equal(calls(backend, "addTicket").length, 7);
     const rows = backend.fake.tables.Tickets.map((r) => [r.stop, r.who, r.seat, String(r.page)]).sort();
     assert.deepEqual(rows, [
@@ -204,7 +204,7 @@ cases.push({
     await page.click("#bulkTop");
     await openBulk(page);
     await until(() => page.evaluate(() => !!document.querySelector("#bulk .ba-empty")), "empty again");
-    assert.equal(await text(page, "#bulk .sheet-top i"), "一括");
+    assert.equal(await text(page, "#bulk .sheet-top i"), "");
   },
 });
 
@@ -224,13 +224,13 @@ cases.push({
     assert.equal(backend.fake.tables.Tickets.length, 1);
     await page.click("#bulkTop");
 
-    // The same file again, with another: the first is 既, already there.
+    // The same file again, with another: the first is already there.
     await openBulk(page);
     await page.setInputFiles("#bulkList", listFile());
     await page.setInputFiles("#bulkFiles", [sky(), file("T005 Mika.png", "image/png", pngBytes(300, 300, 15))]);
     await sorted(page, 2);
-    assert.match(await text(page, "#bulk .ba-aside"), /^既1 already there: T001 · Shibuya Sky deck is on Shibuya Sky\. Left out\.$/);
-    await expectText(page, "#bulkPunch", /^入鋏Add 1 now/);
+    assert.match(await text(page, "#bulk .ba-aside"), /^1 already there: T001 · Shibuya Sky deck is on Shibuya Sky\. Left out\.$/);
+    await expectText(page, "#bulkPunch", /^Add 1 now/);
     // No signal now.
     backend.failWith = "network";
     await page.context().setOffline(true);
@@ -266,35 +266,35 @@ cases.push({
     await openBulk(page);
     assert.deepEqual(await noSideways(page), { doc: true, sheet: true, over: [] });
     await page.setInputFiles("#bulkList", file("bad.csv", "text/csv", Buffer.from("ticket_id,title\nT001,Thing\n")));
-    await expectText(page, "#bulk .ba-aside.is-warn", "表The list has no start_date column, so it wasn’t used. The files are matched without it.");
+    await expectText(page, "#bulk .ba-aside.is-warn", "The list has no start_date column, so it wasn’t used. The files are matched without it.");
     await page.setInputFiles("#bulkFiles", [
       file("T001 Sky order.png", "image/png", pngBytes(360, 360, 11)),
       file("hoshizora ropeway with a very long file name to wrap.png", "image/png", pngBytes(320, 320, 30)),
     ]);
     await sorted(page, 2);
     // Without the list both are cards; Shibuya Sky's file shares the stop's name.
-    await expectText(page, "#bulk .ba-h", /^検札 To look at · 1 of 2/);
+    await expectText(page, "#bulk .ba-h", /^To look at · 1 of 2/);
     await expectText(page, "#bulk .ba-card .ba-ask", "Is it for this stop?");
-    await expectText(page, "#bulkPunch", /^入鋏Nothing to add yet/);
+    await expectText(page, "#bulkPunch", /^Nothing to add yet/);
     assert.equal(await page.evaluate(() => document.getElementById("bulkPunch").disabled), true);
     assert.deepEqual(await noSideways(page), { doc: true, sheet: true, over: [] });
     // Another stop, or leave it out: the picker.
     await page.click('#bulk [data-other]');
     await page.selectOption("#bulk [data-pick-for]", RW2);
     await page.click("#bulk [data-put]");
-    await expectText(page, "#bulk .ba-h", /^検札 To look at · 2 of 2/);
+    await expectText(page, "#bulk .ba-h", /^To look at · 2 of 2/);
     assert.deepEqual(await noSideways(page), { doc: true, sheet: true, over: [] });
     await toTop(page);
     await shot(page, "phone-320.png");
     await page.click('#bulk [data-other]');
     await page.click("#bulk .ba-card [data-out]");
-    await expectText(page, "#bulk .ba-h", "検札 All 2 looked at");
-    await expectText(page, "#bulkPunch", "入鋏Add 1 nowon every phone›");
+    await expectText(page, "#bulk .ba-h", "All 2 looked at");
+    await expectText(page, "#bulkPunch", "Add 1 nowon every phone›");
   },
 });
 
 cases.push({
-  name: "1440: the sheet in the Money pane; files and the list dropped on it; a card answered from the keyboard; 入鋏 from the keyboard",
+  name: "1440: the sheet in the Money pane; files and the list dropped on it; a card answered from the keyboard; Add from the keyboard",
   viewport: { width: 1440, height: 900 },
   mobile: false,
   async run({ page }) {
@@ -327,7 +327,7 @@ cases.push({
     }, drop);
     await sorted(page, 7);
     await expectText(page, "#bulk .sheet-top i", "7 files · list of 9");
-    await expectText(page, "#bulk .ba-band", /^帯5 sorted/);
+    await expectText(page, "#bulk .ba-band", /^5 sorted/);
     await toTop(page);
     await shot(page, "desktop.png");
     // The card from the keyboard: Tab reaches its choices; Enter picks.
@@ -335,7 +335,7 @@ cases.push({
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.dataset.choice || ""), (await page.evaluate(() => document.querySelectorAll("#bulk .ba-card [data-choice]")[1].dataset.choice)));
     await page.keyboard.press("Enter");
-    await expectText(page, "#bulk .ba-band", /^帯6 sorted/);
+    await expectText(page, "#bulk .ba-band", /^6 sorted/);
     assert.deepEqual(await noSideways(page), { doc: true, sheet: true, over: [] });
     await page.focus("#bulkPunch");
     await page.keyboard.press("Enter");
@@ -379,7 +379,7 @@ cases.push({
     // Five sure ones, six pictures (the temple PDF has two pages).
     await page.setInputFiles("#bulkFiles", FILES().slice(0, 5));
     await sorted(page, 5);
-    await expectText(page, "#bulkPunch", /^入鋏Add 5 now/);
+    await expectText(page, "#bulkPunch", /^Add 5 now/);
     // Two pictures land; the third leaves and no reply comes (a tunnel). Every ticket request is counted while it is out,
     // and each takes a moment, so two at once would show (fix round 2, R1: never more than one in flight, first run and after the reload).
     const handle = backend.handle;
@@ -634,7 +634,7 @@ cases.push({
     assert.equal(st(MEIJI).tk_ref, "GD-7700", "an unchanged stop's empty field is filled");
     assert.equal(calls(backend, "updateStop").length - edits, 1);
     assert.ok((await page.evaluate(() => [...document.querySelectorAll("#bulk .ba-next > div")].map((d) => d.textContent))).includes("Shibuya Skydetails not filled: changed on another phone"));
-    await expectText(page, "#bulk .ba-aside.is-warn", "控Details not filled can be added from the stop’s Edit sheet.");
+    await expectText(page, "#bulk .ba-aside.is-warn", "Details not filled can be added from the stop’s Edit sheet.");
     assert.equal(backend.fake.tables.Tickets.length, 4);
   },
 });

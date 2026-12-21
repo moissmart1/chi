@@ -12,7 +12,7 @@ const SHOTS = require("./shots.cjs")("tickets");
 const D12 = "2037-12-12";
 const SKY = "planstop1203";
 const LUNCH = "planstop1202";
-const NOON12 = Date.parse("2037-12-12T13:20:00+09:00");
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 
 const SIZES = [
   { tag: "393", viewport: { width: 393, height: 852 } },
@@ -130,8 +130,8 @@ for (const size of SIZES) {
       const other = await newPhone();
       await ready(other, { backend, me: "Tess" });
       await until(() => other.evaluate((sel) => {
-        const b = document.querySelector(sel + " .tk-mark b");
-        return !!b && !b.classList.contains("is-dash");
+        const m = document.querySelector(sel + " .tk-mark");
+        return !!m && !/needs signal/.test(m.textContent);
       }, row(SKY)), "the other phone keeps the pictures", 10000);
       await openRow(other, SKY);
       await other.dispatchEvent(row(SKY) + " .r-tk", "click");

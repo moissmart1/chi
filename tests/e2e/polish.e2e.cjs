@@ -353,7 +353,7 @@ cases.push({
     await until(() => page.evaluate(() => document.getElementById("setFresh").textContent === "Up to date 13:21"), "the time moved on");
     assert.equal((await say()).text, "", "nothing said for the tick");
     // New lines from another phone: said.
-    await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "polishexp001", title: "Tea", amount: 500, currency: "JPY", rate: 111, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
+    await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "polishexp001", title: "Tea", amount: 3.5, currency: "USD", rate: 0.72, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
     await page.evaluate(() => globalThis.__matTest.store.refresh());
     await until(async () => (await say()).text === "New lines came in.", "new lines are said");
     // No signal after a tap: said.
@@ -585,26 +585,25 @@ cases.push({
     await page.click("#ring");
     await waitOpen(page, "reg");
     const amt = async () => (await page.textContent("#xAmt")).replace(/\s+/g, "");
-    // Dec 12 is a day in Japan, so it opens in yen (issue #141): dollars, for the decimal point.
-    await page.click("#kCur");
-    assert.equal(await amt(), "C$0");
+    // Dec 12 is a day in Chicago, so it opens in US dollars (issue #141), with a decimal point.
+    assert.equal(await amt(), "US$0");
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.keyboard.press("1");
     // The numpad of a comma keyboard: key ",", code NumpadDecimal.
     await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: ",", code: "NumpadDecimal", bubbles: true, cancelable: true })));
     await page.keyboard.press("5");
-    assert.equal(await amt(), "C$1.5");
+    assert.equal(await amt(), "US$1.5");
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     await page.keyboard.press(",");
     await page.keyboard.press("2");
-    assert.equal(await amt(), "C$0.2");
+    assert.equal(await amt(), "US$0.2");
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     await page.keyboard.press(".");
     await page.keyboard.press("7");
-    assert.equal(await amt(), "C$0.7", "the full stop still does");
+    assert.equal(await amt(), "US$0.7", "the full stop still does");
   },
 });
 cases.push({
@@ -627,8 +626,7 @@ cases.push({
 // ---- 7. every screen at 320x568 ----
 // What is wrong on the screen showing, as sentences: sideways scroll, text off
 // the screen's sides, clipped or ellipsised, set smaller than the smallest
-// label (10.5 px, the bar's small words; the Japanese on a key and on the bar,
-// Q3 B, 9 px), or drawn over other text. Text that
+// label (10.5 px, the bar's small words), or drawn over other text. Text that
 // is covered by something on top (a sheet over Days, the bar over a scrolled
 // view) is not looked at, and the day strip scrolls sideways by design.
 const SMALLEST = 10.5;
@@ -664,9 +662,7 @@ async function trouble(page) {
     }
     for (const l of leaves) {
       const fs = parseFloat(getComputedStyle(l.el).fontSize);
-      // The Japanese word on a key and on the bar (Q3 B) is set smaller by design: 9 px is its floor.
-      const floor = l.el.closest(".kj, #nav small, .clk-key small i") && /[぀-ヿ㐀-鿿]/.test(l.text) ? 9 : smallest;
-      if (fs < floor) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
+      if (fs < smallest) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
       const chips = l.el.closest(".chips");
       const scrollableChips = chips && ["auto", "scroll"].includes(getComputedStyle(chips).overflowX) && chips.scrollWidth > chips.clientWidth;
       if (!scrollableChips && l.rs.some((r) => r.right > innerWidth + 0.5 || r.left < -0.5)) out.push("off the screen's side: " + desc(l.el) + " " + JSON.stringify(l.text));

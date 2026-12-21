@@ -1,9 +1,9 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The Tickets tab (定期入れ, the pass case; js/views/passcase.js): from the
+// The Tickets tab (the pass case; js/views/passcase.js): from the
 // trip's first day its key stands in Before's place; the next ticket in the
 // window opens the same stub a stop opens; every slot opens its stub; the
 // three kinds of status; the Before slip and its sheet; empty; 320 px; the
-// computer's two panes. It is 13:20 on Sat Dec 12 in Japan unless a case says
+// computer's two panes. It is 13:20 on Sat Dec 12 in Chicago unless a case says
 // otherwise. Every stop, booking, reference and picture here is made up
 // (pictures drawn by tests/e2e/pictures.cjs).
 
@@ -31,8 +31,8 @@ const ITEMS = [
   { "#": 2, Item: "Made-up tea class seats", "Book by": "2037-12-15", Status: "Pending" },
   { "#": 3, Item: "Made-up pocket wifi", "Book by": "2037-11-10", Status: "Booked" },
 ];
-// Two minutes to midnight before the first day (Thu Dec 10) in Japan.
-const EVE = Date.parse("2037-12-09T23:58:00+09:00");
+// Two minutes to midnight before the first day (Thu Dec 10) in Chicago.
+const EVE = Date.parse("2037-12-09T23:58:00-06:00");
 
 const FIVE = ["days", "tickets", "ring", "money", "youBtn"];
 
@@ -93,7 +93,7 @@ async function ready(page, opts = {}) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
-const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark b:not(.is-dash)')), ids), "the pictures reach this phone", 10000);
+const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), ids), "the pictures reach this phone", 10000);
 async function goTickets(page) {
   await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
   await page.click("#ticketsBtn");
@@ -162,7 +162,7 @@ cases.push({
     assert.equal(await visible(page, "#beforeBtn"), false, "Before has given its place");
     assert.deepEqual(await keys(page), FIVE);
     // A key: label, small line, no badge (nothing today on Day 1 in this plan).
-    await expectText(page, "#ticketsBtn", "Tickets定期入れ");
+    await expectText(page, "#ticketsBtn", "Tickets");
     assert.equal(await visible(page, "#ticketsN"), false, "no badge at zero");
     assert.equal(await page.evaluate(() => document.getElementById("ticketsBtn").getAttribute("aria-label")), "Tickets");
     // Reached by keyboard and opened with Enter.
@@ -175,9 +175,9 @@ cases.push({
     // The Tickets key is a key like the others.
     const k = await page.evaluate(() => {
       const css = (sel, p) => getComputedStyle(document.querySelector(sel))[p];
-      return [css("#ticketsBtn", "height"), css("#ticketsBtn", "borderTopLeftRadius"), css("#ticketsBtn", "fontWeight"), css('#nav [data-tab="money"]', "fontSize") === css("#ticketsBtn", "fontSize"), getComputedStyle(document.querySelector("#ticketsBtn small")).fontSize];
+      return [css("#ticketsBtn", "height"), css("#ticketsBtn", "borderTopLeftRadius"), css("#ticketsBtn", "fontWeight"), css('#nav [data-tab="money"]', "fontSize") === css("#ticketsBtn", "fontSize")];
     });
-    assert.deepEqual(k, ["56px", "10px", "900", true, "9px"]);
+    assert.deepEqual(k, ["56px", "0px", "800", true]);
     // Leaving the app on Tickets: it is not what it opens on next time.
     assert.notEqual(await page.evaluate(() => localStorage.getItem("chi.tab")), "tickets");
   },
@@ -195,15 +195,15 @@ cases.push({
     await goTickets(page);
     await expectText(page, "#pcTitle", "Tickets Sat Dec 12 · today");
     await expectText(page, ".pc-come", "3 to come");
-    await expectText(page, ".pc-case > .pc-foil", "次 Next本日 Today · 2 left");
+    await expectText(page, ".pc-case > .pc-foil", "NextToday · 2 left");
     await expectText(page, "#pcWin .pc-tk .pc-title", "Shibuya Sky");
-    await expectText(page, "#pcWin .pc-kind", "切符Ticket14:00");
-    await expectText(page, "#pcWin .pc-lv", "こんどLeave by 13:30 · in 10 min");
-    await expectText(page, "#pcWin .pc-st", "券3 codes · on this phone");
-    await expectText(page, "#pcWin .pc-bn", "12月12日(土)Sat Dec 12");
+    await expectText(page, "#pcWin .pc-kind", "Ticket14:00");
+    await expectText(page, "#pcWin .pc-lv", "NextLeave by 13:30 · in 10 min");
+    await expectText(page, "#pcWin .pc-st", "3 codes · on this phone");
+    await expectText(page, "#pcWin .pc-bn", "Sat Dec 12");
     await expectText(page, "#pcWin .num", "Day 3");
     // Mika's own code (whose, issue #83): his seat.
-    await expectText(page, "#pcShow", "切符Show ticketYours · Car 7 · 10A");
+    await expectText(page, "#pcShow", "Show ticketYours · Car 7 · 10A");
     // The first picture (this phone's person's) small in the window.
     await until(() => page.evaluate(() => {
       const img = document.querySelector("#pcWin .pc-th img");
@@ -237,13 +237,12 @@ cases.push({
     // A number alone (dinner, Senso-ji) is a booking, not a ticket (version 50): in no pocket, not counted.
     assert.deepEqual(pockets, { today: ["planstop1206"], earlier: ["planstop1202", "planstop1201"], later: ["planstop1301"] }, "no Used pocket on the first day");
     const foils = await page.evaluate(() => [...document.querySelectorAll(".pc-case > .pc-foil")].map((f) => f.textContent));
-    assert.deepEqual(foils, ["次 Next本日 Today · 2 left", "本日 Earlier today · still here to show2", "明日から Later days1 in this pocket"]);
+    assert.deepEqual(foils, ["NextToday · 2 left", "Earlier today · still here to show2", "Later days1 in this pocket"]);
     await expectText(page, "#ticketsN", "2");
     // Pictures this phone cannot fetch: the dashed outline, needs signal once.
     const slot = (id) => '.pc-pk[data-id="' + id + '"]';
     await until(() => page.evaluate((s) => document.querySelector(s).classList.contains("is-needs"), slot(TEA)), "the tea ceremony needs signal");
-    await expectText(page, slot(TEA) + " .pc-st", "券1 code · needs signal once");
-    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .pc-kb")).borderTopStyle, slot(TEA)), "dashed");
+    await expectText(page, slot(TEA) + " .pc-st", "1 code · needs signal once");
     assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s)).borderTopStyle, slot(TEA)), "dashed", "a dashed outline of a ticket");
     assert.equal(await page.evaluate((s) => !!document.querySelector(s), slot(DINNER)), false, "a booking has no slot");
     // On this phone.
@@ -251,7 +250,7 @@ cases.push({
     assert.equal(await page.$(slot(EXPRESS) + " .pc-st"), null, "a saved ticket's slot has no status line");
     // A later day's date under the time; at the right, whose it is.
     await expectText(page, slot(EXPRESS) + " .pc-t", "10:08Sun 13");
-    await expectText(page, slot(EXPRESS) + " .wh-col", "全All of us");
+    await expectText(page, slot(EXPRESS) + " .wh-col", "AllAll of us");
     assert.equal(await page.$(slot(LUNCH) + " .pc-st"), null, "a saved ticket's slot has no status line");
     // Earlier today: whole strength, no strike-through, with how long ago.
     const early = await page.evaluate((s) => {
@@ -320,13 +319,13 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
     ...(viewport ? { viewport } : {}),
     async run({ page }) {
       // 22:00 on Sat Dec 12: the day's tickets are behind; the next is Sunday's express at 10:08.
-      await ready(page, { nowMs: Date.parse("2037-12-12T22:00:00+09:00") });
+      await ready(page, { nowMs: Date.parse("2037-12-12T22:00:00-06:00") });
       await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
       await goTickets(page);
-      await expectText(page, ".pc-case > .pc-foil", "次 Next本日 Nothing left today");
+      await expectText(page, ".pc-case > .pc-foil", "NextNothing left today");
       await expectText(page, "#pcWin .pc-title", "Limited express to Nara");
       // The next day is Tomorrow (fix round 1, M5).
-      await expectText(page, "#pcWin .pc-kind", "切符TicketTomorrow · 10:08");
+      await expectText(page, "#pcWin .pc-kind", "TicketTomorrow · 10:08");
       assert.match(await page.getAttribute("#pcWin .pc-tk", "aria-label"), /^Show ticket: Limited express to Nara, Tomorrow · 10:08, /);
       assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
       await shot(page, "next-later-day" + (viewport ? "-320" : "") + ".png");
@@ -342,7 +341,7 @@ cases.push({
     backend.failWith = "network";
     await page.context().setOffline(true);
     await goTickets(page);
-    await expectText(page, "#pcWin .pc-st", "券3 codes · on this phone");
+    await expectText(page, "#pcWin .pc-st", "3 codes · on this phone");
     await page.click("#pcShow");
     await stubUp(page);
     await until(() => page.evaluate(() => {
@@ -359,15 +358,15 @@ cases.push({
   name: "#99 after the last day: no Before slip on the Tickets tab though two are still open; on the last day it is there",
   async run(ctx) {
     const { page } = ctx;
-    await ready(page, { nowMs: Date.parse("2037-12-21T10:00:00+09:00"), tickets: false });
+    await ready(page, { nowMs: Date.parse("2037-12-21T10:00:00-06:00"), tickets: false });
     await goTickets(page);
     await until(() => page.evaluate(() => !!document.querySelector("#vTickets .pc-case")), "the case draws");
-    assert.equal(await visible(page, "#pcSlip"), false, "no 予約票 slip after the trip");
+    assert.equal(await visible(page, "#pcSlip"), false, "no to-do slip after the trip");
     const last = await ctx.newPhone();
-    await ready(last, { nowMs: Date.parse("2037-12-20T10:00:00+09:00"), tickets: false });
+    await ready(last, { nowMs: Date.parse("2037-12-20T10:00:00-06:00"), tickets: false });
     await goTickets(last);
     await until(() => visible(last, "#pcSlip"), "the slip on the last day");
-    await expectText(last, "#pcSlip", "予約票2 still to bookOpen");
+    await expectText(last, "#pcSlip", "2 still to bookOpen");
   },
 });
 
@@ -377,7 +376,7 @@ cases.push({
     const backend = await ready(page);
     await goTickets(page);
     await until(() => visible(page, "#pcSlip"), "the slip is tucked behind the case");
-    await expectText(page, "#pcSlip", "予約票2 still to bookOpen");
+    await expectText(page, "#pcSlip", "2 still to bookOpen");
     assert.equal(await page.evaluate(() => document.getElementById("pcSlip").getAttribute("aria-label")), "To-do: 2 still to book. Open");
     await page.click("#pcSlip");
     await until(() => sheetUp(page), "the pad shows");
@@ -425,7 +424,7 @@ cases.push({
   async run({ page }) {
     await ready(page, { tickets: false, items: null });
     await goTickets(page);
-    await expectText(page, "#pcWin .pc-none", "No tickets on any stop yet.Open a stop, tap Edit, then add it under 切符 Ticket.");
+    await expectText(page, "#pcWin .pc-none", "No tickets on any stop yet.Open a stop, tap Edit, then add it under Ticket.");
     assert.equal(await page.$("#pcShow"), null);
     assert.equal(await page.$(".pc-slots"), null);
     assert.equal(await page.$("#pcSlip"), null, "nothing open in Before: no slip");
@@ -594,7 +593,7 @@ cases.push({
     });
     const w = await band();
     assert.equal(w.colour.toLowerCase(), "#9acd32", "Day 3 is a light green line");
-    assert.equal(w.text, "rgb(21, 18, 15)", "dark text on the light band");
+    assert.equal(w.text, "rgb(47, 74, 30)", "dark text on the light band");
     await page.click("#pcWin .pc-tk");
     await stubUp(page);
     const stubInk = await page.evaluate(() => document.querySelector("#tix .tstub").style.getPropertyValue("--line-ink"));
@@ -612,7 +611,7 @@ cases.push({
     await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
     await goTickets(page);
     await until(() => page.evaluate(() => document.querySelector('.pc-pk[data-id="planstop1206"]').classList.contains("is-needs")), "the tea ceremony settles on needs signal");
-    await expectText(page, "#pcWin .pc-lv", "こんどLeave by 13:30 · in 10 min");
+    await expectText(page, "#pcWin .pc-lv", "NextLeave by 13:30 · in 10 min");
     await until(() => page.evaluate(() => {
       const img = document.querySelector("#pcWin .pc-th img");
       return img && img.complete && img.naturalWidth > 0;
@@ -662,19 +661,19 @@ cases.push({
     await until(() => visible(page, "#ticketsN"), "the badge counts them");
     await expectText(page, "#ticketsN", "3");
     await expectText(page, "#pcWin .pc-tk.is-later .pc-title", "Flight ZZ 204 to Sapporo");
-    await expectText(page, "#pcWin .pc-kind", "搭乗券Boarding pass14:00");
-    await expectText(page, "#pcWin .pc-st", "券Not in Wendy’s. It’s in the airline’s app");
-    await expectText(page, "#pcWin .pc-th0", "航空会社アプリAirline’s app");
+    await expectText(page, "#pcWin .pc-kind", "Boarding pass14:00");
+    await expectText(page, "#pcWin .pc-st", "Not in Wendy’s. It’s in the airline’s app");
+    await expectText(page, "#pcWin .pc-th0", "Airline’s app");
     await expectText(page, "#pcWin .wh-name b", "YOURS");
     const win = await page.evaluate(() => {
       const w = document.querySelector("#pcWin .pc-th0");
       const r = w.getBoundingClientRect();
-      return { w: r.width, h: r.height, border: getComputedStyle(w).borderTopStyle, img: !!document.querySelector("#pcWin img"), dash: document.querySelector("#pcWin .pc-kb").classList.contains("is-dash") };
+      return { w: r.width, h: r.height, border: getComputedStyle(w).borderTopStyle, img: !!document.querySelector("#pcWin img") };
     });
-    assert.deepEqual(win, { w: 84, h: 84, border: "dashed", img: false, dash: true });
+    assert.deepEqual(win, { w: 84, h: 84, border: "dashed", img: false });
     assert.equal(await page.getAttribute("#pcWin .pc-tk", "aria-label"), "Boarding pass, not in Wendy’s: Flight ZZ 204 to Sapporo, 14:00. It is in the airline’s app. Booking ref TEST-Q7RM");
     // Where Show ticket stands: the reference and Copy; the line under it.
-    await expectText(page, "#pcShow.is-ref0", "予約番号 Booking refTEST-Q7RMCopy");
+    await expectText(page, "#pcShow.is-ref0", "Booking refTEST-Q7RMCopy");
     await expectText(page, ".pc-say", "Check in with it in the airline’s app. Your boarding pass shows there. Add a screenshot here ›");
     await shot(page, "125-flight.png");
     await page.click("#pcShow");
@@ -685,8 +684,8 @@ cases.push({
     // The pocket: the counter's ticket and the one not come yet, dashed slots with their lines.
     const slot = (id) => '.pc-pk[data-id="' + id + '"]';
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-pocket="today"] .pc-pk')].map((b) => [b.dataset.id, b.classList.contains("is-needs")])), [[TEA, true], [DINNER, true]]);
-    await expectText(page, slot(TEA) + " .pc-st", "券Not in Wendy’s. You collect it there");
-    await expectText(page, slot(DINNER) + " .pc-st", "券Not in Wendy’s yet");
+    await expectText(page, slot(TEA) + " .pc-st", "Not in Wendy’s. You collect it there");
+    await expectText(page, slot(DINNER) + " .pc-st", "Not in Wendy’s yet");
     assert.equal(await page.getAttribute(slot(TEA), "aria-label"), "Ticket to collect, not in Wendy’s: Tea ceremony, 17:00. You collect it at the counter. Booking ref TEST-TEA7");
     // The window opens the stub with no signal: where the real one is, the reference, nothing to scan.
     backend.failWith = "network";
@@ -694,11 +693,11 @@ cases.push({
     await page.click("#pcWin .pc-tk");
     await stubUp(page);
     assert.equal(await stubTitle(page), "Flight ZZ 204 to Sapporo");
-    await expectText(page, "#tix .stub-k", "搭乗券Boarding pass14:00");
-    await expectText(page, "#tix .stub-else", "航空会社アプリOpen the airline’s appYour boarding pass is there once you’ve checked in. Show that at the gate. Nothing to scan here.");
-    await expectText(page, "#tix .stub-ref", "予約番号 Booking ref, to check in · name MIKA KTEST-Q7RMCopy");
+    await expectText(page, "#tix .stub-k", "Boarding pass14:00");
+    await expectText(page, "#tix .stub-else", "Open the airline’s appYour boarding pass is there once you’ve checked in. Show that at the gate. Nothing to scan here.");
+    await expectText(page, "#tix .stub-ref", "Booking ref, to check in · name MIKA KTEST-Q7RMCopy");
     await expectText(page, "#tix .stub-add", "＋ Add screenshot");
-    await expectText(page, "#tix .stub-foot", "文字Text only, always on this phone.当日限り有効");
+    await expectText(page, "#tix .stub-foot", "Text only, always on this phone.Good for this day only");
     assert.deepEqual(await page.evaluate(() => [document.querySelectorAll("#tix .stub-code, #tix img").length, !!document.querySelector("#tix .oa-x")]), [0, false], "no picture, and no screen kept on");
     await torn(page);
     await shot(page, "125-stub.png");
@@ -711,23 +710,23 @@ cases.push({
     await page.click(slot(TEA));
     await stubUp(page);
     await expectText(page, "#tix .stub-else b", "Collect it at the counter");
-    await expectText(page, "#tix .stub-ref small", "予約番号 Booking ref, to show there");
+    await expectText(page, "#tix .stub-ref small", "Booking ref, to show there");
     await closeStub(page);
     await page.context().setOffline(false);
     backend.failWith = null;
     // 14:31: the flight is earlier today; the counter's ticket takes the window.
     await advance(page, backend, 71 * 60 * 1000);
     await until(() => page.evaluate(() => !!document.querySelector('[data-pocket="earlier"] .pc-pk[data-id="planstop1203"]')), "the flight moves to Earlier today");
-    await expectText(page, "#pcWin .pc-kind", "引換Ticket to collect17:00");
-    await expectText(page, "#pcWin .pc-th0", "窓口At the counter");
-    await expectText(page, "#pcShow", "予約番号 Booking refTEST-TEA7Copy");
+    await expectText(page, "#pcWin .pc-kind", "Ticket to collect17:00");
+    await expectText(page, "#pcWin .pc-th0", "At the counter");
+    await expectText(page, "#pcShow", "Booking refTEST-TEA7Copy");
     await expectText(page, ".pc-say", "Show it at the counter there. Add a screenshot here ›");
     // 17:31: dinner's ticket, not come yet, no reference: Show booking opens the booking sheet.
     await advance(page, backend, 180 * 60 * 1000);
-    await expectText(page, "#pcWin .pc-kind", "切符Ticket19:00");
-    await expectText(page, "#pcWin .pc-st", "券Not in Wendy’s yet");
-    await expectText(page, "#pcWin .pc-th0", "まだNot yet");
-    await expectText(page, "#pcShow", "予約票Show booking");
+    await expectText(page, "#pcWin .pc-kind", "Ticket19:00");
+    await expectText(page, "#pcWin .pc-st", "Not in Wendy’s yet");
+    await expectText(page, "#pcWin .pc-th0", "Not yet");
+    await expectText(page, "#pcShow", "Show booking");
     await expectText(page, ".pc-say", "Add it here ›");
     await page.click("#pcShow");
     await atRest(page, "#bks", { message: "the booking sheet opens" });
@@ -735,7 +734,7 @@ cases.push({
     await atRest(page, "#bks", { open: false });
     await page.click("#pcWin .pc-tk");
     await stubUp(page);
-    await expectText(page, "#tix .stub-else", "まだIt hasn’t come yetIt’s added here when it does.");
+    await expectText(page, "#tix .stub-else", "It hasn’t come yetIt’s added here when it does.");
     assert.equal(await page.evaluate(() => !!document.querySelector("#tix .stub-ref")), false, "no reference: no ref box");
     await closeStub(page);
   },
@@ -824,7 +823,7 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
         const rect = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
         const foot = document.querySelector(".pc-case > .pc-foot");
         return {
-          firstIsNext: c.firstElementChild.classList.contains("pc-foil") && /^次 Next/.test(c.firstElementChild.textContent),
+          firstIsNext: c.firstElementChild.classList.contains("pc-foil") && /^Next/.test(c.firstElementChild.textContent),
           showBottom: rect("#pcShow").bottom,
           footLast: c.lastElementChild === foot,
           foot: foot ? [...foot.children].map((n) => n.id || n.className) : null,
@@ -857,14 +856,14 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
 cases.push({
   name: "calmer tab: the back pocket is folded, #pcUsed opens and shuts it and keeps focus, and it is shut again after a reload",
   async run({ page }) {
-    await ready(page, { nowMs: Date.parse("2037-12-14T10:00:00+09:00") });
+    await ready(page, { nowMs: Date.parse("2037-12-14T10:00:00-06:00") });
     await goTickets(page);
     const st = () => page.evaluate(() => ({ exp: document.getElementById("pcUsed").getAttribute("aria-expanded"), hidden: document.querySelector('[data-pocket="used"]').hidden, n: document.querySelectorAll('[data-pocket="used"] .pc-pk').length, words: document.getElementById("pcUsed").textContent, focus: document.activeElement.id, h: Math.round(document.getElementById("pcUsed").getBoundingClientRect().height) }));
     const a = await st();
     assert.equal(a.exp, "false");
     assert.equal(a.hidden, true);
     assert.ok(a.n > 0, "the pocket is in the page");
-    assert.match(a.words, /^使用済 Earlier days · \d+ usedShow ›$/);
+    assert.match(a.words, /^Earlier days · \d+ usedShow ›$/);
     assert.ok(a.h >= 44);
     await page.focus("#pcUsed");
     await page.keyboard.press("Enter");
@@ -885,14 +884,14 @@ cases.push({
 });
 
 // The pictures of the calmer tab at the moments of the brief (taken only when MAT_TAB_SHOTS is set): the eve, at the gate, mid-day (then You).
-for (const [name, at] of [["eve", "2037-12-12T22:00:00+09:00"], ["gate", "2037-12-12T13:50:00+09:00"], ["mid", "2037-12-12T13:20:00+09:00"]]) {
+for (const [name, at] of [["eve", "2037-12-12T22:00:00-06:00"], ["gate", "2037-12-12T13:50:00-06:00"], ["mid", "2037-12-12T13:20:00-06:00"]]) {
   cases.push({
     name: "the calmer tab at " + name + ": the Next foil is first" + (name === "mid" ? "; the You tab" : ""),
     async run({ page }) {
       await ready(page, { stay: true, nowMs: Date.parse(at) });
       await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
       await goTickets(page);
-      assert.equal(await page.evaluate(() => document.querySelector("#vTickets .pc-case").firstElementChild.textContent.slice(0, 6)), "次 Next");
+      assert.equal(await page.evaluate(() => document.querySelector("#vTickets .pc-case").firstElementChild.textContent.slice(0, 4)), "Next");
       await shot(page, "calm-" + name + ".png");
       // The foot, scrolled into view.
       await page.evaluate(() => { const v = document.getElementById("vTickets"); v.scrollTop = v.scrollHeight; window.scrollTo(0, document.body.scrollHeight); });

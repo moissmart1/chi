@@ -12,7 +12,7 @@ const SEED = {
   stops: [
     ...WITH_PLAN.stops,
     { id: "findstop1401", date: "2037-12-14", time: "10:30", title: "Lantern workshop", place: "Niseko village hall", detail: "Bring gloves" },
-    { id: "findstop1501", date: "2037-12-15", time: "15:00", title: "Lantern workshop", place: "Otaru canal", signJp: "ランタン教室" },
+    { id: "findstop1501", date: "2037-12-15", time: "15:00", title: "Lantern workshop", place: "Otaru canal" },
     { id: "findstopeve01", date: "2037-12-09", time: "21:00", title: "Night bus to Tokyo", place: "Shinjuku bus terminal" },
   ],
 };
@@ -85,15 +85,13 @@ module.exports = [
     },
   },
   {
-    name: "a place and the Japanese sign are searched, Enter and Escape work as in the receipt find; a miss says so; Clear and closing bring the eleven days back",
+    name: "a place is searched, Enter and Escape work as in the receipt find; a miss says so; Clear and closing bring the eleven days back",
     async run({ page }) {
       await ready(page);
       await openList(page);
       await page.fill("#allDaysFind", "otaru");
       await expectText(page, "#allDaysCount", /^1 stop matches “otaru”$/);
-      await page.fill("#allDaysFind", "ランタン");
-      await expectText(page, "#allDaysCount", /^1 stop matches “ランタン”$/);
-      assert.equal(await text(page, "#allDaysHits .ad-hit .ad-what small"), "Day 6 · ランタン教室 · Otaru canal");
+      assert.equal(await text(page, "#allDaysHits .ad-hit .ad-what small"), "Day 6 · Otaru canal");
       await page.fill("#allDaysFind", "zzqx");
       await expectText(page, "#allDaysCount", /^Nothing matches “zzqx”\. Try part of the name or the place\.$/);
       await page.fill("#allDaysFind", "z");

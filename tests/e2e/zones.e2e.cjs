@@ -8,7 +8,7 @@
 const assert = require("node:assert/strict");
 const { WITH_PLAN, open, until, text, expectText } = require("./helpers.cjs");
 
-const jp = (iso) => Date.parse(iso + "+09:00");
+const jp = (iso) => Date.parse(iso + "-06:00");
 const tk = (date) => '#rail .pg[data-date="' + date + '"]';
 const row = (id) => '.r[data-id="' + id + '"]';
 
