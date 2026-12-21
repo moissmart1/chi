@@ -27,13 +27,13 @@ test("nothing is guessed from the title", () => {
 });
 
 test("the head with a boarding time: Boards, the time, and the departure under it", () => {
-  assert.deepEqual(flightTime(FLIGHT), { jp: "搭乗", en: "Boards", time: "09:20", sub: "departs 10:05" });
-  assert.deepEqual(flightTime({ ...FLIGHT, time: "" }), { jp: "搭乗", en: "Boards", time: "09:20", sub: "" }, "no departure time: no line under it");
+  assert.deepEqual(flightTime(FLIGHT), { en: "Boards", time: "09:20", sub: "departs 10:05" });
+  assert.deepEqual(flightTime({ ...FLIGHT, time: "" }), { en: "Boards", time: "09:20", sub: "" }, "no departure time: no line under it");
 });
 
 test("the head without a boarding time: the departure alone, nothing standing in for it", () => {
-  assert.deepEqual(flightTime({ ...FLIGHT, boards: "" }), { jp: "出発", en: "Departs", time: "10:05", sub: "" });
-  assert.deepEqual(flightTime({ ...FLIGHT, boards: undefined }), { jp: "出発", en: "Departs", time: "10:05", sub: "" });
-  assert.deepEqual(flightTime({ ...FLIGHT, boards: "soon" }), { jp: "出発", en: "Departs", time: "10:05", sub: "" }, "not a time: none");
+  assert.deepEqual(flightTime({ ...FLIGHT, boards: "" }), { en: "Departs", time: "10:05", sub: "" });
+  assert.deepEqual(flightTime({ ...FLIGHT, boards: undefined }), { en: "Departs", time: "10:05", sub: "" });
+  assert.deepEqual(flightTime({ ...FLIGHT, boards: "soon" }), { en: "Departs", time: "10:05", sub: "" }, "not a time: none");
   assert.equal(flightTime({ ...FLIGHT, boards: "", time: "" }), null, "neither: no figure");
 });

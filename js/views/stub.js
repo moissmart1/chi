@@ -81,7 +81,7 @@ import { bagsFor, hasBags, cutoffs, ladderAt, ladderNow, flightNoOf as flightNo 
 import { fillSeal } from "../picture.js";
 import { dayHead } from "../format.js";
 import { WORDS } from "../checkin.js";
-import { manageUrl, ticketKinds, openOrder, lineSeatFor, hasStayFacts, stayPictures, paperPictures, sniff, fromBase64, sameName, isBooking, distinctPictures, pictureNumbers, byPageThenId, ticketMark, isFlightStub, flightTime, flightFacts, whoseOf, detailShown, letGoUrls } from "../tickets.js";
+import { manageUrl, ticketKinds, openOrder, lineSeatFor, hasStayFacts, stayPictures, paperPictures, sniff, fromBase64, sameName, isBooking, distinctPictures, pictureNumbers, byPageThenId, ticketMark, isFlightStub, flightTime, whoseOf, detailShown, letGoUrls } from "../tickets.js";
 import { copyText } from "../clip.js";
 import { nightsShort, nightsLong, stayDots, stayDayNums, peopleWord } from "../staywords.js";
 import { sealFor } from "./nextticket.js";
@@ -713,14 +713,12 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     return true;
   }
 
-  // The ladder for a flight with its Bags row, or [] (a ladder and, when the live status moved the departure, its line).
+  // The ladder for a flight with its Bags row, or [].
   function ladderNodes(stop) {
     const node = el("div", "bgB-l");
     node.dataset.ladder = "";
     if (!ladderRows(stop, node)) return [];
-    const live = flightFacts(stop, store.state.flights, Date.now());
-    const moved = !!(live && live.box && live.box.isNew);
-    return moved ? [node, el("p", "bg-on bgB-n", "Times are for the scheduled departure.")] : [node];
+    return [node];
   }
 
   // The ladder follows the minute in place, so nothing else on the stub is drawn again.
@@ -823,49 +821,10 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       if (detail) l.append(el("div", "stub-w", detail));
       sh.append(l);
       const t = flightTime(stop);
-      // Live flight status (pick C), only when the load carried facts for this stop; else the box as before.
-      const live = flightFacts(stop, s.flights, Date.now());
-      if (live && (live.terminal || live.gate)) {
-        const g = el("div", "c-gate");
-        if (live.terminal) {
-          const sp = el("span");
-          sp.append(el("i", "", "Terminal"), live.terminal);
-          g.append(sp);
-        }
-        if (live.gate) {
-          const sp = el("span");
-          sp.append(el("i", "", "Gate"), live.gate);
-          g.append(sp);
-        }
-        l.append(g);
-      }
-      if (t || (live && live.box)) {
+      if (t) {
         const box = el("div", "fl-t");
-        const b = live && live.box;
-        if (b) {
-          box.append(el("small", "", b.small));
-          if (b.struck) box.append(el("s", "", b.struck));
-          box.append(el("b", b.isNew ? "is-new" : b.cut ? "is-cut" : "", b.big));
-          if (b.sub) box.append(el("span", "", b.sub));
-          if (b.boards) box.append(el("s", "fl-ob", b.boards));
-        } else {
-          box.append(el("small", "", t.jp + " " + t.en), el("b", "", t.time));
-          if (t.sub) box.append(el("span", "", t.sub));
-        }
-        if (live && live.arr) {
-          const a = el("span", "fl-arr");
-          a.append("arrives ");
-          if (live.arr.struck) a.append(el("s", "", live.arr.struck));
-          a.append(live.arr.time + (live.arr.est ? " est." : ""));
-          box.append(a);
-        }
-        if (live && live.over) box.append(el("span", "c-over" + (live.over.ok ? " is-ok" : ""), live.over.text));
-        if (live && live.asOf) box.append(el("span", "fl-asof", live.asOf));
-        if (live) {
-          const say = el("span", "bk-vh", "Flight status: " + live.say);
-          box.append(say);
-          for (const c of box.children) if (c !== say) c.setAttribute("aria-hidden", "true");
-        }
+        box.append(el("small", "", t.en), el("b", "", t.time));
+        if (t.sub) box.append(el("span", "", t.sub));
         sh.append(box);
       }
       const lad = ladderNodes(stop);

@@ -1,5 +1,5 @@
 // Issue 103: a look-only link for someone at home. Through the fake backend
-// (the real Pure.js, Keys.js, Actions.js, Setup.js, Flights.js). Every key,
+// (the real Pure.js, Keys.js, Actions.js, Setup.js). Every key,
 // name and value here is made up; the person at home is "Nana" or "Gran".
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -19,7 +19,7 @@ const newKey = () => crypto.randomBytes(32).toString("hex");
 const ramen = (paidBy = "Mika", split = ["Mika", "Aron", "Tess"]) => ({ id: "exp" + crypto.randomBytes(4).toString("hex"), day: "2037-12-12", title: "Ramen", amount: 12, currency: "USD", paidBy, split });
 
 // The keys of a viewer's load (brief 2.3), sorted.
-const VIEWER_DATA_KEYS = ["days", "expenses", "flights", "me", "paymentProblems", "payments", "paymentsPulledAt", "people", "personal", "plannerLinked", "rateSource", "rateToday", "sheetUrl", "stampDefs", "stamps", "stays", "stops", "todoProblems", "todos", "todosPulledAt", "trip", "viewer"];
+const VIEWER_DATA_KEYS = ["days", "expenses", "me", "paymentProblems", "payments", "paymentsPulledAt", "people", "personal", "plannerLinked", "rateSource", "rateToday", "sheetUrl", "stampDefs", "stamps", "stays", "stops", "todoProblems", "todos", "todosPulledAt", "trip", "viewer"];
 const STOP_KEPT = ["id", "date", "time", "title", "detail", "place", "signJp", "fixed", "booked", "photo", "lat", "lng", "travelMin", "boards", "tz"];
 const STAY_KEPT = ["id", "name", "firstNight", "lastNight"];
 
@@ -137,7 +137,7 @@ test("a viewer's load holds no private field, no person, no key, no Sheet addres
   assert.deepEqual(Object.keys(r.data).sort(), VIEWER_DATA_KEYS);
   const d = r.data;
   assert.deepEqual([d.viewer, d.me, d.personal, d.rateToday, d.rateSource, d.sheetUrl, d.plannerLinked], [true, "", false, null, "fallback", "", false]);
-  for (const k of ["people", "expenses", "payments", "todos", "stamps", "stampDefs", "flights"]) assert.deepEqual(d[k], [], k);
+  for (const k of ["people", "expenses", "payments", "todos", "stamps", "stampDefs"]) assert.deepEqual(d[k], [], k);
   assert.deepEqual(d.paymentProblems, { at: "", list: [], more: 0 });
   assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", tz: "America/Chicago" });
   const blankStop = P.stopFromRow({});
@@ -391,22 +391,6 @@ test("rate cap: 300 a link in ten minutes, the 301st busy, the next window answe
   ms += 600000;
   for (let i = 0; i < 305; i++) assert.equal((await w.as(nana, "rev")).ok, true);
   w.fake.world.cachePut_ = put;
-});
-
-// ---------- 12. flights ----------
-
-test("flights: with FLIGHT_ON the viewer gets what a friend gets; otherwise none; never flightUse", async () => {
-  const w = world(["Mika", "Aron", "Tess"], { seed: { stops: [...PLAN.stops, { id: "flightstop01", date: "2037-12-12", time: "10:00", title: "Flight ZZ12", tkLater: "boarding" }] } });
-  const nana = w.fake.viewerKey("Nana");
-  w.fake.props.FLIGHTS_STATE = JSON.stringify({ "flightstop01|ZZ12": { f: { status: "on time", sched: "10:00", time: "10:05", terminal: "2", gate: "61", asOf: "2037-12-12T00:00:00Z" } } });
-  w.fake.props.FLIGHTS_MAP = JSON.stringify({ "ZZ12|2037-12-12": { ap: "HND", dir: "D" } });
-  assert.deepEqual((await w.as(nana, "load")).data.flights, []);
-  w.fake.props.FLIGHT_ON = "1";
-  const friend = await w.as(w.keys.Aron, "load");
-  const viewer = await w.as(nana, "load");
-  assert.equal(friend.data.flights.length, 1);
-  assert.deepEqual(viewer.data.flights, friend.data.flights);
-  assert.equal("flightUse" in viewer.data, false);
 });
 
 // ---------- 13. setup ----------
