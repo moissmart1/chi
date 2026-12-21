@@ -22,10 +22,12 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .bar-all::after{content:"▾";font-size:9px;color:var(--dim)}
 /* On a 320 px phone there is no room for the English: the Japanese alone. */
 @media (max-width:350px){ .bar-all::before{content:"All"} }
-/* The Today key (Mo, 2026-12-12; look A): after the 全日程 mark, only while another day is in view. The mark's own box, filled. */
+/* The Today key (Mo, 2026-12-12; look A): after the All days mark, only while another day is in view. The mark's own box, lit. */
 .bar-today{flex:none;display:inline-flex;align-items:center;min-width:44px;min-height:44px;margin:-4px auto -4px -2px;padding:0;border:0;background:none;color:var(--text);font:inherit;touch-action:manipulation}
 .bar-today[hidden]{display:none}
-.bar-today span{position:relative;top:2.5px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 1px;border-radius:0;background:var(--go);color:var(--go-ink);font-size:13px;font-weight:800;white-space:nowrap}
+/* Lit, not filled: the mark's own box drawn in the transfer green's light (a lit sign, its words glowing), never a solid block. */
+.bar-today span{position:relative;top:2.5px;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:22px;padding:0 6.5px 1px;border:1.5px solid var(--go-lt);border-radius:0;background:rgba(127,163,94,.14);color:var(--go-lt);font-size:13px;font-weight:800;white-space:nowrap;
+  text-shadow:0 0 5px var(--glow-go);box-shadow:0 0 8px var(--glow-go), inset 0 0 6px rgba(143,190,104,.3)}
 .bar-today[data-dir="back"] span::before{content:"←"}
 .bar-today[data-dir="on"] span::after{content:"→"}
 .bar-today:active span{transform:translateY(1px)}
@@ -35,15 +37,15 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .bar-t.with-key.has-word .bar-all::before{content:"All"}
 @media (max-width:350px){
   .bar-today{margin-left:-5px}
-  .bar-today span{padding:0 6px 1px}
+  .bar-today span{padding:0 4.5px 1px}
   .bar-t.with-key i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 .pager{display:flex;flex:none}
 .sq{width:17px;height:30px;border:0;background:none;padding:0;display:grid;place-items:center}
-.sq::before{content:"";width:10px;height:10px;border:1.5px solid var(--dim);border-radius:0;transition:transform .2s ease-out,background .2s,border-color .2s}
+.sq::before{content:"";width:10px;height:10px;border:1.5px solid var(--dim);border-radius:1px;transition:transform .2s ease-out,background .2s,border-color .2s,box-shadow .2s}
 .sq.is-done::before{background:var(--key-hi);border-color:var(--key-hi)}
-/* The day in view: a buff square, the paper itself, a little larger (no glow: the table is flat). */
-.sq.is-cur::before{background:var(--stock);border-color:var(--stock);transform:scale(1.35)}
+/* The day in view is lit (MAT's lamp): a warm bulb a size up, its light round it. */
+.sq.is-cur::before{background:var(--lamp-lit);border-color:var(--lamp-lit);transform:scale(1.35);box-shadow:0 0 0 3px rgba(255,216,154,.1), 0 0 10px rgba(255,178,92,.6)}
 @media (max-width:350px){ .sq{width:12.5px} .sq::before{width:9px;height:9px} }
 
 .rail{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;

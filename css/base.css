@@ -21,8 +21,16 @@
   /* Today and the active state, on the table: the green fill with dark print (5.9:1), or the light green as print (12.9:1). */
   --go:#7FA35E; --go-ink:#14200C; --go-lt:#CFE0BC;
   --bar-top:#110E0C; --lamp-off:#4A443A;
-  /* The register's read-out is a slip of the same buff, its figures in the darkest green. */
-  --lcd:#E6D7B3; --lcd-ink:#1E2F12;
+  /* The lights (MAT's, in Chicago's colours: Mo, 2026-12-21 "i like the lights effect from mat").
+     --lamp-lit is a lit bulb, warm white-amber like a bus's interior lamp at night; --glow its
+     light around it. --led is the warm lit print on a display's black glass (--led-glass), and
+     --glow-go the transfer green's light where MAT's lamp was coloured. --bar-lit is the lamp
+     caught on the top of the bottom bar (MAT's bar-top). */
+  --lamp-lit:#FFD89A; --glow:rgba(255,178,92,.8);
+  --led-glass:#090807; --led:rgba(255,170,80,.6); --glow-go:rgba(143,190,104,.55);
+  --bar-lit:#241D19;
+  /* The register's read-out is a backlit display: a warm buff glass, its figures in the darkest green. */
+  --lcd:#F0E0B6; --lcd-ink:#1E2F12;
   /* Type: Archivo for text, Archivo Narrow for numbers, times, dates, labels and headings
      (--dot and --seal, the old dot-matrix and seal faces, are its two names now). */
   --f:"Archivo","Helvetica Neue",Arial,system-ui,sans-serif;
@@ -38,9 +46,10 @@
   --grain:radial-gradient(rgba(90,70,30,.10) 1px, transparent 1px) 0 0/5px 5px;
   /* A slip lying on the table: matte paper, no sheen, three soft shadows. */
   --lift:0 1px 1px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.45), 0 18px 30px rgba(0,0,0,.3);
-  /* No lamp: the table is flat (no gradient washes). Kept as a name so a background list stays valid. */
-  --lamp:none;
-  --glass:inset 0 1px 3px rgba(0,0,0,.35);
+  /* The lamp on the table (task 24): a warm pool of light at the top left, behind every screen. */
+  --lamp:radial-gradient(120% 70% at 30% 0%, rgba(255,196,120,.11), transparent 62%);
+  /* The display's glass: sunk into the key's face, lit from behind, its light spilling a little onto the table. */
+  --glass:inset 0 2px 7px rgba(0,0,0,.42), inset 0 0 24px rgba(255,246,222,.4), 0 0 20px -3px rgba(240,214,160,.38), 0 1px 0 rgba(255,255,255,.07);
   --key-edge:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -2px 0 rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.5);
   --paper-edge:inset 0 -2px 0 rgba(47,74,30,.22), 0 2px 3px rgba(0,0,0,.5);
   /* The same two edges while pressed: the key is down, its outer shadow is gone (as the bottom bar's keys already do). */

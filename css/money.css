@@ -383,38 +383,41 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 
 /* ---------- the bottom bar ---------- */
 /* A row of machine keys: Days, Before, Ring up, Money, You. Ring up is the
-   middle key, a little wider and taller, paper-white. Each tab key has a lamp
-   (its ::before) that is lit on the current one. The bar itself paints nothing
-   above or below it. */
+   middle key, a little wider and taller, lit from inside. Each tab key has a lamp
+   (its ::before) that is lit on the current one. The bar catches the table's
+   lamp on its top edge; it paints nothing above or below it. */
 .nav{position:absolute;left:0;right:0;bottom:0;z-index:6;height:calc(82px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:6px;
   padding:0 10px env(safe-area-inset-bottom, 0px);
-  background:var(--bar-top);transition:opacity .16s;
-  border-top:1px solid #3A332C}
+  background:linear-gradient(var(--bar-lit),var(--ground) 60%);transition:opacity .16s;
+  border-top:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,214,160,.07)}
 .nav button{position:relative;flex:1 1 0;min-width:0;height:56px;padding:8px 2px 0;border:0;border-radius:0;background:none;color:var(--dim);
   display:grid;justify-items:center;align-content:center;font-weight:600;
   /* 15px, but a word like Before is about 4.2 em wide: on a narrow phone the label scales so it always sits whole inside its key. */
   font-size:min(15px,calc((100vw - 44px) / 21.8 - 1.67px));line-height:1.15;white-space:nowrap;
   box-shadow:none;
-  transition:transform .08s,background .12s,color .12s}
+  transition:transform .08s,background .12s,color .12s,box-shadow .08s}
 .nav button:active{transform:translateY(1.5px);background:var(--key)}
 .nav button small{font-size:9px;font-weight:500;opacity:.62;line-height:1.2;white-space:nowrap}
 .nav button small.ring-w{font-size:10.5px;font-weight:600;opacity:1}
-/* Where the lamp was: a small route square at the top centre of the key, outlined, filled green on the current tab. */
-.nav button::before{content:"";position:absolute;top:6px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:0;border:1.5px solid var(--lamp-off);box-sizing:border-box}
+/* The lamp: a 5 px bulb at the top centre of the key, dark until its tab is the current one, then lit
+   warm with its light around it (MAT's lamp, in a bus lamp's warm white-amber). */
+.nav button::before{content:"";position:absolute;top:6px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--lamp-off)}
 .nav button.is-active{background:none;color:var(--go-lt);font-weight:800}
-.nav button.is-active::before{background:var(--go);border-color:var(--go)}
+.nav button.is-active::before{background:var(--lamp-lit);box-shadow:0 0 0 2px rgba(255,216,154,.12),0 0 8px var(--glow)}
 /* The open count on the Before key: digits only, on the small line beside 出発前. */
 .nav .sub{display:flex;align-items:center;justify-content:center;gap:3px}
 .nav .pill{min-width:16px;height:16px;padding:0 4px;border-radius:0;background:var(--dim);color:var(--ground);
   font-family:var(--narrow);font-size:11.5px;font-weight:700;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
 .nav button.is-active .pill{background:var(--go);color:var(--go-ink)}
-/* Ring up: the middle key, paper-white, no lamp. */
-.nav .ring{flex:1.2 1 0;height:64px;padding:0 2px;background:var(--grain), var(--paper);color:var(--print);font-weight:800;
-  box-shadow:var(--paper-edge)}
+/* Ring up: the middle key, a little wider and taller, no lamp of its own: the key itself is lit
+   from inside, as a register's lit key is (its face the key grey, a warm light round its rim and
+   through its words), not a filled paper block. */
+.nav .ring{flex:1.2 1 0;height:64px;padding:0 2px;background:var(--key);color:var(--lamp-lit);font-weight:800;text-shadow:0 0 6px var(--led);
+  box-shadow:var(--key-edge), inset 0 0 0 1.5px rgba(255,216,154,.5), inset 0 0 16px rgba(255,178,92,.2), 0 0 14px -2px rgba(255,178,92,.35)}
 .nav .ring::before{display:none}
 /* Four keys (no Before or Tickets key): Ring up is last and the row is even. */
 .nav #beforeBtn[hidden] + #ticketsBtn[hidden] ~ .ring{flex:1 1 0}
-.nav .ring:active{background:var(--grain), var(--paper);box-shadow:var(--paper-down)}
+.nav .ring:active{background:var(--key);box-shadow:var(--key-down), inset 0 0 0 1.5px rgba(255,216,154,.5), inset 0 0 16px rgba(255,178,92,.2)}
 .nav .ring-p{display:block;font-size:22px;line-height:.9;margin-top:-3px}
 .nav .ring[hidden]{display:none}
 /* Narrow phones: the count is a badge on the key's top-right corner, so no word has to give way to it. */
@@ -465,7 +468,8 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 /* A mouse: keys answer the pointer before they are pressed, on screens that are neither phone shape. */
 @media (hover:hover) and (min-width:481px) and (min-height:521px), (hover:hover) and (min-width:481px) and (orientation:portrait){
   .nav button:not(.ring):hover,.chip:not(.is-on):hover,.key:not(.go):not(:disabled):hover,.who-pick button:hover,.set-who button:not(.is-on):hover,.set-days button:hover,.ln-btns button:hover{background:var(--key-hi);color:var(--text)}
-  .nav .ring:hover,.key.go:not(:disabled):hover,.go-btn:hover{background:var(--stock-mark)}
+  .key.go:not(:disabled):hover,.go-btn:hover{background:var(--stock-mark)}
+  .nav .ring:hover{background:var(--key-hi)}
   .hist-btn:hover{border-color:var(--dim);background:rgba(255,255,255,.04)}
   .sheet-top button:hover,.hist-top button:hover,.reg-top button:hover{color:var(--text)}
   .stop .sheet-top button:hover,.stay .sheet-top button:hover{color:var(--print);text-decoration:underline}

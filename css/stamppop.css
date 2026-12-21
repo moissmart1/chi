@@ -17,7 +17,8 @@
 .rcc-cap i{display:block;font-size:12.5px;font-weight:500;color:rgba(47,74,30,.7)}
 .rcc-say{margin:14px 2px 0;font-size:14px;font-weight:600;line-height:1.4;color:var(--text)}
 .rcc-say small{display:block;margin-top:6px;font-size:12.5px;font-weight:500;color:var(--dim)}
-.rcc-say .lamp{display:inline-block;width:8px;height:8px;border-radius:0;background:var(--go);margin-right:7px}
+/* A green lamp, lit (MAT's): the bulb in the light green, the transfer green's light round it. */
+.rcc-say .lamp{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--go-lt);box-shadow:0 0 6px var(--go);margin-right:7px}
 .rcc-done{display:block;width:100%;height:48px;margin-top:14px;border:0;border-radius:0;background:var(--paper);color:var(--print);font-weight:800;font-size:16px;box-shadow:var(--paper-edge)}
 /* C, a trip day's stamp: the same page; under it the book's own Today row */
 .rcc.is-day .rcc-ghost b{font-family:var(--narrow);font-size:92px}

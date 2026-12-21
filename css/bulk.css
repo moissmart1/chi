@@ -6,7 +6,7 @@
 
 /* While it is open the undo bar sits at the top, clear of the sheet (as for You). */
 .phone.bulk-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
-#bulk{background:var(--ground)}
+#bulk{background:var(--lamp), var(--ground)}
 #bulk.is-drop{box-shadow:inset 0 0 0 2px var(--stock), 0 -24px 40px -10px #000}
 #bulk .sheet-top i{white-space:nowrap}
 #bulk .sheet-top>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -85,8 +85,9 @@
 /* ---------- 検札: the odd ones, one card at a time ---------- */
 .ba-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 2px 7px;font-size:13.5px;font-weight:800}
 .ba-dots{display:flex;gap:5px;flex:none}
-.ba-dots span{width:22px;height:6px;border-radius:0;background:var(--lamp-off)}
-.ba-dots span.is-on{background:var(--text)}
+.ba-dots span{width:22px;height:6px;border-radius:3px;background:var(--lamp-off)}
+/* The step in hand is lit, as the bottom bar's lamp is. */
+.ba-dots span.is-on{background:var(--lamp-lit);box-shadow:0 0 6px var(--glow)}
 .ba-dots span.is-done{background:var(--stock)}
 .ba-card{position:relative;border-radius:0;padding:12px 12px 14px;background:var(--grain),var(--paper);color:var(--print);box-shadow:var(--lift)}
 .ba-card .ba-q{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800;color:var(--shu);letter-spacing:.04em}
