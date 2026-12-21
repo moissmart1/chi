@@ -393,7 +393,7 @@ module.exports = [
       // Ask for a real face while controlled so the worker caches both its
       // stylesheet and its bytes before we disconnect.
       const receiptFont = () => page.evaluate(async () => {
-        const faces = await document.fonts.load('700 16px "Zen Kaku Gothic New"', "Tokyo東京");
+        const faces = await document.fonts.load('600 16px "Archivo"', "Chicago");
         return faces.length > 0 && faces.every((face) => face.status === "loaded");
       });
       assert.ok(await receiptFont(), "the receipt font loaded online");

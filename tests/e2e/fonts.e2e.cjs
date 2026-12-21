@@ -4,12 +4,12 @@ const assert = require("node:assert/strict");
 const { open, until } = require("./helpers.cjs");
 
 module.exports = [{
-  name: "Latin and Japanese render with each web font and weight requested by the app",
+  name: "the text renders with each web font and weight requested by the app",
   async run({ page }) {
     await open(page);
     const faces = [
-      ["DotGothic16", 400], ["Zen Antique", 400],
-      ["Zen Kaku Gothic New", 500], ["Zen Kaku Gothic New", 700], ["Zen Kaku Gothic New", 900],
+      ["Archivo", 400], ["Archivo", 500], ["Archivo", 600], ["Archivo", 800],
+      ["Archivo Narrow", 500], ["Archivo Narrow", 600], ["Archivo Narrow", 700],
     ];
     const session = await page.context().newCDPSession(page);
     await session.send("DOM.enable");
@@ -23,7 +23,7 @@ module.exports = [{
         sample.style.top = "0";
         sample.style.fontFamily = '"' + family + '"';
         sample.style.fontWeight = String(weight);
-        sample.textContent = "Tokyo東京";
+        sample.textContent = "Chicago 12:30";
         document.body.append(sample);
         const loaded = await document.fonts.load(weight + ' 16px "' + family + '"', sample.textContent);
         sample.getBoundingClientRect();
@@ -49,10 +49,10 @@ module.exports.push({
     await open(page);
     const ink = await page.evaluateHandle(require("./text-ink.cjs"));
     const result = await page.evaluate(async (ink) => {
-      await document.fonts.load('700 20px "Zen Kaku Gothic New"', "M");
+      await document.fonts.load('800 20px "Archivo"', "M");
       const label = () => {
         const span = document.createElement("span");
-        Object.assign(span.style, { position: "fixed", left: "10px", top: "10px", font: '700 20px "Zen Kaku Gothic New"' });
+        Object.assign(span.style, { position: "fixed", left: "10px", top: "10px", font: '800 20px "Archivo"' });
         span.textContent = "M";
         document.body.append(span);
         return span;

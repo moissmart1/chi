@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rng, paidStampSVG, gateStampSVG, boxSealSVG } from "../js/stamp.js";
+import { rng, paidStampSVG, gateStampSVG, boxSealSVG, doneMarkSVG } from "../js/stamp.js";
 import { remindText, sentCents, settledOf, filedText, purposeLine, voucherNo } from "../js/views/slip.js";
 
 test("a stamp is drawn from its seed: the same seed, the same stamp", () => {
@@ -8,6 +8,19 @@ test("a stamp is drawn from its seed: the same seed, the same stamp", () => {
   assert.notEqual(paidStampSVG(42), paidStampSVG(43));
   assert.ok(paidStampSVG(42).includes(">PAID<"));
   assert.ok(paidStampSVG(42).startsWith("<svg"));
+});
+
+test("paid is a punch hole through the paper beside PAID; done is a printed box, never a punch", () => {
+  const paid = paidStampSVG(42);
+  assert.match(paid, /<circle [^>]*fill="#1A1614"\/>/, "a hole the table shows through");
+  assert.match(paid, /font-family="Archivo Narrow[^"]*" font-weight="700"[^>]*letter-spacing="2.5"[^>]*>PAID</);
+  assert.equal(paid.includes("#D63C1E"), false, "no vermilion");
+  const done = doneMarkSVG(42);
+  assert.ok(done.startsWith("<svg") && done.includes(">DONE</text>"));
+  assert.equal(done.includes("#1A1614"), false, "no hole: the punch is for settling up alone");
+  assert.equal(doneMarkSVG(42), done);
+  assert.notEqual(doneMarkSVG(43), done);
+  assert.equal(doneMarkSVG("1<x>"), doneMarkSVG(1), "a seed is read as a number");
 });
 
 test("rng is deterministic and stays between 0 and 1", () => {
@@ -42,15 +55,17 @@ test("the gate stamp escapes what it prints", () => {
   assert.ok(quoted.includes("&quot;&amp;") && quoted.includes("&#39;"));
 });
 
-test("the settled seal prints SETTLED and the day, from digits only", () => {
+test("the settled seal is a punch beside PAID and the day, from digits only", () => {
   const svg = boxSealSVG(77, "2037-12-19");
-  assert.ok(svg.startsWith("<svg") && svg.includes(">SETTLED</text>") && svg.includes(">2037.12.19</text>"));
+  assert.ok(svg.startsWith("<svg") && svg.includes(">PAID</text>") && svg.includes(">2037.12.19</text>"));
+  assert.ok(svg.includes('<circle cx="17.0" cy="23.0" r="12.0" fill="#1A1614"/>'), "the hole shows the table");
+  assert.ok(/letter-spacing="3"[^>]*>PAID</.test(svg) && svg.includes("Archivo Narrow"), "PAID letter-spaced in the narrow face");
   assert.equal(boxSealSVG(77, "2037-12-19"), svg, "the same seed, the same seal");
   assert.ok(svg.includes('mask="url(#pmb77)"'), "its own mask, never the paid stamp's");
   assert.equal(paidStampSVG(77).includes("pmb77"), false);
   const odd = boxSealSVG(77, "<b>2037</b>");
   assert.equal(odd.includes("<b>"), false);
-  assert.ok(odd.includes(">SETTLED</text>"));
+  assert.ok(odd.includes(">PAID</text>"));
 });
 
 test("a slip is settled when nothing is open and something was stamped", () => {

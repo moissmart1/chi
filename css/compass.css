@@ -12,14 +12,14 @@
 
 /* Which hotel: one ticket-stub button per stay, the shown one printed solid. */
 .cp-pick{display:flex;flex-wrap:wrap;gap:6px}
-.cp-pick button{min-height:44px;min-width:44px;padding:0 12px;border:1.5px solid var(--print);border-radius:3px;background:none;color:var(--print);font-weight:700;font-size:13.5px;
+.cp-pick button{min-height:44px;min-width:44px;padding:0 12px;border:1.5px solid var(--print);border-radius:3px;background:none;color:var(--print);font-weight:600;font-size:13.5px;
   transition:transform .12s ease-out,background .12s,color .12s}
 .cp-pick button:active{transform:scale(.97)}
-.cp-pick button.is-on{background:var(--print);color:var(--stock);font-weight:900}
+.cp-pick button.is-on{background:var(--print);color:var(--stock);font-weight:800}
 
-.cp-to{display:grid;gap:2px;padding-bottom:9px;border-bottom:2px dashed rgba(21,18,15,.38)}
-.cp-to b{font-size:24px;font-weight:900;line-height:1.2;letter-spacing:.02em;overflow-wrap:anywhere}
-.cp-to span{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.cp-to{display:grid;gap:2px;padding-bottom:9px;border-bottom:2px dashed rgba(47,74,30,.38)}
+.cp-to b{font-size:24px;font-weight:800;line-height:1.2;letter-spacing:.02em;overflow-wrap:anywhere}
+.cp-to span{font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .cp-to span:empty{display:none}
 
 /* The dial. Sensor changes turn the face and needle. */
@@ -27,10 +27,10 @@
 .cp-face,.cp-needle{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .cp-face{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35)) drop-shadow(0 8px 12px rgba(0,0,0,.18))}
 .cp-rim{fill:var(--paper);stroke:var(--print);stroke-width:2}
-.cp-ring{fill:none;stroke:rgba(21,18,15,.38);stroke-width:1.5;stroke-dasharray:4 4}
+.cp-ring{fill:none;stroke:rgba(47,74,30,.38);stroke-width:1.5;stroke-dasharray:4 4}
 .cp-t{stroke:var(--print);stroke-width:1.3;stroke-linecap:round}
 .cp-t.is-long{stroke-width:2.4}
-.cp-face text{font-family:var(--f);font-weight:900;text-anchor:middle;dominant-baseline:central}
+.cp-face text{font-family:var(--f);font-weight:800;text-anchor:middle;dominant-baseline:central}
 .cp-n{fill:var(--shu);font-size:24px}
 .cp-l{fill:var(--print);font-size:17px}
 .cp-ne{fill:var(--shu);font-size:10px}
@@ -48,24 +48,24 @@
 /* The display: how far, then which way in words. */
 .cp .cp-lcd{grid-area:auto;margin-top:0;text-align:center;padding:8px 12px 9px}
 .cp-far{font-family:var(--dot);font-size:34px;font-weight:400;line-height:1.1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.cp-way{font-size:14px;font-weight:700;margin-top:3px;line-height:1.3;min-height:1.3em}
+.cp-way{font-size:14px;font-weight:600;margin-top:3px;line-height:1.3;min-height:1.3em}
 /* Standing at the door? Pin it here: the distance's small print (#160 C). */
-.cp-door{margin-top:7px;padding-top:6px;border-top:1px dashed currentColor;font-size:13px;font-weight:700;line-height:1.3}
+.cp-door{margin-top:7px;padding-top:6px;border-top:1px dashed currentColor;font-size:13px;font-weight:600;line-height:1.3}
 .cp-door[hidden]{display:none}
-.cp-door button{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:900;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;position:relative}
+.cp-door button{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;position:relative}
 .cp-door button::after{content:"";position:absolute;inset:-14px -10px}
 
 /* What is going on, ringed in vermilion like the stop sheet's messages. */
-.cp-msg{margin:0;font-size:14.5px;font-weight:900;line-height:1.35}
+.cp-msg{margin:0;font-size:14.5px;font-weight:800;line-height:1.35}
 .cp-msg:empty{display:none}
 .cp-msg::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;border:1.7px solid var(--shu)}
 
-.cp-go{height:52px;border:0;border-radius:6px;background:var(--print);color:var(--stock);font-weight:900;font-size:16px;transition:transform .12s ease-out}
+.cp-go{height:52px;border:0;border-radius:6px;background:var(--print);color:var(--stock);font-weight:800;font-size:16px;transition:transform .12s ease-out}
 .cp-go:active{transform:scale(.97)}
 
-.cp-pin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px;border-top:1px solid rgba(21,18,15,.17);font-size:14px;font-weight:700}
+.cp-pin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px;border-top:1px solid rgba(47,74,30,.17);font-size:14px;font-weight:600}
 .cp-pin-b{display:flex;gap:2px;margin-right:-6px}
-.cp-pin-b button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--print);font-weight:900;font-size:14.5px;white-space:nowrap;transition:transform .12s ease-out}
+.cp-pin-b button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--print);font-weight:800;font-size:14.5px;white-space:nowrap;transition:transform .12s ease-out}
 .cp-pin-b button:active{transform:scale(.97)}
 .cp-pin-b button:disabled{opacity:.35;transform:none}
 .cp-pin-b #cpUnpin{opacity:.6}
@@ -74,7 +74,7 @@
 .compass.is-empty .cp-to,.compass.is-empty .cp-dial,.compass.is-empty .cp-lcd{display:none}
 
 /* The hotel card's way in: a button cut like its map links. */
-.sy .r-map.sy-cp{font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.sy .r-map.sy-cp{font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 
 /* Held sideways: a smaller dial, so Start and the display stay in view. */
 @media (orientation:landscape) and (max-height:520px){

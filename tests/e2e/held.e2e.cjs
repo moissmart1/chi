@@ -90,8 +90,8 @@ module.exports = [
         return { weight: getComputedStyle(b).fontWeight, font: getComputedStyle(b).fontFamily, mark: getComputedStyle(mark).fontFamily };
       }, dec11);
       assert.equal(look.weight, "900");
-      assert.match(look.font, /Zen Kaku Gothic New/);
-      assert.match(look.mark, /Zen Antique/);
+      assert.match(look.font, /Archivo/);
+      assert.match(look.mark, /Archivo Narrow/);
 
       // Find matches the held line too.
       await page.fill("#rcQuery", "onsen");

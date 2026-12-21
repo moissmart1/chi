@@ -92,7 +92,7 @@ module.exports = [
     },
   },
   {
-    name: "a line you are not in says so, and its figures are legible Zen Kaku Gothic",
+    name: "a line you are not in says so, and its figures are legible Archivo",
     async run({ page }) {
       await ready(page);
       await openLine(page, "Taxi back");

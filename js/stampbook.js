@@ -54,7 +54,7 @@ function crest() {
     ticks += "M" + round2(60 + c * 17) + " " + round2(57 + s * 17) + "L" + round2(60 + c * 21) + " " + round2(57 + s * 21);
   }
   return '<path stroke-width="2.2" d="' + ticks + '"/>' +
-    '<text x="60" y="61" text-anchor="middle" font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900" font-size="' + round2(12.5 * fit([...APP_NAME].length, 8, 30)) + '" ' + F + ">" + esc(APP_NAME.toUpperCase()) + "</text>";
+    '<text x="60" y="61" text-anchor="middle" font-family="Archivo,Helvetica Neue,Arial,sans-serif" font-weight="800" font-size="' + round2(12.5 * fit([...APP_NAME].length, 8, 30)) + '" ' + F + ">" + esc(APP_NAME.toUpperCase()) + "</text>";
 }
 
 export const MOTIFS = {
@@ -231,11 +231,11 @@ function departureSVG(sid, d, defs, by) {
     '<path id="ta' + id + '" d="M 26 100 A 74 74 0 0 1 174 100" fill="none"/><path id="tb' + id + '" d="M 22 100 A 78 78 0 0 0 178 100" fill="none"/></defs>' +
     '<g mask="url(#pm' + id + ')"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="96" stroke-width="4"/><circle cx="100" cy="100" r="88" stroke-width="1.4"/><circle cx="100" cy="100" r="62" stroke-width="1.6"/>' +
     '<path d="M50 112 L80 78 L93 92 L110 68 L150 112" stroke-width="3" stroke-linejoin="round"/><path d="M44 120 H156" stroke-width="2.4"/></g>' +
-    '<g fill="currentColor" font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900">' +
+    '<g fill="currentColor" font-family="Archivo,Helvetica Neue,Arial,sans-serif" font-weight="800">' +
     '<text font-size="' + round2(15 * topK) + '" letter-spacing="' + round2(3 * topK) + '"><textPath href="#ta' + id + '" startOffset="50%" text-anchor="middle">' + esc(top) + "</textPath></text>" +
     '<text font-size="' + round2(13 * botK) + '" letter-spacing="' + round2(2 * botK) + '"><textPath href="#tb' + id + '" startOffset="50%" text-anchor="middle">' + esc(bottom) + "</textPath></text>" +
     '<text x="100" y="60" text-anchor="middle" font-size="15" letter-spacing="2">DEPARTURE</text>' +
-    (span ? '<text x="100" y="142" text-anchor="middle" font-family="DotGothic16,Zen Kaku Gothic New,monospace" font-weight="400" font-size="12.5">' + esc(span) + "</text>" : "") +
+    (span ? '<text x="100" y="142" text-anchor="middle" font-family="Archivo Narrow,Arial Narrow,Arial,sans-serif" font-weight="600" font-size="12.5">' + esc(span) + "</text>" : "") +
     "</g></g></svg>";
 }
 
@@ -277,10 +277,10 @@ export function bookStampSVG(seed, def, defs, by) {
   const enK = fit([...en].length, 6.4, 128);
 
   const top = ja
-    ? '<text font-family="Zen Antique,Hiragino Mincho ProN,serif" font-size="' + round2(13.5 * jaK) + '" letter-spacing="' + round2(3.5 * jaK) + '" fill="currentColor"><textPath href="#ta' + id + '" startOffset="50%" text-anchor="middle">' + esc(ja) + "</textPath></text>"
+    ? '<text font-family="Archivo Narrow,Arial Narrow,Arial,sans-serif" font-weight="700" font-size="' + round2(13.5 * jaK) + '" letter-spacing="' + round2(3.5 * jaK) + '" fill="currentColor"><textPath href="#ta' + id + '" startOffset="50%" text-anchor="middle">' + esc(ja) + "</textPath></text>"
     : "";
   const bottom = en
-    ? '<text font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900" font-size="' + round2(6.8 * enK) + '" letter-spacing="' + round2(1.3 * enK) + '" fill="currentColor"><textPath href="#tb' + id + '" startOffset="50%" text-anchor="middle">' + esc(en) + "</textPath></text>"
+    ? '<text font-family="Archivo,Helvetica Neue,Arial,sans-serif" font-weight="800" font-size="' + round2(6.8 * enK) + '" letter-spacing="' + round2(1.3 * enK) + '" fill="currentColor"><textPath href="#tb' + id + '" startOffset="50%" text-anchor="middle">' + esc(en) + "</textPath></text>"
     : "";
   const art = motif
     ? '<g transform="translate(0 3)" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + motif + "</g>"

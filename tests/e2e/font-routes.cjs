@@ -1,12 +1,14 @@
 // Serve the app's Google Fonts request from the locked Fontsource packages.
 // Keep the original origins and CORS so the real CSP and offline cache apply.
+// Needs the two Fontsource packages for the transfer look's fonts as dev dependencies
+// (@fontsource/archivo and @fontsource/archivo-narrow, OFL): npm i -D them.
 const fs = require("node:fs");
 const path = require("node:path");
 
 const files = new Map();
 const styles = new Map();
 for (const [id, weights] of [
-  ["dotgothic16", [400]], ["zen-antique", [400]], ["zen-kaku-gothic-new", [500, 700, 900]],
+  ["archivo", [400, 500, 600, 800]], ["archivo-narrow", [500, 600, 700]],
 ]) {
   const { family } = require("@fontsource/" + id + "/metadata.json");
   for (const weight of weights) {

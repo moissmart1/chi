@@ -1,32 +1,55 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-/* The shell: a wallet of railway paper on a dark table. One look on purpose:
-   paper does not have a dark mode. Tokens and rules ported from the mockup. */
+/* The shell: a 1990s Chicago CTA paper transfer on MAT's dark table (Mo's picks,
+   2026-12-21: 1 buff paper, 2 MAT's own table, 3 a day is one transfer slip with only
+   the next stop punched, 4 settling up is a punch hole beside PAID). One look on
+   purpose: paper does not have a dark mode, and the table is already dark. */
 :root{
   color-scheme:dark;
-  --stage:#0D0B0A; --ground:#1A1614; --key:#2C2623; --key-hi:#3B332F;
-  --stock:#CFE8EE; --stock-mark:#B6DAE4; --print:#15120F;
-  --paper:#F2F3EF; --shu:#D63C1E; --shu-deep:#B83218; --ai:#28408F;
-  --text:#F4F0EA; --dim:#A1968E;
-  --bar-top:#231d1a; --lamp-off:#4a403b;
-  --lcd:#C6CFB6; --lcd-ink:#1F261B;
-  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
-  --dot:"DotGothic16","Zen Kaku Gothic New",ui-monospace,monospace;
-  --seal:"Zen Antique","Hiragino Mincho ProN","Yu Mincho",serif;
+  /* The table under the paper: MAT's own near-black, so the two trip apps feel like one wallet. */
+  --stage:#0D0B0A; --ground:#1A1614; --key:#2C2723; --key-hi:#4A443A;
+  /* The paper: buff transfer stock, one stock for every slip, receipt and key. */
+  --stock:#E6D7B3; --stock-mark:#D6C59C; --paper:#E6D7B3;
+  /* The print on it: transfer green, and its darkest for names (10:1 on buff). */
+  --print:#2F4A1E; --print-deep:#1E2F12;
+  /* The old seal (--shu) and the form ink (--ai) are both the transfer's own green now:
+     on paper nothing is printed in another colour. --warn is the one exception, for an
+     error or a late time (6.1:1 on buff); --warn-lt is the same on the table (8.7:1). */
+  --shu:#2F4A1E; --shu-deep:#1E2F12; --ai:#2F4A1E;
+  --warn:#8A2A14; --warn-lt:#EBA38D;
+  /* Light print on the table (14.2:1), muted (8.2:1). */
+  --text:#EDE4CF; --dim:#B8AE98;
+  /* Today and the active state, on the table: the green fill with dark print (5.9:1), or the light green as print (12.9:1). */
+  --go:#7FA35E; --go-ink:#14200C; --go-lt:#CFE0BC;
+  --bar-top:#110E0C; --lamp-off:#4A443A;
+  /* The register's read-out is a slip of the same buff, its figures in the darkest green. */
+  --lcd:#E6D7B3; --lcd-ink:#1E2F12;
+  /* Type: Archivo for text, Archivo Narrow for numbers, times, dates, labels and headings
+     (--dot and --seal, the old dot-matrix and seal faces, are its two names now). */
+  --f:"Archivo","Helvetica Neue",Arial,system-ui,sans-serif;
+  --narrow:"Archivo Narrow","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --dot:var(--narrow);
+  --seal:var(--narrow);
   --sheet:cubic-bezier(.32,.72,0,1);
   --gl:max(16px, env(safe-area-inset-left, 0px)); --gr:max(16px, env(safe-area-inset-right, 0px));
   /* The insets, read once here (the sideways block and the sheets' cap use them; a test can stand in for a notch). */
   --inset-l:env(safe-area-inset-left, 0px); --inset-r:env(safe-area-inset-right, 0px);
   --inset-t:env(safe-area-inset-top, 0px);
-  /* Small effects (task 24): paper has weight, the display has a lamp behind it. */
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .08  0 0 0 0 .07  0 0 0 0 .06  0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  --lift:inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(0,0,0,.14), 0 1px 1px rgba(0,0,0,.55), 0 9px 14px -7px rgba(0,0,0,.65), 0 34px 44px -24px #000;
-  --lamp:radial-gradient(120% 70% at 30% 0%, rgba(255,214,160,.11), transparent 62%);
-  --glass:inset 0 2px 7px rgba(0,0,0,.42), inset 0 0 24px rgba(255,255,226,.4), 0 0 20px -3px rgba(198,207,182,.38), 0 1px 0 rgba(255,255,255,.07);
-  --key-edge:inset 0 1px 0 rgba(255,255,255,.1), inset 0 -2px 0 rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.5);
-  --paper-edge:inset 0 1px 0 #fff, inset 0 -2px 0 rgba(0,0,0,.22), 0 2px 3px rgba(0,0,0,.5);
+  /* The paper's fine dot grain (a layer: background:var(--grain), var(--stock)). */
+  --grain:radial-gradient(rgba(90,70,30,.10) 1px, transparent 1px) 0 0/5px 5px;
+  /* A slip lying on the table: matte paper, no sheen, three soft shadows. */
+  --lift:0 1px 1px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.45), 0 18px 30px rgba(0,0,0,.3);
+  /* No lamp: the table is flat (no gradient washes). Kept as a name so a background list stays valid. */
+  --lamp:none;
+  --glass:inset 0 1px 3px rgba(0,0,0,.35);
+  --key-edge:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -2px 0 rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.5);
+  --paper-edge:inset 0 -2px 0 rgba(47,74,30,.22), 0 2px 3px rgba(0,0,0,.5);
   /* The same two edges while pressed: the key is down, its outer shadow is gone (as the bottom bar's keys already do). */
-  --key-down:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.4);
-  --paper-down:inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.22);
+  --key-down:inset 0 1px 0 rgba(255,255,255,.04), inset 0 -1px 0 rgba(0,0,0,.4);
+  --paper-down:inset 0 -1px 0 rgba(47,74,30,.22);
+  /* A punch hole: the table showing through the paper. */
+  --hole:var(--ground); --hole-in:inset 0 1px 3px rgba(0,0,0,.8);
+  /* A perforation: the dashed tear line printed on a slip. */
+  --perf:2px dashed rgba(47,74,30,.55);
 }
 html,body{height:100%;margin:0}
 /* A Home Screen app on an iPhone: "100%" of the page comes out short by the
@@ -76,10 +99,10 @@ i{font-style:normal}
    never covers the sentence; every sheet and the undo bar pass over it. */
 .net{position:absolute;left:0;right:0;top:0;z-index:7;display:flex;align-items:center;gap:9px;min-height:40px;
   padding:calc(8px + env(safe-area-inset-top, 0px)) var(--gr) 8px var(--gl);background:var(--key);border-bottom:1.5px dashed var(--key-hi);
-  color:var(--text);font-weight:700;font-size:13.5px;line-height:1.35}
+  color:var(--text);font-weight:600;font-size:13.5px;line-height:1.35}
 .net::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px solid var(--shu)}
 .net span:empty{display:none}
-.net b{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.net b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* ---------- sheets ---------- */
 /* A notice raised while a sheet is open shows at the top of the phone, over
@@ -91,13 +114,13 @@ i{font-style:normal}
 .sheet::-webkit-scrollbar{display:none}
 /* The shadow belongs to an open panel only: parked below the screen it leaked a dark fade over the bottom bar. */
 .sheet.is-open{transform:none;box-shadow:0 -24px 40px -10px #000}
-.sheet-top{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:19px;margin-bottom:8px}
-.sheet-top i{color:var(--dim);font-weight:700;font-size:14px;margin-left:6px}
-.sheet-top button{border:0;background:none;color:var(--dim);font-weight:900;font-size:15px;height:36px;padding:0 4px}
+.sheet-top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:19px;margin-bottom:8px}
+.sheet-top i{color:var(--dim);font-weight:600;font-size:14px;margin-left:6px}
+.sheet-top button{border:0;background:none;color:var(--dim);font-weight:800;font-size:15px;height:36px;padding:0 4px}
 
 /* ---------- 現在地: the red "you are here" box from the maps outside every station ----------
    Printed wherever the phone's position was used; no box, no position. */
-.here{display:inline-flex;align-items:center;height:18px;padding:0 5px 1px;border-radius:2px;background:var(--shu);color:#fff;font-size:11.5px;font-weight:900;
+.here{display:inline-flex;align-items:center;height:18px;padding:0 5px 1px;border-radius:2px;background:var(--shu);color:#fff;font-size:11.5px;font-weight:800;
   letter-spacing:.04em;line-height:1;white-space:nowrap;position:relative;flex:none}
 .here::after{content:"";position:absolute;left:7px;bottom:-4px;border:4px solid transparent;border-top-color:var(--shu);border-bottom:0}
 /* The Japanese word on a key (Q3 B, js/keyjp.js): about three quarters of the English, light, about 60% ink.
@@ -107,7 +130,7 @@ i{font-style:normal}
 .dist{font-family:var(--dot);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* ---------- payer seals (also the register's) ---------- */
-.seal{width:38px;height:38px;border-radius:50%;border:1.6px solid var(--dim);background:none;color:var(--dim);font-weight:900;font-size:12px;padding:0;
+.seal{width:38px;height:38px;border-radius:50%;border:1.6px solid var(--dim);background:none;color:var(--dim);font-weight:800;font-size:12px;padding:0;
   transition:background .12s,color .12s,border-color .12s,transform .12s ease-out}
 .seal:active{transform:scale(.97)}
 .seal.is-on{background:var(--shu);border-color:var(--shu);color:#fff}
@@ -117,7 +140,7 @@ i{font-style:normal}
 .seal.has-pic,.mini.has-pic{overflow:hidden;background:none}
 /* A picture is mounted: a thin ring set over its edge, over the photo and under the border. */
 .seal.has-pic{position:relative}
-.seal.has-pic::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(21,18,15,.35)}
+.seal.has-pic::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(47,74,30,.35)}
 .seal img,.mini img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
 .seal.has-pic{border:2px solid var(--dim)}
 .seal.has-pic img{filter:grayscale(1);opacity:.4;transition:filter .12s,opacity .12s}
@@ -133,9 +156,9 @@ i{font-style:normal}
    view-only link (.phone.has-seal), and only where the bar is at the foot: in the rail (held
    sideways, a computer) the Settings key stands in the rail, so no seal shows and no room is kept. */
 .set-seal{display:none;flex-direction:column;align-items:center;gap:3px;flex:none;box-sizing:border-box;min-width:44px;min-height:44px;padding:0;border:0;background:none;
-  color:var(--text);font:inherit;font-weight:900;font-size:11.5px;line-height:1.15;white-space:nowrap}
+  color:var(--text);font:inherit;font-weight:800;font-size:11.5px;line-height:1.15;white-space:nowrap}
 .set-seal .seal-r{display:grid;place-items:center;box-sizing:border-box;width:30px;height:30px;border-radius:50%;border:2px solid var(--shu);background:var(--paper);
-  color:var(--shu);font-size:11px;font-weight:900;letter-spacing:.02em;overflow:hidden;transition:transform .12s ease-out}
+  color:var(--shu);font-size:11px;font-weight:800;letter-spacing:.02em;overflow:hidden;transition:transform .12s ease-out}
 .set-seal .seal-r.has-pic{background:none}
 .set-seal .seal-r img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
 .set-seal .seal-r.is-none{border:1.7px dashed var(--dim);background:none}
@@ -170,7 +193,7 @@ i{font-style:normal}
 .veil .sheet{z-index:auto}
 .who-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 2px}
 .who-pick button{height:96px;border:0;border-radius:8px;background:var(--key);display:grid;justify-items:center;align-content:center;gap:8px;
-  font-weight:900;font-size:15.5px;box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
+  font-weight:800;font-size:15.5px;box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
 .who-pick button:active{transform:translateY(1.5px);background:var(--key-hi);box-shadow:var(--key-down)}
 .who-pick .seal{display:grid;place-items:center;pointer-events:none;width:44px;height:44px;border-color:var(--shu);color:var(--shu);font-size:13px}
 /* Choosing who you are: every picture is a choice, so all are in colour. */
@@ -178,19 +201,19 @@ i{font-style:normal}
 .who-pick .seal.has-pic img{filter:none;opacity:1}
 .how{background:var(--paper);color:var(--print);padding:6px 14px;border-radius:3px;counter-reset:how}
 .how-l{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:11px;align-items:center;min-height:56px;
-  font-weight:700;font-size:16px;line-height:1.3;border-bottom:1.5px dashed rgba(21,18,15,.6);counter-increment:how}
+  font-weight:600;font-size:16px;line-height:1.3;border-bottom:1.5px dashed rgba(47,74,30,.6);counter-increment:how}
 .how-l:last-of-type{border-bottom:0}
 /* Under the three lines, in Safari only: the same words, dimmer, unnumbered. */
-.how-x{margin:0;padding:10px 0 9px 41px;border-top:1.5px dashed rgba(21,18,15,.6);font-weight:700;font-size:14.5px;line-height:1.35;opacity:.62}
+.how-x{margin:0;padding:10px 0 9px 41px;border-top:1.5px dashed rgba(47,74,30,.6);font-weight:600;font-size:14.5px;line-height:1.35;opacity:.62}
 .how-l::before{content:counter(how);width:30px;height:30px;border-radius:50%;border:1.7px solid var(--shu);color:var(--shu);
-  display:grid;place-items:center;font-weight:900;font-size:13px}
+  display:grid;place-items:center;font-weight:800;font-size:13px}
 .go-btn{display:block;width:100%;height:52px;margin-top:10px;border:0;border-radius:8px;background:var(--paper);color:var(--print);
-  font-weight:900;font-size:16px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
+  font-weight:800;font-size:16px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 .go-btn:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
 
 .gate{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px var(--gr) 24px var(--gl);background:var(--ground)}
 .gate p{margin:0;max-width:300px;padding:18px 16px;background:var(--paper);color:var(--print);border-radius:3px;
-  font-weight:700;font-size:17px;line-height:1.4;text-align:center}
+  font-weight:600;font-size:17px;line-height:1.4;text-align:center}
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
@@ -201,14 +224,14 @@ i{font-style:normal}
 .gate-key{width:100%;max-width:300px;display:grid;gap:8px}
 .gate-key-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .gate-key input{width:100%;height:48px;padding:0 12px;border:1.5px solid var(--key-hi);border-radius:6px;background:var(--key);color:var(--text);
-  font-size:16px;font-weight:700;outline:none}
+  font-size:16px;font-weight:600;outline:none}
 .gate-key input::placeholder{color:var(--dim);font-weight:500}
 .gate-key input:focus{border-color:var(--text)}
-.gate-key button{height:48px;padding:0 18px;border:0;border-radius:6px;background:var(--paper);color:var(--print);font-weight:900;font-size:15.5px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
+.gate-key button{height:48px;padding:0 18px;border:0;border-radius:6px;background:var(--paper);color:var(--print);font-weight:800;font-size:15.5px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 .gate-key button:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
-.gate-key-m{min-height:1.35em;color:var(--text);font-weight:700;font-size:14px}
+.gate-key-m{min-height:1.35em;color:var(--text);font-weight:600;font-size:14px}
 .gate-key-m:empty{min-height:0}
-.gate-other{min-height:44px;padding:8px 12px;border:0;background:none;color:var(--text);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.gate-other{min-height:44px;padding:8px 12px;border:0;background:none;color:var(--text);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- held sideways (a phone in landscape) ----------
    No phone drawn on the table: the app fills the screen's height as one
@@ -285,7 +308,7 @@ i{font-style:normal}
 .tip::before{content:"";position:absolute;left:var(--px,50%);width:14px;height:14px;background:var(--paper);transform:translateX(-50%) rotate(45deg)}
 .tip.is-up::before{top:-6px}
 .tip.is-down::before{bottom:-6px}
-.tip p{margin:0;font-size:14.5px;font-weight:700;line-height:1.3}
-.tip p b{display:block;font-size:11.5px;font-weight:900;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
-.tip button{align-self:stretch;min-width:58px;min-height:44px;border:0;border-left:1.5px dashed rgba(21,18,15,.5);background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:900;padding:0 4px 0 12px}
+.tip p{margin:0;font-size:14.5px;font-weight:600;line-height:1.3}
+.tip p b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
+.tip button{align-self:stretch;min-width:58px;min-height:44px;border:0;border-left:1.5px dashed rgba(47,74,30,.5);background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:800;padding:0 4px 0 12px}
 @keyframes tip-in{from{opacity:0;transform:translateY(-4px) rotate(-.6deg)}to{opacity:1;transform:rotate(-.6deg)}}

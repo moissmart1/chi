@@ -8,12 +8,12 @@
 @keyframes rdy-breathe{50%{opacity:.35}}
 /* The strip's key 取込: a second button beside its words, 30 px, 44 px to touch. */
 .net-key{position:relative;z-index:1;flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:1.5px solid #FFB04A;border-radius:4px;
-  background:none;color:#FFB04A;font:inherit;font-weight:900;text-shadow:inherit;white-space:nowrap}
+  background:none;color:#FFB04A;font:inherit;font-weight:800;text-shadow:inherit;white-space:nowrap}
 .net-key::before{content:"";position:absolute;left:0;right:0;top:-7px;bottom:-7px}
 .net-key i{font-family:var(--dot);font-style:normal;font-weight:400;font-size:12px}
 
 /* ---------- the strip at the top ---------- */
-.net.is-led{background:#090807;border-bottom:1px solid #241d19;color:#6FE08A;font-weight:900;font-size:13px;text-shadow:0 0 5px rgba(80,220,120,.45)}
+.net.is-led{background:#090807;border-bottom:1px solid #241d19;color:#6FE08A;font-weight:800;font-size:13px;text-shadow:0 0 5px rgba(80,220,120,.45)}
 .net.is-led::before{width:7px;height:7px;border:0;background:currentColor;box-shadow:0 0 6px currentColor}
 .net.is-led span i{font-style:normal;font-family:var(--dot);font-weight:400;margin-right:6px}
 .net.is-amber{color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.55)}
@@ -32,10 +32,10 @@
 
 /* ---------- the sheet "This phone" ---------- */
 .sheet-top .rdy-tjp{margin:0 8px 0 0}
-.rdy-v{margin:2px 0 4px;font-weight:900;font-size:17px;line-height:1.3}
+.rdy-v{margin:2px 0 4px;font-weight:800;font-size:17px;line-height:1.3}
 .rdy-rows{display:grid;gap:6px}
 .rdy-row>span{display:grid;gap:2px}
-.rdy-row .rdy-l{font-weight:700}
+.rdy-row .rdy-l{font-weight:600}
 .rdy-row b{white-space:normal;text-align:right}
 p.rdy-note-r{display:block;margin:0;min-height:0;font-size:14px;font-weight:500;line-height:1.4;color:var(--text)}
 .rdy-go i{font-family:var(--seal);font-weight:400;margin-right:8px;letter-spacing:.08em}
@@ -51,12 +51,12 @@ p.rdy-note-r{display:block;margin:0;min-height:0;font-size:14px;font-weight:500;
 .gate.rdy-gate{align-content:center;gap:12px}
 .gate.rdy-gate>*{max-width:none;width:100%;box-sizing:border-box}
 .gate.rdy-gate p{text-align:left;font-size:15.5px;line-height:1.42}
-.gate.rdy-gate p b{display:block;margin-bottom:6px;font-size:18px;font-weight:900;line-height:1.25}
+.gate.rdy-gate p b{display:block;margin-bottom:6px;font-size:18px;font-weight:800;line-height:1.25}
 .gate.rdy-gate .gate-key{max-width:none}
-.rdy-g-note{color:var(--dim);font-size:13px;font-weight:700;line-height:1.4}
+.rdy-g-note{color:var(--dim);font-size:13px;font-weight:600;line-height:1.4}
 .rdy-gboard{display:flex;align-items:center;gap:12px;height:60px;padding:0 12px;border-radius:6px;position:relative;overflow:hidden}
 .rdy-gboard b{font-family:var(--dot);font-weight:400;font-size:26px;letter-spacing:.12em;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.6)}
-.rdy-gboard span{display:grid;gap:1px;font-size:13px;font-weight:900;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.5);line-height:1.2}
+.rdy-gboard span{display:grid;gap:1px;font-size:13px;font-weight:800;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.5);line-height:1.2}
 .rdy-gboard span i{font-style:normal;color:#6FE08A;text-shadow:0 0 5px rgba(80,220,120,.45);font-size:12.5px}
 .rdy-gboard::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent 0 .9px, rgba(9,8,7,.5) 1.25px) 0 0/2.6px 2.6px}
 
@@ -68,9 +68,9 @@ p.rdy-note-r{display:block;margin:0;min-height:0;font-size:14px;font-weight:500;
 
 /* The notice at the head of Days while the first tickets are saved (#184 B): a printed paper, a printed scale. */
 .here-slip{position:relative;margin:8px 12px 0;padding:10px 13px 10px;border-radius:3px;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
-.here-slip p{margin:0;font-size:15px;font-weight:700;line-height:1.3}
-.here-slip p b{display:block;font-size:11.5px;font-weight:900;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
-.here-c{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px 8px;margin-top:9px;padding-top:8px;border-top:1.5px dashed rgba(21,18,15,.5);font-size:12.5px;font-weight:700}
-.here-c span:first-child{font-weight:900}
-.here-c .box{font-style:normal;font-weight:900;border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;margin-right:6px}
-.here-c em{flex:0 0 100%;height:7px;background:linear-gradient(90deg, var(--print) 0 var(--at), transparent var(--at)), repeating-linear-gradient(90deg, rgba(21,18,15,.55) 0 1px, transparent 1px 4.5px);border-left:1.5px solid var(--print);border-right:1.5px solid var(--print)}
+.here-slip p{margin:0;font-size:15px;font-weight:600;line-height:1.3}
+.here-slip p b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
+.here-c{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px 8px;margin-top:9px;padding-top:8px;border-top:1.5px dashed rgba(47,74,30,.5);font-size:12.5px;font-weight:600}
+.here-c span:first-child{font-weight:800}
+.here-c .box{font-style:normal;font-weight:800;border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;margin-right:6px}
+.here-c em{flex:0 0 100%;height:7px;background:linear-gradient(90deg, var(--print) 0 var(--at), transparent var(--at)), repeating-linear-gradient(90deg, rgba(47,74,30,.55) 0 1px, transparent 1px 4.5px);border-left:1.5px solid var(--print);border-right:1.5px solid var(--print)}

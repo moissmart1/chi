@@ -618,7 +618,7 @@ export function inkFor(hex) {
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
   };
   const lum = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
-  return lum > 0.4 ? "#15120F" : "#FFFFFF";
+  return lum > 0.4 ? "#1E2F12" : "#FFFFFF";
 }
 
 export function header(day) {

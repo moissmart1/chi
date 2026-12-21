@@ -435,7 +435,7 @@ module.exports = [
     },
   },
   {
-    name: "no text on the tape uses the dot-matrix face, and the sentences are the Zen Kaku Gothic New face",
+    name: "no text on the tape uses the dot-matrix face, and the sentences are the Archivo face",
     async run({ page }) {
       await ready(page);
       await openTape(page, 10);
@@ -443,7 +443,7 @@ module.exports = [
       assert.ok(faces.length > 30);
       assert.deepEqual(faces.filter((f) => /DotGothic/i.test(f)), []);
       const row = await page.evaluate(() => getComputedStyle(document.querySelector("#tape .tp-row")).fontFamily);
-      assert.match(row, /^"?Zen Kaku Gothic New"?/);
+      assert.match(row, /^"?Archivo"?/);
     },
   },
   {

@@ -154,7 +154,7 @@ export function mountPunch(root, { ticketAt, onEnd = () => {} } = {}) {
     for (const n of clone.querySelectorAll("[id]")) n.removeAttribute("id");
     for (const n of clone.querySelectorAll(".punch")) n.remove();
     clone.style.animation = "none";
-    clone.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(0,0,0,.14)";
+    clone.style.boxShadow = "0 1px 1px rgba(0,0,0,.5)";
     const cut = document.createElementNS(SVG, "svg");
     cut.setAttribute("class", "pn-cut");
     cut.setAttribute("aria-hidden", "true");

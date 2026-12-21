@@ -616,8 +616,8 @@ function clockFace(minutes) {
   let ticks = "";
   for (let i = 0; i < 12; i++) ticks += '<path d="M22 4.5v' + (i % 3 ? 2.2 : 4) + '" transform="rotate(' + i * 30 + ' 22 22)"/>';
   const wrap = el("span", "zc-face");
-  wrap.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="20" fill="#fff" stroke="#15120F" stroke-width="2.4"/><g stroke="#15120F" stroke-width="1.5">' + ticks +
-    '</g><path d="M22 22V11.5" stroke="#15120F" stroke-width="3" stroke-linecap="round" transform="rotate(' + ha + ' 22 22)"/><path d="M22 22V6.5" stroke="#15120F" stroke-width="1.8" stroke-linecap="round" transform="rotate(' + ma + ' 22 22)"/><circle cx="22" cy="22" r="2.2" fill="#D63C1E"/></svg>';
+  wrap.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="20" fill="#E6D7B3" stroke="#2F4A1E" stroke-width="2.4"/><g stroke="#2F4A1E" stroke-width="1.5">' + ticks +
+    '</g><path d="M22 22V11.5" stroke="#1E2F12" stroke-width="3" stroke-linecap="round" transform="rotate(' + ha + ' 22 22)"/><path d="M22 22V6.5" stroke="#1E2F12" stroke-width="1.8" stroke-linecap="round" transform="rotate(' + ma + ' 22 22)"/><circle cx="22" cy="22" r="2.2" fill="#1E2F12"/></svg>';
   return wrap.firstChild;
 }
 

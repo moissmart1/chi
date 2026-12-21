@@ -80,7 +80,7 @@ test("links from the Sheet", () => {
 test("the header copes with a sparse or hand-edited day", () => {
   assert.deepEqual(header({ date: "2037-12-13", city: "Niseko" }), { line: null, colour: null, ink: null, route: null, city: "Niseko", title: "" });
   const full = header({ date: "2037-12-12", city: "Lakeside", title: "", lineEn: "Green Line", lineColour: "#9ACD32", fromEn: "North Park", toEn: "Harbour" });
-  assert.deepEqual([full.line.en, full.colour, full.ink, full.route.toEn], ["Green Line", "#9ACD32", "#15120F", "Harbour"]);
+  assert.deepEqual([full.line.en, full.colour, full.ink, full.route.toEn], ["Green Line", "#9ACD32", "#1E2F12", "Harbour"]);
   assert.equal(header({ date: "2037-12-12", lineEn: "Green Line", lineColour: "green" }).colour, null);
   assert.equal(header({ date: "2037-12-12", fromEn: "North Park" }).route, null);
   // A day's Japanese columns, typed or not, are never read (Chicago's Sheet keeps them blank).

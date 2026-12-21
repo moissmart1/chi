@@ -55,7 +55,7 @@
 
 import { safeHref, tripNow } from "../plan.js";
 import { fillSeal } from "../picture.js";
-import { paidStampSVG } from "../stamp.js";
+import { doneMarkSVG } from "../stamp.js";
 import { wetInk, rollingCount } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { tapOnRelease } from "./tap.js";
@@ -325,7 +325,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const stamp = el("div", hitId === t.id && !calm() ? "stamp hit" : "stamp");
     stamp.style.setProperty("--rot", rotOf(t.id) + "deg");
     // Built only from numbers and constants (js/stamp.js), so innerHTML is safe.
-    stamp.innerHTML = paidStampSVG(seedOf(t.id));
+    stamp.innerHTML = doneMarkSVG(seedOf(t.id));
     box.append(stamp);
     if (stamp.classList.contains("hit")) wetInk(stamp); // just landed: still wet (js/fx.js)
     spot.append(box);

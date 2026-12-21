@@ -3,33 +3,33 @@
    opened from You. */
 
 /* The sheet: cream paper, indigo print, as the Before pad. */
-.sheet.ck{background:var(--grain), #F4F1E8;color:var(--print);border-top:0;padding-top:14px;font-weight:700}
+.sheet.ck{background:var(--grain), var(--paper);color:var(--print);border-top:0;padding-top:14px;font-weight:600}
 .sheet.ck.is-open{box-shadow:var(--lift), 0 -24px 40px -10px #000;z-index:26}
 .phone.check-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 .ck .sheet-top{color:var(--ai);margin-bottom:8px;padding-bottom:6px;border-bottom:3px double var(--ai)}
 .ck .sheet-top .ck-h{font-family:var(--seal);font-weight:400;font-size:21px;letter-spacing:.3em;color:var(--ai);margin:0 6px 0 0}
 .ck .sheet-top i{color:var(--print);font-size:13px}
 .ck .sheet-top button{color:var(--print);height:44px}
-.ck-sec{display:flex;align-items:baseline;gap:8px;margin:0 calc(var(--gr) * -1) 0 calc(var(--gl) * -1);padding:7px var(--gr) 5px var(--gl);background:rgba(40,64,143,.09);color:var(--ai);font-size:11.5px;font-weight:700;border-block:1px solid rgba(40,64,143,.4)}
+.ck-sec{display:flex;align-items:baseline;gap:8px;margin:0 calc(var(--gr) * -1) 0 calc(var(--gl) * -1);padding:7px var(--gr) 5px var(--gl);background:rgba(47,74,30,.09);color:var(--ai);font-size:11.5px;font-weight:600;border-block:1px solid rgba(47,74,30,.4)}
 .ck-sec .ck-jp{font-family:var(--seal);font-style:normal;font-weight:400;font-size:14px;letter-spacing:.3em}
 .ck-sec em{font-style:normal;margin-left:auto;color:var(--print);font-weight:500}
 .ck-sec em[hidden]{display:none}
 .ck-rows{margin:0 calc(var(--gr) * -1) 0 calc(var(--gl) * -1)}
 .ck-rows[hidden],.ck-none[hidden]{display:none}
 .ck-li{display:block}
-.ck-r{display:grid;grid-template-columns:62px minmax(0,1fr) auto;width:100%;min-height:56px;padding:0;border:0;border-bottom:1px solid rgba(40,64,143,.4);background:none;color:inherit;font:inherit;font-weight:700;text-align:left}
-.ck-r:active{background:rgba(40,64,143,.06)}
+.ck-r{display:grid;grid-template-columns:62px minmax(0,1fr) auto;width:100%;min-height:56px;padding:0;border:0;border-bottom:1px solid rgba(47,74,30,.4);background:none;color:inherit;font:inherit;font-weight:600;text-align:left}
+.ck-r:active{background:rgba(47,74,30,.06)}
 .ck-d{display:grid;justify-items:center;align-content:center;gap:3px;color:var(--ai);line-height:1}
 .ck-d i{font-family:var(--dot);font-style:normal;font-weight:400;font-size:14px}
-.ck-d small{font-size:10.5px;font-weight:700}
-.ck-b{padding:7px 4px 8px 10px;border-left:3px double rgba(214,60,30,.6);min-width:0}
-.ck-l{display:block;color:var(--ai);font-size:10.5px;font-weight:700;line-height:1.1;margin-bottom:2px}
-.ck-b b{display:block;font-size:15.5px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.ck-d small{font-size:10.5px;font-weight:600}
+.ck-b{padding:7px 4px 8px 10px;border-left:3px double rgba(47,74,30,.6);min-width:0}
+.ck-l{display:block;color:var(--ai);font-size:10.5px;font-weight:600;line-height:1.1;margin-bottom:2px}
+.ck-b b{display:block;font-size:15.5px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
 .ck-w{display:block;font-size:12.5px;font-weight:500;line-height:1.3}
-.ck-go{align-self:center;padding:0 16px 0 6px;color:var(--ai);font-weight:900;font-size:17px;line-height:1}
-.ck-none{margin:0;padding:18px 0 16px;font-size:15.5px;font-weight:900}
+.ck-go{align-self:center;padding:0 16px 0 6px;color:var(--ai);font-weight:800;font-size:17px;line-height:1}
+.ck-none{margin:0;padding:18px 0 16px;font-size:15.5px;font-weight:800}
 .ck-foot{margin:0;padding:10px 0 2px;font-size:11.5px;font-weight:500;line-height:1.4}
-.ck-foot a{display:inline-block;margin-left:6px;padding:14px 0;color:var(--ai);font-weight:900;text-decoration:underline dotted;text-underline-offset:4px}
+.ck-foot a{display:inline-block;margin-left:6px;padding:14px 0;color:var(--ai);font-weight:800;text-decoration:underline dotted;text-underline-offset:4px}
 .ck-foot a[hidden]{display:none}
 .ck :focus-visible{outline:2px solid var(--print);outline-offset:-2px}
 @media (max-width:350px){
@@ -41,24 +41,24 @@
 .ck-roll{margin:0 calc(var(--gr) * -1) 0 calc(var(--gl) * -1)}
 .ck-roll[hidden],.ck-rf[hidden]{display:none}
 .ck-fl p{margin:0}
-.ck-fl p+p{margin-top:3px;font-weight:700}
+.ck-fl p+p{margin-top:3px;font-weight:600}
 .ck-rh,.ck-p{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px}
-.ck-rh{color:var(--ai);font-size:10.5px;font-weight:700;border-bottom:1px solid rgba(40,64,143,.4);background:rgba(40,64,143,.09)}
+.ck-rh{color:var(--ai);font-size:10.5px;font-weight:600;border-bottom:1px solid rgba(47,74,30,.4);background:rgba(47,74,30,.09)}
 .ck-rh span{padding:4px 0;text-align:center;line-height:1.15;align-self:center}
 .ck-rh .ck-rt{text-align:left;padding-left:var(--gl);font-size:11.5px}
 .ck-rh .ck-jp{font-family:var(--seal);font-style:normal;font-weight:400;font-size:14px;letter-spacing:.3em;margin-right:8px}
-.ck-rh span+span,.ck-st{border-left:1px dotted rgba(40,64,143,.55)}
-.ck-p{border-bottom:1px solid rgba(40,64,143,.4)}
+.ck-rh span+span,.ck-st{border-left:1px dotted rgba(47,74,30,.55)}
+.ck-p{border-bottom:1px solid rgba(47,74,30,.4)}
 .ck-n{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center;padding:8px 6px 8px var(--gl)}
 .ck-n > span:last-child{min-width:0;overflow-wrap:anywhere}
 .ck-n .seal{width:30px;height:30px;font-size:10.5px;display:grid;place-items:center;border-color:var(--print);color:var(--print)}
 .ck-n .seal.is-on{color:#fff;border-color:var(--shu)}
-.ck-n b{display:block;font-size:16px;font-weight:900;line-height:1.2}
+.ck-n b{display:block;font-size:16px;font-weight:800;line-height:1.2}
 .ck-n small{display:block;font-size:12px;font-weight:500;line-height:1.3}
-.ck-n small.is-not{font-weight:900}
+.ck-n small.is-not{font-weight:800}
 .ck-st{display:grid;place-items:center;padding:7px 0}
 .ck-ok{width:44px;height:44px;border-radius:50%;border:2px solid var(--shu);color:var(--shu);display:grid;place-items:center;font-family:var(--seal);font-size:23px;line-height:1;transform:rotate(6deg);opacity:.9}
-.ck-no{width:44px;height:44px;border-radius:50%;border:1.4px dashed rgba(21,18,15,.38);display:grid;place-items:center;font-family:var(--seal);font-size:20px;color:rgba(21,18,15,.16)}
+.ck-no{width:44px;height:44px;border-radius:50%;border:1.4px dashed rgba(47,74,30,.38);display:grid;place-items:center;font-family:var(--seal);font-size:20px;color:rgba(47,74,30,.16)}
 /* Their own stamp of the book's first stamp, small, at its own tilt (set on .ck-mk as --rot). */
 .ck-st{align-content:center}
 .ck-mk{display:block;width:48px;height:48px}

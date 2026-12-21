@@ -93,7 +93,7 @@ module.exports = [
       await expectText(page, "#slip .slip-f", "Stamp it the moment you send. What’s left is always what’s shown here.");
       await expectText(page, "#simp .simp-l", "Simplify: fewest payments");
       assert.equal(await page.getAttribute("#simp", "aria-checked"), "true");
-      // Legible: the slip's figures are Zen Kaku Gothic, never the dot face.
+      // Legible: the slip's figures are Archivo, never a dot face.
       const font = await page.evaluate(() => getComputedStyle(document.querySelector("#slip .s-amt")).fontFamily);
       assert.ok(!font.includes("DotGothic16"), font);
       assert.equal(await page.evaluate(() => document.getElementById("slip").scrollWidth <= document.getElementById("slip").clientWidth), true, "no sideways scroll");

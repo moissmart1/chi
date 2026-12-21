@@ -6,7 +6,7 @@
    css/nextticket.css #vDays): scrolled to the end, nothing tappable is under it (iPhone audit, Dec 12). */
 .to-top{position:absolute;left:50%;margin:0 0 0 -22px;padding:0;z-index:6;display:grid;place-items:center;width:44px;height:44px;
   bottom:calc(82px + env(safe-area-inset-bottom, 0px) + var(--slot-h, 0px) + 12px);
-  border:1px solid rgba(244,240,234,.34);border-radius:50%;background:rgba(26,22,20,.78);color:var(--text);
+  border:1px solid rgba(237,228,207,.34);border-radius:50%;background:rgba(26,22,20,.78);color:var(--text);
   box-shadow:0 2px 10px rgba(0,0,0,.35);touch-action:manipulation;
   opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s, visibility 0s .2s}
 .to-top.is-on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .2s}
