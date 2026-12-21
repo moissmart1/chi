@@ -1,5 +1,5 @@
 // The back-to-top button (issue #189, option D1; js/views/totop.js, css/totop.css).
-// The clock is 13:20 on Dec 12 in Japan, Day 3. Every stop and name is made up.
+// The clock is 13:20 on Dec 12 in Chicago, Day 3. Every stop and name is made up.
 // The slot (Your next ticket) stands on Days from a ticket on a made-up tea stop.
 
 const assert = require("node:assert/strict");

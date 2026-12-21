@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Tasks 20 and 22: "Before we go" (出発前) on its own Before tab. The fake backend runs the
+// Tasks 20 and 22: "Before we go" on its own Before tab. The fake backend runs the
 // real backend actions over a fake planner (tests/fake-backend.cjs): its Book
 // Now tab is pulled into the Todos tab, a tick writes Booked back to it (or
 // cannot: fake.planner.cellFails), and every write it receives is recorded.
@@ -20,9 +20,9 @@ const ITEMS = [
   { "#": 4, Item: "Airport bus tickets", Status: "" },
   { "#": 5, Item: "Pocket wifi pickup", "Book by": "2037-11-10", Status: "Booked" },
 ];
-// 14:00 on Mon Nov 16 in Toronto (04:00 on the 17th in Japan): before the trip.
+// 14:00 on Mon Nov 16 in Toronto (13:00 in Chicago): before the trip.
 const BEFORE = Date.parse("2037-11-16T19:00:00Z");
-// A minute to midnight before the trip's first day (Dec 10) in Japan: from
+// A minute to midnight before the trip's first day (Dec 10) in Chicago: from
 // midnight the Tickets key has Before's place (js/views/passcase.js).
 const EVE = Date.parse("2037-12-09T23:59:00-06:00");
 const MIN = 60000;
@@ -70,8 +70,8 @@ const rowIds = (page, box = "#bwOpen") => page.evaluate((b) => [...document.quer
 const row = (id) => '#bwOpen .bw-r[data-id="' + id + '"]';
 const sent = (backend, action) => backend.requests.filter((r) => r.action === action);
 const stored = (backend, id) => backend.fake.tables.Todos.find((r) => r.id === id);
-// The day of an instant in Japan (the test phone's own zone), as "Nov 17".
-const phoneDay = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", month: "short", day: "numeric" }).format(new Date(ms));
+// The day of an instant in Chicago (the test phone's own zone), as "Nov 16".
+const phoneDay = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" }).format(new Date(ms));
 
 // The thud's audio, counted: window.__thuds goes up each time it sounds.
 function stubSound(page) {
@@ -161,14 +161,14 @@ module.exports = [
       assert.equal(await page.$("#bwFold"), null, "no folded row any more");
       // Days has no list in it.
       assert.equal(await page.$("#vDays #todos, #vDays .bw"), null, "no list inside Days");
-      await expectText(page, "#vDays #dayCount", /in 23 days/);
-      await expectText(page, "#bwTitle", "予約票Reservation slips · Before we go");
+      await expectText(page, "#vDays #dayCount", /in 24 days/);
+      await expectText(page, "#bwTitle", "Reservation slips · Before we go");
       await expectText(page, "#bwCard .bw-band .num", "4open");
       assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"]);
       await expectText(page, row(1) + " .bw-due", "was due Sat Nov 14 · 2 days late");
       assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-late"), row(1) + " .bw-due"), true);
       const late = await page.evaluate((s) => getComputedStyle(document.querySelector(s)).color, row(1) + " .bw-due");
-      assert.equal(late, "rgb(214, 60, 30)", "late is in the vermilion ink");
+      assert.equal(late, "rgb(138, 42, 20)", "late is in the warning ink");
       await expectText(page, row(2) + " .bw-due", "by Wed Nov 18 · in 2 days");
       await expectText(page, row(2) + " .bw-due b", "Wed Nov 18");
       await expectText(page, row(3) + " .bw-due", "by Sat Dec 5 · in 19 days");
@@ -179,7 +179,7 @@ module.exports = [
       assert.ok((await text(page, row(2) + " .bw-seal")).length > 0);
       assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-empty"), row(1) + " .bw-seal"), true);
       await expectText(page, row(2) + " .bw-b", /Aron is on it/);
-      await expectText(page, "#bwDoneB", "済 Done (1)");
+      await expectText(page, "#bwDoneB", "Done (1)");
       assert.equal(await visible(page, "#bwDone"), false, "done is folded");
       await expectText(page, "#bwAt", /^From the planner · refreshed \d\d:\d\d$/);
       // Fetched 5 minutes ago: no fetch of its own.
@@ -210,11 +210,10 @@ module.exports = [
             order: names.join(","),
             rows: document.querySelectorAll("#bwOpen .bw-r:not(.is-landed)").length,
             band: document.querySelector("#bwCard .bw-band .num").textContent,
-            small: b.querySelector("small").textContent,
           };
         });
       let b = await bar();
-      assert.deepEqual({ ...b }, { pill: "4", name: "To-do, 4 open", current: "page", active: true, order: "days,before,money", rows: 4, band: "4open", small: "出発前" });
+      assert.deepEqual({ ...b }, { pill: "4", name: "To-do, 4 open", current: "page", active: true, order: "days,before,money", rows: 4, band: "4open" });
       assert.equal(await page.evaluate(() => document.getElementById("vDays").inert), true, "Days is inert while Before shows");
       await openRow(page, "3");
       await tapTick(page, "3");
@@ -274,7 +273,7 @@ module.exports = [
       assert.equal(await fourth.$("#bwFold"), null);
       await fourth.click("#ticketsBtn");
       await until(() => visible(fourth, "#pcSlip"), "the slip");
-      await expectText(fourth, "#pcSlip", "予約票1 still to bookOpen");
+      await expectText(fourth, "#pcSlip", "1 still to bookOpen");
       const asSheet = (p) => p.evaluate(() => document.getElementById("vBefore").classList.contains("as-sheet") && document.getElementById("vBefore").classList.contains("is-active"));
       await fourth.click("#pcSlip");
       await until(() => asSheet(fourth), "the pad as a sheet over Tickets");
@@ -308,8 +307,8 @@ module.exports = [
       const names = await page.$$eval(row(1) + " button", (b) => b.map((x) => x.getAttribute("aria-label") || x.textContent.trim()));
       assert.ok(names.every((n) => n.includes("Rail pass seat reservations")), names.join(" | "));
       await expectText(page, row(1) + " .bw-claim", "Assign to me");
-      await expectText(page, row(1) + " .bw-tick", "Mark done済");
-      // Weight: the link is outlined like I’ll do it; the stamp spot alone is a solid vermilion ring.
+      await expectText(page, row(1) + " .bw-tick", "Mark doneDONE");
+      // Weight: the link is outlined like I’ll do it; the stamp spot alone is a solid green ring.
       const look = await page.evaluate((s) => {
         const cs = (q) => getComputedStyle(document.querySelector(s + " " + q));
         const a = cs("a.bw-link");
@@ -317,7 +316,7 @@ module.exports = [
         const g = cs(".bw-tick .ghost");
         return { linkFill: a.backgroundColor, sameBorder: a.borderTopStyle === c.borderTopStyle && a.borderTopWidth === c.borderTopWidth && a.fontWeight === c.fontWeight, ring: g.borderTopStyle + " " + g.borderTopWidth, ringInk: g.borderTopColor };
       }, row(1));
-      assert.deepEqual(look, { linkFill: "rgba(0, 0, 0, 0)", sameBorder: true, ring: "solid 2px", ringInk: "rgb(214, 60, 30)" });
+      assert.deepEqual(look, { linkFill: "rgba(0, 0, 0, 0)", sameBorder: true, ring: "solid 2px", ringInk: "rgb(47, 74, 30)" });
       // No link: no link control.
       await openRow(page, "3");
       assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-open"), row(1)), false, "opening one closes the other");
@@ -385,7 +384,7 @@ module.exports = [
       await until(() => page.$(row(3) + ".is-landed .bw-spot .stamp.hit"), "the stamp lands on the row");
       assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"], "still where it was");
       await until(() => page.evaluate(() => window.__thuds === 1), "the thud, once the tick is taken");
-      await expectText(page, row(3) + " .bw-due", "済 Mika · " + phoneDay(BEFORE));
+      await expectText(page, row(3) + " .bw-due", "Done: Mika · " + phoneDay(BEFORE));
       await expectText(page, "#ubarT", "Marked Snow park day trip done.");
       await until(() => stored(backend, "3").ticked_by === "Mika" && stored(backend, "3").planner_written === "yes", "ticked and written to the planner");
       assert.deepEqual(backend.fake.planner.writes.map((w) => [w.kind, w.tab, w.cell || "", w.value || ""]), [["cell", "Book Now", "E5", "Booked"], ["append", "Change Log", "", ""]]);
@@ -395,10 +394,10 @@ module.exports = [
       await advance(page, backend, 1700);
       await until(async () => !(await rowIds(page)).includes("3"), "it moves to the done group");
       assert.ok(await visible(page, "#bwDone"), "the done group opens to show it");
-      await expectText(page, "#bwDoneB", "済 Done (2)");
+      await expectText(page, "#bwDoneB", "Done (2)");
       assert.deepEqual(await rowIds(page, "#bwDone"), ["3", "5"], "newest first");
       await expectText(page, '#bwDone .bw-d[data-id="3"] .bw-n', "Snow park day trip");
-      await expectText(page, '#bwDone .bw-d[data-id="3"] .bw-due', "済 Mika · " + phoneDay(BEFORE));
+      await expectText(page, '#bwDone .bw-d[data-id="3"] .bw-due', "Done: Mika · " + phoneDay(BEFORE));
       assert.equal(await page.evaluate(() => document.querySelector('#bwDone .bw-d[data-id="3"] .bw-seal').classList.contains("is-empty")), false, "the ticker's seal");
       assert.equal(await page.$('#bwDone .bw-d[data-id="3"] .bw-pl'), null, "written: no pending line");
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "bwDoneB");
@@ -413,7 +412,7 @@ module.exports = [
       await until(() => stored(backend, "3").ticked_by === "", "undone on the backend");
       await page.click("#histDone");
       await until(async () => (await rowIds(page)).includes("3"), "back among the open items");
-      await expectText(page, "#bwDoneB", "済 Done (1)");
+      await expectText(page, "#bwDoneB", "Done (1)");
       assert.ok(await visible(page, "#bwDone"), "still open while the Before tab stays the screen");
       // It does not stay open: the next time the Before tab is shown it is folded again.
       await page.click('#nav button[data-tab="money"]');
@@ -469,8 +468,8 @@ module.exports = [
     name: "before the trip with everything done: all done, and the done group; no planner or no items: nothing",
     async run({ page, newPhone }) {
       await ready(page, { items: [ITEMS[4]] });
-      await expectText(page, "#bwOpen", "済 All done. Nothing left to book.");
-      await expectText(page, "#bwDoneB", "済 Done (1)");
+      await expectText(page, "#bwOpen", "All done. Nothing left to book.");
+      await expectText(page, "#bwDoneB", "Done (1)");
       await expectText(page, "#bwCard .bw-band .num", "0open");
 
       const other = await newPhone();
@@ -535,7 +534,7 @@ module.exports = [
       release();
       await expectText(page, "#bwFetch", "Up to date ✓");
       assert.deepEqual(sent(backend, "syncTodos").map((r) => r.args), [{ force: true }]);
-      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(BEFORE + 3 * MIN));
+      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(BEFORE + 3 * MIN));
       await expectText(page, "#bwAt", "From the planner · refreshed " + clock);
       await advance(page, backend, 4000);
       await expectText(page, "#bwFetch", "Refresh");
@@ -675,7 +674,7 @@ module.exports = [
       // and (wave A item 2) so does Fetch, in place of "Up to date ✓".
       await until(() => page.evaluate(() => window.__matTest.store.state.todosPulledAt), "pulled");
       const pulled = await page.evaluate(() => window.__matTest.store.state.todosPulledAt);
-      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.parse(pulled)));
+      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.parse(pulled)));
       await expectText(page, "#bwFetch", "Read " + clock);
       assert.deepEqual(sent(backend, "syncTodos").map((r) => r.args), [{ force: false }, { force: true }]);
       await expectText(page, "#bwAt", "From the planner · refreshed " + clock);
@@ -773,7 +772,7 @@ module.exports.push(
       await expectText(page, "#bwFetch", "Up to date ✓");
       await advance(page, backend, 10 * 1000);
       await page.click("#bwFetch");
-      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(BEFORE + 3 * MIN));
+      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(BEFORE + 3 * MIN));
       await expectText(page, "#bwFetch", "Read " + clock);
       assert.equal(sent(backend, "syncTodos").length, 2);
       const bookReads = backend.fake.planner.calls.filter((c) => c.op === "read" && c.tab === "Book Now").length;
@@ -846,7 +845,7 @@ async function barShape(page) {
     }
     const ring = document.getElementById("ring");
     const rr = ring.getBoundingClientRect();
-    const lamp = (b) => ({ id: b.dataset.tab || b.id, bg: getComputedStyle(b, "::before").backgroundColor, display: getComputedStyle(b, "::before").display });
+    const lamp = (b) => ({ id: b.dataset.tab || b.id, bg: getComputedStyle(b, "::before").backgroundColor, edge: getComputedStyle(b, "::before").borderTopColor, display: getComputedStyle(b, "::before").display });
     return {
       ids: items.map((b) => b.dataset.tab || b.id),
       overlap,
@@ -895,10 +894,12 @@ function checkBar(shape, where, five, ids = null) {
   } else {
     assert.ok(Math.max(...shape.allWidths) - Math.min(...shape.allWidths) <= 1, "all four keys are of equal width " + where + " " + shape.allWidths);
   }
-  const lit = shape.lamps.filter((l) => l.display !== "none" && l.bg === "rgb(244, 240, 234)");
+  // The lamp is a small route square: filled green on the current key, outlined in the lamp-off grey on the rest.
+  const lit = shape.lamps.filter((l) => l.display !== "none" && l.bg === "rgb(127, 163, 94)");
   assert.equal(lit.length, 1, "one lamp lit " + where + " " + JSON.stringify(shape.lamps));
+  assert.equal(lit[0].edge, "rgb(127, 163, 94)", "the lit square is green all through " + where);
   assert.equal(shape.lamps.find((l) => l.id === "ring").display, "none", "Ring up has no lamp");
-  assert.ok(shape.lamps.filter((l) => l.id !== "ring" && l.bg !== "rgb(244, 240, 234)").every((l) => l.bg === "rgb(74, 64, 59)"), "off lamps are the lamp-off grey");
+  assert.ok(shape.lamps.filter((l) => l.id !== "ring" && l.bg !== "rgb(127, 163, 94)").every((l) => l.bg === "rgba(0, 0, 0, 0)" && l.edge === "rgb(74, 68, 58)"), "off lamps are empty squares outlined in the lamp-off grey");
   return lit[0].id;
 }
 
@@ -953,7 +954,7 @@ module.exports.push({
 });
 
 module.exports.push({
-  name: "the bar is a strip of keys: a black top border, an inset highlight, no outer shadow, no gradient or pseudo-element painting on it, tokens for the new greys",
+  name: "the bar is a strip of keys: a dark top border, no shadow, no gradient or pseudo-element painting on it, the bar-top and lamp-off tokens",
   async run({ page }) {
     await ready(page, { go: false });
     const edge = await page.evaluate(() => {
@@ -977,30 +978,28 @@ module.exports.push({
       assert.equal(edge[w].image, "none");
       assert.equal(edge[w].shadow, "none");
     }
-    assert.equal(edge.top, "1px solid rgb(0, 0, 0)");
-    assert.equal(edge.shadow, "rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset", "an inset highlight and no outer shadow");
-    assert.ok(/linear-gradient\(rgb\(35, 29, 26\), rgb\(26, 22, 20\) 60%\)/.test(edge.bg), edge.bg);
+    assert.equal(edge.top, "1px solid rgb(58, 51, 44)");
+    assert.equal(edge.shadow, "none", "no shadow, inset or outer");
+    assert.equal(edge.bg, "none", "a flat bar-top fill, no gradient");
     assert.equal(edge.height, 82);
-    assert.equal(edge.barTop, "#231d1a");
-    assert.equal(edge.lampOff, "#4a403b");
+    assert.equal(edge.barTop, "#110e0c");
+    assert.equal(edge.lampOff, "#4a443a");
   },
 });
 
 module.exports.push({
-  name: "a tab key is a key: 56 px, 10 px radius, 15 px / 900 label, 9 px light small Japanese (Q3 B), pressed it moves down 1.5 px; Ring up is paper with a ＋ about 22 px over 10.5 px words",
+  name: "a tab key is a key: 56 px, square corners, 15 px label (800 on the current key, 600 off), no shadow, pressed it moves down 1.5 px onto the key grey; Ring up is paper with a ＋ about 22 px over 10.5 px words",
   viewport: { width: 430, height: 760 },
   async run({ page }) {
     await ready(page, { go: false });
     const k = await page.evaluate(() => {
       const css = (sel, p) => getComputedStyle(document.querySelector(sel))[p];
-      const small = document.querySelector('#nav [data-tab="days"] small');
       return {
         h: css('#nav [data-tab="days"]', "height"),
         r: css('#nav [data-tab="days"]', "borderTopLeftRadius"),
         fs: css('#nav [data-tab="days"]', "fontSize"),
         fw: css('#nav [data-tab="days"]', "fontWeight"),
-        sfs: getComputedStyle(small).fontSize,
-        sfw: getComputedStyle(small).fontWeight,
+        offFw: css('#nav [data-tab="money"]', "fontWeight"),
         shadow: css('#nav [data-tab="money"]', "boxShadow"),
         offBg: css('#nav [data-tab="money"]', "backgroundColor"),
         offFg: css('#nav [data-tab="money"]', "color"),
@@ -1016,31 +1015,31 @@ module.exports.push({
         ringWords: getComputedStyle(document.querySelector("#ring .ring-w")).fontSize,
       };
     });
-    assert.deepEqual([k.h, k.r, k.fs, k.fw, k.sfs, k.sfw], ["56px", "10px", "15px", "900", "9px", "500"]);
-    assert.equal(k.shadow, "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.4) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 3px 0px");
-    assert.deepEqual([k.offBg, k.offFg], ["rgb(44, 38, 35)", "rgb(161, 150, 142)"]);
-    assert.deepEqual([k.onBg, k.onFg], ["rgb(59, 51, 47)", "rgb(244, 240, 234)"]);
-    assert.deepEqual([k.lampSize, k.lampTop], ["5px", "6px"]);
-    assert.equal(k.onLamp, "rgba(244, 240, 234, 0.12) 0px 0px 0px 2px, rgba(244, 240, 234, 0.8) 0px 0px 8px 0px");
-    assert.deepEqual([k.ringBg, k.ringFg], ["rgb(242, 243, 239)", "rgb(21, 18, 15)"]);
-    assert.equal(k.ringShadow, "rgb(255, 255, 255) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.22) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 3px 0px");
+    assert.deepEqual([k.h, k.r, k.fs, k.fw, k.offFw], ["56px", "0px", "15px", "800", "600"]);
+    assert.equal(k.shadow, "none");
+    assert.deepEqual([k.offBg, k.offFg], ["rgba(0, 0, 0, 0)", "rgb(184, 174, 152)"]);
+    assert.deepEqual([k.onBg, k.onFg], ["rgba(0, 0, 0, 0)", "rgb(207, 224, 188)"]);
+    assert.deepEqual([k.lampSize, k.lampTop], ["7px", "6px"]);
+    assert.equal(k.onLamp, "none");
+    assert.deepEqual([k.ringBg, k.ringFg], ["rgb(230, 215, 179)", "rgb(47, 74, 30)"]);
+    assert.equal(k.ringShadow, "rgba(47, 74, 30, 0.22) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 3px 0px");
     assert.deepEqual([k.ringPlus, k.ringWords], ["22px", "10.5px"]);
-    // Pressed: down 1.5 px, the drop shadow flattened.
+    // Pressed: down 1.5 px, onto the key grey.
     const box = await page.locator('#nav [data-tab="money"]').boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     // A transition may not yet exist on the first frame after mouse-down.
-    // Observe the pressed geometry and the flattened shadow together.
+    // Observe the pressed geometry and the key grey together.
     const pressed = await until(async () => {
       const state = await page.locator('#nav [data-tab="money"]').evaluate(b => ({
-        active: b.matches(":active"), y: b.getBoundingClientRect().y, shadow: getComputedStyle(b).boxShadow,
+        active: b.matches(":active"), y: b.getBoundingClientRect().y, bg: getComputedStyle(b).backgroundColor,
       }));
-      return state.active && Math.abs(state.y - box.y - 1.5) < 0.3 && !state.shadow.includes("3px") && state;
-    }, "the key moves down 1.5 px and its drop shadow flattens");
+      return state.active && Math.abs(state.y - box.y - 1.5) < 0.3 && state.bg === "rgb(44, 39, 35)" && state;
+    }, "the key moves down 1.5 px onto the key grey");
     await page.mouse.move(2, 2);
     await page.mouse.up();
     assert.ok(Math.abs(pressed.y - box.y - 1.5) < 0.3, "moved down " + (pressed.y - box.y));
-    assert.ok(!pressed.shadow.includes("3px"), "the drop shadow flattens: " + pressed.shadow);
+    assert.equal(pressed.bg, "rgb(44, 39, 35)", "pressed, the key is the key grey");
   },
 });
 

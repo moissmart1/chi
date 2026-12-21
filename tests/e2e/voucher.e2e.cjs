@@ -1,6 +1,6 @@
-// The slip drawn as a 精算書 voucher (mock-up 1A): the carbon copy (控) of a
-// settlement form, printed in indigo, with a revenue-stamp box, the copy
-// mark and its number, column heads and a 但 line. Every word, figure and
+// The slip drawn as a settlement voucher (mock-up 1A): the copy of a
+// settlement form, printed in the green, with the issuer's mark and its
+// number, column heads and the purpose line. Every word, figure and
 // button the slip had stays and still works: Remind, the stamp, the
 // e-Transfer address, the working, Simplify. Held at 393x852, 320x568,
 // 844x390 and 1440x900.
@@ -25,7 +25,7 @@ async function ready(page, opts = {}) {
   return backend;
 }
 
-// Nothing sticks out of the voucher or the screen, and no figure runs into the 済 column.
+// Nothing sticks out of the voucher or the screen, and no figure runs into the Paid column.
 const fits = (page) =>
   page.evaluate(() => {
     const slip = document.getElementById("slip").getBoundingClientRect();
@@ -43,7 +43,7 @@ const fits = (page) =>
         const range = document.createRange();
         range.selectNodeContents(el);
         const r = el.tagName === "BUTTON" ? el.getBoundingClientRect() : range.getBoundingClientRect();
-        if (r.right > s.left + 0.5) bad.push(el.className + " " + JSON.stringify(el.textContent || el.value) + " runs into the 済 column by " + Math.round(r.right - s.left) + " px");
+        if (r.right > s.left + 0.5) bad.push(el.className + " " + JSON.stringify(el.textContent || el.value) + " runs into the Paid column by " + Math.round(r.right - s.left) + " px");
       }
     }
     const title = document.querySelector("#slip .cf-t b").getBoundingClientRect();
@@ -79,25 +79,23 @@ function sizeCase(size, mobile, tag) {
 
 module.exports = [
   {
-    name: "the voucher's form: stamp box, 旅費精算書, 控 and its number, column heads, the 但 line",
+    name: "the voucher's form: the title, its number, column heads, the purpose line",
     async run({ page }) {
       await ready(page);
       assert.equal(await page.evaluate(() => document.getElementById("slip").classList.contains("cf")), true);
-      await expectText(page, "#slip .cf-inshi", "収入印紙");
-      await expectText(page, "#slip .slip-t b", "旅費精算書");
       await expectText(page, "#slip .cf-t span", "Trip settlement · MAT");
-      await expectText(page, "#slip .cf-no", "控No.0001");
-      await expectText(page, "#slip .cf-cols", "支払 → 受取 From → to, amount済 Paid");
-      await expectText(page, "#slip .cf-but", "但Japan 2037, Dec 10 to 20. Three people.");
+      await expectText(page, "#slip .cf-no", "No.0001");
+      await expectText(page, "#slip .cf-cols", "From → to, amountPaid");
+      await expectText(page, "#slip .cf-but", "Japan 2037, Dec 10 to 20. Three people.");
       await expectText(page, "#slip .slip-f", "Stamp it the moment you send. What’s left is always what’s shown here.");
-      // The form is printed in indigo; what is written on it stays black.
+      // The form is printed in the green; what is written on it in the deep green.
       const ink = await page.evaluate(() => ({
-        title: getComputedStyle(document.querySelector("#slip .cf-t b")).color,
+        title: getComputedStyle(document.querySelector("#slip .cf-t span")).color,
         who: getComputedStyle(document.querySelector("#slip .s-who")).color,
       }));
-      assert.deepEqual(ink, { title: "rgb(40, 64, 143)", who: "rgb(21, 18, 15)" });
-      // Order: head, column heads, the rows, 内訳 How it adds up, 但, the foot, Simplify.
-      // Version 60 (#151, the owner's pick A) prints 内訳 under the transfers, before 但.
+      assert.deepEqual(ink, { title: "rgb(47, 74, 30)", who: "rgb(30, 47, 18)" });
+      // Order: head, column heads, the rows, How it adds up, the purpose line, the foot, Simplify.
+      // Version 60 (#151, the owner's pick A) prints How it adds up under the transfers, before the purpose line.
       const order = await page.$$eval("#slip > *", (els) => els.map((e) => e.className.split(" ")[0]));
       assert.deepEqual(order, ["cf-h", "slip-provisional", "cf-cols", "s-row", "s-row", "cf-why", "cf-but", "slip-f", "simp"]);
     },
@@ -113,7 +111,7 @@ module.exports = [
       assert.deepEqual(await page.$$eval("#slip .s-row.is-open .s-who", (els) => els.map((e) => e.textContent)), ["Tess → you", "Aron → you"]);
       await page.click('#slip .s-row[data-key="Aron>Mika"] button.remind');
       await until(() => page.evaluate(() => globalThis.__shared.length === 1), "Remind shares");
-      assert.equal(await page.evaluate(() => globalThis.__shared[0].text), "Aron, you owe me C$221.73 for the Japan trip. e-Transfer: mika@example.com");
+      assert.equal(await page.evaluate(() => globalThis.__shared[0].text), "Aron, you owe me $224.72 for the Chicago trip. e-Transfer: mika@example.com");
       await page.click('#slip .s-row[data-key="Tess>Mika"] button.s-amt');
       await until(() => visible(page, "#slip .s-work"), "the working opens");
       await page.click(SPOT("Aron>Mika"));

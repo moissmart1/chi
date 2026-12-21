@@ -2,7 +2,7 @@
 // picture that reaches the phone while the stub is still tearing off redraws
 // the stub, and the tear carries on from where it was instead of jumping to
 // the end. The plan is tests/fixtures/plan.json; it is 13:20 on Dec 12 in
-// Japan. Every picture is drawn by the test (tests/e2e/pictures.cjs).
+// Chicago. Every picture is drawn by the test (tests/e2e/pictures.cjs).
 
 const assert = require("node:assert/strict");
 const { WITH_PLAN, NOON12, makeBackend, open, advance, until } = require("./helpers.cjs");

@@ -26,10 +26,10 @@ const WEBKIT_FILES = [
   "passcase", // the pass case friends open at the ticket gate
   "photodesk", // Photos
   "slip", // the settlement slip
-  "stamp", // the 済 stamp on a payment
+  "stamp", // the PAID stamp on a payment
   "tickets", // the Tickets tab
   "totop", // the back-to-top button
-  "you", // the You 設定 sheet (Settings)
+  "you", // the Settings sheet
 ].map((f) => f + ".e2e.cjs");
 
 // "webkit" -> "webkit"; "chrome" or "chromium" -> "chrome"; anything else stops with a sentence.

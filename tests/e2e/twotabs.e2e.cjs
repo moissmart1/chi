@@ -9,7 +9,7 @@ const { geoStub } = require("./geostub.cjs");
 const STOP = "Meiji Shrine";
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.")).sort());
 const body = (page) => page.evaluate(() => document.body.textContent);
-const draft = (title) => ({ day: "2037-12-11", title, amount: 14500, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+const draft = (title) => ({ day: "2037-12-11", title, amount: 100, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
 
 // A second tab in the same browser context, on the same backend.
 async function secondTab(ctx, backend, opts = {}) {

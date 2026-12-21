@@ -167,7 +167,7 @@ async function assertTicketsGone(page) {
   await until(() => visible(page, "#gate"), "the no-key screen shows");
   await until(async () => !(await hasRef(page)) && (await blobImages(page)) === 0, "no reference and no blob picture is left");
   assert.equal(await page.evaluate(() => document.body.textContent.includes("WIPE NAME")), false, "the name on the booking is gone");
-  assert.equal(await page.evaluate(() => document.querySelectorAll(".tk-mark, .r-tk, #tix .tstub, #stTix .file").length), 0, "no 券 box, show-ticket button, stub or thumbnail row");
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".tk-mark, .r-tk, #tix .tstub, #stTix .file").length), 0, "no ticket line, show-ticket button, stub or thumbnail row");
   assert.equal(await page.evaluate(() => document.getElementById("tix").hidden), true);
   assert.equal(await page.evaluate(() => document.getElementById("stop").classList.contains("is-open")), false);
   assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), false);

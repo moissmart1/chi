@@ -74,7 +74,6 @@ cases.push({
     assert.equal(await visible(page, '[data-kind="clocks"]'), true, "the clocks");
     assert.equal(await visible(page, "#nav"), false, "no bar");
     assert.equal(await visible(page, "#vwLine"), true);
-    assert.equal(await text(page, "#vwLine .vw-mk"), "入場券");
     assert.equal(await text(page, "#vwLine .vw-w"), "View-only link");
     await expectText(page, "#vwFresh", /^Up to date \d\d:\d\d$/);
     await page.clock.runFor(3000);
@@ -89,7 +88,7 @@ cases.push({
 });
 
 cases.push({
-  name: "tapping: a stop opens with 地図 Map ↗ to a map search; the stay row is print; the day counter opens All days and Find",
+  name: "tapping: a stop opens with Map ↗ to a map search; the stay row is print; the day counter opens All days and Find",
   async run({ page }) {
     await viewer(page);
     const isOpen = (id) => page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"]').classList.contains("is-open"), id);
@@ -100,7 +99,7 @@ cases.push({
     await page.click('#rail .r[data-id="planstop1203"] .r-b');
     await until(() => isOpen("planstop1203"), "the stop opens");
     await until(() => visible(page, '#rail .r[data-id="planstop1203"] .r-map'), "its map key");
-    assert.equal(await text(page, '#rail .r[data-id="planstop1203"] .r-map'), "地図 Map ↗");
+    assert.equal(await text(page, '#rail .r[data-id="planstop1203"] .r-map'), "Map ↗");
     assert.match(await page.getAttribute('#rail .r[data-id="planstop1203"] .r-map', "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Shibuya%20Sky$/);
     assert.match(await text(page, '#rail .r[data-id="planstop1203"]'), /Booked for 14:00/);
     await nothingOf(page, "a stop open");
@@ -139,7 +138,7 @@ cases.push({
     assert.deepEqual([...new Set(fromKey(be, viewerKey(be, "Nana")))].sort(), ["load", "rev"]);
     assert.equal(be.requests.every((r) => r.key === viewerKey(be, "Nana")), true, "nothing under another key");
     await nothingOf(page, "after ten minutes");
-    // The first day in Japan, nothing marked as played: no arrival board, no punch, no stamp.
+    // The first day of the trip, nothing marked as played: no arrival board, no punch, no stamp.
     const other = await viewerOn(await ctx.newPhone(), Date.parse("2037-12-10T15:00:00-06:00"));
     await other.page.clock.runFor(5000);
     await nothingOf(other.page, "the arrival day");
@@ -249,8 +248,8 @@ cases.push({
 
 // Version 85: ride lines (Stops.ride, v84) name seats and people; a viewer's load never carries one.
 const RIDES = JSON.parse(JSON.stringify(MARKED));
-RIDES.stops.push({ id: "planride0001", date: "2037-12-12", time: "15:00", title: "Train to Nagoya", ride: "board=ひかり 123 博多; en=Hikari 123 for Hakata; kind=shinkansen; from=品川 Shinagawa; to=名古屋 Nagoya; arr=16:10; track=24; car=7; seats=11A Mika, 11B Aron, 11C Tess; gate=suica; off=" + P("stop-ride") });
-RIDES.stops.push({ id: "planride0003", date: "2037-12-13", time: "10:00", title: "Train to Osaka", ride: "board=こだま 700 新大阪; kind=shinkansen; from=京都 Kyoto; to=新大阪 Shin-Osaka; arr=10:30; track=5; seats=12D, 12E; gate=suica" });
+RIDES.stops.push({ id: "planride0001", date: "2037-12-12", time: "15:00", title: "Train to Northport", ride: "board=Lake Flyer 123 Northport; en=Lake Flyer 123 for Northport; kind=train; from=North Park; to=Northport; arr=16:10; track=24; car=7; seats=11A Mika, 11B Aron, 11C Tess; gate=card; off=" + P("stop-ride") });
+RIDES.stops.push({ id: "planride0003", date: "2037-12-13", time: "10:00", title: "Train to Southport", ride: "board=Shore Local 700 Southport; kind=train; from=Lakeview; to=Southport; arr=10:30; track=5; seats=12D, 12E; gate=card" });
 
 cases.push({
   name: "ride stops on the plan: the viewer's Days draw them as plain stops; no ride card, no seat, no ride line anywhere on the phone",
@@ -258,7 +257,7 @@ cases.push({
     const be = await viewer(page, { backend: makeBackend(RIDES, { now: NOON12 }) });
     const row = '#rail .pg[data-date="2037-12-12"] .r[data-id="planride0001"]';
     await page.locator(row).waitFor({ state: "attached" });
-    assert.match(await text(page, row), /Train to Nagoya/);
+    assert.match(await text(page, row), /Train to Northport/);
     assert.equal(await page.locator('#rail .r[data-id="planride0003"]').count(), 1, "the Dec 13 ride is on its day");
     await page.click(row + " .r-b");
     await until(() => page.evaluate((r) => document.querySelector(r).classList.contains("is-open"), row), "the ride stop opens");
@@ -268,7 +267,7 @@ cases.push({
     assert.deepEqual(await page.evaluate(() => globalThis.__matTest.store.state.stops.filter((s) => s.ride !== "").map((s) => s.id)), [], "every stop's ride is blank");
     const all = await everything(page);
     for (const hit of all.match(/PRIV-[a-z_-]+/g) || []) assert.fail("a private word on the phone: " + hit);
-    for (const word of ["Mika", "Aron", "Tess", "11A", "11B", "12D", "seats=", "ひかり 123", "こだま 700", "Hikari"]) assert.equal(all.includes(word), false, word + " is on the phone");
+    for (const word of ["Mika", "Aron", "Tess", "11A", "11B", "12D", "seats=", "Lake Flyer 123", "Shore Local 700", "for Northport"]) assert.equal(all.includes(word), false, word + " is on the phone");
     assert.deepEqual([...new Set(fromKey(be, viewerKey(be, "Nana")))].sort(), ["load"]);
   },
 });

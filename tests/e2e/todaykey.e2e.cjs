@@ -1,4 +1,4 @@
-// The Today key on Days (Mo, 2026-12-12, look A): a white "Today" key after the 全日程 mark, only while another day is in view.
+// The Today key on Days (Mo, 2026-12-12, look A): a white "Today" key after the All days mark, only while another day is in view.
 // The plan is tests/fixtures/plan.json (Dec 10 to 20), eleven days; today is Day 3. Every name is made up.
 
 const assert = require("node:assert/strict");

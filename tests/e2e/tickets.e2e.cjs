@@ -1,8 +1,8 @@
-// The real ticket on a stop, shown: the 券 box and 切符 Show ticket on the day
+// The real ticket on a stop, shown: the ticket line and Show ticket on the day
 // ticket, and the stub torn off and held up (js/views/stub.js), at the four
 // sizes the owner uses (a phone 393 x 852, a small phone 320 x 568, a phone sideways
 // 844 x 390, a computer 1440 x 900). The plan is tests/fixtures/plan.json;
-// it is 13:20 on Dec 12 in Japan. Every picture is drawn by the test
+// it is 13:20 on Dec 12 in Chicago. Every picture is drawn by the test
 // (tests/e2e/pictures.cjs); nothing in them is real.
 
 const assert = require("node:assert/strict");
@@ -157,9 +157,9 @@ for (const size of SIZES) {
       await ready(page, { backend, me: "Aron" });
       await allKept(page);
       // Aron's own code (whose, issue #83): his seat, then 1 of 3 on the key.
-      await expectText(page, row(SKY) + " .tk-mark", "券 ARYours · Car 7 · 10B");
+      await expectText(page, row(SKY) + " .tk-mark", "ARYours · Car 7 · 10B");
       await openRow(page, SKY);
-      await expectText(page, row(SKY) + " .r-tk", "切符Show ticketYours · 1 of 3");
+      await expectText(page, row(SKY) + " .r-tk", "Show ticketYours · 1 of 3");
       // The booking link stays, beside it, quieter.
       assert.equal(await text(page, row(SKY) + " .r-map.alt"), "Ticket or booking ↗");
       await shot(page, "day-" + size.tag);
@@ -177,10 +177,10 @@ for (const size of SIZES) {
       assert.equal(await page.evaluate(() => document.querySelector("#tix .who3 button:nth-child(1) .seal").classList.contains("is-on")), true);
       assert.equal(await text(page, "#tix .who3 button:nth-child(1)"), "You");
       if (size.tag === "393" || size.tag === "320") await shotTo(page, "switch" + (size.tag === "320" ? "-320" : ""));
-      await expectText(page, "#tix .pp-pg .stub-who", "ARONあなたの券 Your codeCar 7 · 10B");
-      await expectText(page, "#tix .facts", /予約番号Booking refTEST-3001.*名義Name on bookingMIKA.*人数People3 adults.*座席SeatCar 7 · 10B/);
-      await expectText(page, "#tix .kept", "保存済On this phone. Works with no signal.");
-      await expectText(page, "#tix .oa-top span", "手元 Out of the case");
+      await expectText(page, "#tix .pp-pg .stub-who", "ARONYour codeCar 7 · 10B");
+      await expectText(page, "#tix .facts", /Booking refTEST-3001.*Name on bookingMIKA.*People3 adults.*SeatCar 7 · 10B/);
+      await expectText(page, "#tix .kept", "On this phone. Works with no signal.");
+      await expectText(page, "#tix .oa-top span", "Out of the case");
       // The code on pure white, at least 280 px on a 393 phone.
       const code = await page.evaluate(() => {
         const box = document.querySelector("#tix .pp-pg .stub-code");
@@ -214,11 +214,11 @@ for (const size of SIZES) {
       const backend = await ticketed();
       await ready(page, { backend });
       await allKept(page);
-      await expectText(page, row(MEIJI) + " .tk-mark", "券 全One code for all of us");
+      await expectText(page, row(MEIJI) + " .tk-mark", "AllOne code for all of us");
       await showTicket(page, MEIJI);
-      await expectText(page, "#tix .stub-who", "3名 · ALL THREEGroup 4");
+      await expectText(page, "#tix .stub-who", "ALL THREEGroup 4");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .who3").length), 0);
-      await expectText(page, "#tix .facts", /座席SeatGroup 4/);
+      await expectText(page, "#tix .facts", /SeatGroup 4/);
       await noSideways(page);
       await shot(page, "stub-1code-" + size.tag);
       await page.click("#tix .stub-code.can-zoom");
@@ -239,7 +239,7 @@ for (const size of SIZES) {
       const backend = await ticketed();
       await ready(page, { backend });
       await allKept(page);
-      await expectText(page, row(LUNCH) + " .tk-mark", "券 全2 pages for all of us");
+      await expectText(page, row(LUNCH) + " .tk-mark", "All2 pages for all of us");
       await showTicket(page, LUNCH);
       await expectText(page, "#tix .stub-who", "E-TICKETTap to enlarge");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .stub-code.is-page img").length), 2);
@@ -267,14 +267,14 @@ for (const size of SIZES) {
     async run({ page }) {
       const backend = await ticketed();
       await ready(page, { backend });
-      await expectText(page, row(DINNER) + " .tk-mark", "予 Booking · 0412");
+      await expectText(page, row(DINNER) + " .tk-mark", "Booking · 0412");
       await openRow(page, DINNER);
       assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0, "no Show ticket");
       await page.dispatchEvent(row(DINNER) + " .r-bk", "click");
       await atRest(page, "#bks", { message: "the booking sheet opens" });
       assert.equal(await page.evaluate(() => document.getElementById("tix").hidden), true, "no stub");
-      await expectText(page, "#bks .bks-say", "MIKA の名前で、19:00に予約しています。We have a booking for 3 at 19:00 under MIKA.");
-      await expectText(page, "#bks .bks-kept", "文字Text only, always on this phone.");
+      await expectText(page, "#bks .bks-say", "We have a booking for 3 at 19:00 under MIKA.");
+      await expectText(page, "#bks .bks-kept", "Text only, always on this phone.");
       await noSideways(page);
       await shot(page, "booking-ref-" + size.tag);
       await page.click("#bksDone");
@@ -296,7 +296,7 @@ for (const size of SIZES) {
       await showTicket(page, SKY);
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#tix .stub-code img")].every((i) => i.naturalWidth > 0)), true);
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#tix img")].every((i) => i.src.startsWith("blob:"))), true);
-      await expectText(page, "#tix .kept", "保存済On this phone. Works with no signal.");
+      await expectText(page, "#tix .kept", "On this phone. Works with no signal.");
       await shot(page, "stub-nosignal-" + size.tag);
     },
   });
@@ -316,7 +316,7 @@ for (const size of SIZES) {
       };
       await ready(page, { backend });
       await until(() => page.evaluate((sel) => /needs signal/.test((document.querySelector(sel + " .tk-mark") || {}).textContent || ""), row(MEIJI)), "the line says it needs signal");
-      await expectText(page, row(MEIJI) + " .tk-mark", "券 全All of us · needs signal once");
+      await expectText(page, row(MEIJI) + " .tk-mark", "AllAll of us · needs signal once");
       await shot(page, "day-needs-signal-" + size.tag);
       await showTicket(page, MEIJI);
       await expectText(page, "#tix .miss", /The picture is not on this phone yet\..*Until then, show the booking ref below/);
@@ -331,7 +331,7 @@ for (const size of SIZES) {
         const img = document.querySelector("#tix .stub-code img");
         return !!img && img.naturalWidth > 0;
       }), "the picture saves and shows", 10000);
-      await expectText(page, "#tix .kept", "保存済On this phone. Works with no signal.");
+      await expectText(page, "#tix .kept", "On this phone. Works with no signal.");
       await until(() => solid(page, MEIJI), "the box turns solid");
     },
   });
@@ -380,7 +380,7 @@ cases.push({
     await as(backend, "removeTicket", { id: t.id }, "Mika");
     await advance(page, backend, 21000);
     await until(() => page.evaluate(() => document.querySelectorAll("#tix .pp-pg").length === 2), "the stub shows two codes");
-    await expectText(page, row(SKY) + " .tk-mark", "券 MIYours · Car 7 · 10A");
+    await expectText(page, row(SKY) + " .tk-mark", "MIYours · Car 7 · 10A");
   },
 });
 
@@ -497,15 +497,15 @@ cases.push({
     const pages = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#tix .pp-pg")].map((p) => [p.dataset.who, p.querySelector(".stub-who > span:last-child").textContent])));
     assert.deepEqual(await pages(), { Aron: "", Mika: "Car 7 · 10A", Tess: "Car 7 · 10C" }, "each page's head has its own seat only");
     // This phone is Mika's: the booking is under his name, so its seat is his, in the facts too.
-    await expectText(page, "#tix .facts", /座席SeatCar 7 · 10A/);
+    await expectText(page, "#tix .facts", /SeatCar 7 · 10A/);
     await page.click("#tix .who3 button:nth-child(2)");
-    await until(async () => !/座席/.test(await text(page, "#tix .facts")), "Aron's page: no seat that is not his");
+    await until(async () => !/Seat/.test(await text(page, "#tix .facts")), "Aron's page: no seat that is not his");
     await page.click("#tix .who3 button:nth-child(3)");
-    await until(async () => /座席SeatCar 7 · 10C/.test(await text(page, "#tix .facts")), "Tess's own seat in the facts");
+    await until(async () => /SeatCar 7 · 10C/.test(await text(page, "#tix .facts")), "Tess's own seat in the facts");
     await closeStub(page);
     await showTicket(page, LUNCH);
     await expectText(page, "#tix .stub-who", "E-TICKETCar 3 · 5D");
-    await expectText(page, "#tix .facts", /座席SeatCar 3 · 5D/);
+    await expectText(page, "#tix .facts", /SeatCar 3 · 5D/);
     await noSideways(page);
   },
 });
@@ -527,9 +527,9 @@ cases.push({
     const heads = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#tix .pp-pg")].map((p) => [p.dataset.who, p.querySelector(".stub-who > span:last-child").textContent])));
     const all = "Car 6, 15-A/B/C, all of us";
     assert.deepEqual(heads, { Mika: all, Aron: all, Tess: all });
-    await expectText(page, "#tix .facts", /座席SeatCar 6, 15-A\/B\/C, all of us/);
+    await expectText(page, "#tix .facts", /SeatCar 6, 15-A\/B\/C, all of us/);
     await page.click("#tix .who3 button:nth-child(2)");
-    await until(async () => (await text(page, "#tix .facts")).includes("座席SeatCar 6, 15-A/B/C, all of us"), "the facts keep the group's seats on Aron's page");
+    await until(async () => (await text(page, "#tix .facts")).includes("SeatCar 6, 15-A/B/C, all of us"), "the facts keep the group's seats on Aron's page");
     await noSideways(page);
   },
 });
@@ -554,12 +554,12 @@ cases.push({
     assert.ok(skySub.endsWith("Window seat") && !/Book by/.test(skySub), "held (three codes, one is mine): the words go: " + skySub);
     assert.equal(await sub(DINNER), null, "a past stop with nothing left shows no detail line");
     await showTicket(page, MEIJI);
-    await expectText(page, "#tix .oa-top span", "使用済 Used · Sat Dec 12");
-    await expectText(page, "#tix .stub-band", /^12月12日\(土\)Sat Dec 12Day \d+$/);
+    await expectText(page, "#tix .oa-top span", "Used · Sat Dec 12");
+    await expectText(page, "#tix .stub-band", /^Sat Dec 12Day \d+$/);
     await expectText(page, "#tix .stub-w", "Express");
     await closeStub(page);
     await showTicket(page, SKY);
-    await expectText(page, "#tix .oa-top span", "手元 Out of the case");
+    await expectText(page, "#tix .oa-top span", "Out of the case");
     await expectText(page, "#tix .stub-w", "Window seat");
     // #187: with two pages for one person, each enlarges by the person's name as written.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tix .pp-pg[data-who="Aron"] .stub-code.can-zoom')].map((b) => b.getAttribute("aria-label"))), ["Enlarge Aron’s code, 1 of 2", "Enlarge Aron’s code, 2 of 2"]);

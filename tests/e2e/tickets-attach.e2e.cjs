@@ -119,7 +119,7 @@ for (const size of SIZES) {
       assert.deepEqual(rows.map((r) => [r.who, r.seat, r.stop]), [["Mika", "Car 7 · 10A", SKY], ["Aron", "", SKY], ["Tess", "", SKY]]);
       const sky = backend.fake.tables.Stops.find((s) => s.id === SKY);
       assert.deepEqual([sky.tk_ref, sky.tk_name, sky.tk_people], ["TEST-4401", "MIKA", "3 adults"]);
-      await expectText(page, row(SKY) + " .tk-mark", "券 MIYours · Car 7 · 10A");
+      await expectText(page, row(SKY) + " .tk-mark", "MIYours · Car 7 · 10A");
       await shot(page, "attach-3-saved-" + size.tag);
       // History has each picture and the facts.
       const h = (await backend.fake({ key: "test-key", action: "history", args: {} })).data.entries.map((e) => e.who + " " + e.summary);
@@ -139,7 +139,7 @@ for (const size of SIZES) {
         const img = document.querySelector("#tix .stub-code img");
         return !!img && img.naturalWidth > 0;
       }), "the other phone's stub shows the code");
-      await expectText(other, "#tix .pp-pg .stub-who", "TTESSあなたの券 Your code");
+      await expectText(other, "#tix .pp-pg .stub-who", "TTESSYour code");
       await expectText(other, "#tix .facts", /TEST-4401/);
 
       // Remove one on the first phone; Undo brings it back.
@@ -177,7 +177,7 @@ cases.push({
     const rows = backend.fake.tables.Tickets;
     assert.equal(rows.length, 3);
     assert.ok(rows.every((r) => r.who === "" && (r.mime === "image/jpeg" || r.mime === "image/png")));
-    await expectText(page, row(LUNCH) + " .tk-mark", "券 全3 pages for all of us");
+    await expectText(page, row(LUNCH) + " .tk-mark", "All3 pages for all of us");
   },
 });
 
@@ -298,21 +298,21 @@ cases.push({
 });
 
 cases.push({
-  name: "minor 1: Enter on the last field (the Japanese address since #95) puts the keyboard away before migrate, and goes on to the ticket's facts after",
+  name: "minor 1: Enter on the last field (the booking link) puts the keyboard away before migrate, and goes on to the ticket's facts after",
   async run({ page, newPhone }) {
     const old = makeBackend({ ...WITH_PLAN, missingTabs: ["Tickets", "TicketData"], missingColumns: ["Stops.tk_ref", "Stops.tk_name", "Stops.tk_people", "Stops.tk_seat"] }, { now: NOON12 });
     await ready(page, { backend: old });
     await edit(page, SKY);
-    assert.equal(await page.evaluate(() => document.getElementById("stAddrJp").enterKeyHint), "done");
-    await page.focus("#stAddrJp");
+    assert.equal(await page.evaluate(() => document.getElementById("stLink").enterKeyHint), "done");
+    await page.focus("#stLink");
     await page.keyboard.press("Enter");
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.matches("input, textarea")), false, "the keyboard goes away");
 
     const other = await newPhone();
     await ready(other, { backend: makeBackend(WITH_PLAN, { now: NOON12 }) });
     await edit(other, SKY);
-    assert.equal(await other.evaluate(() => document.getElementById("stAddrJp").enterKeyHint), "next");
-    await other.focus("#stAddrJp");
+    assert.equal(await other.evaluate(() => document.getElementById("stLink").enterKeyHint), "next");
+    await other.focus("#stLink");
     await other.keyboard.press("Enter");
     assert.equal(await other.evaluate(() => document.activeElement.id), "stTkRef");
     await other.focus("#stTkManage");

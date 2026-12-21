@@ -1,4 +1,4 @@
-// Settings (Task 12): the "You 設定" sheet.
+// Settings (Task 12): the Settings sheet.
 
 const assert = require("node:assert/strict");
 const { ORIGIN, SEED, NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
@@ -13,10 +13,10 @@ const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "v
 const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
 const PLANNER = [
   PHEAD,
-  prow({ payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 24750, currency: "JPY", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" }),
-  prow({ payment_id: "Q3", date_paid: "2037-12-12", payer: "Aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: 3600, currency: "JPY", split_between: "Mika, Aron", split_type: "equal", include_in_split: "yes" }),
+  prow({ payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 159.5, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" }),
+  prow({ payment_id: "Q3", date_paid: "2037-12-12", payer: "Aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: 27, currency: "USD", split_between: "Mika, Aron", split_type: "equal", include_in_split: "yes" }),
   // Read fine but can't be brought in (a personal payment): it needs a look in the planner.
-  prow({ payment_id: "P5", payer: "Mika", description: "Own souvenir", amount: 900, currency: "JPY", split_between: "Mika", split_type: "personal", include_in_split: "yes" }),
+  prow({ payment_id: "P5", payer: "Mika", description: "Own souvenir", amount: 9, currency: "USD", split_between: "Mika", split_type: "personal", include_in_split: "yes" }),
 ];
 
 const isOpen = (page) => page.evaluate(() => document.getElementById("you").classList.contains("is-open"));
@@ -50,7 +50,7 @@ async function pick(page, name) {
 
 module.exports = [
   {
-    name: "You opens the sheet, titled You 設定, a dialog with focus inside, rows in order; Done, the scrim and Escape close it and focus returns to You",
+    name: "You opens the sheet, titled Settings, a dialog with focus inside, rows in order; Done, the scrim and Escape close it and focus returns to You",
     async run({ page }) {
       await ready(page);
       assert.equal(await isOpen(page), false);
@@ -58,7 +58,7 @@ module.exports = [
       await openYou(page);
       assert.equal(await page.getAttribute("#you", "role"), "dialog");
       assert.equal(await page.getAttribute("#you", "aria-modal"), "true");
-      assert.equal(await text(page, "#you .sheet-top span"), "Settings設定");
+      assert.equal(await text(page, "#you .sheet-top span"), "Settings");
       assert.equal(await page.evaluate(() => document.getElementById("you").contains(document.activeElement)), true, "focus moves into the sheet");
       const order = await page.evaluate(() => {
         const ids = ["setWho", "setMail", "setSound", "setHist", "setFresh", "setDemo", "setHow", "setInstall", "setInvite", "setClaude", "setPlanner", "setSheet", "setReport", "setForget"];
@@ -116,7 +116,7 @@ module.exports = [
     name: "on the shared link: switching person stores chi.me and #say follows; each person's address shows read-only, with the line to open your own link (security)",
     async run({ page }) {
       const backend = await ready(page, { seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" }, Aron: { etransfer: "aron@example.test" } } } });
-      await expectText(page, "#say", "You’re owed C$1,343.08.");
+      await expectText(page, "#say", "You’re owed $1,349.01.");
       await openYou(page);
       assert.equal(await text(page, "#setWhoH"), "Which one are you?");
       assert.equal(await page.locator("#setWho [data-me]").count(), 3);
@@ -127,7 +127,7 @@ module.exports = [
       assert.equal(await text(page, "#setMailS"), "Open your own link to change this.");
 
       await pick(page, "Aron");
-      await expectText(page, "#say", "You owe Mika C$221.73.");
+      await expectText(page, "#say", "You owe Mika $224.72.");
       assert.equal(await page.getAttribute('#setWho [data-me="Aron"]', "aria-pressed"), "true");
       assert.equal(await page.getAttribute('#setWho [data-me="Mika"]', "aria-pressed"), "false");
       await waitMail(page, "aron@example.test");
@@ -145,7 +145,7 @@ module.exports = [
     name: "on your own link: You shows only you, with no choice; your own address is editable; the backend refuses anyone else's (security)",
     async run({ page }) {
       const backend = await ready(page, { own: "Aron", seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" } } } });
-      await expectText(page, "#say", "You owe Mika C$221.73.");
+      await expectText(page, "#say", "You owe Mika $224.72.");
       await openYou(page);
       assert.equal(await text(page, "#setWhoH"), "This phone is");
       assert.equal(await page.locator("#setWho [data-me]").count(), 1);
@@ -635,7 +635,7 @@ module.exports = [
       await waitYouClosed(page);
       await page.evaluate(() => document.getElementById("histBtn").click());
       await until(
-        () => page.$$eval("#tape .tp-row .tp-s", (els) => els.some((e) => e.textContent === "Mika rang up Rail pass C$221.52 (from the planner)")),
+        () => page.$$eval("#tape .tp-row .tp-s", (els) => els.some((e) => e.textContent === "Mika rang up Rail pass $221.52 (from the planner)")),
         "History says the line came from the planner",
       );
       const seen = await page.evaluate(() => [document.body.innerHTML, JSON.stringify({ ...localStorage })].join("|"));
@@ -646,7 +646,7 @@ module.exports = [
     name: "Planner payments: ten a tap; the notice says when there is more, and the next tap brings the rest",
     async run({ page }) {
       const rows = [PHEAD];
-      for (let i = 1; i <= 12; i++) rows.push(prow({ payment_id: "R" + i, date_paid: "2037-12-11", payer: "Mika", description: "Ticket " + i, category: "activity", amount: 1000 + i, currency: "JPY", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: true }));
+      for (let i = 1; i <= 12; i++) rows.push(prow({ payment_id: "R" + i, date_paid: "2037-12-11", payer: "Mika", description: "Ticket " + i, category: "activity", amount: 10 + i, currency: "USD", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: true }));
       const backend = await ready(page, { own: "Mika", seed: { ...SEED, planner: rows, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED } });
       await openYou(page);
       await page.click("#setPlanner");
@@ -665,7 +665,7 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       await openYou(page);
-      await expectText(page, "#setPhone", "端末This phoneWorks with no signal: the tripReady");
+      await expectText(page, "#setPhone", "This phoneWorks with no signal: the tripReady");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
       const ids = await page.$$eval("#you .set-r", (els) => els.map((e) => e.id));
       assert.ok(ids.indexOf("setPhone") > ids.indexOf("setCheck") && ids.indexOf("setPhone") < ids.indexOf("setTix"), "its place in the list");

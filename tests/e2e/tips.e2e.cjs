@@ -10,7 +10,7 @@ const FIND_STOP = "Type part of a name or place to find a stop on any day.";
 const DAY_COUNT = "Tap the day number to see every day in a list, and search them.";
 const FIND_ITEM = "Type part of an item here to find what we paid for it.";
 
-const tipsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".tip")].map((t) => t.querySelector("p").textContent.replace("ご案内", "")));
+const tipsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".tip")].map((t) => t.querySelector("p").textContent));
 const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("chi.tips") || "null"));
 const days = async (page, o = {}) => {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", nowMs: DAY12, tips: true, ...o });
@@ -69,9 +69,9 @@ module.exports = [
         const t = document.querySelector(".tip");
         const p = document.getElementById("pager").getBoundingClientRect();
         const r = t.getBoundingClientRect();
-        return { role: t.getAttribute("role"), jp: t.querySelector("p b").textContent, hidden: t.querySelector("p b").getAttribute("aria-hidden"), below: r.top >= p.bottom, button: t.querySelector("button").textContent, h: t.querySelector("button").getBoundingClientRect().height, dim: document.querySelectorAll(".veil:not([hidden]), .scrim:not([hidden])").length };
+        return { role: t.getAttribute("role"), below: r.top >= p.bottom, button: t.querySelector("button").textContent, h: t.querySelector("button").getBoundingClientRect().height, dim: document.querySelectorAll(".veil:not([hidden]), .scrim:not([hidden])").length };
       });
-      assert.deepEqual(info, { role: "status", jp: "ご案内", hidden: "true", below: true, button: "Got it", h: info.h, dim: 0 });
+      assert.deepEqual(info, { role: "status", below: true, button: "Got it", h: info.h, dim: 0 });
       assert.ok(info.h >= 44, "44 px to touch: " + info.h);
       assert.deepEqual(await kept(page), { squares: { n: 1, done: false } });
       await page.click(".tip button");
@@ -230,7 +230,7 @@ module.exports = [
       assert.deepEqual(await tipsOf(page), [], "too few lines: no tag");
       assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")) === null || (await kept(page)).findItem === undefined, true, "not counted");
       await page.evaluate(() => {
-        for (const t of ["Onigiri", "Tea", "Taxi"]) globalThis.__matTest.store.addExpense({ day: "pre", title: t, amount: 450, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        for (const t of ["Onigiri", "Tea", "Taxi"]) globalThis.__matTest.store.addExpense({ day: "pre", title: t, amount: 3, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
       });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length >= 6), "six lines");
       await page.evaluate(() => document.getElementById("rcFind").scrollIntoView({ block: "center" }));
