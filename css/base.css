@@ -100,7 +100,7 @@ i{font-style:normal}
 .net{position:absolute;left:0;right:0;top:0;z-index:7;display:flex;align-items:center;gap:9px;min-height:40px;
   padding:calc(8px + env(safe-area-inset-top, 0px)) var(--gr) 8px var(--gl);background:var(--key);border-bottom:1.5px dashed var(--key-hi);
   color:var(--text);font-weight:600;font-size:13.5px;line-height:1.35}
-.net::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px solid var(--shu)}
+.net::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px solid var(--warn-lt)}
 .net span:empty{display:none}
 .net b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 
@@ -114,26 +114,27 @@ i{font-style:normal}
 .sheet::-webkit-scrollbar{display:none}
 /* The shadow belongs to an open panel only: parked below the screen it leaked a dark fade over the bottom bar. */
 .sheet.is-open{transform:none;box-shadow:0 -24px 40px -10px #000}
-.sheet-top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:19px;margin-bottom:8px}
+.sheet-top{display:flex;justify-content:space-between;align-items:center;font-family:var(--narrow);font-weight:700;font-size:21px;letter-spacing:.01em;margin-bottom:8px}
+.sheet-top button{font-family:var(--f)}
 .sheet-top i{color:var(--dim);font-weight:600;font-size:14px;margin-left:6px}
 .sheet-top button{border:0;background:none;color:var(--dim);font-weight:800;font-size:15px;height:36px;padding:0 4px}
 
 /* ---------- 現在地: the red "you are here" box from the maps outside every station ----------
    Printed wherever the phone's position was used; no box, no position. */
-.here{display:inline-flex;align-items:center;height:18px;padding:0 5px 1px;border-radius:2px;background:var(--shu);color:#fff;font-size:11.5px;font-weight:800;
-  letter-spacing:.04em;line-height:1;white-space:nowrap;position:relative;flex:none}
-.here::after{content:"";position:absolute;left:7px;bottom:-4px;border:4px solid transparent;border-top-color:var(--shu);border-bottom:0}
+.here{display:inline-flex;align-items:center;height:18px;padding:0 5px 1px;border-radius:2px;background:var(--print);color:var(--paper);font-family:var(--narrow);font-size:11.5px;font-weight:700;
+  letter-spacing:.08em;line-height:1;white-space:nowrap;position:relative;flex:none}
+.here::after{content:"";position:absolute;left:7px;bottom:-4px;border:4px solid transparent;border-top-color:var(--print);border-bottom:0}
 /* The Japanese word on a key (Q3 B, js/keyjp.js): about three quarters of the English, light, about 60% ink.
    Headings, labels, tags and stamps keep their own size. Doubled so it outranks each key's own rules. */
 .kj.kj{font-size:.72em;font-weight:500;letter-spacing:.02em;opacity:.62;margin-right:.45em;vertical-align:.08em}
 .kj.kj.kj-sp{margin-right:.1em}
-.dist{font-family:var(--dot);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dist{font-family:var(--narrow);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* ---------- payer seals (also the register's) ---------- */
 .seal{width:38px;height:38px;border-radius:50%;border:1.6px solid var(--dim);background:none;color:var(--dim);font-weight:800;font-size:12px;padding:0;
   transition:background .12s,color .12s,border-color .12s,transform .12s ease-out}
 .seal:active{transform:scale(.97)}
-.seal.is-on{background:var(--shu);border-color:var(--shu);color:#fff}
+.seal.is-on{background:var(--go);border-color:var(--go);color:var(--go-ink)}
 /* A person's picture in place of the initials (js/picture.js fillSeal). On:
    full colour in a vermilion ring. Off: grey and faint in the dim ring, so
    the two can never be mistaken for each other. */
@@ -144,7 +145,7 @@ i{font-style:normal}
 .seal img,.mini img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
 .seal.has-pic{border:2px solid var(--dim)}
 .seal.has-pic img{filter:grayscale(1);opacity:.4;transition:filter .12s,opacity .12s}
-.seal.has-pic.is-on{border:2.5px solid var(--shu);background:none}
+.seal.has-pic.is-on{border:2.5px solid var(--go);background:none}
 .seal.has-pic.is-on img{filter:none;opacity:1}
 .mini.has-pic{border-width:2px}
 
@@ -157,8 +158,8 @@ i{font-style:normal}
    sideways, a computer) the Settings key stands in the rail, so no seal shows and no room is kept. */
 .set-seal{display:none;flex-direction:column;align-items:center;gap:3px;flex:none;box-sizing:border-box;min-width:44px;min-height:44px;padding:0;border:0;background:none;
   color:var(--text);font:inherit;font-weight:800;font-size:11.5px;line-height:1.15;white-space:nowrap}
-.set-seal .seal-r{display:grid;place-items:center;box-sizing:border-box;width:30px;height:30px;border-radius:50%;border:2px solid var(--shu);background:var(--paper);
-  color:var(--shu);font-size:11px;font-weight:800;letter-spacing:.02em;overflow:hidden;transition:transform .12s ease-out}
+.set-seal .seal-r{display:grid;place-items:center;box-sizing:border-box;width:30px;height:30px;border-radius:50%;border:2px solid var(--go);background:none;
+  color:var(--go-lt);font-size:11px;font-weight:800;letter-spacing:.02em;overflow:hidden;transition:transform .12s ease-out}
 .set-seal .seal-r.has-pic{background:none}
 .set-seal .seal-r img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
 .set-seal .seal-r.is-none{border:1.7px dashed var(--dim);background:none}
@@ -195,24 +196,24 @@ i{font-style:normal}
 .who-pick button{height:96px;border:0;border-radius:8px;background:var(--key);display:grid;justify-items:center;align-content:center;gap:8px;
   font-weight:800;font-size:15.5px;box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
 .who-pick button:active{transform:translateY(1.5px);background:var(--key-hi);box-shadow:var(--key-down)}
-.who-pick .seal{display:grid;place-items:center;pointer-events:none;width:44px;height:44px;border-color:var(--shu);color:var(--shu);font-size:13px}
+.who-pick .seal{display:grid;place-items:center;pointer-events:none;width:44px;height:44px;border-color:var(--go);color:var(--go-lt);font-size:13px}
 /* Choosing who you are: every picture is a choice, so all are in colour. */
-.who-pick .seal.has-pic{border:2.5px solid var(--shu)}
+.who-pick .seal.has-pic{border:2.5px solid var(--go)}
 .who-pick .seal.has-pic img{filter:none;opacity:1}
-.how{background:var(--paper);color:var(--print);padding:6px 14px;border-radius:3px;counter-reset:how}
+.how{background:var(--grain), var(--paper);color:var(--print);padding:6px 14px;border-radius:0;counter-reset:how}
 .how-l{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:11px;align-items:center;min-height:56px;
   font-weight:600;font-size:16px;line-height:1.3;border-bottom:1.5px dashed rgba(47,74,30,.6);counter-increment:how}
 .how-l:last-of-type{border-bottom:0}
 /* Under the three lines, in Safari only: the same words, dimmer, unnumbered. */
 .how-x{margin:0;padding:10px 0 9px 41px;border-top:1.5px dashed rgba(47,74,30,.6);font-weight:600;font-size:14.5px;line-height:1.35;opacity:.62}
 .how-l::before{content:counter(how);width:30px;height:30px;border-radius:50%;border:1.7px solid var(--shu);color:var(--shu);
-  display:grid;place-items:center;font-weight:800;font-size:13px}
+  display:grid;place-items:center;font-family:var(--narrow);font-weight:700;font-size:14px}
 .go-btn{display:block;width:100%;height:52px;margin-top:10px;border:0;border-radius:8px;background:var(--paper);color:var(--print);
   font-weight:800;font-size:16px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 .go-btn:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
 
 .gate{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px var(--gr) 24px var(--gl);background:var(--ground)}
-.gate p{margin:0;max-width:300px;padding:18px 16px;background:var(--paper);color:var(--print);border-radius:3px;
+.gate p{margin:0;max-width:300px;padding:18px 16px;background:var(--grain), var(--paper);color:var(--print);border-radius:0;box-shadow:var(--lift);
   font-weight:600;font-size:17px;line-height:1.4;text-align:center}
 
 @media (prefers-reduced-motion: reduce){
@@ -304,11 +305,11 @@ i{font-style:normal}
 }
 
 /* The paper tags that teach what nobody would find alone (#97, look B): paper, a notch at the thing, headed ご案内 as a station notice is. Nothing is dimmed. Above the sheets (24) and the undo bar (30), below the veil (40) and the gate (50). */
-.tip{position:absolute;z-index:36;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 8px 9px 13px;border-radius:3px;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge), 0 10px 20px -8px #000;transform:rotate(-.6deg);animation:tip-in .22s ease-out}
+.tip{position:absolute;z-index:36;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 8px 9px 13px;border-radius:0;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge), 0 10px 20px -8px #000;transform:rotate(-.6deg);animation:tip-in .22s ease-out}
 .tip::before{content:"";position:absolute;left:var(--px,50%);width:14px;height:14px;background:var(--paper);transform:translateX(-50%) rotate(45deg)}
 .tip.is-up::before{top:-6px}
 .tip.is-down::before{bottom:-6px}
 .tip p{margin:0;font-size:14.5px;font-weight:600;line-height:1.3}
-.tip p b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
+.tip p b{display:block;font-family:var(--narrow);font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
 .tip button{align-self:stretch;min-width:58px;min-height:44px;border:0;border-left:1.5px dashed rgba(47,74,30,.5);background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:800;padding:0 4px 0 12px}
 @keyframes tip-in{from{opacity:0;transform:translateY(-4px) rotate(-.6deg)}to{opacity:1;transform:rotate(-.6deg)}}

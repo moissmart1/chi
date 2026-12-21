@@ -71,7 +71,7 @@
 .pc-st{display:flex;align-items:flex-start;gap:5px;margin-top:5px;font-size:12.5px;font-weight:600;line-height:1.25;min-width:0}
 .pc-kb{flex:none;border:1.5px solid currentColor;border-radius:2px;padding:0 4px 1px;font-weight:800;font-size:12px;line-height:1.25}
 .pc-kb.is-dash{border-style:dashed}
-.pc-refno{display:block;font-family:var(--dot);font-size:15px;font-weight:400;letter-spacing:.04em;white-space:nowrap;text-align:right}
+.pc-refno{display:block;font-family:var(--narrow);font-size:15px;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-align:right}
 .pc-refno small{display:block;font-family:var(--f);font-size:10.5px;font-weight:600;letter-spacing:0}
 .pc-tb .pc-refno{align-self:center;max-width:110px;white-space:normal;overflow-wrap:anywhere}
 /* The empty window: the case is still the case. */
@@ -133,7 +133,7 @@
 
 /* ---------- a ticket still to come (issue #125, the owner's pick A): the code's window empty and dashed ---------- */
 .pc-tk.is-later .pc-th0{display:grid;place-items:center;align-content:center;gap:3px;width:84px;height:84px;padding:2px;border:1.6px dashed rgba(47,74,30,.6);border-radius:2px;text-align:center;font-size:11px;font-weight:800;line-height:1.2}
-.pc-tk.is-later .pc-th0 b{font-family:var(--seal);font-weight:400;font-size:13px;line-height:1.15}
+.pc-tk.is-later .pc-th0 b{font-family:var(--narrow);font-weight:700;font-size:13px;line-height:1.15}
 .pc-show.is-ref0>span{display:flex;align-items:baseline;min-width:0;font-size:17px}
 .pc-show.is-ref0>span b{flex:none;font-size:12px;letter-spacing:.04em;margin-right:8px;font-weight:500;opacity:.62}
 .pc-show.is-ref0>span b span{font-size:inherit}
@@ -170,7 +170,7 @@
 #papers .sheet-top button{min-width:44px}
 #papers .pps-body{padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px))}
 .pp-r{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;width:100%;min-height:60px;padding:0;border:0;border-bottom:1px solid rgba(47,74,30,.4);background:none;color:inherit;font:inherit;font-weight:600;text-align:left}
-.pp-r .ck-d i{font-family:var(--seal);font-size:14.5px;letter-spacing:.04em;white-space:nowrap}
+.pp-r .ck-d i{font-family:var(--narrow);font-size:14.5px;letter-spacing:.04em;white-space:nowrap}
 .pp-r .ck-b{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
 .pp-r .ck-b b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-r .wh-col{display:grid;justify-items:center;gap:2px;min-width:46px;padding:0 14px 0 6px;font-size:10.5px;font-weight:600}

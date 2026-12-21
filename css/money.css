@@ -41,7 +41,7 @@
 .pt{font-variant-numeric:normal}
 .spot{position:relative;width:78px;height:78px;justify-self:end;border:0;background:none;padding:0;display:grid;place-items:center}
 .ghost{width:66px;height:66px;border-radius:50%;border:2px dashed rgba(47,74,30,.55);display:grid;place-items:center;
-  font-family:var(--seal);font-size:32px;color:rgba(47,74,30,.32);transition:transform .15s ease-out,border-color .2s,color .2s}
+  font-family:var(--narrow);font-size:32px;color:rgba(47,74,30,.32);transition:transform .15s ease-out,border-color .2s,color .2s}
 .spot:active .ghost{transform:scale(.97)}
 .spot.is-armed .ghost{border-style:solid;border-color:var(--shu);color:rgba(47,74,30,.6)}
 .stamp{position:absolute;inset:0;transform:rotate(var(--rot));mix-blend-mode:multiply;transition:filter 1.8s ease-out}
@@ -123,13 +123,13 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 .slip.cf::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(90deg, rgba(47,74,30,.18) 0 2px, transparent 2px 6px);border-radius:2px 2px 0 0}
 .cf-h{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;align-items:center;gap:8px;padding:6px 0 9px;border-bottom:3px double var(--ai)}
 .cf-inshi{width:48px;height:56px;border:1.5px dashed rgba(47,74,30,.6);display:grid;place-items:center;align-content:center;color:var(--ai);font-size:10px;font-weight:600;line-height:1.25;text-align:center}
-.cf-inshi b{font-family:var(--seal);font-weight:400;font-size:13px}
+.cf-inshi b{font-family:var(--narrow);font-weight:700;font-size:13px}
 .slip.cf .cf-t{text-align:center;color:var(--ai);padding-bottom:0;border-bottom:0}
 .slip.cf .cf-t b{display:block;font-size:22px;font-weight:800;letter-spacing:.45em;margin-right:-.45em;line-height:1.2}
 .slip.cf .cf-t span{font-size:12px;font-weight:600}
 .cf-no{justify-self:end;text-align:right;color:var(--ai);font-size:10.5px;font-weight:600;line-height:1.3}
-.cf-no b{display:inline-grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ai);border-radius:2px;font-family:var(--seal);font-weight:400;font-size:15px;margin-bottom:3px}
-.cf-no i{display:block;font-family:var(--dot);font-weight:400;font-size:12px;font-style:normal;color:var(--print)}
+.cf-no b{display:inline-grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ai);border-radius:2px;font-family:var(--narrow);font-weight:700;font-size:15px;margin-bottom:3px}
+.cf-no i{display:block;font-family:var(--narrow);font-weight:700;font-size:12px;font-style:normal;color:var(--print)}
 .cf-cols{display:grid;grid-template-columns:minmax(0,1fr) 84px;margin-top:6px;background:rgba(47,74,30,.08);color:var(--ai);font-size:10.5px;font-weight:600;line-height:1.2}
 .cf-cols span{padding:4px 6px}
 .cf-cols span+span{border-left:1px solid rgba(47,74,30,.45);text-align:center}
@@ -141,7 +141,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 .cf .s-work{margin-left:6px;margin-right:6px;padding-left:0;padding-right:0}
 .cf .s-older{border-bottom-color:rgba(47,74,30,.4)}
 .cf-but{display:flex;gap:8px;align-items:baseline;padding:9px 6px 0;font-size:13px;font-weight:600;border-bottom:1px solid rgba(47,74,30,.4);padding-bottom:8px}
-.cf-but b{color:var(--ai);font-family:var(--seal);font-weight:400;font-size:15px}
+.cf-but b{color:var(--ai);font-family:var(--narrow);font-weight:700;font-size:15px}
 .cf-but span{min-width:0;overflow-wrap:anywhere}
 /* #151 A: How it adds up, one sentence a person, on the voucher. */
 .cf-why{border-bottom:1px solid rgba(47,74,30,.4)}
@@ -342,7 +342,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 .rc::before{bottom:100%;background:linear-gradient(45deg,var(--paper) 4px,transparent 0) 0 100%/8px 8px repeat-x,linear-gradient(-45deg,var(--paper) 4px,transparent 0) 0 100%/8px 8px repeat-x}
 .rc::after{top:100%;background:linear-gradient(135deg,var(--paper) 4px,transparent 0) 0 0/8px 8px repeat-x,linear-gradient(-135deg,var(--paper) 4px,transparent 0) 0 0/8px 8px repeat-x}
 .rc-h{text-align:center;font-size:14px}
-.rc-no{font-family:var(--dot);font-weight:400;font-size:14px;opacity:.75;margin-top:2px}
+.rc-no{font-family:var(--narrow);font-weight:700;font-size:14px;opacity:.75;margin-top:2px}
 .rc-h b{display:block;font-family:var(--f);font-weight:800;font-size:24px;letter-spacing:.3em;margin-right:-.3em;line-height:1.3}
 .rc-fresh{margin:6px auto 0;display:block;border:0;background:none;color:var(--print);padding:6px 10px;min-height:32px;
   font-weight:600;font-size:13px;text-decoration:underline dotted;text-underline-offset:3px;font-variant-numeric:tabular-nums}
@@ -377,7 +377,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 .rc-tot{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:800}
 .rc-tot b{font-size:32px;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .rc-f{text-align:center;font-size:13.5px}
-.rc-f i{display:block;font-family:var(--dot);font-weight:400;font-size:14px;opacity:.75}
+.rc-f i{display:block;font-family:var(--narrow);font-weight:700;font-size:14px;opacity:.75}
 .bars{width:178px;height:34px;margin:12px auto 2px;background:repeating-linear-gradient(90deg,var(--print) 0 2px,transparent 2px 3px,var(--print) 3px 4px,transparent 4px 7px,var(--print) 7px 10px,transparent 10px 12px,var(--print) 12px 13px,transparent 13px 16px,var(--print) 16px 18px,transparent 18px 19px)}
 
 /* ---------- the bottom bar ---------- */
@@ -490,7 +490,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 .rc-sum-copy{border:1.5px solid var(--print);background:none;color:var(--print);padding:0 13px;height:40px;border-radius:3px;font-weight:800;font-size:14px}
 .rc-sum-copy:active{transform:scale(.97)}
 /* #119: a US dollar line saved with no rate, 保留 (held): shown in US$, out of the Canadian dollar totals */
-.rc-hold{display:inline-block;margin-right:6px;padding:0 4px 1px;border:1.5px solid var(--shu);border-radius:2px;color:var(--shu);font-family:var(--seal);font-style:normal;font-weight:400;font-size:12px;line-height:1.3;transform:rotate(-2deg)}
+.rc-hold{display:inline-block;margin-right:6px;padding:0 4px 1px;border:1.5px solid var(--shu);border-radius:2px;color:var(--shu);font-family:var(--narrow);font-style:normal;font-weight:700;font-size:12px;line-height:1.3;transform:rotate(-2deg)}
 .rc-row.is-hold small.rc-why{opacity:1}
 .rc-held{display:flex;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding-top:6px;font-size:13px;font-weight:600}
 .rc-held span{min-width:0}

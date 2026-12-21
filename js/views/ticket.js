@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// One day as a railway ticket: the line's band with the day number, the route
-// in large type, the date, a perforation, the day's stops as printed rows and
-// a fine-print footer. Ported from the mockup's ticket(), built node by node:
+// One day as a transfer slip (a 1990s CTA paper transfer): the date large and
+// vertical down a left column, a top line with the line or city and "No. 3 of 7",
+// the route in large type, the date, a perforation, the day's stops as printed
+// rows (only the next one punched) and a fine-print footer. Ported from the mockup's ticket(), built node by node:
 // every name, title and note from the Sheet goes in with textContent, and a
 // link or photo from the Sheet becomes an href or src only through safeHref.
 //
@@ -152,7 +153,9 @@ function arrow() {
   return svg;
 }
 
-function band(h, number) {
+// The slip's top line: the line or the city in capitals, after a route square in
+// the line's colour (css/days.css), and the transfer's number, "No. 3 of 7".
+function band(h, number, count) {
   const b = el("div", "tk-band");
   if (h.line) {
     b.append(el("span", "", h.line.en));
@@ -160,9 +163,26 @@ function band(h, number) {
     b.append(el("span", "", h.city));
   }
   const num = el("span", "num");
-  num.append(el("small", "", "D"), " " + String(number).padStart(2, "0"));
+  num.append(el("small", "", "No."), " " + number + (count > 0 ? " of " + count : ""));
   b.append(num);
   return b;
+}
+
+const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+// The date printed large and vertical down the slip's left column: "DEC 28".
+export function slipDate(date) {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(date));
+  return m ? MON[Number(m[1]) - 1] + " " + Number(m[2]) : "";
+}
+
+// The slip's left column (transfer look, pick 3): the date, read bottom to top.
+// Printed only: the date row under the route says the same in words.
+function vdate(date) {
+  const c = el("div", "tk-vd");
+  c.setAttribute("aria-hidden", "true");
+  c.append(el("span", "", slipDate(date)));
+  return c;
 }
 
 function route(h, tripName) {
@@ -465,6 +485,13 @@ function row(stop, model) {
     ask.append(words);
     body.append(ask);
   }
+  // Only the next stop is punched (transfer look, pick 3 C): a round hole through the
+  // slip, the table showing, beside "Next · 09:00" and the name (css/days.css).
+  if (next) {
+    const hole = el("span", "r-hole");
+    hole.setAttribute("aria-hidden", "true");
+    r.append(hole);
+  }
   r.append(el("div", "r-t", minutesOf(stop.time) === null ? "—" : stop.time), body);
   // Q4 C: Location is not on and can be asked: the next stop says so right under its leave-by line.
   if (next && !viewer && model.ask && !here) r.append(hereOff());
@@ -744,7 +771,7 @@ export function ticketEl(model) {
   // A used day is punched on the perforation, clear of the print.
   const perf = el("div", "tk-perf");
   if (state === "used") perf.append(el("span", "punch"));
-  tk.append(band(h, number));
+  tk.append(band(h, number, model.count));
   if (model.eve && model.eve.stops.length) tk.append(eveStrip(model.eve, model));
   tk.append(head, perf);
   if (model.meals && !viewer) tk.append(mealStripEl(model));
@@ -760,5 +787,10 @@ export function ticketEl(model) {
   }
   if (stay && typeof stay.id === "string" && stay.id) tk.append(stayRow(stay, model.stayTag || null, viewer));
   tk.append(foot);
+  // The date column is drawn last and placed by css/days.css down the slip's left edge.
+  if (slipDate(date)) {
+    tk.classList.add("has-vd");
+    tk.append(vdate(date));
+  }
   return tk;
 }

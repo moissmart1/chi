@@ -59,7 +59,7 @@
   background:var(--grain),var(--paper);color:var(--print);border-top:2px solid var(--ai);border-bottom:2px solid var(--ai);box-shadow:0 3px 6px rgba(0,0,0,.45);transform:rotate(-1deg)}
 .ba-band>b{min-width:0;font-size:16px;font-weight:800;line-height:1.15}
 .ba-band>b small{display:block;font-size:12px;font-weight:600}
-.ba-band .ba-ai{font-family:var(--seal);font-weight:400;color:var(--ai);font-size:22px;margin-right:2px}
+.ba-band .ba-ai{font-family:var(--narrow);font-weight:700;color:var(--ai);font-size:22px;margin-right:2px}
 .ba-band .ba-ai.is-shu{color:var(--shu)}
 .ba-untie{flex:none;min-height:44px;padding:0 2px;border:0;background:none;color:var(--print);font-size:13.5px;font-weight:800;white-space:nowrap;text-decoration:underline dotted 1.5px;text-underline-offset:4px}
 .ba-untie:focus-visible{outline-color:var(--print)}
@@ -170,8 +170,8 @@
 #setListNt.is-warn .nt-k{border-color:var(--print);color:var(--print)}
 
 /* A stay's booking (S2 鍵札): the 宿 mark in the untied list, and 宿 on the card's choice. */
-.ba-seal.yado{width:24px;height:24px;background:none;border:1.7px solid var(--print);color:var(--print);border-radius:3px;font-family:var(--seal);font-weight:400;font-size:14px}
-.ba-opts>button.is-yado b{font-family:var(--seal);font-weight:400;font-size:18px}
+.ba-seal.yado{width:24px;height:24px;background:none;border:1.7px solid var(--print);color:var(--print);border-radius:3px;font-family:var(--narrow);font-weight:700;font-size:14px}
+.ba-opts>button.is-yado b{font-family:var(--narrow);font-weight:700;font-size:18px}
 
 /* ---------- the slip (bulk C, 2026-11-20): the list's tickets on one paper slip ----------
    the owner picked C with plain labels: paper and type only, no hole, no notch, no

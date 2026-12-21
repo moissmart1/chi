@@ -16,8 +16,8 @@
 /* A 320 px screen: the title's Japanese word (the page repeats it below) gives way to the count, and in Today each seal stands over its name, so no name is cut short. */
 @media (max-width:340px){ .bk-title i{display:none} .bk-p{flex-direction:column;align-items:flex-start;gap:4px} }
 .bk-title{min-width:0;white-space:nowrap}
-.bk-title i{font-family:var(--seal);font-weight:400;margin-right:8px}
-.bk-n{margin-left:auto;padding-left:4px;font-family:var(--dot);font-weight:400;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bk-title i{font-family:var(--narrow);font-weight:700;margin-right:8px}
+.bk-n{margin-left:auto;padding-left:4px;font-family:var(--narrow);font-weight:700;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bk-top button{flex:none;border:0;background:none;color:var(--dim);font-weight:800;font-size:15px;height:44px;min-width:44px;padding:0 4px}
 .bk-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px var(--gr) calc(28px + env(safe-area-inset-bottom, 0px)) var(--gl);scrollbar-width:none;outline:none}
 .bk-scroll::-webkit-scrollbar{display:none}
@@ -26,15 +26,15 @@
 .bk-page.thump{animation:bk-thump .2s ease-out}
 @keyframes bk-thump{0%{transform:translateY(3px)}60%{transform:translateY(-1px)}}
 .bk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:8px;border-bottom:1.5px solid var(--print);font-weight:800;font-size:13px}
-.bk-h b{font-family:var(--seal);font-weight:400;font-size:15px}
-.bk-h span{font-family:var(--dot);font-weight:400;font-size:12.5px;white-space:nowrap}
+.bk-h b{font-family:var(--narrow);font-weight:700;font-size:15px}
+.bk-h span{font-family:var(--narrow);font-weight:700;font-size:12.5px;white-space:nowrap}
 .bk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin-top:12px}
 
 .bk-cell{min-width:0;min-height:44px;border:0;background:none;padding:0;color:var(--print);text-align:center}
 .bk-well{position:relative;display:grid;place-items:center;aspect-ratio:1}
 .bk-ghost{width:86%;aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(47,74,30,.28);display:grid;place-items:center;align-content:center;
-  font-family:var(--dot);color:rgba(47,74,30,.38);line-height:1.1;transition:transform .15s ease-out,border-color .2s}
-.bk-ghost b{font-family:var(--seal);font-weight:400;font-size:26px}
+  font-family:var(--narrow);color:rgba(47,74,30,.38);line-height:1.1;transition:transform .15s ease-out,border-color .2s}
+.bk-ghost b{font-family:var(--narrow);font-weight:700;font-size:26px}
 .bk-ghost small{font-size:11px}
 /* Open and not yet pressed: a solid vermilion ring that says PRESS. */
 .bk-cell.is-open .bk-ghost{border:2px solid var(--shu);color:var(--shu)}
@@ -60,7 +60,7 @@
 .bk-rule{margin:0 2px;font-size:12.5px;color:var(--dim)}
 .bk-today{margin:12px 0 4px;padding:12px 14px;border-radius:10px;background:var(--key);box-shadow:var(--key-edge)}
 .bk-th{font-weight:800;font-size:14px}
-.bk-th i{font-family:var(--seal);font-weight:400;margin-right:8px}
+.bk-th i{font-family:var(--narrow);font-weight:700;margin-right:8px}
 .bk-who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .bk-p{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;line-height:1.2}
 .bk-p span{min-width:0}
@@ -80,7 +80,7 @@
 .bk-card .bk-st{position:static;display:block;width:100%;height:auto;aspect-ratio:1}
 /* 2A: 現地, a second small chop pressed over the stamp's lower right: pressed in the place. */
 .chop{position:absolute;right:-5%;bottom:-5%;width:27%;aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--shu);border-radius:3px;
-  color:var(--shu);font-family:var(--seal);font-size:10.5px;line-height:1.02;text-align:center;letter-spacing:0;transform:rotate(-8deg);mix-blend-mode:multiply;
+  color:var(--shu);font-family:var(--narrow);font-size:10.5px;line-height:1.02;text-align:center;letter-spacing:0;transform:rotate(-8deg);mix-blend-mode:multiply;
   background:rgba(242,243,239,.55);pointer-events:none}
 /* Its type follows the stamp's size, so the two characters always sit inside the square. */
 .bk-well:has(.chop){container-type:inline-size}
@@ -90,7 +90,7 @@
 .bk-card .chop{width:27%;font-size:21px;font-size:min(21px, 9.5cqw);border-width:3px;right:-6%;bottom:-6%}
 .bk-lt i.in{color:var(--shu)}
 .bk-lt{display:block;margin-top:10px;padding-top:9px;border-top:1.5px solid var(--print);font-weight:800;font-size:14px;overflow-wrap:anywhere}
-.bk-lt i{display:block;font-family:var(--dot);font-weight:400;font-size:12.5px;margin-top:2px}
+.bk-lt i{display:block;font-family:var(--narrow);font-weight:700;font-size:12.5px;margin-top:2px}
 .bk-lx{color:var(--dim);font-size:13px;font-weight:600}
 
 /* While the book is open the undo bar sits at the top, clear of its buttons. */
@@ -104,7 +104,7 @@
 .bar .bar-l{flex:1 1 auto;justify-content:space-between}
 .bar .pager{margin-left:-2px}
 .bar-stamp{display:flex;align-items:center;gap:6px;flex:none;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--text);
-  font-family:var(--dot);font-weight:400;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  font-family:var(--narrow);font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar-stamp svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--shu);stroke-width:2.2}
 .bar-stamp svg .d{stroke-width:1.6;stroke-dasharray:2.4 2.6}
 .bar-stamp:active svg{transform:scale(.94)}

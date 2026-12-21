@@ -13,7 +13,7 @@
 .clk .led-in{gap:0;padding:0 7px 0 11px}
 .clk-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .clk-c{flex:none;display:grid;justify-items:start;line-height:1;min-width:76px}
-.clk-c small{font-family:var(--dot);font-size:11px;color:#FFA53A;opacity:.85;margin-bottom:3px;white-space:nowrap}
+.clk-c small{font-family:var(--narrow);font-size:11px;color:#FFA53A;opacity:.85;margin-bottom:3px;white-space:nowrap}
 .clk-c b{font-size:27px;font-weight:800;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.6);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .clk-c.is-home small{color:#6FE08A}
 .clk-c.is-home b{color:#6FE08A;text-shadow:0 0 6px rgba(80,220,120,.5)}
@@ -34,7 +34,7 @@
 .clk-key>span:last-child{display:grid;min-width:0;line-height:1.15}
 .clk-key b{font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clk-key small{font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clk-key small i{font-style:normal;font-family:var(--seal);font-weight:400;margin-right:4px;font-size:.8em;opacity:.62}
+.clk-key small i{font-style:normal;font-family:var(--narrow);font-weight:700;margin-right:4px;font-size:.8em;opacity:.62}
 .clk-key:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 /* With the key, the clocks give up a little room to it. */
 .clk.has-key .led-in{padding-left:9px}
@@ -44,7 +44,7 @@
 
 /* ---------- after the last day: 全日程 終了 ---------- */
 .led-big{flex:none;display:grid;justify-items:start;line-height:1}
-.led-big small{font-family:var(--dot);font-size:11px;color:#FFA53A;opacity:.85;margin-bottom:2px}
+.led-big small{font-family:var(--narrow);font-size:11px;color:#FFA53A;opacity:.85;margin-bottom:2px}
 .led-big b{font-size:27px;font-weight:800;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.6);letter-spacing:.02em}
 .led-txt{min-width:0;display:grid;gap:1px;padding-right:10px}
 .led-1{font-size:16px;font-weight:800;color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.55);line-height:1.2}
@@ -89,7 +89,7 @@ button.brd.is-over:focus-visible{outline:2px solid var(--text);outline-offset:2p
 .arv-b.is-full{animation:arvLamp 1100ms ease-out}
 .arv-in{position:relative;display:grid;gap:9px;padding:13px 13px 15px}
 .arv-in::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent 0 .9px, rgba(9,8,7,.5) 1.25px) 0 0/2.6px 2.6px}
-.arv-1{display:flex;justify-content:space-between;gap:8px;font-family:var(--dot);font-size:13px;line-height:1.2;color:#FFA53A;min-height:16px}
+.arv-1{display:flex;justify-content:space-between;gap:8px;font-family:var(--narrow);font-size:13px;line-height:1.2;color:#FFA53A;min-height:16px}
 .arv-2{display:flex;align-items:center;gap:12px;min-height:60px;font-weight:800;color:#FFB04A;text-shadow:0 0 7px rgba(255,140,30,.6);line-height:1}
 .arv-inv{flex:none;font-size:34px;padding:7px 8px 9px;border-radius:2px;color:#090807;text-shadow:none;letter-spacing:.06em;background:transparent}
 .arv-inv.is-lit{background:#FFB04A;animation:arvLit 260ms}
@@ -98,7 +98,7 @@ button.brd.is-over:focus-visible{outline:2px solid var(--text);outline-offset:2p
 .arv-city.is-long{font-size:38px}
 .arv-3{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid #2b231e}
 .arv-c{display:grid;line-height:1}
-.arv-c small{font-family:var(--dot);font-size:12px;opacity:.85;margin-bottom:5px}
+.arv-c small{font-family:var(--narrow);font-size:12px;opacity:.85;margin-bottom:5px}
 .arv-c b{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .arv-c.is-local{color:#FFB04A;text-shadow:0 0 6px rgba(255,140,30,.6)}
 .arv-c.is-local small{color:#FFA53A}

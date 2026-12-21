@@ -8,14 +8,14 @@
 .sheet.lk.is-open{box-shadow:var(--lift), 0 -24px 40px -10px #000;z-index:26}
 .phone.links-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 .lk .sheet-top{flex-wrap:wrap;column-gap:10px;color:var(--ai);margin-bottom:0;padding-bottom:6px;border-bottom:3px double var(--ai)}
-.lk .sheet-top .lk-h{font-family:var(--seal);font-weight:400;font-size:21px;letter-spacing:.3em;color:var(--ai);margin:0 6px 0 0}
+.lk .sheet-top .lk-h{font-family:var(--narrow);font-weight:700;font-size:21px;letter-spacing:.3em;color:var(--ai);margin:0 6px 0 0}
 .lk .sheet-top i{color:var(--print);font-size:13px}
 .lk .sheet-top button{margin-left:auto;color:var(--print);height:44px;min-width:44px}
 .lk button:disabled{opacity:.4}
 .lk :focus-visible{outline:2px solid var(--print);outline-offset:2px}
 .lk-say{margin:10px 0 2px;font-size:13.5px;font-weight:800;line-height:1.35}
-.lk-dot{font-family:var(--dot);font-weight:400}
-.lk-jp{font-family:var(--seal);font-weight:400}
+.lk-dot{font-family:var(--narrow);font-weight:700}
+.lk-jp{font-family:var(--narrow);font-weight:700}
 
 /* The ledger. */
 .lk-sec,.lk-row{display:grid;grid-template-columns:minmax(0,1fr) 74px;margin:0 calc(var(--gr) * -1) 0 calc(var(--gl) * -1);padding:0 var(--gr) 0 var(--gl);border-bottom:1px solid rgba(47,74,30,.4)}
@@ -43,8 +43,8 @@
 
 /* The stamps: printed, indigo; dashed until opened; vermilion when cancelled. */
 .lk-st{display:grid;place-items:center;padding:8px 0;border-left:1px dotted rgba(47,74,30,.55)}
-.lk-mk{width:56px;height:56px;border-radius:50%;border:2px solid var(--ai);color:var(--ai);display:grid;align-content:center;justify-items:center;font-family:var(--seal);font-weight:400;font-size:13px;line-height:1.05;text-align:center;transform:rotate(-9deg);opacity:.9;box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ai)}
-.lk-mk small{font-family:var(--dot);font-size:10.5px}
+.lk-mk{width:56px;height:56px;border-radius:50%;border:2px solid var(--ai);color:var(--ai);display:grid;align-content:center;justify-items:center;font-family:var(--narrow);font-weight:700;font-size:13px;line-height:1.05;text-align:center;transform:rotate(-9deg);opacity:.9;box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ai)}
+.lk-mk small{font-family:var(--narrow);font-size:10.5px}
 .lk-mk.is-wait{border-style:dashed;box-shadow:none;opacity:.6;transform:none}
 .lk-mk.is-void{border-color:var(--shu);color:var(--shu);font-size:17px;transform:rotate(7deg);box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--shu)}
 .lk-foot{margin:0;padding:11px 0 0;font-size:12px;font-weight:500;line-height:1.45}
@@ -56,8 +56,8 @@
 .lk-k,.lk-end{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;font-size:12px}
 .lk-k .lk-jp{font-size:15px;letter-spacing:.18em;margin-right:6px}
 .lk-tk h2{margin:8px 76px 2px 0;font-size:30px;font-weight:800;letter-spacing:-.01em;line-height:1.05;overflow-wrap:anywhere}
-.lk-d{margin-right:76px;font-family:var(--dot);font-weight:400;font-size:14px}
-.lk-re{position:absolute;right:12px;top:36px;width:64px;height:64px;border-radius:50%;border:2.5px solid var(--shu);color:var(--shu);display:grid;place-content:center;font-family:var(--seal);font-size:15px;line-height:1.05;text-align:center;transform:rotate(11deg);box-shadow:inset 0 0 0 2px var(--stock), inset 0 0 0 3.5px var(--shu);mix-blend-mode:multiply}
+.lk-d{margin-right:76px;font-family:var(--narrow);font-weight:700;font-size:14px}
+.lk-re{position:absolute;right:12px;top:36px;width:64px;height:64px;border-radius:50%;border:2.5px solid var(--shu);color:var(--shu);display:grid;place-content:center;font-family:var(--narrow);font-size:15px;line-height:1.05;text-align:center;transform:rotate(11deg);box-shadow:inset 0 0 0 2px var(--stock), inset 0 0 0 3.5px var(--shu);mix-blend-mode:multiply}
 .lk-perf{margin:11px -14px 9px;border-top:2px dashed rgba(47,74,30,.45)}
 .lk-end{align-items:center;font-size:12.5px}
 .lk-end .lk-dot{font-size:17px;letter-spacing:.06em}
