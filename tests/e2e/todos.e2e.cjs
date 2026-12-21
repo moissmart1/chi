@@ -845,7 +845,7 @@ async function barShape(page) {
     }
     const ring = document.getElementById("ring");
     const rr = ring.getBoundingClientRect();
-    const lamp = (b) => ({ id: b.dataset.tab || b.id, bg: getComputedStyle(b, "::before").backgroundColor, edge: getComputedStyle(b, "::before").borderTopColor, display: getComputedStyle(b, "::before").display });
+    const lamp = (b) => ({ id: b.dataset.tab || b.id, bg: getComputedStyle(b, "::before").backgroundColor, radius: getComputedStyle(b, "::before").borderTopLeftRadius, display: getComputedStyle(b, "::before").display });
     return {
       ids: items.map((b) => b.dataset.tab || b.id),
       overlap,
@@ -894,12 +894,12 @@ function checkBar(shape, where, five, ids = null) {
   } else {
     assert.ok(Math.max(...shape.allWidths) - Math.min(...shape.allWidths) <= 1, "all four keys are of equal width " + where + " " + shape.allWidths);
   }
-  // The lamp is a small route square: filled green on the current key, outlined in the lamp-off grey on the rest.
-  const lit = shape.lamps.filter((l) => l.display !== "none" && l.bg === "rgb(127, 163, 94)");
+  // The lamp is a round bulb (MAT's): lit warm (--lamp-lit) on the current key, the lamp-off grey on the rest.
+  const lit = shape.lamps.filter((l) => l.display !== "none" && l.bg === "rgb(255, 216, 154)");
   assert.equal(lit.length, 1, "one lamp lit " + where + " " + JSON.stringify(shape.lamps));
-  assert.equal(lit[0].edge, "rgb(127, 163, 94)", "the lit square is green all through " + where);
   assert.equal(shape.lamps.find((l) => l.id === "ring").display, "none", "Ring up has no lamp");
-  assert.ok(shape.lamps.filter((l) => l.id !== "ring" && l.bg !== "rgb(127, 163, 94)").every((l) => l.bg === "rgba(0, 0, 0, 0)" && l.edge === "rgb(74, 68, 58)"), "off lamps are empty squares outlined in the lamp-off grey");
+  assert.ok(shape.lamps.filter((l) => l.display !== "none").every((l) => l.radius === "50%"), "every lamp is round, never a square " + where);
+  assert.ok(shape.lamps.filter((l) => l.id !== "ring" && l.bg !== "rgb(255, 216, 154)").every((l) => l.bg === "rgb(74, 68, 58)"), "off lamps are the lamp-off grey");
   return lit[0].id;
 }
 
@@ -954,7 +954,7 @@ module.exports.push({
 });
 
 module.exports.push({
-  name: "the bar is a strip of keys: a dark top border, no shadow, no gradient or pseudo-element painting on it, the bar-top and lamp-off tokens",
+  name: "the bar is a strip of keys: a black top border, the lamp's light caught on its top (an inset highlight, a warm-to-ground gradient), no outer shadow, no pseudo-element painting on it, the bar-lit and lamp-off tokens",
   async run({ page }) {
     await ready(page, { go: false });
     const edge = await page.evaluate(() => {
@@ -969,7 +969,7 @@ module.exports.push({
         shadow: cs.boxShadow,
         bg: cs.backgroundImage,
         height: nav.getBoundingClientRect().height,
-        barTop: root.getPropertyValue("--bar-top").trim().toLowerCase(),
+        barLit: root.getPropertyValue("--bar-lit").trim().toLowerCase(),
         lampOff: root.getPropertyValue("--lamp-off").trim().toLowerCase(),
       };
     });
@@ -978,17 +978,17 @@ module.exports.push({
       assert.equal(edge[w].image, "none");
       assert.equal(edge[w].shadow, "none");
     }
-    assert.equal(edge.top, "1px solid rgb(58, 51, 44)");
-    assert.equal(edge.shadow, "none", "no shadow, inset or outer");
-    assert.equal(edge.bg, "none", "a flat bar-top fill, no gradient");
+    assert.equal(edge.top, "1px solid rgb(0, 0, 0)");
+    assert.equal(edge.shadow, "rgba(255, 214, 160, 0.07) 0px 1px 0px 0px inset", "an inset highlight and no outer shadow");
+    assert.ok(/linear-gradient\(rgb\(36, 29, 25\), rgb\(26, 22, 20\) 60%\)/.test(edge.bg), edge.bg);
     assert.equal(edge.height, 82);
-    assert.equal(edge.barTop, "#110e0c");
+    assert.equal(edge.barLit, "#241d19");
     assert.equal(edge.lampOff, "#4a443a");
   },
 });
 
 module.exports.push({
-  name: "a tab key is a key: 56 px, square corners, 15 px label (800 on the current key, 600 off), no shadow, pressed it moves down 1.5 px onto the key grey; Ring up is paper with a ＋ about 22 px over 10.5 px words",
+  name: "a tab key is a key: 56 px, square corners, 15 px label (800 on the current key, 600 off), no shadow, a 5 px lamp lit warm on the current key, pressed it moves down 1.5 px onto the key grey; Ring up is a key lit from inside (not filled paper) with a ＋ about 22 px over 10.5 px words",
   viewport: { width: 430, height: 760 },
   async run({ page }) {
     await ready(page, { go: false });
@@ -1019,10 +1019,10 @@ module.exports.push({
     assert.equal(k.shadow, "none");
     assert.deepEqual([k.offBg, k.offFg], ["rgba(0, 0, 0, 0)", "rgb(184, 174, 152)"]);
     assert.deepEqual([k.onBg, k.onFg], ["rgba(0, 0, 0, 0)", "rgb(207, 224, 188)"]);
-    assert.deepEqual([k.lampSize, k.lampTop], ["7px", "6px"]);
-    assert.equal(k.onLamp, "none");
-    assert.deepEqual([k.ringBg, k.ringFg], ["rgb(230, 215, 179)", "rgb(47, 74, 30)"]);
-    assert.equal(k.ringShadow, "rgba(47, 74, 30, 0.22) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 3px 0px");
+    assert.deepEqual([k.lampSize, k.lampTop], ["5px", "6px"]);
+    assert.equal(k.onLamp, "rgba(255, 216, 154, 0.12) 0px 0px 0px 2px, rgba(255, 178, 92, 0.8) 0px 0px 8px 0px");
+    assert.deepEqual([k.ringBg, k.ringFg], ["rgb(44, 39, 35)", "rgb(255, 216, 154)"]);
+    assert.equal(k.ringShadow, "rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.4) 0px -2px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 3px 0px, rgba(255, 216, 154, 0.5) 0px 0px 0px 1.5px inset, rgba(255, 178, 92, 0.2) 0px 0px 16px 0px inset, rgba(255, 178, 92, 0.35) 0px 0px 14px -2px");
     assert.deepEqual([k.ringPlus, k.ringWords], ["22px", "10.5px"]);
     // Pressed: down 1.5 px, onto the key grey.
     const box = await page.locator('#nav [data-tab="money"]').boundingBox();

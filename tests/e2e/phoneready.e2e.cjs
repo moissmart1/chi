@@ -164,7 +164,7 @@ const colorOf = (page, sel) => page.evaluate((s) => {
   return n ? getComputedStyle(n).color : null;
 }, sel);
 
-// The You row's lamp beside its word: a ring of the warning ink while pictures are missing (css/ready.css).
+// The You row's lamp beside its word, lit: in the warning's light while pictures are missing, else the green's (css/ready.css).
 const lampOf = (page) => page.evaluate(() => getComputedStyle(document.getElementById("setPhoneV"), "::before").boxShadow);
 
 const height = (page, sel) => page.evaluate((s) => {
@@ -1017,7 +1017,7 @@ module.exports = [
       await atRest(page, "#you");
       assert.equal(await text(page, "#setPhone"), "This phone3 pictures are not on this phone yet3 to download");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), true);
-      assert.match(await lampOf(page), /rgb\(235, 163, 141\)/, "the warning lamp beside its word");
+      assert.match(await lampOf(page), /rgb\(235, 163, 141\) 0px 0px 6px/, "the warning lamp, lit, beside its word");
       await shot(page, "you-row-missing");
       const reads = () => backend.requests.filter((b) => b.action === "ticket").length;
       const before = reads();
@@ -1033,7 +1033,7 @@ module.exports = [
       await atRest(page, "#you");
       await expectText(page, "#setPhoneV", "Ready");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
-      assert.equal(await lampOf(page), "none", "no longer the warning lamp");
+      assert.match(await lampOf(page), /rgb\(127, 163, 94\) 0px 0px 6px/, "the green lamp, lit: no longer the warning lamp");
 
       // While You stays open: another picture arrives, and the row changes without closing You.
       await addPic(backend, { stop: MEIJI }, "", 2, 61);

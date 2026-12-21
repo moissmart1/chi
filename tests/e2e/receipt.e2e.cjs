@@ -312,7 +312,7 @@ module.exports = [
       }
       // ...and the bar behind them is solid, so no paper shows through.
       const nav = await page.evaluate(() => ({ bg: getComputedStyle(document.getElementById("nav")).backgroundColor, image: getComputedStyle(document.getElementById("nav")).backgroundImage }));
-      assert.deepEqual(nav, { bg: "rgb(17, 14, 12)", image: "none" }, "the bottom bar is the opaque --bar-top");
+      assert.equal(nav.image, "linear-gradient(rgb(36, 29, 25), rgb(26, 22, 20) 60%)", "the bottom bar is the opaque --bar-lit to --ground gradient (the lamp caught on its top)");
     },
   },
   {

@@ -1,12 +1,14 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // Task 24: small effects, in the transfer look (buff paper and green print on
-// MAT's dark table): paper has weight (the matte --lift, three layers) and the
-// fine dot grain, no sheen; the current day's square is filled with the buff
-// stock; keys have an edge and travel, a stamp that has just landed is wet,
-// tickets are notched where the tear line meets the edge, a count that changes
-// rolls in, and nothing costs scrolling (no backdrop filter, no CSS filter
-// inside a list). The table's lamp and the register's glass are gone with the
-// old look. Every item and name here is made up.
+// MAT's dark table) with MAT's lights in Chicago's colours (Mo, 2026-12-21): paper
+// has weight (the matte --lift, three layers) and the fine dot grain, no sheen;
+// the table has a warm lamp, the current day's square is lit, the register's
+// display is glass, the Days strip is black glass whose figures glow, the bottom
+// bar's current lamp and Ring up are lit (never a filled square); keys have an
+// edge and travel, a stamp that has just landed is wet, tickets are notched where
+// the tear line meets the edge, a count that changes rolls in, and nothing costs
+// scrolling (no backdrop filter, no CSS filter inside a list). Every item and name
+// here is made up.
 
 const assert = require("node:assert/strict");
 const { SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible } = require("./helpers.cjs");
@@ -48,6 +50,11 @@ const layers = (v) => (String(v).match(/rgba?\(/g) || []).length;
 const LIFT = 3;
 // The paper's grain: --grain, a fine dot (css/base.css).
 const GRAIN = /radial-gradient\(rgba\(90, 70, 30, 0\.1\) 1px/;
+// The lights (css/base.css): the table's lamp, a warm pool of light (--lamp); a lit bulb (--lamp-lit) and the
+// warm light round it; the paper's buff, which no lamp is filled with.
+const LAMP = /radial-gradient\(120% 70% at 30% 0%, rgba\(255, 196, 120, 0\.11\)/;
+const BULB = "rgb(255, 216, 154)";
+const PAPER = "rgb(230, 215, 179)";
 const style = (page, sel, pseudo = null) => page.evaluate(([s, p]) => {
   const c = getComputedStyle(document.querySelector(s), p);
   return { shadow: c.boxShadow, bg: c.backgroundImage, filter: c.filter, backdrop: c.backdropFilter, content: c.content, width: c.width, pos: c.position, anim: c.animationName, transform: c.transform };
@@ -113,7 +120,22 @@ module.exports = [
     },
   },
   {
-    name: "the current day's square is filled with the buff stock and larger; no square glows",
+    name: "the lamp sits on the table behind the screens, not on the content, and does not scroll",
+    async run({ page }) {
+      await moneyReady(page);
+      const phone = await style(page, "#phone");
+      assert.match(phone.bg, LAMP, "the phone has the warm lamp: " + phone.bg);
+      for (const sel of ["#vMoney", "#vDays", ".slip"]) {
+        const s = await style(page, sel);
+        assert.doesNotMatch(s.bg, /radial-gradient\(120%/, sel + " has no lamp of its own, so it does not scroll");
+      }
+      // A sheet is opaque ground: the lamp is not over it.
+      const sheet = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet")).backgroundImage);
+      assert.doesNotMatch(sheet, /radial-gradient/);
+    },
+  },
+  {
+    name: "the current day's square is lit: a warm bulb a size up with its glow; the others have no shadow; none is filled with the paper",
     async run({ page }) {
       await daysReady(page);
       const sq = await page.evaluate(() => [...document.querySelectorAll("#pager .sq")].map((b) => { const c = getComputedStyle(b, "::before"); return [b.classList.contains("is-cur"), c.boxShadow, getComputedStyle(b).boxShadow, c.backgroundColor, c.transform]; }));
@@ -121,12 +143,98 @@ module.exports = [
       assert.equal(sq.filter((s) => s[0]).length, 1, "one current square");
       for (const [cur, before, own, bg, transform] of sq) {
         assert.equal(own, "none", "the button itself has no shadow");
-        assert.equal(before, "none", "no glow");
+        assert.notEqual(bg, PAPER, "no square is filled with the paper");
         if (cur) {
-          assert.equal(bg, "rgb(230, 215, 179)", "filled with the stock (--stock)");
+          assert.equal(layers(before), 2, "lit: " + before);
+          assert.match(before, /rgba\(255, 178, 92, 0\.6\) 0px 0px 10px/, "the glow is warm and 10 px: " + before);
+          assert.equal(bg, BULB, "the bulb's warm light (--lamp-lit)");
           assert.equal(transform, "matrix(1.35, 0, 0, 1.35, 0, 0)", "a size up");
-        } else assert.notEqual(bg, "rgb(230, 215, 179)", "the others are not filled with the stock");
+        } else assert.equal(before, "none", "the others are not lit");
       }
+    },
+  },
+  {
+    name: "the register's display is glass: an outer glow in its warm light, the inset sheen and the amount's shadow",
+    async run({ page }) {
+      await moneyReady(page);
+      await page.click("#ring");
+      await atRest(page, "#reg", { message: "the register opens" });
+      const lcd = await style(page, ".lcd");
+      const parts = lcd.shadow.split(/,\s*(?=rgba?\()/).map((p) => p.trim());
+      assert.ok(parts.some((p) => !/inset/.test(p) && /rgba\(240, 214, 160, 0\.38\)/.test(p)), "an outer glow in the display's warm light: " + lcd.shadow);
+      assert.ok(parts.some((p) => /inset/.test(p)), "an inset layer: " + lcd.shadow);
+      assert.match(lcd.bg, /linear-gradient/, "the top sheen");
+      assert.doesNotMatch(lcd.bg, GRAIN, "glass, not paper: no grain");
+      const amt = await page.evaluate(() => getComputedStyle(document.getElementById("xAmt")).textShadow);
+      assert.match(amt, /1\.5px 1\.5px/, "the amount's shadow: " + amt);
+    },
+  },
+  {
+    name: "the Days strip is black glass under a dot screen, its figures lit (Chicago warm, home green); the arrival board's lamp comes on warm",
+    async run({ page }) {
+      await daysReady(page);
+      const led = await page.evaluate(() => {
+        const brd = [...document.querySelectorAll("#vDays .brd.led")].find((n) => n.getClientRects().length);
+        if (!brd) return null;
+        const c = getComputedStyle(brd);
+        const here = brd.querySelector(".clk-c:not(.is-home) b");
+        const home = brd.querySelector(".clk-c.is-home b");
+        return {
+          bg: c.backgroundColor,
+          shadow: c.boxShadow,
+          screen: getComputedStyle(brd.querySelector(".led-in"), "::after").backgroundImage,
+          here: here && getComputedStyle(here).textShadow,
+          home: home && getComputedStyle(home).textShadow,
+        };
+      });
+      assert.ok(led, "the strip shows");
+      assert.equal(led.bg, "rgb(9, 8, 7)", "black glass (--led-glass)");
+      assert.match(led.shadow, /inset/, "the glass's inner light: " + led.shadow);
+      assert.match(led.screen, /radial-gradient/, "the dot screen");
+      if (led.here) assert.match(led.here, /rgba\(255, 170, 80, 0\.6\) 0px 0px 6px/, "Chicago's clock glows warm: " + led.here);
+      if (led.home) assert.match(led.home, /rgba\(143, 190, 104, 0\.55\) 0px 0px 6px/, "home's clock glows green: " + led.home);
+      // The arrival board's lamp (css/board.css arvLamp): at its brightest the glass spills warm light onto the table.
+      const lamp = await page.evaluate(() => {
+        for (const sheet of document.styleSheets) {
+          let rules;
+          try { rules = sheet.cssRules; } catch { continue; }
+          for (const r of rules) if (r.type === CSSRule.KEYFRAMES_RULE && r.name === "arvLamp") return [...r.cssRules].map((k) => [k.keyText, k.style.boxShadow]);
+        }
+        return null;
+      });
+      assert.ok(lamp && lamp.length === 3, "the lamp's three steps: " + JSON.stringify(lamp));
+      assert.match(lamp[1][1], /rgba\(255, 170, 80, 0\.42\) 0px 0px 46px 2px/, "the lamp at its brightest: " + lamp[1][1]);
+    },
+  },
+  {
+    name: "the bottom bar's lamps are bulbs, not squares: the current one lit warm with its glow, the rest dark; Ring up is lit from inside, not a filled paper block",
+    async run({ page }) {
+      await daysReady(page);
+      const bar = await page.evaluate(() => [...document.querySelectorAll("#nav button")].filter((b) => !b.hidden && b.getClientRects().length).map((b) => {
+        const c = getComputedStyle(b, "::before");
+        const k = getComputedStyle(b);
+        return { id: b.id || b.dataset.tab, on: b.classList.contains("is-active"), display: c.display, radius: c.borderTopLeftRadius, bg: c.backgroundColor, glow: c.boxShadow, keyBg: k.backgroundColor, color: k.color, text: k.textShadow, edge: k.boxShadow };
+      }));
+      const ring = bar.find((b) => b.id === "ring");
+      const tabs = bar.filter((b) => b.id !== "ring");
+      assert.equal(tabs.filter((b) => b.on).length, 1, "one current key: " + JSON.stringify(tabs));
+      for (const b of tabs) {
+        assert.equal(b.radius, "50%", "a round bulb: " + b.id);
+        if (b.on) {
+          assert.equal(b.bg, BULB, "the current lamp is lit");
+          assert.match(b.glow, /rgba\(255, 178, 92, 0\.8\) 0px 0px 8px/, "with its warm glow: " + b.glow);
+        } else {
+          assert.equal(b.bg, "rgb(74, 68, 58)", "dark (--lamp-off): " + b.id);
+          assert.equal(b.glow, "none");
+        }
+      }
+      assert.ok(ring, "Ring up is in the bar");
+      assert.equal(ring.display, "none", "Ring up has no lamp of its own");
+      assert.notEqual(ring.keyBg, PAPER, "Ring up is not a filled paper block");
+      assert.equal(ring.keyBg, "rgb(44, 39, 35)", "the key grey");
+      assert.equal(ring.color, BULB, "its words in the bulb's light");
+      assert.match(ring.text, /rgba\(255, 170, 80, 0\.6\) 0px 0px 6px/, "its words glow: " + ring.text);
+      assert.match(ring.edge, /rgba\(255, 178, 92, 0\.35\) 0px 0px 14px -2px/, "its light spills round it: " + ring.edge);
     },
   },
   {
