@@ -15,19 +15,15 @@
 //   itself when nothing would be lost (js/update.js); see tellPages below.
 // - Google Fonts: stale-while-revalidate. When a font cannot be fetched and
 //   none is kept, the answer is an empty one, never an error.
+// - Not in the shell: vendor/pdfjs (pdf.js, loaded only when a PDF is picked
+//   to attach, which needs signal anyway).
 // - Never touched: the trip backend (script.google.com and
 //   script.googleusercontent.com), and anything else not listed here.
 // - Only OK answers are ever kept.
 
-const SW_VERSION = "446b39c463";
-// Cache Storage is shared by every app on this origin (another trip's app
-// can sit beside this one), so every name this worker makes or deletes
-// starts with this app's own prefix.
-const PREFIX = "chi-";
-const SHELL_CACHE = PREFIX + "shell-" + SW_VERSION;
-const FONT_CACHE = PREFIX + "fonts";
-// What the worker says to the page when a new version has taken over.
-const NEW_VERSION = PREFIX + "new-version";
+const SW_VERSION = "24390379d6";
+const SHELL_CACHE = "mat-shell-" + SW_VERSION;
+const FONT_CACHE = "mat-fonts";
 
 const SHELL = [
   "./",
@@ -38,67 +34,119 @@ const SHELL = [
   "icons/icon-512.png",
   "css/base.css",
   "css/before.css",
+  "css/board.css",
   "css/bulk.css",
+  "css/check.css",
   "css/days.css",
+  "css/meals.css",
   "css/history.css",
+  "css/links.css",
   "css/money.css",
+  "css/nextticket.css",
+  "css/passcase.css",
+  "css/ready.css",
   "css/register.css",
+  "css/ride.css",
   "css/sheet.css",
   "css/stampbook.css",
+  "css/photodesk.css",
+  "css/compass.css",
+  "css/stamppop.css",
   "css/tickets.css",
-  "css/tickettab.css",
-  "css/where.css",
+  "css/totop.css",
   "js/api.js",
+  "js/photokeep.js",
+  "js/photos.js",
+  "js/views/photodesk.js",
   "js/app.js",
-  "js/before.js",
+  "js/autoadd.js",
+  "js/plantake.js",
+  "js/views/plantake.js",
   "js/board.js",
   "js/bulk.js",
+  "js/bulkbatch.js",
+  "js/bulkslip.js",
+  "js/check.js",
+  "js/checkin.js",
   "js/clip.js",
   "js/clock.js",
   "js/config.js",
   "js/diag.js",
+  "js/find.js",
   "js/format.js",
   "js/forget.js",
+  "js/frames.js",
   "js/fx.js",
   "js/geo.js",
+  "js/keyjp.js",
+  "js/linkkey.js",
+  "js/meet.js",
   "js/money.js",
+  "js/nextticket.js",
   "js/passcase.js",
   "js/picture.js",
+  "js/bags.js",
+  "js/meals.js",
+  "js/flightbags.js",
   "js/plan.js",
+  "js/ride.js",
+  "js/plankeep.js",
+  "js/punch.js",
+  "js/ready.js",
   "js/shape.js",
   "js/sound.js",
   "js/stamp.js",
   "js/stampbook.js",
+  "js/compass.js",
+  "js/stamppop.js",
+  "js/staywords.js",
   "js/store.js",
+  "js/takeback.js",
   "js/tickets.js",
   "js/time.js",
+  "js/tips.js",
   "js/todos.js",
-  "js/trip.js",
+  "js/turn.js",
   "js/update.js",
   "js/where.js",
   "js/views/alldays.js",
-  "js/views/before.js",
+  "js/views/arrival.js",
   "js/views/board.js",
   "js/views/bulkadd.js",
+  "js/views/check.js",
   "js/views/days.js",
+  "js/views/driver.js",
   "js/views/first.js",
-  "js/views/hand.js",
   "js/views/history.js",
   "js/views/line.js",
+  "js/views/links.js",
   "js/views/money.js",
   "js/views/net.js",
+  "js/views/nextticket.js",
+  "js/views/passcase.js",
+  "js/views/ridecard.js",
+  "js/views/punch.js",
+  "js/views/ready.js",
   "js/views/register.js",
-  "js/views/sign.js",
+  "js/views/seal.js",
   "js/views/slip.js",
   "js/views/stampbook.js",
+  "js/views/compass.js",
+  "js/views/stamppop.js",
   "js/views/staycard.js",
+  "js/views/staysheet.js",
   "js/views/stopsheet.js",
   "js/views/stub.js",
-  "js/views/stubs.js",
+  "js/views/bookingsheet.js",
+  "js/views/papers.js",
+  "js/views/papersheet.js",
+  "js/views/mealsheet.js",
   "js/views/tap.js",
-  "js/views/ticket.js",
   "js/views/ticketpart.js",
-  "js/views/tickettab.js",
+  "js/views/ticket.js",
+  "js/views/tips.js",
+  "js/views/todos.js",
+  "js/views/totop.js",
   "js/views/ubar.js",
   "js/views/uneven.js",
   "js/views/working.js",
@@ -128,7 +176,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((names) => {
-        const old = names.filter((n) => n.startsWith(PREFIX + "shell-") && n !== SHELL_CACHE);
+        const old = names.filter((n) => n.startsWith("mat-shell-") && n !== SHELL_CACHE);
         return Promise.all(old.map((n) => caches.delete(n))).then(() => old.length > 0);
       })
       .then((updated) =>
@@ -164,7 +212,7 @@ function tellPage(page) {
         answered = true;
         resolve();
       };
-      page.postMessage({ type: NEW_VERSION }, [channel.port2]);
+      page.postMessage({ type: "mat-new-version" }, [channel.port2]);
     } catch (e) {
       // no answer will come: reloaded below
     }
@@ -206,16 +254,18 @@ async function font(event) {
 // Opening the app with nothing kept and no signal: a plain page, not an error.
 function offlinePage() {
   const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    "<title>Wendy’s</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#E9E1CE;color:#1F1A14;" +
+    "<title>MAT</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#1A1614;color:#F4F0EA;" +
     'font:700 17px/1.4 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><p>No signal. Open again when you have some.</p></body>';
   return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
 async function shell(request) {
   const navigate = request.mode === "navigate";
-  const cache = await caches.open(SHELL_CACHE);
+  // Looked up with cacheName, never caches.open: open makes the cache when it is not there, and
+  // after Forget or a refill that failed an empty mat-shell- cache must not come back from a fetch.
+  const only = { cacheName: SHELL_CACHE };
   // Opening the app is always the kept front page.
-  const kept = navigate ? await cache.match("./") : await cache.match(request);
+  const kept = navigate ? await caches.match("./", only) : await caches.match(request, only);
   if (kept) return kept;
   try {
     return await fetch(request);
@@ -223,6 +273,37 @@ async function shell(request) {
     return navigate ? offlinePage() : Response.error();
   }
 }
+
+// The page asks for the offline copy to be kept again (issue 84, fix round
+// C1). Forget this phone deletes it and unregisters this worker; a link pasted
+// then brings the trip back without a reload, and register() from that page
+// revives this same registration, so no install runs to fill the copy again.
+// addAll keeps all of SHELL or nothing; when it fails (a file did not come, on
+// weak signal) a cache left incomplete is deleted, so an empty mat-shell- cache
+// never stands for a kept copy. The page asks again on the minute.
+// Answers true on the port once every shell file is kept, false if not, "full" when the phone's storage is full.
+function shellComplete(cache) {
+  return Promise.all(SHELL.map((url) => cache.match(new Request(url)))).then((hits) => hits.every(Boolean));
+}
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "mat-keep-shell") return;
+  const port = event.ports && event.ports[0];
+  event.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) =>
+        cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" }))).then(
+          () => true,
+          // The phone's storage full: "full", so the page stops asking until its next launch.
+          (err) => shellComplete(cache).then((kept) => (kept ? true : caches.delete(SHELL_CACHE).then(() => (err && err.name === "QuotaExceededError" ? "full" : false)))),
+        ),
+      )
+      .catch(() => false)
+      .then((ok) => {
+        if (port) port.postMessage(ok);
+      }),
+  );
+});
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;

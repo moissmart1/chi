@@ -3,22 +3,27 @@
 // notice it raises is seen above the open sheet.
 
 const assert = require("node:assert/strict");
-const { ORIGIN, SEED, NOON28, open, advance, until, text, expectText } = require("./helpers.cjs");
+const { ORIGIN, SEED, NOON12, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
+
+const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
+const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
+const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
+// As if a phone pulled a moment ago, so opening the app does not pull on its own and Fetch is what brings payments in.
+const JUST_PULLED = new Date(NOON12).toISOString();
+const PLANNER = [
+  PHEAD,
+  prow({ payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", amount: 24750, currency: "JPY", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" }),
+  prow({ payment_id: "Q3", date_paid: "2037-12-12", payer: "Aron", description: "Noodle bar", category: "food", amount: 3600, currency: "JPY", split_between: "Mika, Aron", split_type: "equal", include_in_split: "yes" }),
+];
 
 const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText());
 const requests = (backend, action) => backend.requests.filter((r) => r.action === action).length;
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   await page.click("#youBtn");
-  await until(
-    () => page.evaluate(() => {
-      const s = document.getElementById("you");
-      return s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the settings sheet opens",
-  );
+  await atRest(page, "#you", { message: "the settings sheet opens" });
   return backend;
 }
 
@@ -71,7 +76,7 @@ async function noticeAboveSheet(page) {
   assert.ok(await onTop(page, "#youDone"), "Done is not covered by the notice");
   assert.ok(await inView(page, "#youDone"), "Done is in view");
   await page.click("#youDone");
-  await until(() => page.evaluate(() => !document.getElementById("you").classList.contains("is-open")), "Done closes the sheet");
+  await atRest(page, "#you", { open: false, message: "Done closes the sheet" });
 }
 
 module.exports = [
@@ -102,7 +107,7 @@ module.exports = [
   {
     name: "Claude link: Getting… while the token comes, then Copied ✓, then Copy; a second tap meanwhile asks nothing; no signal says Not copied",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       assert.equal(await page.getAttribute("#setClaudeV", "aria-live"), "polite");
       const h = hold(backend, "claudeLink");
       await page.click("#setClaude");
@@ -110,7 +115,7 @@ module.exports = [
       await page.evaluate(() => document.getElementById("setClaude").click());
       h.release();
       await expectText(page, "#setClaudeV", "Copied ✓");
-      assert.match(await clipboard(page), /\?t=claude-token&as=Mo$/);
+      assert.match(await clipboard(page), /\?t=claude-token&as=Mika$/);
       assert.equal(h.asked(), 1, "one token for two taps");
       h.restore();
       await advance(page, backend, 2000);
@@ -133,7 +138,7 @@ module.exports = [
       assert.equal(await page.getAttribute("#setReportV", "aria-live"), "polite");
       await page.click("#setReport");
       await expectText(page, "#setReportV", "Copied ✓");
-      assert.match(await clipboard(page), /^Wendy’s: a problem to look at\nWho: Mo\n/);
+      assert.match(await clipboard(page), /^MAT: a problem to look at\nWho: Mika\n/);
       await advance(page, backend, 2000);
       await expectText(page, "#setReportV", "Copy");
 
@@ -148,13 +153,15 @@ module.exports = [
     name: "Last updated: Fetching… while it loads (a second tap starts nothing), Up to date ✓, then the time; a failed fetch says No signal and comes back",
     async run({ page }) {
       const backend = await ready(page);
-      assert.equal(await page.getAttribute("#setFresh", "aria-live"), "polite");
+      // The time changes under every sync, so it is not a live region; what a tap said is in the status line (tests/e2e/polish.e2e.cjs).
+      assert.equal(await page.getAttribute("#setFresh", "aria-live"), null);
+      assert.equal(await page.getAttribute("#setFreshSay", "role"), "status");
       const time = await text(page, "#setFresh");
       assert.match(time, /^Up to date \d\d:\d\d$/);
       const before = requests(backend, "load");
       const h = hold(backend, "load");
       await page.click("#setFreshRow");
-      await expectText(page, "#setFresh", "Fetching…");
+      await expectText(page, "#setFresh", "Refreshing…");
       await page.evaluate(() => document.getElementById("setFreshRow").click());
       h.release();
       await expectText(page, "#setFresh", "Up to date ✓");
@@ -172,16 +179,53 @@ module.exports = [
     },
   },
   {
+    name: "Planner payments: Added 2, then Fetch; Nothing new; a failed pull says Not fetched; a second tap while busy does nothing",
+    async run({ page }) {
+      const backend = await ready(page, { own: "Mika", seed: { ...SEED, planner: PLANNER, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED } });
+      assert.equal(await page.getAttribute("#setPlannerV", "aria-live"), "polite");
+      const h = hold(backend, "syncPayments");
+      await page.click("#setPlanner");
+      await expectText(page, "#setPlannerV", "Importing…");
+      await page.evaluate(() => document.getElementById("setPlanner").click());
+      h.release();
+      await expectText(page, "#setPlannerV", "Added 2");
+      await expectText(page, "#ubarT", "Added 2 payments from the planner.");
+      assert.equal(h.asked(), 1, "one pull for two taps");
+      h.restore();
+      await advance(page, backend, 3900);
+      assert.equal(await text(page, "#setPlannerV"), "Added 2");
+      await advance(page, backend, 200);
+      await expectText(page, "#setPlannerV", "Import");
+
+      await page.click("#setPlanner");
+      await expectText(page, "#setPlannerV", "Nothing new");
+      await advance(page, backend, 4000);
+      await expectText(page, "#setPlannerV", "Import");
+
+      backend.failWith = "network";
+      await page.click("#setPlanner");
+      await expectText(page, "#setPlannerV", "Not imported");
+      backend.failWith = null;
+      await advance(page, backend, 4000);
+      await expectText(page, "#setPlannerV", "Import");
+    },
+  },
+  {
     name: "a row that throws never stays busy",
     async run({ page }) {
-      const backend = await ready(page);
+      const backend = await ready(page, { own: "Mika", seed: { ...SEED, planner: PLANNER, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED } });
       await page.evaluate(() => {
+        globalThis.__matTest.store.syncPayments = () => Promise.reject(new Error("test"));
         globalThis.__matTest.store.refresh = () => Promise.reject(new Error("test"));
       });
+      await page.click("#setPlanner");
+      await expectText(page, "#setPlannerV", "Not imported");
       await page.click("#setFreshRow");
       await expectText(page, "#setFresh", "No signal");
       await advance(page, backend, 4000);
+      await expectText(page, "#setPlannerV", "Import");
       await expectText(page, "#setFresh", /^Up to date \d\d:\d\d$/);
+      assert.equal(await page.isDisabled("#setPlanner"), false);
     },
   },
   {

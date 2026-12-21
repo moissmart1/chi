@@ -15,3 +15,31 @@ test("keyFromPaste refuses what cannot be a key", () => {
     assert.equal(keyFromPaste(bad), null, JSON.stringify(bad));
   }
 });
+
+test("never loaded (issue 84): the Home Screen app's paper and Safari's, the glass, the line under the field", async () => {
+  const { newPaper, GLASS_NEW, NEW_NOTE } = await import("../js/views/first.js");
+  assert.deepEqual(newPaper(true), {
+    head: "The Home Screen app keeps its own sign-in.",
+    text: "Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.",
+  });
+  assert.deepEqual(newPaper(false), { head: "Nothing of the trip is on this phone yet.", text: "Open your MAT link from your email again, or paste it here." });
+  assert.deepEqual(GLASS_NEW, { mark: "調整中", top: "Not set up yet", under: "Needs your link and signal, once" });
+  assert.equal(NEW_NOTE, "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.");
+});
+
+test("never loaded: the “opens by itself” sentence is said now that issue 85 makes it true", async () => {
+  const { NEW_NOTE } = await import("../js/views/first.js");
+  assert.match(NEW_NOTE, /Paste anyway: it keeps the link and opens by itself when signal is back\./);
+});
+
+test("C2: the refused-link sentence names nobody; the cleared sentence counts kept lines and dropped ticket pictures", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../js/views/first.js", import.meta.url), "utf8");
+  assert.equal(/Ask (?!for )\S/.test(src), false, "R1-16: no name in the refused-link sentence");
+  const { clearedText, KEY_REFUSED } = await import("../js/views/first.js");
+  assert.equal(KEY_REFUSED, "That trip link didn’t work. Ask for the current one.");
+  assert.equal(clearedText(0), "The trip was taken off this phone.");
+  assert.equal(clearedText(1), "The trip was taken off this phone. Your unsent line is kept: it goes out once you open your new link.");
+  assert.equal(clearedText(0, 1), "The trip was taken off this phone. Your unsent ticket picture was not kept: add it again once you open your new link.");
+  assert.equal(clearedText(2, 3), "The trip was taken off this phone. Your 2 unsent lines are kept: they go out once you open your new link. Your 3 unsent ticket pictures were not kept: add them again once you open your new link.");
+});

@@ -3,9 +3,15 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { ORIGIN, SEED, NOON28, makeBackend, open, until, text, expectText, visible } = require("./helpers.cjs");
+const { ORIGIN, SEED, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
-const NAMES = ["Mo", "Izzah"];
+const homelinkShot = async (page, name) => {
+  const dir = process.env.MAT_TAB_SHOTS;
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: path.join(dir, name) });
+};
+const NAMES = ["Mika", "Aron", "Tess"];
 const lib = async () => ({ ...(await import("../../js/money.js")), ...(await import("../../js/format.js")) });
 const live = (seed) => seed.expenses.filter((e) => !e.deleted);
 const rowCount = (page) => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length);
@@ -20,25 +26,197 @@ function withExtras(extra = {}) {
 }
 
 const BOARD = {
-  id: "seedexp010", day: "pre", title: "Board rental", amount: 730, currency: "CAD", rate: 0.72,
-  paidBy: "Izzah", split: ["Mo", "Izzah"], splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Izzah", deleted: false,
+  id: "seedexp010", day: "pre", title: "Board rental", amount: 730, currency: "CAD", rate: 111,
+  paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Aron", deleted: false,
 };
 
 module.exports = [
+  ...[[393, 852], [320, 568], [844, 390], [1440, 900]].map(([width, height]) => ({
+    name: "the find line sits on the receipt paper at " + width + "x" + height,
+    viewport: { width, height },
+    mobile: width < 1000,
+    async run({ page }) {
+      await open(page, { seed: SEED, nowMs: NOON12 });
+      await waitRows(page, 8);
+      const rc = await page.locator("#rc").boundingBox();
+      const box = await page.locator("#rcQuery").boundingBox();
+      assert.ok(box.height >= 44);
+      assert.ok(box.x >= rc.x + 14 - 1 && box.x + box.width <= rc.x + rc.width - 14 + 1, "inside the paper's padding");
+      const order = await page.evaluate(() => {
+        const rcEl = document.getElementById("rc");
+        const find = document.getElementById("rcFind");
+        const head = rcEl.querySelector(":scope > .rc-h");
+        const group = rcEl.querySelector(":scope > .rc-group");
+        return { child: find.parentNode === rcEl, afterHead: !!(head.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING), beforeGroup: !!(find.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING) };
+      });
+      assert.deepEqual(order, { child: true, afterHead: true, beforeGroup: true });
+      assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+      assert.ok(await page.evaluate(() => { const q = document.getElementById("rcQuery"); return q.scrollWidth <= q.clientWidth; }), "the placeholder shows whole");
+    },
+  })),
+  {
+    name: "receipt search finds a description without changing the trip totals",
+    async run({ page }) {
+      await open(page, { seed: SEED, nowMs: NOON12 });
+      await waitRows(page, 8);
+      const balance = await text(page, "#say");
+      const total = await text(page, "#rc .rc-tot b");
+
+      await page.fill("#rcQuery", "  RAMEN  ");
+      await waitRows(page, 1);
+      await expectText(page, "#rcFindN", "Showing 1 of 8 items");
+      await expectText(page, "#rc .rc-tot span", "合計 Trip total");
+      assert.match(await text(page, "#rc .rc-row"), /Ramen/);
+      assert.equal(await page.locator("#rc .rc-group").count(), 1);
+      assert.equal(await text(page, "#say"), balance);
+      assert.equal(await text(page, "#rc .rc-tot b"), total);
+
+      await page.fill("#rcQuery", "no such expense");
+      await expectText(page, "#rc .rc-none span", "No item says “no such expense”.");
+      await page.fill("#rcQuery", "");
+      await waitRows(page, 8);
+      await expectText(page, "#rc .rc-tot span", "合計 Total");
+      assert.equal(await visible(page, "#rcFindN"), false);
+      assert.equal(await visible(page, "#rcClear"), false);
+    },
+  },
+  {
+    name: "settlement summary: shut under the receipt, opens in the receipt's look, plain words, Japan time, nothing provisional when in sync",
+    async run({ page }) {
+      await open(page);
+      await waitRows(page, 8);
+      assert.equal(await page.locator("details, summary").count(), 0, "no browser disclosure");
+      assert.equal(await text(page, "#rcSumBtn"), "Settlement summary", "heading");
+      assert.equal(await visible(page, "#rcSumText"), false, "shut until tapped");
+      // A minute and more after the last load, with nothing waiting: still not provisional (review item 1).
+      await page.clock.fastForward(90000);
+      await page.click("#rcSumBtn");
+      assert.equal(await page.getAttribute("#rcSumBtn", "aria-expanded"), "true", "opened");
+      const body = await page.locator("#rcSumText").textContent();
+      const lines = body.split("\n");
+      assert.match(lines[0], / — Settlement summary$/);
+      assert.equal(lines[2], "Prepared Sat Dec 12, 13:21 Japan time", "prepared line: " + lines[2]);
+      assert.match(lines[3], /^Last loaded Sat Dec 12, 13:2\d Japan time$/);
+      assert.ok(lines.some((l) => l.startsWith("Before the trip · ")), "Before the trip, not pre");
+      assert.ok(lines.some((l) => /paid ¥[\d,]+ \(C\$[\d,]+\.\d\d at [\d.]+ JPY\/CAD\)$/.test(l)), "a yen line with its rate");
+      for (const l of lines.filter((x) => / paid C\$/.test(x))) assert.doesNotMatch(l, /JPY\/CAD/, "no rate on a dollar line: " + l);
+      assert.doesNotMatch(body, /Provisional|\bpre\b|\d{4}-\d\d-\d\dT|undefined|NaN| JPY \(| CAD,/);
+      // Drawn in the receipt's own style: the heading as a receipt day heading, Copy summary as Ring up.
+      const look = await page.evaluate(() => {
+        const st = (el) => getComputedStyle(el);
+        const h = st(document.getElementById("rcSumBtn"));
+        const c = st(document.getElementById("rcSumCopy"));
+        const paper = st(document.getElementById("rcSum")).backgroundColor === st(document.getElementById("rc")).backgroundColor;
+        return { hBorder: h.borderTopStyle, hBg: h.backgroundColor, hWeight: h.fontWeight, hColor: h.color, cBorder: c.borderTopStyle + " " + (parseFloat(c.borderTopWidth) >= 1), cBg: c.backgroundColor, cRadius: c.borderRadius, cWeight: c.fontWeight, cColor: c.color, ink: st(document.getElementById("rc")).color, paper };
+      });
+      assert.equal(look.hBorder, "none", "heading border " + JSON.stringify(look));
+      assert.equal(look.hBg, "rgba(0, 0, 0, 0)", "heading background " + JSON.stringify(look));
+      assert.equal(look.hWeight, "900", "heading weight " + JSON.stringify(look));
+      assert.equal(look.hColor, look.ink, "heading ink " + JSON.stringify(look));
+      assert.equal(look.cBorder, "solid true", "copy border (1.5px is drawn as 1px on a 1x screen) " + JSON.stringify(look));
+      assert.equal(look.cBg, "rgba(0, 0, 0, 0)", "copy background " + JSON.stringify(look));
+      assert.equal(look.cRadius, "3px", "copy radius " + JSON.stringify(look));
+      assert.equal(look.cWeight, "900", "copy weight " + JSON.stringify(look));
+      assert.equal(look.cColor, look.ink, "copy ink " + JSON.stringify(look));
+      assert.ok(look.paper, "the summary is on the receipt's paper");
+      for (const [w, h] of [[390, 844], [320, 568]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(() => document.getElementById("rcSum").scrollIntoView({ block: "start" }));
+        const dir = process.env.MAT_TAB_SHOTS;
+        if (dir) {
+          fs.mkdirSync(dir, { recursive: true });
+          await page.locator("#rcSum").screenshot({ path: path.join(dir, "receipt-summary-" + w + ".png") });
+          await homelinkShot(page, "receipt-summary-" + w + "-screen.png");
+          // The foot of the summary, with Copy summary above the bottom bar.
+          await page.evaluate(() => document.getElementById("rcSumCopy").scrollIntoView({ block: "center" }));
+          await homelinkShot(page, "receipt-summary-" + w + "-copy.png");
+        }
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        assert.ok(wide, "no sideways scroll at " + w);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.click("#rcSumBtn");
+      assert.equal(await visible(page, "#rcSumText"), false, "shuts again");
+    },
+  },
+  {
+    name: "settlement summary: Copy summary copies it and says Copied. for 2 seconds",
+    async run({ page }) {
+      await open(page);
+      await waitRows(page, 8);
+      await page.click("#rcSumBtn");
+      await page.click("#rcSumCopy");
+      await expectText(page, "#rcSumCopy", "Copied.");
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      assert.equal(copied, await page.locator("#rcSumText").textContent());
+      assert.match(copied, /Settlement summary/);
+      await page.clock.fastForward(1900);
+      assert.equal(await text(page, "#rcSumCopy"), "Copied.");
+      await page.clock.fastForward(200);
+      await expectText(page, "#rcSumCopy", "Copy summary");
+    },
+  },
+  {
+    name: "settlement summary: Copy summary falls back to the selection copy when the clipboard API is missing",
+    async run({ page }) {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, get: () => undefined });
+        globalThis.__copied = [];
+        const real = document.execCommand.bind(document);
+        document.execCommand = (cmd, ...rest) => {
+          if (cmd === "copy") {
+            const t = [...document.querySelectorAll("textarea")].pop();
+            globalThis.__copied.push(t ? t.value.slice(t.selectionStart, t.selectionEnd) : "");
+            return true;
+          }
+          return real(cmd, ...rest);
+        };
+      });
+      await open(page);
+      await waitRows(page, 8);
+      await page.click("#rcSumBtn");
+      await page.click("#rcSumCopy");
+      await expectText(page, "#rcSumCopy", "Copied.");
+      const copied = await page.evaluate(() => globalThis.__copied);
+      assert.equal(copied.length, 1);
+      assert.equal(copied[0], await page.locator("#rcSumText").textContent());
+    },
+  },
+  {
+    name: "settlement summary: a sync with the same figures leaves the text alone; new figures redraw it",
+    async run({ page }) {
+      const backend = await open(page);
+      await waitRows(page, 8);
+      await page.click("#rcSumBtn");
+      const before = await page.locator("#rcSumText").textContent();
+      await page.evaluate(() => {
+        document.getElementById("rcSumText").firstChild.__kept = true;
+      });
+      // Several of the app's 20-second checks, and the minute moves on.
+      for (let i = 0; i < 4; i++) await advance(page, backend, 20000);
+      await page.evaluate(() => globalThis.__matTest.store.idle());
+      const kept = await page.evaluate(() => document.getElementById("rcSumText").firstChild.__kept === true);
+      assert.ok(kept, "the text was not rewritten");
+      assert.equal(await page.locator("#rcSumText").textContent(), before);
+      await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addExpense", args: { expense: { id: "sumexp000001", title: "Tea", amount: 500, currency: "JPY", rate: 111, paidBy: "Aron", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], day: "2037-12-12", note: "", kind: "" } } });
+      await advance(page, backend, 20000);
+      await until(async () => (await page.locator("#rcSumText").textContent()).includes("· Tea · Aron paid ¥500"), "the new line is in the summary");
+    },
+  },
   {
     name: "within a day the newest line is at the top",
     async run({ page }) {
       const mk = (id, title, addedAt) => ({
-        id, day: "2026-12-27", title, amount: 10, currency: "USD", rate: 0.72, paidBy: "Mo", split: NAMES.slice(),
-        splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Mo", addedAt, deleted: false,
+        id, day: "2037-12-11", title, amount: 1000, currency: "JPY", rate: 111, paidBy: "Mika", split: NAMES.slice(),
+        splitMode: "equal", splitVals: [], note: "", kind: "", addedBy: "Mika", addedAt, deleted: false,
       });
-      const seed = withExtras({ expenses: [mk("ordexp001", "Earlier snack", "2026-12-27T09:00:00.000Z"), mk("ordexp002", "Later snack", "2026-12-27T15:00:00.000Z")] });
-      await open(page, { seed, nowMs: NOON28 });
+      const seed = withExtras({ expenses: [mk("ordexp001", "Earlier snack", "2037-12-11T09:00:00.000Z"), mk("ordexp002", "Later snack", "2037-12-11T15:00:00.000Z")] });
+      await open(page, { seed, nowMs: NOON12 });
       await waitRows(page, 10);
-      const ids = await page.$$eval('.rc-group[data-day="2026-12-27"] .rc-row[data-id]', (els) => els.map((e) => e.dataset.id));
+      const ids = await page.$$eval('.rc-group[data-day="2037-12-11"] .rc-row[data-id]', (els) => els.map((e) => e.dataset.id));
       assert.deepEqual(ids.slice(0, 2), ["ordexp002", "ordexp001"], "the later one, then the earlier one, above the older lines");
       // Lines with the same time keep the Sheet's order, flipped: a later row is higher.
-      const was = seed.expenses.filter((e) => !e.deleted && e.day === "2026-12-27" && !e.id.startsWith("ord")).map((e) => e.id);
+      const was = seed.expenses.filter((e) => !e.deleted && e.day === "2037-12-11" && !e.id.startsWith("ord")).map((e) => e.id);
       assert.deepEqual(ids.slice(2), was.slice().reverse());
       // The total stays at the foot of the receipt.
       const below = await page.evaluate(() => {
@@ -51,59 +229,59 @@ module.exports = [
   {
     name: "sentence, summary and receipt from the standard seed",
     async run({ page }) {
-      const { balances, owedList, standing, sentence, tripCents, cadCents, tripMoney, dollars } = await lib();
-      await open(page, { seed: SEED, nowMs: NOON28 });
+      const { balances, owedList, standing, sentence, jpyOf, cadCents, yen, dollars } = await lib();
+      await open(page, { seed: SEED, nowMs: NOON12 });
       await waitRows(page, 8);
 
       const exps = live(SEED);
       const bal = balances(NAMES, exps, SEED.payments);
-      await expectText(page, "#say", sentence(standing("Mo", owedList(NAMES, exps, SEED.payments, true), bal)));
+      await expectText(page, "#say", sentence(standing("Mika", owedList(NAMES, exps, SEED.payments, true), bal)));
       const cents = exps.reduce((a, e) => a + cadCents(e), 0);
-      await expectText(page, "#sayP", "The trip so far is " + dollars(cents) + ", about US$2,850.00, across 8 receipts.");
-      assert.equal(dollars(cents), "$3,958.33");
-      // Figures in the summary are bold (look C: the words are the same ink, a lighter weight).
+      await expectText(page, "#sayP", "The trip so far is " + dollars(cents) + ", about ¥438,340, across 8 receipts.");
+      assert.equal(dollars(cents), "C$3,949.01");
+      // Figures in the summary are bold and bright; the words around them stay dim.
       const figs = await page.$$eval("#sayP b", (els) => els.map((b) => [b.textContent, getComputedStyle(b).fontWeight, getComputedStyle(b).color]));
-      assert.deepEqual(figs.map((f) => f[0]), ["$3,958.33", "US$2,850.00", "8"]);
+      assert.deepEqual(figs.map((f) => f[0]), ["C$3,949.01", "¥438,340", "8"]);
       const textColour = await page.evaluate(() => getComputedStyle(document.body).color);
       for (const [, weight, colour] of figs) {
-        assert.equal(weight, "800");
+        assert.equal(weight, "700");
         assert.equal(colour, textColour);
       }
 
       const heads = await page.$$eval("#rc .rc-day", (els) => els.map((e) => e.textContent));
       assert.equal(heads.length, 4, "four day headings");
       // Newest day at the top; what was paid before the trip is at the bottom.
-      assert.match(heads[0], /Dec 28/);
-      assert.match(heads[1], /Dec 27/);
-      assert.match(heads[2], /Dec 26/);
-      assert.match(heads[3], /^Before the trip/);
+      assert.match(heads[0], /Dec 12/);
+      assert.match(heads[1], /Dec 11/);
+      assert.match(heads[2], /Dec 10/);
+      assert.match(heads[3], /出発前/);
 
       const rows = await page.$$eval("#rc .rc-row[data-id]", (els) => els.map((e) => e.textContent));
       assert.equal(rows.length, 8);
       assert.ok(!rows.some((t) => t.includes("Konbini snacks")), "deleted line is not shown");
 
-      assert.equal(await page.locator('.rc-group[data-day="2026-12-28"] .rc-empty').count(), 1, "Dec 28 is empty");
-      assert.equal(await page.locator('.rc-group[data-day="2026-12-28"] [data-addday="2026-12-28"]').count(), 1);
+      assert.equal(await page.locator('.rc-group[data-day="2037-12-12"] .rc-empty').count(), 1, "Dec 12 is empty");
+      assert.equal(await page.locator('.rc-group[data-day="2037-12-12"] [data-addday="2037-12-12"]').count(), 1);
 
-      // Every day's subtotal: Subtotal, the day's US dollars and its Canadian dollars.
-      for (const day of ["pre", "2026-12-26", "2026-12-27"]) {
+      // Every day's subtotal: 小計, the day's yen and its dollars.
+      for (const day of ["pre", "2037-12-10", "2037-12-11"]) {
         const list = exps.filter((e) => e.day === day);
         const sub = await text(page, '.rc-group[data-day="' + day + '"] .rc-sub');
-        assert.ok(sub.includes("Subtotal"), day + " subtotal says Subtotal");
-        assert.ok(sub.includes(tripMoney(list.reduce((a, e) => a + tripCents(e), 0))), day + " subtotal US dollars: " + sub);
+        assert.ok(sub.includes("小計"), day + " subtotal says 小計");
+        assert.ok(sub.includes(yen(list.reduce((a, e) => a + jpyOf(e), 0))), day + " subtotal yen: " + sub);
         assert.ok(sub.includes(dollars(list.reduce((a, e) => a + cadCents(e), 0))), day + " subtotal dollars: " + sub);
       }
-      assert.ok((await text(page, '.rc-group[data-day="2026-12-27"] .rc-sub')).includes("US$182.45"));
+      assert.ok((await text(page, '.rc-group[data-day="2037-12-11"] .rc-sub')).includes("¥27,400"));
 
-      assert.ok((await text(page, '.rc-row[data-id="seedexp008"]')).includes("Izzah only"));
+      assert.ok((await text(page, '.rc-row[data-id="seedexp008"]')).includes("Aron + Tess only"));
       const onlyNames = await page.$$eval('.rc-row[data-id="seedexp008"] small b', (els) => els.map((b) => [b.textContent, getComputedStyle(b).fontWeight]));
-      assert.deepEqual(onlyNames, [["Izzah", "700"]]);
+      assert.deepEqual(onlyNames, [["Aron", "700"], ["Tess", "700"]]);
       await expectText(page, '.rc-row[data-id="seedexp001"] .rc-note', "ref NK-4471");
       assert.equal(await page.locator("#rc .rc-note").count(), 1, "only the line with a note has .rc-note");
 
       const tot = await text(page, "#rc .rc-tot");
-      assert.ok(tot.includes("Total") && tot.includes("US$2,850.00"), "total: " + tot);
-      assert.equal(await text(page, "#rc .rc-f"), "Thank you, call again.");
+      assert.ok(tot.includes("合計") && tot.includes("¥438,340"), "total: " + tot);
+      assert.ok((await text(page, "#rc .rc-f")).includes("毎度ありがとうございます"));
 
       assert.ok(await visible(page, "#nav #youBtn"));
       assert.ok(await visible(page, "#nav #ring"));
@@ -134,25 +312,25 @@ module.exports = [
       }
       // ...and the bar behind them is solid, so no paper shows through.
       const nav = await page.evaluate(() => ({ bg: getComputedStyle(document.getElementById("nav")).backgroundColor, image: getComputedStyle(document.getElementById("nav")).backgroundImage }));
-      assert.equal(nav.image, "linear-gradient(rgb(228, 231, 226), rgb(201, 206, 200))", "the bottom bar is the opaque grey steel gradient (--bar-top to --bar-foot)");
+      assert.equal(nav.image, "linear-gradient(rgb(35, 29, 26), rgb(26, 22, 20) 60%)", "the bottom bar is the opaque --bar-top to --ground gradient");
     },
   },
   {
     name: "day cities, and a dollar line shows dollars",
     async run({ page }) {
-      const seed = withExtras({ expenses: [BOARD], days: { "2026-12-27": { city: "Evanston" }, "2026-12-26": { city: "" } } });
-      await open(page, { seed, nowMs: NOON28 });
+      const seed = withExtras({ expenses: [BOARD], days: { "2037-12-11": { city: "Tokyo" } } });
+      await open(page, { seed, nowMs: NOON12 });
       await waitRows(page, 9);
-      await expectText(page, '.rc-group[data-day="2026-12-27"] .rc-day .rc-city', "Evanston");
-      assert.equal(await page.locator('.rc-group[data-day="2026-12-26"] .rc-city').count(), 0, "no city, none shown");
-      await expectText(page, '.rc-row[data-id="seedexp010"] .rc-amt', "$730.00");
-      assert.ok((await text(page, '.rc-group[data-day="pre"] .rc-sub')).includes("US$3,115.60"));
+      await expectText(page, '.rc-group[data-day="2037-12-11"] .rc-day .rc-city', "Tokyo");
+      assert.equal(await page.locator('.rc-group[data-day="2037-12-10"] .rc-city').count(), 0, "no city, none shown");
+      await expectText(page, '.rc-row[data-id="seedexp010"] .rc-amt', "C$730.00");
+      assert.ok((await text(page, '.rc-group[data-day="pre"] .rc-sub')).includes("¥480,030"));
     },
   },
   {
     name: "the last-updated time, and tapping it refreshes",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON28 });
+      const backend = await open(page, { seed: SEED, nowMs: NOON12 });
       await expectText(page, "#fresh", "Up to date 13:20");
       const loads = () => backend.requests.filter((r) => r.action === "load").length;
       await until(() => loads() === 1, "one load at boot");
@@ -163,13 +341,13 @@ module.exports = [
   {
     name: "lines added by someone else since you looked are marked new",
     async run({ page }) {
-      const half = new Date(NOON28 - 30 * 60 * 1000).toISOString();
+      const half = new Date(NOON12 - 30 * 60 * 1000).toISOString();
       const seed = withExtras({ patch: { seedexp007: { addedAt: half }, seedexp009: { addedAt: half } } });
-      // The store keeps chi.seen as milliseconds (String(Date.now())).
-      await open(page, { seed, nowMs: NOON28, storage: { "chi.seen": String(NOON28 - 60 * 60 * 1000) } });
+      // The store keeps mat.seen as milliseconds (String(Date.now())).
+      await open(page, { seed, nowMs: NOON12, storage: { "mat.seen": String(NOON12 - 60 * 60 * 1000) } });
       await waitRows(page, 8);
       await until(() => page.evaluate(() => document.querySelector('.rc-row[data-id="seedexp007"]').classList.contains("is-new")), "Shibuya Sky is new");
-      assert.equal(await page.locator('.rc-row[data-id="seedexp009"].is-new').count(), 0, "Mo's own Coffee is not new");
+      assert.equal(await page.locator('.rc-row[data-id="seedexp009"].is-new').count(), 0, "Mika's own Coffee is not new");
       assert.equal(await page.locator("#rc .rc-row.is-new").count(), 1);
       await expectText(page, "#histN", "1");
       assert.ok(await visible(page, "#histN"));
@@ -179,7 +357,7 @@ module.exports = [
         Object.defineProperty(document, "hidden", { value: true, configurable: true });
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      await until(() => page.evaluate(() => Number(localStorage.getItem("chi.seen")) >= Date.now()), "hiding the page stores chi.seen");
+      await until(() => page.evaluate(() => Number(localStorage.getItem("mat.seen")) >= Date.now()), "hiding the page stores mat.seen");
       await page.reload();
       await waitRows(page, 8);
       assert.equal(await page.locator("#rc .rc-row.is-new").count(), 0, "nothing new after looking");
@@ -189,32 +367,22 @@ module.exports = [
   {
     name: "no key: says so and loads nothing",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON28, key: null });
-      await expectText(page, "#gate p", "This phone needs the trip link. Open it from your email again, or paste it here.");
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
       assert.ok(await visible(page, "#gate"));
       assert.equal(await page.evaluate(() => document.getElementById("rc").childElementCount), 0, "#rc is empty");
       assert.equal(backend.requests.length, 0, "no calls without a key");
     },
   },
   {
-    name: "no key on the Home Screen app: says to copy the link from the email and paste it (mat#58)",
-    async run({ page }) {
-      await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
-      const backend = await open(page, { seed: SEED, nowMs: NOON28, key: null });
-      await expectText(page, "#gate p", "The Home Screen app keeps its own sign-in. Find the email with your own Wendy’s link, press and hold the link, tap Copy Link, then paste it here.");
-      assert.ok(await visible(page, "#keyPaste"), "the paste field is there");
-      assert.equal(backend.requests.length, 0, "no calls without a key");
-    },
-  },
-  {
     name: "no key: pasting the trip link opens the trip without a reload, and keeps the key off the screen and the address",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON28, key: null });
-      await expectText(page, "#gate p", "This phone needs the trip link. Open it from your email again, or paste it here.");
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
       assert.ok(await visible(page, "#keyPaste"));
       assert.equal(await page.locator('label[for="keyPaste"]').count(), 0, "no label: the sentence says what the field is for");
       assert.equal(await page.getAttribute("#keyPaste", "aria-label"), "Trip link");
-      assert.equal(await text(page, "#keyGo"), "Open");
+      assert.equal(await text(page, "#keyGo"), "Sign in");
       const field = await page.evaluate(() => {
         const f = document.getElementById("keyPaste");
         return { cap: f.getAttribute("autocapitalize"), cor: f.getAttribute("autocorrect"), size: parseFloat(getComputedStyle(f).fontSize) };
@@ -232,14 +400,14 @@ module.exports = [
         await expectText(page, "#keyMsg", "That doesn’t look like a trip link.");
       }
       assert.equal(backend.requests.length, 0, "a bad paste calls nothing");
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), null);
 
       await page.fill("#keyPaste", "  " + ORIGIN + "/#k=test-key  ");
       await page.click("#keyGo");
       await waitRows(page, 8);
       assert.equal(await visible(page, "#gate"), false);
       assert.equal(await page.evaluate(() => globalThis.__marker), 1, "no reload");
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
       assert.equal(await page.evaluate(() => location.hash), "");
       assert.equal(await page.evaluate(() => location.href.includes("test-key")), false);
       assert.equal(await page.evaluate(() => document.body.innerText.includes("test-key")), false, "the key is not drawn");
@@ -247,14 +415,55 @@ module.exports = [
     },
   },
   {
-    name: "no key: a bare key works too; one the trip refuses comes back to the same screen",
+    name: "no key in Safari: the gate says to open the email again; pictures when MAT_TAB_SHOTS is set",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON28, key: null });
+      await open(page, { seed: SEED, nowMs: NOON12, key: null });
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      assert.equal(await page.evaluate(() => navigator.standalone === true), false);
+      await homelinkShot(page, "gate-safari.png");
+    },
+  },
+  {
+    name: "no key on the Home Screen app: the gate says to copy the link from the email, and pasting a valid link still signs in",
+    async run({ page }) {
+      await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
+      await expectText(page, "#gate p", "The Home Screen app keeps its own sign-in. Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.");
+      assert.ok(await visible(page, "#keyPaste"));
+      await homelinkShot(page, "gate-standalone.png");
+      await page.fill("#keyPaste", ORIGIN + "/#k=test-key");
+      await page.click("#keyGo");
+      await waitRows(page, 8);
+      assert.equal(await visible(page, "#gate"), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.ok(backend.requests.some((r) => r.action === "load"));
+    },
+  },
+  {
+    name: "no key on the Home Screen app: a refused link says how to fix it, and pasting a good link signs in",
+    async run({ page }) {
+      await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
       await until(() => visible(page, "#keyPaste"), "the paste field");
       await page.fill("#keyPaste", "wrong-key-123");
       await page.click("#keyGo");
       await until(() => backend.requests.some((r) => r.action === "load"), "it tries the key");
-      await expectText(page, "#gate p", "That trip link didn’t work. Ask Mo for the current one.");
+      await expectText(page, "#gate p", "That link no longer works here. Find the email with your own MAT link, press and hold the link, tap Copy Link, then paste it here.");
+      await page.fill("#keyPaste", ORIGIN + "/#k=test-key");
+      await page.click("#keyGo");
+      await waitRows(page, 8);
+      assert.equal(await visible(page, "#gate"), false);
+    },
+  },
+  {
+    name: "no key: a bare key works too; one the trip refuses comes back to the same screen",
+    async run({ page }) {
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
+      await until(() => visible(page, "#keyPaste"), "the paste field");
+      await page.fill("#keyPaste", "wrong-key-123");
+      await page.click("#keyGo");
+      await until(() => backend.requests.some((r) => r.action === "load"), "it tries the key");
+      await expectText(page, "#gate p", "That trip link didn’t work. Ask for the current one.");
       assert.ok(await visible(page, "#keyPaste"));
       assert.equal(await rowCount(page), 0);
 
@@ -274,11 +483,11 @@ module.exports = [
         .replace(/API_URL = "[^"]*"/, 'API_URL = ""');
       assert.ok(config.includes('API_URL = ""'), "the address was blanked");
       await page.route("**/js/config.js", (route) => route.fulfill({ contentType: "text/javascript", body: config }));
-      const backend = makeBackend(SEED, { now: NOON28 });
+      const backend = makeBackend(SEED, { now: NOON12 });
       await page.exposeFunction("__matBridge", (body) => backend.handle(body));
       const outside = [];
       page.on("request", (r) => {
-        if (new URL(r.url()).hostname !== "localhost" && !r.url().includes("fonts.googleapis.com")) outside.push(r.url());
+        if (!["localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(new URL(r.url()).hostname)) outside.push(r.url());
       });
       await page.goto(ORIGIN + "/");
       await expectText(page, "#gate p", "This app isn’t connected yet.");
@@ -289,78 +498,28 @@ module.exports = [
     },
   },
   {
-    name: "a Sheet set up for another trip: the gate says what is wrong, and nothing is painted",
+    name: "first open: which one are you, and no how-this-works sheet after it (#97: its lines are in You)",
     async run({ page }) {
-      const backend = makeBackend(SEED, { now: NOON28 });
-      backend.fake.tables.Trip.find((r) => r.key === "currency").value = "JPY";
-      await open(page, { backend, nowMs: NOON28 });
-      await expectText(page, "#gate p", "The Trip tab doesn’t match this app (currency is JPY, not USD). This app’s zone and currencies are fixed in its code: put the Trip tab back as it was.");
-      assert.equal(await visible(page, "#keyPaste"), false);
-      assert.equal(await rowCount(page), 0);
-    },
-  },
-  {
-    name: "first open: which one are you, then how this works",
-    async run({ page }) {
-      await open(page, { seed: SEED, nowMs: NOON28, key: null, me: null, how: null, hash: "#k=test-key" });
+      await open(page, { seed: SEED, nowMs: NOON12, key: null, me: null, how: null, hash: "#k=test-key" });
       await until(() => visible(page, "#first"), "#first shows");
-      assert.equal(await page.locator("#first [data-me]").count(), 2, "two seals");
-      // Two keys, centred, each the size one of three would be.
-      const keys = await page.evaluate(() => {
-        const box = document.querySelector("#first .who-pick").getBoundingClientRect();
-        return { box: [box.left, box.width], keys: [...document.querySelectorAll("#first [data-me]")].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.width, r.height]; }) };
-      });
-      const [left, width] = keys.box;
-      const third = (width - 12) / 3;
-      for (const [, w, h] of keys.keys) {
-        assert.ok(Math.abs(w - third) < 1, "a third of the row: " + w + " vs " + third);
-        assert.ok(h >= 90, "the keys keep their height: " + h);
-      }
-      const gapLeft = keys.keys[0][0] - left;
-      const gapRight = left + width - (keys.keys[1][0] + keys.keys[1][1]);
-      assert.ok(Math.abs(gapLeft - gapRight) < 1, "centred: " + gapLeft + " vs " + gapRight);
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
-      assert.equal(await visible(page, "#how"), false);
+      assert.equal(await page.locator("#first [data-me]").count(), 3, "three seals");
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.locator("#how").count(), 0, "no how-this-works sheet at all");
 
-      await page.click('#first [data-me="Izzah"]');
-      await until(() => page.evaluate(() => localStorage.getItem("chi.me") === "Izzah"), "chi.me stored");
+      await page.click('#first [data-me="Aron"]');
+      await until(() => page.evaluate(() => localStorage.getItem("mat.me") === "Aron"), "mat.me stored");
       assert.equal(await page.evaluate(() => location.hash), "");
-      assert.ok(!(await page.evaluate(() => location.href)).includes("k="), "key gone from the address");
-      await until(() => visible(page, "#how"), "#how shows");
-      assert.equal(await visible(page, "#first"), false);
-      const lines = await page.$$eval("#how .how-l", (els) => els.map((e) => e.textContent.trim()));
-      assert.deepEqual(lines, ["Ring up what you paid.", "The slip says who pays whom.", "Stamp it the moment you send."]);
-      // In a Safari tab (not from the Home Screen), one more line under them, dimmer.
-      assert.ok(await visible(page, "#how #howHome"));
-      assert.equal(await text(page, "#howHome"), "Add it to your Home Screen from You. The Home Screen app asks for your link once: paste it from your email.");
-      const dim = await page.evaluate(() => [getComputedStyle(document.querySelector("#how .how-l")).opacity, getComputedStyle(document.getElementById("howHome")).opacity].map(Number));
-      assert.ok(dim[1] < dim[0], "dimmer than the three lines: " + dim);
-
-      await page.click("#howOk");
-      await until(() => page.evaluate(() => localStorage.getItem("chi.how") === "1"), "chi.how stored");
-      await until(async () => !(await visible(page, "#how")), "#how closes");
+      assert.ok(!/k=/.test(await page.evaluate(() => location.href)), "key gone from the address");
+      await until(async () => !(await visible(page, "#first")), "#first closes");
       await waitRows(page, 8);
       assert.ok(await visible(page, "#rc"));
+      assert.equal(await page.locator("#how, #howOk").count(), 0, "nothing opens by itself");
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.how")), null, "nothing is kept for it");
 
       await page.reload();
       await waitRows(page, 8);
       assert.equal(await visible(page, "#first"), false, "no identity sheet on the next load");
-      assert.equal(await visible(page, "#how"), false, "no how-this-works on the next load");
-    },
-  },
-  {
-    name: "how this works survives a reload before Got it",
-    async run({ page }) {
-      await open(page, { seed: SEED, nowMs: NOON28, key: null, me: null, how: null, hash: "#k=test-key" });
-      await until(() => visible(page, "#first"), "#first shows");
-      await page.click('#first [data-me="Izzah"]');
-      await until(() => visible(page, "#how"), "#how shows");
-      await page.reload();
-      await waitRows(page, 8);
-      await until(() => visible(page, "#how"), "#how still shows after a reload");
-      assert.equal(await visible(page, "#first"), false);
-      await page.click("#howOk");
-      await until(async () => !(await visible(page, "#how")), "#how closes");
+      assert.equal(await page.locator("#how").count(), 0);
     },
   },
   {
@@ -369,13 +528,13 @@ module.exports = [
       await page.addInitScript(() => {
         const set = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (k === "chi.key") throw new Error("QuotaExceededError");
+          if (k === "mat.key") throw new Error("QuotaExceededError");
           return set.call(this, k, v);
         };
       });
-      const backend = await open(page, { seed: SEED, nowMs: NOON28, key: null, hash: "#k=test-key" });
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null, hash: "#k=test-key" });
       await waitRows(page, 8);
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), null, "nothing was stored");
+      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), null, "nothing was stored");
       assert.equal(await page.evaluate(() => location.hash), "", "key gone from the address");
       assert.equal(await visible(page, "#gate"), false);
       const loads = backend.requests.filter((r) => r.action === "load");
@@ -390,13 +549,13 @@ module.exports.push(
   {
     name: "a Sheet row with a name the app does not know is left out, said so above the slip, and the rest works",
     async run({ page }) {
-      const backend = makeBackend(SEED, { now: NOON28 });
-      // Mo mistypes a name by hand in the Sheet.
+      const backend = makeBackend(SEED, { now: NOON12 });
+      // Mika mistypes a name by hand in the Sheet.
       const row = backend.fake.tables.Expenses.find((r) => r.id === "seedexp004");
-      row.split = "Mo,Izzah,Trent";
-      await open(page, { backend, nowMs: NOON28 });
+      row.split = "Mika,Aron,Tessa";
+      await open(page, { backend, nowMs: NOON12 });
       await waitRows(page, 7);
-      await expectText(page, "#asideNote", "1 line in the Sheet can’t be read (a name the app doesn’t know). It’s left out of the totals. Tell Mo.");
+      await expectText(page, "#asideNote", "1 line in the Sheet can’t be read (a name the app doesn’t know). It’s left out of the totals. Tell Mika.");
       const order = await page.evaluate(() => {
         const a = document.getElementById("asideNote").getBoundingClientRect();
         const s = document.getElementById("slip").getBoundingClientRect();
@@ -407,26 +566,26 @@ module.exports.push(
       assert.ok((await page.locator("#slip .s-row.is-open").count()) > 0, "the slip still draws");
       // The rest of the app works: open a line, and the stand-in rate line stays away.
       await page.click('#rc .rc-row[data-id="seedexp001"]');
-      await until(() => page.evaluate(() => document.getElementById("line").classList.contains("is-open")), "a line opens");
+      await atRest(page, "#line", { message: "a line opens" });
       assert.equal(await visible(page, "#rateNote"), false);
-      // Mo fixes the Sheet; a reload loads it.
-      row.split = "Mo,Izzah";
+      // Mika fixes the Sheet; a reload loads it.
+      row.split = "Mika,Aron,Tess";
       await page.reload();
       await waitRows(page, 8);
       assert.equal(await visible(page, "#asideNote"), false);
     },
   },
   {
-    name: "US dollars converted at the stand-in rate: one plain line under the trip summary",
+    name: "yen converted at the stand-in rate: one plain line under the trip summary",
     async run({ page }) {
-      const backend = makeBackend(SEED, { now: NOON28 });
-      backend.fake.setRate(0.72, "fallback");
-      await open(page, { backend, nowMs: NOON28 });
+      const backend = makeBackend(SEED, { now: NOON12 });
+      backend.fake.setRate(111, "fallback");
+      await open(page, { backend, nowMs: NOON12 });
       await waitRows(page, 8);
-      await expectText(page, "#rateNote", "US dollars are being converted at a stand-in rate of 0.72.");
+      await expectText(page, "#rateNote", "Yen is being converted at a stand-in rate of 111. Tell Mika.");
       const under = await page.evaluate(() => document.getElementById("sayP").getBoundingClientRect().bottom <= document.getElementById("rateNote").getBoundingClientRect().top);
       assert.ok(under, "under the trip summary");
-      backend.fake.setRate(0.7189, "last");
+      backend.fake.setRate(108.4, "last");
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await until(async () => !(await visible(page, "#rateNote")), "nothing shown for an earlier day's rate");
     },

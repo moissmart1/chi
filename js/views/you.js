@@ -1,31 +1,30 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Settings (the "You" sheet): who you are, your e-Transfer address, your
+// Settings (the "You 設定" sheet): who you are, your e-Transfer address, your
 // picture (it shows in your seal; js/picture.js shrinks it first), the stamp
 // sound, History, when the figures were last fetched, how this works,
-// the invite link, the Claude link, the Google Sheet and "Report a problem".
+// the invite link, the Claude link, planner payments (the owner only, once a planner
+// sheet is linked), the Google Sheet (the owner only) and "Report a problem".
 // One sheet, no sub-pages.
 //
-// mountYou(root, store, { onHistory(), onDemo(date), getKey(), screen(), onForget(), onTixMode(mode), onBulk(), where }) -> { open(), close(restoreFocus), isOpen() }
-// where: the phone's position (js/where.js). Its row, Location, says whether
-// it is on, off or refused by the phone, and, when refused, where to change
-// it (Safari, or the Home Screen app). Only the choice is shown, never a
-// position; the phone's own answer to a refusal is shown as text, in memory
-// only (never in Report a problem). A tap turns it off when on, else asks
-// the phone. A phone with no geolocation has no row.
-// Ticket pictures (only once the trip has the ticket tabs): every picture
-// fetched in the background, or only when one is opened (js/tickets.js
-// fetchMode); onTixMode(mode) is told of a change. Add tickets (the same):
-// onBulk() opens bulk add (js/views/bulkadd.js).
-// onDemo(date): a trip day was picked under "Try another day". demo: the trip's
+// mountYou(root, store, { onHistory(), onBulk(), onDemo(date), getKey(), screen(), where, onForget() }) -> { open(), close(restoreFocus), isOpen(), typing() }
+// onCheck(): Trip check was tapped (js/views/check.js); checkCount() is how many things the trip is
+// still missing, or null when this is not the owner's phone (the row is then hidden: it is not in use there).
+// phone: { model(), subscribe(fn) } says the line "This phone" (js/ready.js youRow); onPhone(): its row was tapped, to open the sheet.
+// youKey(): the way back to Settings on screen (the seal of the screen showing, look C, or the
+// Settings key in the bar or the rail; js/app.js): Done gives focus back to it.
+// onBulk(): 一括 Add tickets was tapped (js/views/bulkadd.js); its row is there once the trip has the ticket tabs.
+// onPapers(): 書類 Papers was tapped (issue #94 fix round 1, the owner 2026-11-30): the
+// papers sheet (js/views/papers.js). Its row is next to Add tickets, always there, for everyone.
+// onListCheck(): the notice under it, "4 new tickets from the list" (auto-add,
+// the owner's phone only), was tapped; setListNotice({ text, error }) shows it
+// (text "" and error "": hidden).
+// where: the phone's position (js/where.js). Its row, 現在地 Location, says
+// On or Off and turns it on or off; when the phone said no, it says so and
+// where to change it. Only the choice is shown, never a position. A phone
+// with no geolocation has no row.
+// onLinks(): the Links row, the owner's only (issue 92). onDemo(date): a trip day was picked under "Try another day". demo: the trip's
 // clock (js/clock.js), so the row can say a demo is running.
 // screen(): the screen showing, "Days" or "Money", for Report a problem.
-// Planner (only when a planner is linked): when its payments were last pulled
-// and a key that pulls them again, and the Before list with them; what could
-// not be brought in is listed under it, with the same count in red. While the
-// trip follows the planner's Plan tab (store.state.planFollow, chi#16, look
-// A): the row also says when the plan was read, Pull now pulls the plan too,
-// and two more lists follow: the Plan tab's rows that need a look
-// (#setPlanP) and the stops only in the app (#setPlanA).
 // root is the phone. getKey() gives the trip key for the invite link; the key
 // is only ever put on the clipboard, never drawn, logged or put in the report.
 // The same goes for the Claude connector's token (the Claude link row), which
@@ -37,22 +36,24 @@
 // the Invite link row is not there (it would hand over your own link); the
 // Claude link row is there only for the trip's first person. On the shared
 // link, the e-Transfer field is read-only with a line saying to open your
-// own link. The last row, Forget this phone (onForget), asks once more in
+// own link. Ticket pictures (only once the trip has the ticket tabs): every
+// picture fetched in the background, or only when one is opened (js/tickets.js
+// fetchMode). The last row, Forget this phone (onForget), asks once more in
 // the row itself, then takes the trip, the key and the offline copy off.
 
+import { mountPlanTake } from "./plantake.js";
 import { API_URL, APP_VERSION } from "../config.js";
 import { screenNumbers } from "../diag.js";
 import { soundOn, setSound } from "../sound.js";
 import { fetchMode, setFetchMode } from "../tickets.js";
-import { clock, dayHead, dayShort, localDay, freshText, historySentence } from "../format.js";
+import { youRow } from "../ready.js";
+import { clock, dayHead, dayShort, localDay, freshText, historySentence, ownerName, theOthers } from "../format.js";
 import { HOW_LINES, standalone } from "./first.js";
 import { copyText } from "../clip.js";
+import { heldLine } from "../store.js";
 import { fillSeal, choosePicture, isPicture } from "../picture.js";
 
 const NOT_YET = "Not updated yet";
-const WHERE_FOR = "For leave-by times, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark, saved with the trip.";
-const WHERE_NO = "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.";
-const WHERE_NO_APP = "On the Home Screen app, iPhone won’t ask again here. Open your own link in Safari, go to You and tap Location. If Safari doesn’t ask, tap the page menu beside the address (aA), then Website Settings, Location, Allow. Then come back here and tap Location.";
 const HISTORY_UNAVAILABLE = "history unavailable";
 const NO_KEY = "This phone has no trip key, so there is no link to copy.";
 const COPY_FAILED = "Couldn’t copy. Try again.";
@@ -65,17 +66,21 @@ const COPY = "Copy";
 const COPIED = "Copied ✓";
 const NOT_COPIED = "Not copied";
 const GETTING = "Getting…";
-const FETCHING = "Fetching…";
-const PULL = "Pull now";
-const PULLING = "Pulling…";
-const PLANNER_SAID_MS = 4000; // how long the Planner row says how a pull went
+const IMPORT = "Import";
+const IMPORTING = "Importing…";
+const REFRESHING = "Refreshing…";
 const FETCHED = "Up to date ✓";
 const NO_SIGNAL_WORD = "No signal";
 const SAID_MS = 2000; // how long a row says it worked
+// What a screen reader is told about Last updated (the time itself is not read out on every sync).
+const HEARD_FETCHED = "Up to date.";
+const HEARD_NO_SIGNAL = "No signal.";
+const HEARD_NEW = "New lines came in.";
 const FAILED_MS = 3000; // how long a row says it did not
+const PULLED_MS = 4000; // how long Planner payments says what came in
 
 const MARKUP = `
-<div class="sheet-top"><span>You</span><button type="button" id="youDone">Done</button></div>
+<div class="sheet-top"><span>Settings<i>設定</i></span><button type="button" id="youDone">Done</button></div>
 <div class="set">
   <div class="set-h" id="setWhoH">Which one are you?</div>
   <div class="set-who" id="setWho"></div>
@@ -96,25 +101,32 @@ const MARKUP = `
     <input type="file" accept="image/*" id="setPicFile" tabindex="-1" aria-hidden="true" hidden>
   </div>
   <button type="button" class="set-r" id="setSound"><span>Stamp sound</span><b id="setSoundV">On</b></button>
-  <button type="button" class="set-r set-where" id="setWhere" hidden><span><span class="set-where-l"><span class="g-bl pl" id="setWhereM" aria-hidden="true">FROM HERE</span>Location</span><small id="setWhereS"></small><small id="setWhereWhy" hidden></small></span><b id="setWhereV" data-w="Phone said no"></b></button>
-  <button type="button" class="set-r" id="setBulk" hidden><span>Add tickets<small>Many ticket files at once, yours or anyone’s on the trip</small></span><b>Open</b></button>
+  <button type="button" class="set-r set-where" id="setWhere" hidden><span><span class="set-where-l"><span class="here">現在地</span>Location</span><small id="setWhereS"></small><small id="setWhereWhy" hidden></small></span><b id="setWhereV" data-w="Phone said no"></b></button>
+  <button type="button" class="set-r" id="setBulk" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">一括</span>Add tickets</span><small>Many ticket files at once, yours or anyone’s on the trip</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setPlanTake" aria-expanded="false" aria-controls="plannerReview" hidden><span>Import from planner</span><b>Open</b></button>
+  <div id="plannerReview" class="sl" hidden></div>
+  <button type="button" class="set-r" id="setPapers"><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">書類</span>Documents</span><small>insurance, eSIM, rail pass</small></span><b>Open</b></button>
+  <button type="button" class="nt" id="setListNt" hidden><span class="nt-k" aria-hidden="true">検札</span><span class="nt-t" id="setListNtT"></span><u>Check ›</u></button>
+  <button type="button" class="set-r" id="setCheck" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">点検</span>Trip check</span><small id="setCheckS">What the trip is still missing, and who has opened</small></span><b id="setCheckV">Open</b></button>
+  <button type="button" class="set-r" id="setLinks" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">合鍵</span>Links</span><small>A new link for someone, or revoke one</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setPhone" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">端末</span>This phone</span><small id="setPhoneS"></small></span><b id="setPhoneV"></b></button>
   <button type="button" class="set-r" id="setTix" hidden><span>Ticket pictures<small id="setTixS"></small></span><b id="setTixV">On Wi‑Fi and mobile</b></button>
   <button type="button" class="set-r" id="setHist"><span>History<small>Every change, with undo</small></span><b>Open</b></button>
-  <button type="button" class="set-r" id="setFreshRow"><span>Last updated<small>Tap to fetch the latest</small></span><b id="setFresh" aria-live="polite" data-w="Up to date 00:00"></b></button>
-  <button type="button" class="set-r" id="setPlanner" hidden><span>Planner<small id="setPlannerS">Not pulled yet</small></span><b id="setPlannerV" aria-live="polite" data-w="2 need a look">Pull now</b></button>
-  <div class="set-pp" id="setPlannerP" hidden></div>
-  <div class="set-pp" id="setPlanP" hidden></div>
-  <div class="set-pp is-app" id="setPlanA" hidden></div>
+  <button type="button" class="set-r" id="setFreshRow"><span>Last updated<small>Tap to refresh</small></span><b id="setFresh" data-w="Up to date 00:00"></b></button>
+  <span class="set-vh" id="setFreshSay" role="status"></span>
   <button type="button" class="set-r" id="setDemo" aria-expanded="false" aria-controls="setDemoDays"><span>Try another day<small>See how a day will look before you go</small></span><b id="setDemoV">Pick</b></button>
   <div class="set-days" id="setDemoDays" hidden></div>
   <button type="button" class="set-r" id="setHow" aria-expanded="false" aria-controls="setHowLines"><span>How this works</span><b id="setHowV">Show</b></button>
   <div class="how" id="setHowLines" hidden></div>
+  <button type="button" class="set-r" id="setTips"><span>Show the tips again<small>The small paper tags that point things out</small></span><b id="setTipsV">Show</b></button>
   <button type="button" class="set-r" id="setInstall" aria-expanded="false"><span>Add to Home Screen<small>Opens like an app, full screen</small><span class="set-steps" id="setInstallHow" hidden><span>1. Tap Share, then Add to Home Screen.</span><span>2. If it asks for your trip link, paste: it’s already copied.</span></span></span><b>Set up</b></button>
-  <button type="button" class="set-r" id="setInvite"><span>Invite link<small id="setInviteFor">For the others. Keep it between you.</small></span><b id="setInviteV" aria-live="polite" data-w="Not copied">Copy</b></button>
+  <button type="button" class="set-r" id="setInvite"><span>Invite link<small>For the others. Keep it between&nbsp;you.</small></span><b id="setInviteV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setClaude"><span>Claude link<small>Lets your Claude add stops and expenses. Keep it to yourself.</small></span><b id="setClaudeV" aria-live="polite" data-w="Not copied">Copy</b></button>
+  <button type="button" class="set-r" id="setPlanner" hidden><span>Planner payments<small>Brings in what’s been paid from the planner sheet</small></span><b id="setPlannerV" aria-live="polite" data-w="Needs a look">Import</b></button>
+  <div class="set-pp" id="setPlannerP" hidden></div>
   <a class="set-r" id="setSheet" target="_blank" rel="noopener" hidden><span>Google Sheet<small>Where all of this is kept</small></span><b>Open ↗</b></a>
-  <button type="button" class="set-r" id="setReport"><span>Report a problem<small>Copies a short note to paste to Mo or Claude</small></span><b id="setReportV" aria-live="polite" data-w="Not copied">Copy</b></button>
-  <button type="button" class="set-r" id="setForget"><span>Forget this phone<small id="setForgetS">Takes the trip and your link off this phone</small></span><b id="setForgetV" aria-live="polite" data-w="Tap again">Forget</b></button>
+  <button type="button" class="set-r" id="setReport"><span>Report a problem<small id="setReportS">Copies a short note to paste to the organiser or Claude</small></span><b id="setReportV" aria-live="polite" data-w="Not copied">Copy</b></button>
+  <button type="button" class="set-r" id="setForget"><span>Sign out<small id="setForgetS">Takes the trip and your link off this phone</small></span><b id="setForgetV" aria-live="polite" data-w="Signing out…">Sign out</b></button>
 </div>`;
 
 function el(tag, cls, text) {
@@ -124,62 +136,12 @@ function el(tag, cls, text) {
   return n;
 }
 
-const str = (v) => (typeof v === "string" ? v : "");
-
 // The note "Report a problem" copies. Pure: the view gathers the inputs.
 // sentences: the newest history sentences, newest first, or null when the
 // history could not be fetched. setAside: the Sheet rows the app left out
 // (store.state.setAside). The trip key is never part of it.
-// The few words the Planner row shows after a pull, from what
-// store.syncPayments resolved with (null: it did not go through). The full
-// sentence goes to the notice.
-export function plannerWord(r) {
-  if (!r) return "Not pulled";
-  if (r.added) return "Added " + r.added;
-  if (r.changed) return "Changed " + r.changed;
-  if (Array.isArray(r.problems) && r.problems.length) return needsLook(r.problems.length);
-  return "Nothing new";
-}
-
-// What the Planner row says after Pull now pulled the payments (r, as
-// plannerWord takes it) and, while following the planner, the plan (plan:
-// what store.syncPlan resolved with; null when it was not asked): today's
-// word for payments, or "Plan updated" when they had nothing to say and the
-// plan changed; "Not pulled" when either did not go through.
-export function pullWord(r, plan) {
-  if (!r || (plan && plan.ok !== true)) return "Not pulled";
-  const word = plannerWord(r);
-  const moved = plan && (plan.added || plan.changed || plan.removed || plan.restored);
-  return word === "Nothing new" && moved ? "Plan updated" : word;
-}
-
-// The heading of the Plan tab's list: "1 row of the Plan tab needs a look".
-export function planRowsHead(n) {
-  return n === 1 ? "1 row of the Plan tab needs a look" : n + " rows of the Plan tab need a look";
-}
-
-// The heading of the only-in-app list: "1 stop is only in the app".
-export function appStopsHead(n) {
-  return n === 1 ? "1 stop is only in the app" : n + " stops are only in the app";
-}
-
-// "1 needs a look", "2 need a look".
-export function needsLook(n) {
-  return n === 1 ? "1 needs a look" : n + " need a look";
-}
-
-// The first line of a payment that was not brought in: "P011 · row 14 ·
-// Made-up deposit". Each part is left out when the backend had none.
-export function problemHead({ id, row, what } = {}) {
-  const parts = [];
-  if (typeof id === "string" && id !== "") parts.push(id);
-  if (typeof row === "number" && Number.isFinite(row)) parts.push("row " + row);
-  if (typeof what === "string" && what !== "") parts.push(what);
-  return parts.length ? parts.join(" · ") : "A payment row";
-}
-
 export function reportText({ me, screen, version, when, sentences, setAside = [], sizes = [] }) {
-  const lines = ["Wendy’s: a problem to look at", "Who: " + (me || "nobody chosen"), "Screen: " + screen, "App version: " + version, "Time: " + when];
+  const lines = ["MAT: a problem to look at", "Who: " + (me || "nobody chosen"), "Screen: " + screen, "App version: " + version, "Time: " + when];
   if (setAside.length) lines.push("Lines in the Sheet the app can’t read: " + setAside.map((x) => x.id).join(", "));
   if (sentences === null || sentences === undefined) lines.push("Latest changes: " + HISTORY_UNAVAILABLE);
   else if (!sentences.length) lines.push("Latest changes: none yet");
@@ -189,15 +151,25 @@ export function reportText({ me, screen, version, when, sentences, setAside = []
   return lines.join("\n");
 }
 
-// Who the invite link is for, as the Invite link row says it: the one other
-// person by name, else how many others there are.
-export function inviteFor(names, me) {
-  const all = Array.isArray(names) ? names : [];
-  const others = all.filter((n) => n !== me);
-  const count = all.includes(me) ? others.length : all.length - 1;
-  if (count === 1) return (others.length === 1 ? "For " + others[0] : "For the other one") + ". Keep it between you.";
-  if (count === 2) return "For the other two. Keep it between you.";
-  return "For the others. Keep it between you.";
+// The few words the Planner payments row shows after a pull, from what
+// store.syncPayments resolved with (null: it did not go through). The full
+// sentence goes to the notice.
+export function plannerWord(r) {
+  if (!r) return "Not imported";
+  if (r.added) return "Added " + r.added;
+  if (r.changed) return "Changed " + r.changed;
+  if (Array.isArray(r.problems) && r.problems.length) return "Needs a look";
+  return "Nothing new";
+}
+
+// The first line of a payment that was not brought in: "P011 · row 14 · Ryokan
+// deposit". Each part is left out when the backend had none.
+export function problemHead({ id, row, what } = {}) {
+  const parts = [];
+  if (typeof id === "string" && id !== "") parts.push(id);
+  if (typeof row === "number" && Number.isFinite(row)) parts.push("row " + row);
+  if (typeof what === "string" && what !== "") parts.push(what);
+  return parts.length ? parts.join(" · ") : "A payment row";
 }
 
 // "Sat Dec 12, 13:20", in the phone's own clock.
@@ -212,9 +184,11 @@ const WHO_PICK = "Which one are you?";
 const WHO_IS = "This phone is";
 const FORGET_FOR = "Takes the trip and your link off this phone";
 const FORGET_SURE = "Tap again to take everything off this phone";
+// While another person's lines are held on this phone (js/store.js heldBack), the row says so too.
+const forgetFor = (s) => (s && s.held ? FORGET_FOR + ". " + heldLine(s.held.n, s.held.who) : FORGET_FOR);
 const FORGET_MS = 5000; // how long the row waits for the second tap
 
-export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {}, demo = null, getKey = () => null, screen = () => "Money", onForget = async () => {}, onTixMode = () => {}, onBulk = () => {}, where = null } = {}) {
+export function mountYou(root, store, { storage = null, onHistory = () => {}, onBulk = () => {}, onPapers = () => {}, onListCheck = () => {}, onCheck = () => {}, onLinks = () => {}, phone = null, onPhone = () => {}, checkCount = () => null, onDemo = () => {}, demo = null, getKey = () => null, screen = () => "Money", where = null, onForget = async () => {}, onTixMode = () => {}, onTips = () => {}, youKey = () => document.getElementById("youBtn") } = {}) {
   const scrim = el("div", "scrim");
   scrim.id = "youScrim";
   scrim.hidden = true;
@@ -231,6 +205,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   sheet.addEventListener("touchstart", () => {}, { passive: true });
 
   const $ = (id) => sheet.querySelector("#" + id);
+  const plannerReview = mountPlanTake($("setPlanTake"), $("plannerReview"), store, storage);
   const who = $("setWho");
   const whoH = $("setWhoH");
   const inviteRow = $("setInvite");
@@ -244,21 +219,25 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   const picDel = $("setPicDel");
   const picFile = $("setPicFile");
   const soundV = $("setSoundV");
+  const whereRow = $("setWhere");
+  const whereS = $("setWhereS");
+  const whereWhy = $("setWhereWhy");
+  const whereV = $("setWhereV");
   const fresh = $("setFresh");
-  const planner = $("setPlanner");
-  const plannerS = $("setPlannerS");
-  const plannerV = $("setPlannerV");
-  const plannerP = $("setPlannerP");
-  const planP = $("setPlanP");
-  const planA = $("setPlanA");
+  const hear = $("setFreshSay");
   const how = $("setHow");
   const howV = $("setHowV");
   const howLines = $("setHowLines");
+  const tipsRow = $("setTips");
+  const tipsV = $("setTipsV");
   const demoRow = $("setDemo");
   const demoV = $("setDemoV");
   const demoDays = $("setDemoDays");
   const sheetLink = $("setSheet");
+  const planner = $("setPlanner");
+  const plannerP = $("setPlannerP");
   const report = $("setReport");
+  const reportS = $("setReportS");
   const install = $("setInstall");
   const installHow = $("setInstallHow");
   install.hidden = standalone();
@@ -292,6 +271,30 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   }
   const copyWord = () => COPY;
   const said = (word, ok) => say(word, ok ? COPIED : NOT_COPIED, ok ? SAID_MS : FAILED_MS, copyWord);
+
+  // The one line a screen reader is told about Last updated: only what
+  // matters (the answer to a tap, new lines from another phone, signal lost),
+  // never the time changing under every 20-second sync. Said while the sheet
+  // is open, and left empty again so the same words can be said twice.
+  let heardTimer = null;
+  const tell = (text) => {
+    clearTimeout(heardTimer);
+    hear.textContent = text;
+    if (text) heardTimer = setTimeout(() => { hear.textContent = ""; }, 5000);
+  };
+  let heardLines = null; // lines and stamps as last seen
+  let heardOnline = true;
+  function hearChanges(s) {
+    const n = (Array.isArray(s.expenses) ? s.expenses.filter((e) => e && !e.deleted).length : 0) + (Array.isArray(s.payments) ? s.payments.filter((p) => p && !p.removed).length : 0);
+    const grew = heardLines !== null && n > heardLines;
+    heardLines = n;
+    const online = s.online !== false;
+    const lost = heardOnline && !online;
+    heardOnline = online;
+    if (!opened) return;
+    if (lost) tell(HEARD_NO_SIGNAL);
+    else if (grew) tell(HEARD_NEW);
+  }
 
   const mePerson = (s) => s.people.find((p) => p.name === s.me) || null;
   const addressOf = (s) => {
@@ -367,120 +370,71 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     picRow.classList.toggle("has-pic", has);
   }
 
-  // ---- the planner row ----
-  // At rest: when the payments were last pulled, and "Pull now" (red words
-  // with how many could not be brought in when some could not). The list of
-  // those is redrawn only when it changes. Planner text: textContent only.
-  let pulling = false;
+  // The payments the last pull could not bring in, under the Planner payments
+  // row. Planner text is untrusted: textContent only. Redrawn only when the
+  // list changes, so a screen reader is not read it again on every store change.
   let shownProblems = null;
-  const problemsOf = (s) => {
+  // owner: whether this is the owner's own link (the Planner payments row is theirs only).
+  function drawProblems(s, owner) {
     const pp = s.paymentProblems && typeof s.paymentProblems === "object" ? s.paymentProblems : {};
-    const all = Array.isArray(pp.list) ? pp.list.filter((p) => p && typeof p === "object") : [];
-    return { pp, all, more: Number.isFinite(pp.more) && pp.more > 0 ? pp.more : 0 };
-  };
-  const following = (s) => s.plannerLinked === true && s.planFollow === true;
-  // The Plan tab's rows that need a look (load's planProblems), while following.
-  const planOf = (s) => {
-    const pp = following(s) && s.planProblems && typeof s.planProblems === "object" ? s.planProblems : {};
-    const all = Array.isArray(pp.list) ? pp.list.filter((p) => p && typeof p === "object") : [];
-    return { pp, all, more: Number.isFinite(pp.more) && pp.more > 0 ? pp.more : 0 };
-  };
-  // The live stops that are not the planner's, by day and time, while following.
-  const appStopsOf = (s) => (following(s) ? (s.stops || []).filter((x) => x && !x.deleted && x.fromPlanner !== true && typeof x.date === "string" && x.date) : [])
-    .slice()
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (str(a.time) || "99:99") < (str(b.time) || "99:99") ? -1 : (str(a.time) || "99:99") > (str(b.time) || "99:99") ? 1 : 0));
-  const lookCount = (s) => {
-    const pay = problemsOf(s);
-    const plan = planOf(s);
-    return pay.all.length + pay.more + plan.all.length + plan.more;
-  };
-  const plannerRest = (s) => {
-    const n = lookCount(s);
-    return n > 0 ? needsLook(n) : PULL;
-  };
-  function setPlannerWord(text, red) {
-    plannerV.textContent = text;
-    plannerV.classList.toggle("red", red);
-  }
-  function drawPlanner(s) {
-    const linked = s.plannerLinked === true;
-    planner.hidden = !linked;
-    const { pp, all, more } = problemsOf(s);
-    const show = linked && all.length > 0;
+    const list = Array.isArray(pp.list) ? pp.list : [];
+    const more = Number.isFinite(pp.more) && pp.more > 0 ? pp.more : 0;
+    const show = owner && s.plannerLinked === true && list.length > 0;
+    const key = show ? JSON.stringify([pp.at, list, more]) : "";
     plannerP.hidden = !show;
-    if (linked) {
-      const ms = Date.parse(typeof s.paymentsPulledAt === "string" ? s.paymentsPulledAt : "");
-      if (following(s)) {
-        const pms = Date.parse(typeof s.planPulledAt === "string" ? s.planPulledAt : "");
-        plannerS.textContent = (Number.isFinite(pms) ? "Plan read " + whenText(pms) : "Plan not read yet") + " · " + (Number.isFinite(ms) ? "payments " + whenText(ms) : "payments not yet");
-      } else plannerS.textContent = Number.isFinite(ms) ? "Last pulled " + whenText(ms) : "Not pulled yet";
-      if (!pulling && !saying.has(plannerV)) setPlannerWord(plannerRest(s), lookCount(s) > 0);
-    }
-    drawPlan(s);
-    const key = show ? JSON.stringify([pp.at, all, more]) : "";
     if (key === shownProblems) return;
     shownProblems = key;
     plannerP.replaceChildren();
     if (!show) return;
-    plannerP.append(el("h4", "", "Not brought in from the planner"));
-    for (const p of all) {
-      const one = el("div");
-      one.append(el("b", "", problemHead(p)), typeof p.message === "string" ? p.message : "");
+    const head = el("div", "set-pp-h", "Not brought in from the planner");
+    const at = Date.parse(pp.at || "");
+    if (Number.isFinite(at)) head.append(el("small", "", whenText(at)));
+    plannerP.append(head);
+    for (const p of list) {
+      const one = el("div", "set-pp-i");
+      one.append(el("div", "set-pp-w", problemHead(p)), el("div", "set-pp-m", typeof p.message === "string" ? p.message : ""));
       plannerP.append(one);
     }
-    if (more) plannerP.append(el("div", "", "and " + more + " more"));
+    if (more) plannerP.append(el("div", "set-pp-more", "and " + more + " more"));
   }
 
-  // The plan's two lists, each only when it has something; redrawn only when it changes.
-  let shownPlan = null;
-  function drawPlan(s) {
-    const { pp, all, more } = planOf(s);
-    const app = appStopsOf(s);
-    const key = JSON.stringify([pp.at, all, more, app.map((x) => [x.id, x.date, x.time, x.title])]);
-    if (key === shownPlan) return;
-    shownPlan = key;
-    planP.hidden = all.length === 0;
-    planP.replaceChildren();
-    if (all.length) {
-      planP.append(el("h4", "", planRowsHead(all.length + more)));
-      for (const p of all) {
-        const one = el("div");
-        // A line with no row (a moved stop, a whole-tab line): the stop's name alone, when there is one.
-        const head = p.row === null ? str(p.what) : problemHead(p);
-        if (head) one.append(el("b", "", head));
-        one.append(typeof p.message === "string" ? p.message : "");
-        planP.append(one);
-      }
-      if (more) planP.append(el("div", "", "and " + more + " more"));
-    }
-    planA.hidden = app.length === 0;
-    planA.replaceChildren();
-    if (app.length) {
-      planA.append(el("h4", "", appStopsHead(app.length)));
-      for (const x of app.slice(0, 20)) planA.append(el("div", "", dayHead(x.date).en + " · " + (str(x.time) ? str(x.time) + " · " : "") + str(x.title)));
-      if (app.length > 20) planA.append(el("div", "", "and " + (app.length - 20) + " more"));
-    }
-  }
-
-  const freshWord = (s) => (s.loadedAt === null ? NOT_YET : freshText(s.loadedAt));
+  // The last check that found nothing new, else the last load (#146).
+  const freshWord = (s) => (Number.isFinite(s.checkedAt) ? freshText(s.checkedAt) : s.loadedAt === null ? NOT_YET : freshText(s.loadedAt));
 
   function render(s) {
+    hearChanges(s);
     drawWho(s);
-    $("setInviteFor").textContent = inviteFor(s.people.map((p) => p.name), s.me);
     drawMail(s);
     drawPic(s);
     soundV.textContent = soundOn() ? "On" : "Off";
     drawTix();
+    plannerReview.update();
     bulkRow.hidden = store.state.ticketsReady !== true;
+    drawListNotice();
+    // The Forget row's line, unless it is asking for the second tap or forgetting.
+    if (forgetS && forgetArmed === null && !forgetting && forgetS.textContent !== forgetFor(s)) forgetS.textContent = forgetFor(s);
+    drawCheck(s);
+    drawPhone();
+    drawWhere();
     drawDemoDays(s);
     setDemo(!demoDays.hidden);
-    drawPlanner(s);
     if (!fetching && !saying.has(fresh)) fresh.textContent = freshWord(s);
-    // Your own link is yours: no invite row. The Claude link: the owner only.
+    // Your own link is yours: no invite row. The Claude link, Planner
+    // payments and the Google Sheet: the owner only (issue 101).
     inviteRow.hidden = s.personal === true;
-    const owner = s.people.length ? s.people[0].name : null;
-    claudeRow.hidden = !(s.personal === true && s.me && s.me === owner);
-    const url = typeof s.sheetUrl === "string" && /^https?:\/\//i.test(s.sheetUrl) ? s.sheetUrl : "";
+    // Who the invite is for follows the number of people (issue 103: "the other two" for three).
+    const inviteS = inviteRow.querySelector("small");
+    const forWhom = "For " + theOthers(s.people.length) + ". Keep it between you.";
+    if (inviteS && inviteS.textContent !== forWhom) inviteS.textContent = forWhom;
+    const toPaste = "Copies a short note to paste to " + ownerName(s.people) + " or Claude";
+    if (reportS.textContent !== toPaste) reportS.textContent = toPaste;
+    const first = s.people.length ? s.people[0].name : null;
+    const owner = s.personal === true && !!s.me && s.me === first;
+    claudeRow.hidden = !owner;
+    linksRow.hidden = !(owner && s.links === true && s.status === "ready");
+    planner.hidden = !(owner && s.plannerLinked === true);
+    drawProblems(s, owner);
+    const url = owner && typeof s.sheetUrl === "string" && /^https?:\/\//i.test(s.sheetUrl) ? s.sheetUrl : "";
     sheetLink.hidden = !url;
     if (url) sheetLink.href = url;
     else sheetLink.removeAttribute("href");
@@ -510,13 +464,34 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     demoV.textContent = show ? "Hide" : demo && demo.demoDay() ? "On" : "Pick";
   }
 
+  const WHERE_FOR = "For leave-by, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark the others can see.";
+  const WHERE_NO = "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.";
+  // The Home Screen app: iPhone will not ask again from there, so the way out is Safari.
+  const WHERE_NO_APP = "On the Home Screen app, iPhone won’t ask again here. Open your own link in Safari, go to You and tap Location. If Safari doesn’t ask, tap the page menu beside the address (aA), then Website Settings, Location, Allow. Then come back here and tap Location.";
+  function drawWhere() {
+    whereRow.hidden = !where || !where.supported();
+    if (whereRow.hidden) return;
+    const st = where.state();
+    const no = st === "refused";
+    // Not now on the Days question (#138) is not Off: it is asked again another day.
+    whereV.textContent = no ? "Phone said no" : st === "on" ? "On" : st === "notnow" ? "Not now" : "Off";
+    whereV.classList.toggle("on", st === "on");
+    whereV.classList.toggle("no", no);
+    whereS.textContent = no ? (standalone() ? WHERE_NO_APP : WHERE_NO) : WHERE_FOR;
+    // The phone's own answer to the last refusal (memory only, js/where.js), as text.
+    const why = no && typeof where.why === "function" ? where.why() : null;
+    whereWhy.hidden = !why;
+    whereWhy.textContent = why ? (why.message ? "Phone’s answer: " + why.message + " " : "") + "(code " + why.code + ")" : "";
+  }
+
   function setHow(show) {
     howLines.hidden = !show;
     how.setAttribute("aria-expanded", show ? "true" : "false");
     howV.textContent = show ? "Hide" : "Show";
   }
 
-  function open() {
+  // to: "mail" opens it at the e-Transfer address field, focused (#166).
+  function open({ to = null } = {}) {
     if (opened) return;
     opened = true;
     session++;
@@ -527,20 +502,24 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     setHow(false);
     setDemo(false);
     render(store.state);
-    drawWhere();
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;
     root.classList.add("you-open");
     sheet.scrollTop = 0;
-    $("youDone").focus({ preventScroll: true });
+    if (to === "mail" && !mail.disabled) {
+      mail.scrollIntoView({ block: "center" });
+      mail.focus({ preventScroll: true });
+    } else $("youDone").focus({ preventScroll: true });
   }
 
-  // restoreFocus: give focus back to the You button.
+  // restoreFocus: give focus back to the way into You on screen (youKey).
   function close(restoreFocus = true) {
     if (!opened) return;
     opened = false;
+    plannerReview.close();
     session++; // a Claude link still on its way is dropped, not copied
+    tell("");
     sheet.classList.remove("is-open");
     sheet.inert = true;
     scrim.hidden = true;
@@ -549,7 +528,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     if (forgetArmed !== null) disarmForget();
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus === true) {
-      const btn = document.getElementById("youBtn");
+      const btn = youKey();
       if (btn) btn.focus({ preventScroll: true });
     }
   }
@@ -623,33 +602,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     }
   });
 
-  $("setSound").addEventListener("click", () => {
-    setSound(!soundOn());
-    soundV.textContent = soundOn() ? "On" : "Off";
-  });
-
-  // Location: on, off, or the phone said no (and where to change that).
-  const whereRow = $("setWhere");
-  const whereM = $("setWhereM");
-  const whereS = $("setWhereS");
-  const whereWhy = $("setWhereWhy");
-  const whereV = $("setWhereV");
-  function drawWhere() {
-    whereRow.hidden = !where || !where.supported();
-    if (whereRow.hidden) return;
-    const st = where.state();
-    const no = st === "refused";
-    const on = st === "on";
-    whereV.textContent = no ? "Phone said no" : on ? "On" : "Off";
-    whereV.classList.toggle("no", no);
-    whereV.classList.toggle("off", !no && !on);
-    whereM.classList.toggle("off", !on);
-    whereS.textContent = no ? (standalone() ? WHERE_NO_APP : WHERE_NO) : WHERE_FOR;
-    // The phone's own answer to the refusal (memory only, js/where.js), as text.
-    const why = no ? where.why() : null;
-    whereWhy.hidden = !why;
-    whereWhy.textContent = why ? (why.message ? "Phone’s answer: " + why.message + " " : "") + "(code " + why.code + ")" : "";
-  }
+  // On: off. Off, not yet asked, or the phone said no: ask (the phone's own prompt, when it gives one).
   whereRow.addEventListener("click", () => {
     if (!where) return;
     if (where.state() === "on") where.turnOff();
@@ -659,17 +612,55 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   if (where) where.subscribe(() => {
     if (opened) drawWhere();
   });
-
-  $("setHist").addEventListener("click", () => onHistory());
   // Ticket pictures (once the trip has them): every one fetched in the
-  // background, or only the one being opened (roaming data).
+  // background, or only one being opened (roaming data). onTixMode(mode) is told.
   const tixRow = $("setTix");
   const bulkRow = $("setBulk");
   bulkRow.addEventListener("click", () => onBulk());
+  $("setPapers").addEventListener("click", () => onPapers());
+  // Trip check: the owner's way in (since version 50 there is no line on Days).
+  const checkRow = $("setCheck");
+  const checkV = $("setCheckV");
+  function drawCheck(s) {
+    const n = s.status === "ready" ? checkCount() : null;
+    checkRow.hidden = n === null || n === undefined;
+    if (!checkRow.hidden) checkV.textContent = n > 0 ? n + " missing" : "Open";
+  }
+  checkRow.addEventListener("click", () => onCheck());
+  // Links (issue 92): the owner's, while the load says this phone may change them.
+  const linksRow = $("setLinks");
+  linksRow.addEventListener("click", () => onLinks());
+  // This phone: whether it works with no signal (js/ready.js youRow); a tap opens the sheet, which holds the key.
+  const phoneRow = $("setPhone");
+  const phoneS = $("setPhoneS");
+  const phoneV = $("setPhoneV");
+  function drawPhone() {
+    const r = phone && store.state.status === "ready" ? youRow(phone.model()) : null;
+    phoneRow.hidden = !r;
+    if (!r) return;
+    phoneS.textContent = r.small;
+    phoneV.textContent = r.value;
+    phoneRow.classList.toggle("is-not", r.not);
+  }
+  phoneRow.addEventListener("click", () => onPhone());
+  if (phone) phone.subscribe(() => {
+    if (opened) drawPhone();
+  });
+  // The list's notice (auto-add): what bulkadd.js last found, words only.
+  const listNt = $("setListNt");
+  const listNtT = $("setListNtT");
+  let listInfo = { text: "", error: "" };
+  function drawListNotice() {
+    const words = listInfo.text || listInfo.error;
+    listNt.hidden = !words || store.state.ticketsReady !== true;
+    listNt.classList.toggle("is-warn", !listInfo.text && !!listInfo.error);
+    listNtT.textContent = words || "";
+  }
+  listNt.addEventListener("click", () => onListCheck());
   const tixV = $("setTixV");
   const tixS = $("setTixS");
   const TIX_ALL = "Every phone keeps every ticket, so they open with no signal. Up to about 50 MB in all.";
-  const TIX_OPEN = "Fetched when you open one. Each needs signal once.";
+  const TIX_OPEN = "Downloaded when you open one. Each needs signal once.";
   function drawTix() {
     tixRow.hidden = store.state.ticketsReady !== true;
     const all = fetchMode() === "all";
@@ -682,13 +673,19 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     drawTix();
     onTixMode(next);
   });
+  $("setSound").addEventListener("click", () => {
+    setSound(!soundOn());
+    soundV.textContent = soundOn() ? "On" : "Off";
+  });
+
+  $("setHist").addEventListener("click", () => onHistory());
   // Last updated: Fetching… while it loads, then Up to date ✓ (or No
   // signal) for a moment, then the time of the last fetch.
   let fetching = false;
   $("setFreshRow").addEventListener("click", async () => {
     if (fetching) return;
     fetching = true;
-    say(fresh, FETCHING);
+    say(fresh, REFRESHING);
     let ok = false;
     try {
       ok = (await store.refresh()) === true;
@@ -698,34 +695,13 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
       fetching = false;
     }
     say(fresh, ok ? FETCHED : NO_SIGNAL_WORD, SAID_MS, () => freshWord(store.state));
-  });
-  // The Planner row: brings in the payments, and fetches the Before list with
-  // them (not waited for). The row says how it went for a moment.
-  planner.addEventListener("click", async () => {
-    if (pulling) return;
-    pulling = true;
-    planner.disabled = true;
-    setPlannerWord(PULLING, false);
-    clearTimeout(saying.get(plannerV));
-    saying.delete(plannerV);
-    // While following the planner, the plan is pulled with the payments.
-    const pay = store.syncPayments().catch(() => null);
-    const plan = store.state.planFollow === true ? store.syncPlan().catch(() => ({ ok: false })) : Promise.resolve(null);
-    const [r, planR] = await Promise.all([pay, plan]);
-    store.syncTodos({ force: true, quiet: true }).catch(() => {});
-    pulling = false;
-    planner.disabled = false;
-    const word = pullWord(r, planR);
-    setPlannerWord(word, /need/.test(word));
-    saying.set(
-      plannerV,
-      setTimeout(() => {
-        saying.delete(plannerV);
-        drawPlanner(store.state);
-      }, PLANNER_SAID_MS),
-    );
+    tell(ok ? HEARD_FETCHED : HEARD_NO_SIGNAL);
   });
   how.addEventListener("click", () => setHow(howLines.hidden));
+  tipsRow.addEventListener("click", () => {
+    onTips();
+    say(tipsV, "Done", SAID_MS, () => "Show");
+  });
   demoRow.addEventListener("click", () => setDemo(demoDays.hidden));
   demoDays.addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-date]");
@@ -815,6 +791,29 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   }
   claude.addEventListener("click", copyClaude);
 
+  // ---- planner payments ----
+  // One pull at a time: while it runs the row says so and a tap does nothing.
+  // The store says what came in (or why not) on the undo bar; the row says
+  // it in a few words for a moment (plannerWord), then goes back to Fetch.
+  const plannerV = $("setPlannerV");
+  let pulling = false;
+  planner.addEventListener("click", async () => {
+    if (pulling) return;
+    pulling = true;
+    planner.disabled = true;
+    say(plannerV, IMPORTING);
+    let r = null;
+    try {
+      r = await store.syncPayments();
+    } catch {
+      r = null;
+    } finally {
+      pulling = false;
+      planner.disabled = false;
+    }
+    say(plannerV, plannerWord(r), PULLED_MS, () => IMPORT);
+  });
+
   // ---- Add to Home Screen ----
   // An app on the iPhone Home Screen keeps storage of its own, without the key
   // Safari kept. So while the steps show, the key is back in the address bar
@@ -824,7 +823,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   // never written into a manifest or its start_url. The key is never drawn.
   function stripKeyFromAddress() {
     const parts = location.hash.replace(/^#/, "").split("&").filter(Boolean);
-    const rest = parts.filter((p) => !p.startsWith("k="));
+    const rest = parts.filter((p) => !/^k=/.test(p));
     if (rest.length === parts.length) return;
     history.replaceState(history.state, "", location.pathname + location.search + (rest.length ? "#" + rest.join("&") : ""));
   }
@@ -857,8 +856,8 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     clearTimeout(forgetArmed);
     forgetArmed = null;
     forget.classList.remove("is-sure");
-    forgetS.textContent = FORGET_FOR;
-    forgetV.textContent = "Forget";
+    forgetS.textContent = forgetFor(store.state);
+    forgetV.textContent = "Sign out";
   };
   forget.addEventListener("click", async () => {
     if (forgetting) return;
@@ -867,7 +866,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
       // Say what would be lost: lines not sent yet go with everything else.
       const unsent = typeof store.unsentCount === "function" ? store.unsentCount() : 0;
       forgetS.textContent = FORGET_SURE + (unsent === 1 ? ". 1 entry not sent yet will be lost." : unsent > 1 ? ". " + unsent + " entries not sent yet will be lost." : "");
-      forgetV.textContent = "Tap again";
+      forgetV.textContent = "Confirm";
       forgetArmed = setTimeout(disarmForget, FORGET_MS);
       return;
     }
@@ -875,7 +874,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     forgetArmed = null;
     forgetting = true;
     forget.disabled = true;
-    forgetV.textContent = "Forgetting…";
+    forgetV.textContent = "Signing out…";
     try {
       await onForget();
     } finally {
@@ -909,7 +908,7 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
     let ok = false;
     try {
       ok = await copyText(reportNote());
-      store.notify(ok ? "Copied. Paste it to Mo or Claude." : COPY_FAILED);
+      store.notify(ok ? "Copied. Paste it to " + ownerName(store.state.people) + " or Claude." : COPY_FAILED);
     } catch {
       ok = false;
     } finally {
@@ -923,5 +922,11 @@ export function mountYou(root, store, { onHistory = () => {}, onDemo = () => {},
   if (demo && demo.subscribe) demo.subscribe(() => render(store.state));
   render(store.state);
 
-  return { open, close: (restoreFocus) => close(restoreFocus), isOpen: () => opened };
+  function setListNotice(info) {
+    listInfo = { text: (info && typeof info.text === "string" && info.text) || "", error: (info && typeof info.error === "string" && info.error) || "" };
+    drawListNotice();
+  }
+
+  // An address typed and not saved yet (a new open leaves the sheet up, #161).
+  return { open, close: (restoreFocus) => close(restoreFocus), isOpen: () => opened, setListNotice, typing: () => opened && mail.value.trim() !== shownMail };
 }

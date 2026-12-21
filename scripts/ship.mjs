@@ -7,25 +7,22 @@
 //   npm run ship -- --backend-only   steps 1 to 3, then stops before the push
 //                                (to check something by hand against the new
 //                                backend; `npm run ship` again does the rest)
-//   npm run ship -- --scopes-approved   Mo has approved the new permission a
-//                                backend asks for (below): deploy it
 //
-// 1. This commit is main, clean, and has the gate's receipt (npm run gate).
+// 1. This commit is main, clean, and has the gate's receipt (npm run gate),
+//    from either runner (GitHub, or this Mac with --local): the first line
+//    says which.
 // 2. If the live backend is not this commit's backend: clasp push, new version
 //    on the same deployment, then wait until the live backend answers with
-//    this commit's stamp. But when backend/appsscript.json asks Google for a
-//    scope or an advanced service that origin/main's (the last release) does
-//    not, and --scopes-approved was not given: clasp push only (the script's
-//    head), say what Mo must approve, and stop with an error. The live
-//    deployment is not touched: a version needing a permission the deployer
-//    has not granted fails every request, for everyone (review, 2026-11-20).
+//    this commit's stamp.
 // 3. The live trip still loads, read with the release check's read-only key
-//    (CHI_CHECK_KEY from ~/.config/chi/env; CHI_KEY only when there is none).
+//    (MAT_CHECK_KEY from ~/.config/mat/env; MAT_KEY only when there is none).
 // 4. git push origin main (the push check runs again there).
 // 5. Wait until the site serves this version, then compare every file the
 //    phones cache, byte for byte, with this commit.
 // 6. Open the live site in a headless browser with the check key in the fragment
 //    (never in the query string): the trip loads and there is no script error.
+//
+// 7. dev is brought up to the release (or it says dev holds work not in it).
 //
 // It never prints a key. If a step fails it stops and says where things stand.
 //
@@ -39,14 +36,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, SITE, approvalNote, askUntil, backendPath, call, checkKey, headOnlySteps, manifestGains, shipBackend, tripLoaded, git, gitOk, liveStamp, migrateUntilCurrent, privateEnv, readConfig, readReceipt, withoutKeys, writtenBackendStamp } from "./release-lib.mjs";
+import { ROOT, SITE, askUntil, call, checkKey, tripLoaded, git, gitOk, judgeReceipt, liveStamp, migrateUntilCurrent, privateEnv, readConfig, readReceipt, runnerText, withoutKeys, writtenBackendStamp } from "./release-lib.mjs";
 import { shellList } from "./stamp-sw.mjs";
 
 const check = process.argv.includes("--check");
 const migrate = process.argv.includes("--migrate");
 const backendOnly = process.argv.includes("--backend-only");
-// This run only: read from the command line, never written anywhere.
-const scopesApproved = process.argv.includes("--scopes-approved");
 const step = (s) => console.log("ship: " + s);
 const stop = (why, fix) => {
   console.error("\nship: STOPPED. " + why + (fix ? "\n      " + fix : ""));
@@ -56,67 +51,46 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 
 // 1 ---------------------------------------------------------------------------
-const cfg = readConfig();
-if (!cfg.apiUrl) stop("This app is not connected to a backend yet (API_URL in js/config.js is empty).", "Connect a backend first; there is nothing to deploy or check until then.");
 if (git(["rev-parse", "--abbrev-ref", "HEAD"]) !== "main") stop("Releases go out from main.", "Merge the work into main first.");
 if (git(["status", "--porcelain"])) stop("There are uncommitted changes.", "Commit them, then `npm run gate`.");
 const head = git(["rev-parse", "HEAD"]);
-const receipt = readReceipt(git(["rev-parse", "HEAD^{tree}"]));
-if (!receipt) stop("This commit has not passed the gate.", "Run `npm run gate` (about 15 minutes).");
+const headTree = git(["rev-parse", "HEAD^{tree}"]);
+const receipt = readReceipt(headTree);
+const notReady = judgeReceipt(receipt, { tree: headTree, appVersion: readConfig().appVersion });
+if (notReady) stop(notReady, "Run `npm run gate` (browser tests on GitHub, about 15 minutes; `-- --local` runs them on this Mac).");
+step("gate passed on " + runnerText(receipt) + " at " + receipt.at);
 git(["fetch", "origin", "main"]);
 if (!gitOk(["merge-base", "--is-ancestor", "origin/main", "HEAD"])) stop("origin/main has commits this one does not.", "Merge them, then `npm run gate` again.");
+git(["fetch", "origin", "dev"]);
+if (gitOk(["rev-parse", "--verify", "-q", "origin/dev"]) && !gitOk(["merge-base", "--is-ancestor", "origin/dev", "HEAD"])) {
+  step("note: dev holds " + git(["rev-list", "--count", "HEAD..origin/dev"]) + " merged commit(s) that are not in this commit. They will not go out with this release.");
+}
+const cfg = readConfig();
 const env = privateEnv();
 const KEY = checkKey(env);
-if (!KEY) stop("No key to check the live trip with.", "Put CHI_CHECK_KEY=... in ~/.config/chi/env (never in the repository).");
-if (!env.CHI_CHECK_KEY) step("no CHI_CHECK_KEY: checking with the old shared CHI_KEY");
-step("commit " + head.slice(0, 7) + ", version " + cfg.appVersion + ", gate passed " + receipt.at + " (" + receipt.unit.pass + " unit, " + receipt.e2e.pass + " browser)");
+if (!KEY) stop("No key to check the live trip with.", "Put MAT_CHECK_KEY=... in ~/.config/mat/env (never in the repository).");
+if (!env.MAT_CHECK_KEY) step("no MAT_CHECK_KEY: checking with the old shared MAT_KEY");
+step("commit " + head.slice(0, 7) + ", version " + cfg.appVersion + ", gate passed " + receipt.at + " on " + (receipt.runner && receipt.runner.kind === "github" ? "GitHub" : "this Mac") + " (" + receipt.unit.pass + " unit, " + receipt.e2e.pass + " browser)");
 
 // 2 ---------------------------------------------------------------------------
 const want = writtenBackendStamp();
 let live = await liveStamp(cfg.apiUrl);
 if (live === want) {
   step("backend: the live one is already this commit's (" + want + ")");
-  if (scopesApproved) step(approvalNote([], true));
 } else {
   step("backend: live is " + (live || "older than the stamp") + ", this commit is " + want + ": it must be deployed first");
-  // What the manifest asks for beyond the last release's (origin/main, fetched above).
-  let released = null;
-  try {
-    released = git(["show", "origin/main:backend/appsscript.json"]);
-  } catch {
-    released = null;
-  }
-  let gains;
-  try {
-    gains = manifestGains(released, readFileSync(join(ROOT, "backend", "appsscript.json"), "utf8"));
-  } catch (e) {
-    stop(String(e.message || e), "Nothing was pushed or deployed.");
-  }
-  const path = backendPath(gains, scopesApproved);
-  const note = approvalNote(gains, scopesApproved);
-  if (note) step(note);
-  if (gains.length) step("backend: the manifest asks for more than the last release: " + gains.join("; ") + (scopesApproved ? " (--scopes-approved: Mo has approved it)" : ""));
-  if (!check && !existsSync(join(ROOT, ".clasp.json"))) stop("No .clasp.json here, so the backend cannot be deployed.", "It is git-ignored and lives only in /Users/owner/Projects/chi.");
-  const clasp = (args) => spawnSync("npx", ["clasp", ...args], { cwd: ROOT, encoding: "utf8" });
-  let was = null;
-  if (!check) {
-    const before = clasp(["list-deployments"]);
-    was = ((before.stdout || "").split("\n").find((l) => l.includes(cfg.deployId)) || "").match(/@(\d+)/);
-    step("backend: live deployment is at version " + (was ? was[1] : "unknown") + " (fix forward: once issueLinks has run, never roll back past the security release)");
-  }
-  const out = shipBackend({ path, check, clasp, deployId: cfg.deployId, label: "v" + cfg.appVersion + " " + head.slice(0, 7) });
-  if (out.did === "would-head") {
-    step("--check: the new permission is not approved yet (no --scopes-approved): would run clasp push to the script's head only and stop there, with no new version on the live deployment, no migrate and no site push. With --scopes-approved it would deploy as usual. Nothing was changed.");
-    process.exit(0);
-  }
-  if (out.did === "would-deploy") {
+  if (check) {
     step("--check: would run clasp push and a new version on the same deployment" + (migrate ? ", then migrate" : ""));
-  } else if (!out.ok) {
-    stop(out.why, out.detail);
-  } else if (out.did === "head") {
-    const flags = process.argv.slice(2).filter((a) => a.startsWith("--"));
-    stop(headOnlySteps(gains, flags).join("\n      "), "Nothing else was done: no new version, no migrate, no push.");
   } else {
+    if (!existsSync(join(ROOT, ".clasp.json"))) stop("No .clasp.json here, so the backend cannot be deployed.", "It is git-ignored and lives only in /Users/owner/Projects/mat.");
+    const clasp = (args) => spawnSync("npx", ["clasp", ...args], { cwd: ROOT, encoding: "utf8" });
+    const before = clasp(["list-deployments"]);
+    const was = ((before.stdout || "").split("\n").find((l) => l.includes(cfg.deployId)) || "").match(/@(\d+)/);
+    step("backend: live deployment was at version " + (was ? was[1] : "unknown") + " (fix forward: once issueLinks has run, never roll back past the security release)");
+    const push = clasp(["push", "-f"]);
+    if (push.status !== 0) stop("clasp push failed.", (push.stderr || push.stdout || "").trim().split("\n").slice(-3).join("\n      "));
+    const dep = clasp(["create-deployment", "-i", cfg.deployId, "-d", "v" + cfg.appVersion + " " + head.slice(0, 7)]);
+    if (dep.status !== 0) stop("The new backend version was pushed but not deployed.", (dep.stderr || dep.stdout || "").trim().split("\n").slice(-3).join("\n      "));
     for (let i = 0; i < 30 && live !== want; i++) {
       await sleep(3000);
       live = await liveStamp(cfg.apiUrl);
@@ -138,7 +112,7 @@ if (migrate && !check) {
   // stamp; the old version's answer has none, or an older one, and is asked again.
   const m = await migrateUntilCurrent(() => call(cfg.apiUrl, KEY, "migrate"), want);
   if (!m.ok) stop(withoutKeys(m.why, env), "The site was NOT published, and the Sheet may not have the new tabs or columns. Run `npm run ship -- --migrate` again in a few minutes; fix forward, do not roll the backend back.");
-  step("backend: migrate ran on this commit's backend (" + m.calls + " call" + (m.calls === 1 ? "" : "s") + ")" + (m.added.length ? ", added " + m.added.join(", ") : ", nothing to add"));
+  step("backend: migrate ran on this commit's backend (" + m.calls + " call" + (m.calls === 1 ? "" : "s") + ")" + (m.added.length ? ", added " + m.added.join(", ") : ", nothing to add") + (m.photoDesk ? "; Photo Desk: " + m.photoDesk : ""));
 }
 // Asked for about 30 seconds: right after a deploy a request can still land
 // on the old version, which refuses the check key.
@@ -206,7 +180,7 @@ try {
   await page.goto(SITE + "#k=" + encodeURIComponent(KEY), { waitUntil: "load", timeout: 45000 });
   await page.waitForSelector("#phone", { timeout: 20000 });
   await page.waitForSelector("#dayCount", { state: "visible", timeout: 30000 });
-  await sleep(4000);
+  await sleep(2000);
 } catch (e) {
   errors.push("the page did not start: " + withoutKeys(String(e.message || e).split("\n")[0], env));
 } finally {
@@ -214,5 +188,21 @@ try {
 }
 if (errors.length) stop("The live site started with " + errors.length + " error(s): " + withoutKeys(errors.slice(0, 3).join(" | "), env), "This is live now. Fix forward or revert the commit and ship again.");
 step("live site starts with no script error");
+
+// 7 ---------------------------------------------------------------------------
+// dev (where reviewed pull requests wait) is brought up to what is now live,
+// so the next branch starts from it. If dev holds merged work that was not in
+// this release, it is left alone and said.
+git(["fetch", "origin", "dev"]);
+if (!gitOk(["rev-parse", "--verify", "-q", "origin/dev"])) {
+  step("dev: there is no dev branch on GitHub");
+} else if (git(["rev-parse", "origin/dev"]) === head) {
+  step("dev: already at this release");
+} else if (gitOk(["merge-base", "--is-ancestor", "origin/dev", "HEAD"])) {
+  const sync = spawnSync("git", ["push", "origin", "HEAD:refs/heads/dev"], { cwd: ROOT, encoding: "utf8" });
+  step(sync.status === 0 ? "dev: brought up to this release" : "dev: could NOT be brought up to this release (" + (sync.stderr || "").trim().split("\n").pop() + "). The release itself is live.");
+} else {
+  step("dev: holds " + git(["rev-list", "--count", "HEAD..origin/dev"]) + " merged commit(s) that are NOT in this release. Merge origin/dev into main for the next one.");
+}
 
 console.log("\nship: DONE. Version " + cfg.appVersion + " (" + head.slice(0, 7) + ") is live, backend " + want + ". Record it in the ledger and MEMORY.md.");

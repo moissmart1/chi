@@ -16,14 +16,14 @@ const DEFS = [
   { id: "d2", date: "2030-01-06", name_ja: "二", name_en: "Second", place: "Second Place", motif: "tower", ink: "ai", shape: "square" },
   { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-// Jan 5 in Chicago is 06:00 UTC on Jan 5 to 09:00 UTC on Jan 6.
-const IN_D1 = "2030-01-05T16:00:00.000Z";
+// Jan 5 in Japan is 15:00 UTC on Jan 4 to 18:00 UTC on Jan 5.
+const IN_D1 = "2030-01-05T01:00:00.000Z";
 
 function book({ over = {}, defs = DEFS, now = IN_D1 } = {}) {
   const at = { now };
   const fake = createFakeBackend(over, { clock: () => at.now });
   for (const d of defs) fake.tables.StampDefs.push({ ...d });
-  const call = (action, args = {}, actor = "Mo", extra = {}) => fake({ key: KEY, actor, action, args, ...extra });
+  const call = (action, args = {}, actor = "Mika", extra = {}) => fake({ key: KEY, actor, action, args, ...extra });
   call.fake = fake;
   call.at = at;
   return call;
@@ -36,27 +36,27 @@ test("a press inside the window writes one row and one History line", async () =
   const call = book();
   const r = await call("pressStamp", { def: "d1", at: IN_D1 });
   assert.equal(r.ok, true);
-  assert.deepEqual([r.data.stamp.def, r.data.stamp.who, r.data.stamp.at], ["d1", "Mo", IN_D1]);
+  assert.deepEqual([r.data.stamp.def, r.data.stamp.who, r.data.stamp.at], ["d1", "Mika", IN_D1]);
   assert.ok(Number.isInteger(r.data.stamp.seed) && r.data.stamp.seed >= 1 && r.data.stamp.seed <= 4294967295);
   assert.equal(rows(call).length, 1);
-  assert.equal(rows(call)[0].id, "d1|Mo");
+  assert.equal(rows(call)[0].id, "d1|Mika");
   const h = (await call("history")).data.entries;
-  assert.deepEqual(h.map((e) => e.who + " " + e.summary), ["Mo stamped Jan 5"]);
+  assert.deepEqual(h.map((e) => e.who + " " + e.summary), ["Mika stamped Jan 5"]);
   assert.equal(h[0].canUndo, true);
 });
 
 test("the issue stamp's line reads: stamped the book", async () => {
   const call = book();
-  assert.equal((await call("pressStamp", { def: "iss", at: IN_D1 }, "Izzah")).ok, true);
+  assert.equal((await call("pressStamp", { def: "iss", at: IN_D1 }, "Aron")).ok, true);
   assert.equal(lines(call)[0].summary, "stamped the book");
 });
 
 test("a seed the phone sends is kept, so the ink does not change when the answer comes; an odd one is replaced", async () => {
   const call = book();
   assert.equal((await call("pressStamp", { def: "d1", at: IN_D1, seed: 123456 })).data.stamp.seed, 123456);
-  const other = (await call("pressStamp", { def: "d1", at: IN_D1, seed: 0 }, "Izzah")).data.stamp.seed;
+  const other = (await call("pressStamp", { def: "d1", at: IN_D1, seed: 0 }, "Aron")).data.stamp.seed;
   assert.ok(other >= 1 && other <= 4294967295);
-  const frac = (await call("pressStamp", { def: "d1", at: IN_D1, seed: 1.5 }, "Izzah")).data.stamp.seed;
+  const frac = (await call("pressStamp", { def: "d1", at: IN_D1, seed: 1.5 }, "Tess")).data.stamp.seed;
   assert.ok(Number.isInteger(frac));
 });
 
@@ -68,23 +68,23 @@ test("the same press twice is one row and one History line, and the second answe
   assert.equal(rows(call).length, 1);
   assert.equal(lines(call).length, 1);
   // a resend that arrives after the window closed still answers the first
-  call.at.now = "2030-01-07T15:00:00.000Z";
+  call.at.now = "2030-01-07T00:00:00.000Z";
   assert.deepEqual((await call("pressStamp", { def: "d1", at: IN_D1 })).data.stamp, a.data.stamp);
   assert.equal(lines(call).length, 1);
   // a different `at` the same day is still the one stamp
-  assert.deepEqual((await call("pressStamp", { def: "d1", at: "2030-01-05T20:00:00.000Z" })).data.stamp, a.data.stamp);
+  assert.deepEqual((await call("pressStamp", { def: "d1", at: "2030-01-05T05:00:00.000Z" })).data.stamp, a.data.stamp);
   assert.equal(rows(call).length, 1);
 });
 
 test("two people stamping the same day are two rows", async () => {
   const call = book();
-  await call("pressStamp", { def: "d1", at: IN_D1 }, "Mo");
-  await call("pressStamp", { def: "d1", at: IN_D1 }, "Izzah");
-  assert.deepEqual(rows(call).map((r) => r.id).sort(), ["d1|Izzah", "d1|Mo"]);
+  await call("pressStamp", { def: "d1", at: IN_D1 }, "Mika");
+  await call("pressStamp", { def: "d1", at: IN_D1 }, "Aron");
+  assert.deepEqual(rows(call).map((r) => r.id).sort(), ["d1|Aron", "d1|Mika"]);
 });
 
 test("pressed offline, arriving 30 hours later (window closed): accepted, stored with the time it was pressed", async () => {
-  const call = book({ now: "2030-01-06T22:00:00.000Z" }); // 30 hours after IN_D1
+  const call = book({ now: "2030-01-06T07:00:00.000Z" }); // 30 hours after IN_D1
   const r = await call("pressStamp", { def: "d1", at: IN_D1 });
   assert.equal(r.ok, true);
   assert.equal(r.data.stamp.at, IN_D1);
@@ -95,9 +95,9 @@ test("pressed offline, arriving 30 hours later (window closed): accepted, stored
 test("not_open, closed, late, future and no_such_stamp are refused with no write", async () => {
   const cases = [
     ["not_open", { def: "d2", at: IN_D1 }, IN_D1],
-    ["closed", { def: "d1", at: "2030-01-06T09:00:00.000Z" }, "2030-01-06T09:00:00.000Z"],
-    ["late", { def: "d1", at: IN_D1 }, "2030-01-07T16:00:01.000Z"],
-    ["future", { def: "d1", at: "2030-01-05T16:06:00.000Z" }, IN_D1],
+    ["closed", { def: "d1", at: "2030-01-05T18:00:00.000Z" }, "2030-01-05T18:00:00.000Z"],
+    ["late", { def: "d1", at: IN_D1 }, "2030-01-07T01:00:01.000Z"],
+    ["future", { def: "d1", at: "2030-01-05T01:06:00.000Z" }, IN_D1],
     ["no_such_stamp", { def: "nope", at: IN_D1 }, IN_D1],
   ];
   for (const [code, args, now] of cases) {
@@ -145,10 +145,10 @@ test("undo lifts the press: load no longer lists it; pressing again inside the w
   assert.deepEqual((await call("load")).data.stamps, []);
   assert.equal((await call("history")).data.entries[0].summary, "undid: stamped Jan 5");
 
-  call.at.now = "2030-01-05T18:00:00.000Z";
-  const again = await call("pressStamp", { def: "d1", at: "2030-01-05T18:00:00.000Z" });
+  call.at.now = "2030-01-05T03:00:00.000Z";
+  const again = await call("pressStamp", { def: "d1", at: "2030-01-05T03:00:00.000Z" });
   assert.equal(again.ok, true);
-  assert.equal(again.data.stamp.at, "2030-01-05T18:00:00.000Z");
+  assert.equal(again.data.stamp.at, "2030-01-05T03:00:00.000Z");
   assert.notEqual(again.data.stamp.seed, first.stamp.seed);
   assert.equal(rows(call).length, 1);
   assert.equal(rows(call)[0].gone, "");
@@ -169,10 +169,10 @@ test("a lifted stamp's old press, resent, is not a new press", async () => {
 test("after the window, a lifted stamp cannot be pressed again, and undoing the lift is refused too", async () => {
   const call = book();
   const first = (await call("pressStamp", { def: "d1", at: IN_D1 })).data;
-  call.at.now = "2030-01-06T09:30:00.000Z"; // closed
+  call.at.now = "2030-01-05T18:30:00.000Z"; // closed
   const lift = await call("undo", { logId: first.logId });
   assert.equal(lift.ok, true, "lifting is always allowed");
-  const again = await call("pressStamp", { def: "d1", at: "2030-01-06T09:20:00.000Z" });
+  const again = await call("pressStamp", { def: "d1", at: "2030-01-05T18:20:00.000Z" });
   assert.deepEqual([again.ok, again.error], [false, "closed"]);
   const put = await call("undo", { logId: lift.data.logId });
   assert.deepEqual([put.ok, put.error], [false, "closed"]);
@@ -201,52 +201,52 @@ test("Claude can lift a stamp through undo (lifting is not pressing)", async () 
 
 test("History: another person's press is not blocked by mine; each can undo only their own", async () => {
   const call = book();
-  const a = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Mo")).data;
-  const b = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Izzah")).data;
+  const a = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Mika")).data;
+  const b = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Aron")).data;
   const h = (await call("history")).data.entries;
   assert.deepEqual(h.map((e) => e.canUndo), [true, true]);
-  assert.equal((await call("undo", { logId: a.logId }, "Mo")).ok, true);
-  assert.equal((await call("undo", { logId: b.logId }, "Izzah")).ok, true);
+  assert.equal((await call("undo", { logId: a.logId }, "Mika")).ok, true);
+  assert.equal((await call("undo", { logId: b.logId }, "Aron")).ok, true);
 });
 
-test("nobody acts on someone else's stamp: Mo cannot lift Izzah's press, nor put back Izzah's lift; Izzah can do both", async () => {
+test("nobody acts on someone else's stamp: Mika cannot lift Aron's press, nor put back Aron's lift; Aron can do both", async () => {
   const call = book();
-  const press = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Izzah")).data;
-  const refused = await call("undo", { logId: press.logId }, "Mo");
+  const press = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Aron")).data;
+  const refused = await call("undo", { logId: press.logId }, "Mika");
   assert.deepEqual([refused.ok, refused.error, refused.message], [false, "bad_input", "You can only change your own stamp."]);
   assert.equal(rows(call)[0].gone, "", "still pressed");
   assert.equal(lines(call).length, 1, "no new line");
-  const lift = await call("undo", { logId: press.logId }, "Izzah");
+  const lift = await call("undo", { logId: press.logId }, "Aron");
   assert.equal(lift.ok, true);
-  const putBack = await call("undo", { logId: lift.data.logId }, "Mo");
+  const putBack = await call("undo", { logId: lift.data.logId }, "Mika");
   assert.deepEqual([putBack.ok, putBack.error], [false, "bad_input"]);
   assert.equal(rows(call)[0].gone, "yes");
-  assert.equal((await call("undo", { logId: lift.data.logId }, "Izzah")).ok, true);
+  assert.equal((await call("undo", { logId: lift.data.logId }, "Aron")).ok, true);
   assert.equal(rows(call)[0].gone, "");
 });
 
-test("the Claude connector obeys the same rule: it acts as the owner (Mo), so it cannot undo Izzah's stamp, whatever `as` says", async () => {
+test("the Claude connector obeys the same rule: it acts as the owner (Mika), so it cannot undo Aron's stamp, whatever `as` says", async () => {
   const call = book();
-  const press = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Izzah")).data;
+  const press = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Aron")).data;
   const r = await call.fake.claude("undo", { logId: press.logId });
   assert.deepEqual([r.ok, r.message], [false, "You can only change your own stamp."]);
-  const viaTool = call.fake.mcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "undo", arguments: { log_id: press.logId } } }, { t: "claude-token", as: "Mo" });
+  const viaTool = call.fake.mcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "undo", arguments: { log_id: press.logId } } }, { t: "claude-token", as: "Mika" });
   assert.match(JSON.stringify(viaTool), /own stamp/);
   assert.equal(rows(call)[0].gone, "");
   // Security (2026-11-18): every connector write is the owner's.
-  const asIzzah = call.fake.mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "undo", arguments: { log_id: press.logId } } }, { t: "claude-token", as: "Izzah" });
-  assert.match(JSON.stringify(asIzzah), /own stamp/);
+  const asAron = call.fake.mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "undo", arguments: { log_id: press.logId } } }, { t: "claude-token", as: "Aron" });
+  assert.match(JSON.stringify(asAron), /own stamp/);
   assert.equal(rows(call)[0].gone, "");
 });
 
 test("load lists the definitions in full and everyone's stamps without the lifted ones", async () => {
   const call = book();
-  await call("pressStamp", { def: "d1", at: IN_D1 }, "Mo");
-  const izzah = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Izzah")).data;
-  await call("undo", { logId: izzah.logId }, "Izzah");
+  await call("pressStamp", { def: "d1", at: IN_D1 }, "Mika");
+  const aron = (await call("pressStamp", { def: "d1", at: IN_D1 }, "Aron")).data;
+  await call("undo", { logId: aron.logId }, "Aron");
   const d = (await call("load")).data;
   assert.deepEqual(d.stampDefs, DEFS);
-  assert.deepEqual(d.stamps.map((s) => [s.def, s.who]), [["d1", "Mo"]]);
+  assert.deepEqual(d.stamps.map((s) => [s.def, s.who]), [["d1", "Mika"]]);
   assert.deepEqual(Object.keys(d.stamps[0]).sort(), ["at", "def", "seed", "who"]);
 });
 
@@ -254,12 +254,12 @@ test("load on a sheet without the two tabs answers empty lists, and a press is t
   const call = book({ over: { missingTabs: ["StampDefs", "Stamps"] }, defs: [] });
   const d = (await call("load")).data;
   assert.deepEqual([d.stampDefs, d.stamps], [[], []]);
-  assert.equal(d.people.length, 2, "everything else still loads");
+  assert.equal(d.people.length, 3, "everything else still loads");
   const r = await call("pressStamp", { def: "d1", at: IN_D1 });
   assert.deepEqual([r.ok, r.error], [false, "needs_migrate"]);
   // then migrate adds them
   const m = await call("migrate");
-  assert.deepEqual(m.data.added.filter((x) => /^Stamp/.test(x)).length, 15); // eight definition columns, seven press columns (here came with the location port)
+  assert.deepEqual(m.data.added.filter((x) => /^Stamp/.test(x)).length, 15); // eight definition columns, seven press columns (here came with the location build)
   assert.deepEqual((await call("load")).data.stampDefs, []);
 });
 
@@ -345,7 +345,7 @@ function sheetsVm(tabs, tz) {
 }
 
 test("a definition's date that Sheets turned into a Date is the same day as the text, in the script's zone", () => {
-  for (const [tz, iso] of [["America/Chicago", "2030-12-12T06:00:00.000Z"], ["Asia/Tokyo", "2030-12-11T15:00:00.000Z"], ["America/Los_Angeles", "2030-12-12T08:00:00.000Z"], ["UTC", "2030-12-12T00:00:00.000Z"]]) {
+  for (const [tz, iso] of [["Asia/Tokyo", "2030-12-11T15:00:00.000Z"], ["America/Los_Angeles", "2030-12-12T08:00:00.000Z"], ["UTC", "2030-12-12T00:00:00.000Z"]]) {
     const { ctx } = sheetsVm({}, tz);
     const dateCell = vm.runInContext("new Date(" + JSON.stringify(iso) + ")", ctx); // as Sheets hands it back, made in the script's own realm
     const asDate = ctx.stampDefFromRow({ id: "d", date: dateCell });
@@ -354,7 +354,7 @@ test("a definition's date that Sheets turned into a Date is the same day as the 
     const a = ctx.stampWindow({ id: "d", date: dateCell }, []);
     const b = ctx.stampWindow({ id: "d", date: "2030-12-12" }, []);
     assert.deepEqual([a.opens, a.closes], [b.opens, b.closes], tz + ": the same window");
-    assert.equal(a.opens, Date.UTC(2030, 11, 12, 6)); // 00:00 on Dec 12 in Chicago
+    assert.equal(a.opens, Date.UTC(2030, 11, 11, 15));
   }
 });
 
@@ -362,7 +362,7 @@ const DEF_HEAD = ["id", "date", "name_ja", "name_en", "place", "motif", "ink", "
 const STAMP_HEAD = ["id", "def", "who", "at", "seed", "gone"];
 
 test("a load reads each stamp tab once; with the tabs missing it asks once and stops", () => {
-  const present = sheetsVm({ StampDefs: [DEF_HEAD, ["d1", "2030-01-05", "", "T", "", "lantern", "shu", "round"]], Stamps: [STAMP_HEAD, ["d1|Mo", "d1", "Mo", "2030-01-05T01:00:00.000Z", 7, ""]] }, "Asia/Tokyo");
+  const present = sheetsVm({ StampDefs: [DEF_HEAD, ["d1", "2030-01-05", "", "T", "", "lantern", "shu", "round"]], Stamps: [STAMP_HEAD, ["d1|Mika", "d1", "Mika", "2030-01-05T01:00:00.000Z", 7, ""]] }, "Asia/Tokyo");
   const got = present.ctx.stampBook_();
   assert.equal(got.defs.length, 1);
   assert.equal(got.stamps.length, 1);
@@ -382,13 +382,13 @@ test("through the fake: one read of each stamp tab per load, no tab or column pr
   call.fake.sheetCalls.hasTab = call.fake.sheetCalls.hasColumn = call.fake.sheetCalls.orNull = 0;
   const before = { ...call.fake.tableReads };
   await call("load");
-  // orNull 3: the two stamp tabs and the Tickets tab (the real ticket on a stop), each found and read once.
-  assert.deepEqual({ ...call.fake.sheetCalls }, { hasTab: 1, hasColumn: 0, orNull: 3 }, "the one hasTab is the Before list's own");
+  // orNull 6: the two stamp tabs, the Tickets tab (the real ticket on a stop), the Papers tab (issue #94), the Meals tab and the Bags tab, each found and read once.
+  assert.deepEqual({ ...call.fake.sheetCalls }, { hasTab: 1, hasColumn: 0, orNull: 6 }, "the one hasTab is the Before list's own");
   assert.equal(call.fake.tableReads.StampDefs - (before.StampDefs || 0), 1);
   assert.equal(call.fake.tableReads.Stamps - (before.Stamps || 0), 1);
   const old = book({ over: { missingTabs: ["StampDefs", "Stamps"] }, defs: [] });
   old.fake.sheetCalls.orNull = 0;
   await old("load");
-  assert.deepEqual({ ...old.fake.sheetCalls }, { hasTab: 1, hasColumn: 0, orNull: 2 }, "the one hasTab is the Before list's own");
+  assert.deepEqual({ ...old.fake.sheetCalls }, { hasTab: 1, hasColumn: 0, orNull: 5 }, "the one hasTab is the Before list's own");
   assert.equal(old.fake.tableReads.StampDefs || 0, 0);
 });

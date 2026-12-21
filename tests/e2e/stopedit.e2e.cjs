@@ -1,18 +1,18 @@
 // Adding, changing and removing stops: the ＋ Add a stop row on each ticket,
 // the Edit button on an open stop, the stop sheet (#stop) they open, the undo
 // bar and History. The plan is tests/fixtures/plan.json over the seed; the
-// clock is 13:20 on Dec 28 in Chicago, Day 3 (Shibuya Sky at 14:00 is next).
+// clock is 13:20 on Dec 12 in Japan, Day 3 (Shibuya Sky at 14:00 is next).
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, open, advance, until, text, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
-const D12 = "2026-12-28";
+const D12 = "2037-12-12";
 const SKY = "planstop1203";
 const DINNER = "planstop1204";
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw");
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
 
@@ -22,19 +22,20 @@ const isOpen = (page, id) => page.evaluate((i) => {
   const el = document.getElementById(i);
   return !!el && el.classList.contains("is-open");
 }, id);
-// The sheet is open and has risen all the way (it slides up over 500 ms).
-const waitSheet = (page) =>
-  until(
-    () => page.evaluate(() => {
-      const s = document.getElementById("stop");
-      return !!s && s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the stop sheet opens",
-  );
-const waitSheetClosed = (page) => until(async () => !(await isOpen(page, "stop")), "the stop sheet closes");
+// The sheet is open and has risen all the way (it slides up over 500 ms), or
+// shut and gone all the way down: a tap is only aimed at a sheet at rest.
+const waitSheet = (page) => atRest(page, "#stop");
+const waitSheetClosed = (page) => atRest(page, "#stop", { open: false });
 const idle = (page) => page.evaluate(() => globalThis.__matTest.store.idle());
+// Pictures are taken only when MAT_TAB_SHOTS names an output folder.
+const SHOTS = process.env.MAT_TAB_SHOTS || "";
+async function shot(page, name) {
+  if (!SHOTS) return;
+  require("node:fs").mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: SHOTS + "/" + name });
+}
 
-// The stop names on a ticket, without the Next tag the next stop carries.
+// The stop names on a ticket, without the こんど tag the next stop carries.
 const rowTitles = (page, date) => page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id] .r-n")].map((n) => n.lastChild.textContent), tk(date));
 const value = (page, sel) => page.evaluate((s) => document.querySelector(s).value, sel);
 const disabled = (page, sel) => page.evaluate((s) => document.querySelector(s).disabled, sel);
@@ -98,6 +99,23 @@ function hold(backend, action) {
   };
   return release;
 }
+// - holdAll: every request of `action` reaches the backend, but the replies wait for release().
+function holdAll(backend, action) {
+  const real = backend.handle;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  let open = false;
+  backend.handle = async (body) => {
+    if (body.action !== action || open) return real(body);
+    const env = await real(body);
+    await gate;
+    return env;
+  };
+  return () => {
+    open = true;
+    release();
+  };
+}
 function lose(backend, action) {
   const real = backend.handle;
   backend.handle = async (body) => {
@@ -126,8 +144,8 @@ const removeDay = (backend, date) => {
   days.splice(i, 1);
 };
 // Everything in the sheet as typed, and whether each field can be changed.
-const sheetFields = (page) => page.evaluate(() => ["stWhat", "stTime", "stDetail", "stGo", "stMin", "stPlace", "stLink"].map((id) => [id, document.getElementById(id).value, document.getElementById(id).disabled]));
-const TOWER = { "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors", "#stGo": "Walk down Jingumae", "#stMin": "15", "#stPlace": "Tower Records Shibuya" };
+const sheetFields = (page) => page.evaluate(() => ["stWhat", "stTime", "stDetail", "stGo", "stMin", "stPlace", "stLink", "stSign"].map((id) => [id, document.getElementById(id).value, document.getElementById(id).disabled]));
+const TOWER = { "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors", "#stGo": "Walk down Jingumae", "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stSign": "タワーレコード" };
 async function typeTower(page) {
   await openAdd(page);
   for (const [sel, v] of Object.entries(TOWER)) await page.fill(sel, v);
@@ -170,6 +188,184 @@ function reach(page, selector, scroll = false) {
 
 module.exports = [
   {
+    name: "a failed stop edit survives closing and reloading, says so at the top, until Discard draft",
+    async run({ page }) {
+      const backend = await ready(page);
+      await openEdit(page, SKY);
+      const original = await value(page, "#stDetail");
+      await page.fill("#stDetail", "Draft meeting point");
+      // Typing in an ordinary edit: no Discard draft and no line yet.
+      assert.equal(await visible(page, "#stDiscard"), false, "no Discard draft while typing");
+      assert.equal(await visible(page, "#stBack"), false, "no brought-back line while typing");
+      backend.failWith = "network";
+      await page.click("#stSave");
+      await until(async () => !(await disabled(page, "#stDone")), "Done is available after the failed save");
+      assert.equal(await visible(page, "#stDiscard"), false, "a failed save brings nothing back, so no Discard draft");
+      await page.click("#stDone");
+      await waitSheetClosed(page);
+      backend.failWith = null;
+      await page.reload();
+      await until(() => visible(page, row(SKY)), "the stop is back");
+      await openEdit(page, SKY);
+      assert.equal(await value(page, "#stDetail"), "Draft meeting point");
+      assert.equal(await visible(page, "#stBack"), true, "the line says the typing is back");
+      assert.equal(await text(page, "#stBack"), "Your unsaved changes are back.");
+      assert.equal(await visible(page, "#stDiscard"), true);
+      assert.equal(await text(page, "#stDiscard"), "Discard draft");
+      // The line is the first thing in the sheet, above the day.
+      const order = await page.evaluate(() => document.getElementById("stBack").getBoundingClientRect().bottom <= document.getElementById("stDay").getBoundingClientRect().top + 0.5);
+      assert.ok(order, "the line sits at the top of the sheet");
+      // Discard draft is drawn as the sheet's secondary button (as Remove), not the browser's.
+      const look = await page.evaluate(() => {
+        const pick = (id) => {
+          const c = getComputedStyle(document.getElementById(id));
+          return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.backgroundColor, c.color, c.borderRadius, c.fontWeight, c.height];
+        };
+        return { discard: pick("stDiscard"), remove: pick("stDel") };
+      });
+      assert.deepEqual(look.discard, look.remove);
+      // Pictures: the top (the line) and the foot (Discard draft above Save), 390 and 320 wide.
+      const foot = (to) => page.evaluate((end) => {
+        const sh = document.getElementById("stop");
+        sh.scrollTop = end ? sh.scrollHeight : 0;
+      }, to);
+      for (const [w, h] of [[390, 844], [320, 700]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await foot(false);
+        await shot(page, "stop-draft-restored-" + w + ".png");
+        await foot(true);
+        await shot(page, "stop-draft-restored-" + w + "-foot.png");
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await foot(false);
+      await page.click("#stDiscard");
+      assert.equal(await value(page, "#stDetail"), original);
+      assert.equal(await visible(page, "#stBack"), false, "the line goes with the draft");
+      assert.equal(await visible(page, "#stDiscard"), false);
+      await page.click("#stDone");
+      await openEdit(page, SKY);
+      assert.equal(await visible(page, "#stDiscard"), false);
+      assert.equal(await visible(page, "#stBack"), false);
+    },
+  },
+  {
+    name: "a new stop whose save failed comes back on that day with its first id, and Discard draft clears it",
+    async run({ page }) {
+      const backend = await ready(page);
+      await openAdd(page);
+      await page.fill("#stWhat", "Walk");
+      backend.failWith = "network";
+      await page.click("#stSave");
+      await until(async () => !(await disabled(page, "#stDone")), "Done is available after the failed save");
+      await page.click("#stDone");
+      await waitSheetClosed(page);
+      backend.failWith = null;
+      const firstId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1)));
+      assert.equal(firstId.length, 1);
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
+      await openAdd(page);
+      assert.equal(await value(page, "#stWhat"), "Walk", "the typing is back");
+      assert.equal(await text(page, "#stBack"), "Your unsaved changes are back.");
+      assert.equal(await visible(page, "#stDiscard"), true);
+      await page.click("#stDiscard");
+      assert.equal(await value(page, "#stWhat"), "");
+      assert.equal(await visible(page, "#stBack"), false);
+      assert.equal(await visible(page, "#stDiscard"), false);
+      await page.click("#stDone");
+      await waitSheetClosed(page);
+      await openAdd(page);
+      assert.equal(await value(page, "#stWhat"), "", "nothing comes back after Discard draft");
+      assert.equal(await visible(page, "#stDiscard"), false);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      assert.equal(left, 0, "no draft is left on the phone");
+      // Typed again, closed, and saved on the next opening: one stop, with the kept id.
+      await page.fill("#stWhat", "Walk");
+      await page.click("#stDone");
+      await waitSheetClosed(page);
+      const keptId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1))[0]);
+      await openAdd(page);
+      assert.equal(await value(page, "#stWhat"), "Walk");
+      await page.click("#stSave");
+      await waitSheetClosed(page);
+      await idle(page);
+      const sent = backend.requests.filter((r) => r.action === "addStop");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].args.stop.id, keptId, "the retry reuses the draft's id");
+      assert.equal((await rowTitles(page, D12)).filter((t) => t === "Walk").length, 1);
+      const after = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      assert.equal(after, 0, "a saved stop leaves no draft");
+    },
+  },
+  {
+    name: "a kept new-stop draft whose id is already a stop opens blank, is dropped, and a new add gets a new id",
+    async run({ page }) {
+      const backend = await ready(page);
+      await openAdd(page);
+      await page.fill("#stWhat", "Walk");
+      backend.failWith = "network";
+      await page.click("#stSave");
+      await until(async () => !(await disabled(page, "#stDone")), "Done is available after the failed save");
+      await page.click("#stDone");
+      await waitSheetClosed(page);
+      backend.failWith = null;
+      // As if that save had landed after all: the draft's id is a stop on the trip.
+      const planted = await page.evaluate((id) => {
+        const k = Object.keys(localStorage).find((x) => x.startsWith("mat.stopDraft."));
+        const scope = JSON.parse(k.slice(14));
+        scope[scope.length - 1] = id;
+        localStorage.setItem("mat.stopDraft." + JSON.stringify(scope), localStorage.getItem(k));
+        localStorage.removeItem(k);
+        return scope.length;
+      }, SKY);
+      assert.ok(planted > 1);
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
+      await openAdd(page);
+      assert.equal(await value(page, "#stWhat"), "", "the sheet opens blank");
+      assert.equal(await visible(page, "#stBack"), false, "no brought-back line");
+      assert.equal(await visible(page, "#stDiscard"), false);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      assert.equal(left, 0, "the draft is gone from the phone");
+      await page.fill("#stWhat", "Fresh walk");
+      await page.click("#stSave");
+      await waitSheetClosed(page);
+      await idle(page);
+      const sent = backend.requests.filter((r) => r.action === "addStop");
+      const last = sent[sent.length - 1];
+      assert.ok(last, "the add was sent");
+      assert.notEqual(last.args.stop.id, SKY, "a new id, not the existing stop's");
+      assert.equal((await rowTitles(page, D12)).filter((t) => t === "Fresh walk").length, 1);
+    },
+  },
+  {
+    name: "new stops abandoned on the same day: the newest comes back and the older drafts are taken off",
+    async run({ page }) {
+      await ready(page);
+      for (const title of ["Walk", "Lunch"]) {
+        await openAdd(page);
+        // The second opening brings Walk back; Lunch replaces it.
+        await page.fill("#stWhat", title);
+        await page.click("#stDone");
+        await waitSheetClosed(page);
+      }
+      // An older orphan from before (another try's id) on the same day, and one on a day the trip doesn't have.
+      await page.evaluate(([day]) => {
+        const keys = Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft."));
+        const scope = JSON.parse(keys[0].slice(14));
+        localStorage.setItem("mat.stopDraft." + JSON.stringify([...scope.slice(0, 4), day, "orphan001"]), JSON.stringify({ fields: { stWhat: "Old" }, base: { stWhat: "" }, savedAt: 1 }));
+        localStorage.setItem("mat.stopDraft." + JSON.stringify([...scope.slice(0, 4), "2025-01-01", "orphan002"]), JSON.stringify({ fields: { stWhat: "Gone day" }, base: { stWhat: "" }, savedAt: 2 }));
+      }, [D12]);
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
+      await until(() => page.evaluate(() => !Object.keys(localStorage).some((k) => k.includes("orphan002"))), "the draft on a day the trip doesn't have is pruned at load");
+      await openAdd(page);
+      assert.equal(await value(page, "#stWhat"), "Lunch", "the newest draft comes back");
+      const drafts = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(localStorage.getItem(k)).fields.stWhat));
+      assert.deepEqual(drafts, ["Lunch"], "one draft for the day: the older ones are gone");
+    },
+  },
+  {
     name: "add a stop",
     async run({ page }) {
       const backend = await ready(page);
@@ -211,7 +407,7 @@ module.exports = [
       assert.equal(await value(page, "#stWhat"), "Shibuya Sky");
       assert.equal(await page.evaluate(() => document.getElementById("stFixed").checked), true, "the time can’t slip is on");
       assert.equal(await text(page, "#stSave"), "Save");
-      assert.equal(await text(page, "#stDel"), "Remove");
+      assert.equal(await text(page, "#stDel"), "Delete");
       await page.fill("#stTime", "15:00");
       await page.fill("#stMin", "20");
       await page.click("#stSave");
@@ -238,10 +434,10 @@ module.exports = [
       await idle(page);
       await openHistory(page);
       const top = (await tape(page))[0];
-      assert.equal(top.sentence, "Mo removed Dinner from Mon Dec 28");
+      assert.equal(top.sentence, "Mika removed Dinner from Sat Dec 12");
       assert.equal(top.undo, true);
       await page.click('#tape .tp-row[data-id="' + top.id + '"] button.tp-undo');
-      await until(async () => (await tape(page)).some((r) => r.sentence.startsWith("Mo undid")), "the undo is on the tape");
+      await until(async () => (await tape(page)).some((r) => r.sentence.startsWith("Mika undid")), "the undo is on the tape");
       await page.click("#histDone");
       await page.click('#nav button[data-tab="days"]');
       await until(async () => (await rowTitles(page, D12)).includes("Dinner"), "Dinner is back on the ticket");
@@ -251,13 +447,13 @@ module.exports = [
     name: "a stop added by Claude says so in History",
     async run({ page }) {
       const backend = await ready(page);
-      // The connector's own path (a phone saying via claude is ignored since the security release).
+      // The connector's own path (a phone saying via claude is ignored since the security fix round).
       const env = await backend.fake.claude("addStop", { stop: { id: "claudestop01", date: D12, time: "16:30", title: "Tokyu Hands" } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await openHistory(page);
       const top = (await tape(page))[0];
       assert.ok(top.sentence.endsWith("(through Claude)"), top.sentence);
-      assert.ok(top.sentence.startsWith("Mo added Tokyu Hands"), top.sentence);
+      assert.ok(top.sentence.startsWith("Mika added Tokyu Hands"), top.sentence);
     },
   },
   {
@@ -307,7 +503,7 @@ module.exports = [
       await openAdd(page);
       const typed = {
         "#stWhat": "Tower Records", "#stTime": "16:00", "#stDetail": "Seven floors of records", "#stGo": "Walk from Shibuya Sky",
-        "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stLink": "javascript:alert(1)",
+        "#stMin": "15", "#stPlace": "Tower Records Shibuya", "#stLink": "javascript:alert(1)", "#stSign": "タワーレコード",
       };
       for (const [sel, v] of Object.entries(typed)) await page.fill(sel, v);
       await page.click("#stFixed");
@@ -334,6 +530,20 @@ module.exports = [
       const added = backend.fake.tables.Stops.at(-1);
       assert.deepEqual([added.title, added.link, Number(added.travel_min)], ["Tower Records", "https://example.test/tower", 15]);
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#rail a")].some((a) => /^javascript:/i.test(a.getAttribute("href") || ""))), false);
+    },
+  },
+  {
+    name: "a detail longer than its box (set by a script) is refused on that field before Save (issue 156)",
+    async run({ page }) {
+      const backend = await ready(page);
+      await openAdd(page);
+      await page.fill("#stWhat", "Tower Records");
+      await page.evaluate(() => { document.getElementById("stDetail").value = "d".repeat(130); document.getElementById("stDetail").dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.click("#stSave");
+      await expectText(page, "#stMsg", "Keep the detail under 120 letters.");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "stDetail", "the field to correct has focus");
+      assert.equal(await isOpen(page, "stop"), true);
+      assert.equal(backend.requests.filter((r) => r.action === "addStop").length, 0, "nothing sent");
     },
   },
   {
@@ -397,16 +607,16 @@ module.exports = [
     },
   },
   {
-    name: "Escape while composing (a keyboard's input method) does not close the sheet",
+    name: "Escape while composing Japanese does not close the sheet",
     async run({ page }) {
       await ready(page);
       await openAdd(page);
-      await page.fill("#stLink", "たわ");
-      await page.evaluate(() => document.getElementById("stLink").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true })));
+      await page.fill("#stSign", "たわ");
+      await page.evaluate(() => document.getElementById("stSign").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true })));
       await page.waitForTimeout(100);
       assert.equal(await isOpen(page, "stop"), true);
-      assert.equal(await value(page, "#stLink"), "たわ");
-      await page.press("#stLink", "Escape");
+      assert.equal(await value(page, "#stSign"), "たわ");
+      await page.press("#stSign", "Escape");
       await waitSheetClosed(page);
     },
   },
@@ -416,7 +626,7 @@ module.exports = [
       const backend = await ready(page);
       await openEdit(page, SKY);
       await page.fill("#stDetail", "Gate B");
-      let env = await backend.handle({ key: "test-key", actor: "Izzah", via: "app", action: "deleteStop", args: { id: SKY } });
+      let env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "deleteStop", args: { id: SKY } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
       await expectText(page, "#stMsg", "Someone removed this stop, so it can’t be saved.");
@@ -425,7 +635,7 @@ module.exports = [
       assert.equal(await disabled(page, "#stSave"), true);
       assert.equal(await disabled(page, "#stDel"), true);
       // Put back on that phone: the sheet can save again.
-      env = await backend.handle({ key: "test-key", actor: "Izzah", via: "app", action: "restoreStop", args: { id: SKY } });
+      env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "restoreStop", args: { id: SKY } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
       await until(async () => !(await disabled(page, "#stSave")), "Save comes back on");
@@ -434,15 +644,13 @@ module.exports = [
   },
   {
     name: "the field being typed in is kept in view when the visible area scrolls",
-    // A shorter phone, so the sheet's last field starts below its fold (the form lost a field in phase 2).
-    viewport: { width: 390, height: 640 },
     async run({ page }) {
       await ready(page);
       await openAdd(page);
-      await page.focus("#stLink");
+      await page.focus("#stSign");
       await page.evaluate(() => { document.getElementById("stop").scrollTop = 0; });
       const below = () => page.evaluate(() => {
-        const f = document.getElementById("stLink").getBoundingClientRect();
+        const f = document.getElementById("stSign").getBoundingClientRect();
         return f.bottom > document.getElementById("stop").getBoundingClientRect().bottom;
       });
       assert.equal(await below(), true, "the field starts out of the sheet's view");
@@ -457,14 +665,14 @@ module.exports = [
       await openAdd(page);
       await page.fill("#stWhat", "Half a na");
       await page.focus("#stWhat");
-      const env = await backend.handle({ key: "test-key", actor: "Izzah", via: "app", action: "addStop", args: { stop: { id: "ajenstop0001", date: D12, time: "16:00", title: "Tower Records" } } });
+      const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addStop", args: { stop: { id: "aronstop0001", date: D12, time: "16:00", title: "Tower Records" } } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
-      await until(() => page.evaluate(() => !!document.querySelector('.r[data-id="ajenstop0001"]')), "Izzah’s stop is on the ticket");
+      await until(() => page.evaluate(() => !!document.querySelector('.r[data-id="aronstop0001"]')), "Aron’s stop is on the ticket");
       assert.equal(await value(page, "#stWhat"), "Half a na");
       assert.equal(await isOpen(page, "stop"), true);
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stWhat", "the field keeps focus");
-      await expectText(page, "#dayCount", /^Day 3 of 7/);
+      await expectText(page, "#dayCount", /^Day 3 of 11/);
     },
   },
   {
@@ -473,7 +681,7 @@ module.exports = [
       const backend = await ready(page);
       await openEdit(page, SKY);
       await page.fill("#stDetail", "Booked for 14:00, gate B");
-      const env = await backend.handle({ key: "test-key", actor: "Izzah", via: "app", action: "updateStop", args: { id: SKY, patch: { note: "Bring the QR code." } } });
+      const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "updateStop", args: { id: SKY, patch: { note: "Bring the QR code." } } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
       await idle(page);
@@ -484,7 +692,7 @@ module.exports = [
       await idle(page);
       const saved = backend.fake.tables.Stops.find((r) => r.id === SKY);
       assert.equal(saved.detail, "Booked for 14:00, gate B");
-      assert.equal(saved.note, "Bring the QR code.", "Izzah’s note is kept: only the changed field was sent");
+      assert.equal(saved.note, "Bring the QR code.", "Aron’s note is kept: only the changed field was sent");
     },
   },
   {
@@ -493,7 +701,7 @@ module.exports = [
       const { page } = ctx;
       const backend = await ready(page);
       const b = await ctx.newPhone();
-      await ready(b, { backend, me: "Izzah" });
+      await ready(b, { backend, me: "Aron" });
       await addTower(page);
       await idle(page);
       await advance(b, backend, 20000);
@@ -514,12 +722,12 @@ module.exports = [
       await waitSheetClosed(page);
       // The hotel card closes the stop sheet, and the stop sheet the hotel card.
       await page.click(tk(D12) + " .tk-stay");
-      await until(() => isOpen(page, "stay"), "the hotel card opens");
+      await atRest(page, "#stay");
       await page.click("#stayDone");
-      await until(async () => !(await isOpen(page, "stay")), "the hotel card closes");
+      await atRest(page, "#stay", { open: false });
       await openAdd(page);
       await page.evaluate(() => document.getElementById("dayCount").click());
-      await until(() => isOpen(page, "allDays"), "the all-days list opens");
+      await atRest(page, "#allDays");
       assert.equal(await isOpen(page, "stop"), false, "the stop sheet closed for it");
     },
   },
@@ -540,22 +748,22 @@ module.exports = [
         edit: document.querySelectorAll(s + " .r-edit").length === 1 && document.querySelector(s + " .r-edit").__kept === 1,
       }), [tk(D12), row(SKY)]);
       assert.deepEqual(kept, { add: true, row: true, edit: true });
-      assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .tk-add").length), 7, "one add row per ticket");
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .tk-add").length), 11, "one add row per ticket");
     },
   },
   {
     name: "back after a night away with the stop sheet open: the rail and the sheet stay (R32)",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: Date.parse("2026-12-28T23:40:00-06:00") });
-      await expectText(page, "#dayCount", /^Day 3 of 7 ?today$/);
+      const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00+09:00") });
+      await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await openAdd(page);
       await page.fill("#stWhat", "Late ramen");
       await setHidden(page, true);
       await advance(page, backend, 50 * 60000);
       await setHidden(page, false);
       await advance(page, backend, 1000);
-      await expectText(page, "#dayCount", /^Day 3 of 7 ?used$/);
-      assert.equal(await page.evaluate(() => document.querySelector("#pager .sq.is-cur").dataset.i), "2", "Dec 28 is still the day in view");
+      await expectText(page, "#dayCount", /^Day 3 of 11 ?used$/);
+      assert.equal(await page.evaluate(() => document.querySelector("#pager .sq.is-cur").dataset.i), "2", "Dec 12 is still the day in view");
       assert.equal(await isOpen(page, "stop"), true);
       assert.equal(await value(page, "#stWhat"), "Late ramen");
       await page.click("#stSave");
@@ -669,7 +877,9 @@ module.exports = [
       const backend = await ready(page);
       const rows = backend.fake.tables.Stops.length;
       await typeTower(page);
-      const releaseRev = hold(backend, "rev"); // before drop: each puts back the handler it found
+      // Every rev held: the check that looks whether the stop landed, and the store's one
+      // confirming ask (no reply is not no signal on its own, 2026-12-06).
+      const releaseRev = holdAll(backend, "rev"); // before drop: each puts back the handler it found
       drop(backend, "addStop");
       await page.click("#stSave");
       await expectText(page, "#stMsg", "No answer from the trip sheet yet. Checking whether it was saved…");
@@ -756,7 +966,7 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await typeTower(page);
-      const releaseRev = hold(backend, "rev");
+      const releaseRev = holdAll(backend, "rev"); // the check and the confirming ask (see above)
       drop(backend, "addStop");
       await page.click("#stSave");
       await expectText(page, "#stMsg", "No answer from the trip sheet yet. Checking whether it was saved…");

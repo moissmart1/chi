@@ -1,133 +1,128 @@
-// The hotel card, how far: with a usable position and the stay on the map,
-// within 50 km along the grid, one line after the note (or "Please take me
-// here.") and before the keys: the small green sign and "1.4 mi from here".
-// Otherwise nothing is added. While the card is open it looks again every 15
-// seconds, so the line goes once the position is no longer usable. The
-// made-up stay of tests/e2e/where-fixture.cjs, Test lodge, 2,250 m north of
-// the stood-in phone. Every name and place here is made up.
+// Lodging distance (location build, item 7): the hotel card says "2.4 km from
+// here" under its 現在地 box when a usable position and the stay's
+// coordinates exist; otherwise the card is as it was. 13:20 on Dec 12 in Japan.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { open, advance, until } = require("./helpers.cjs");
-const { geoStub, leaks } = require("./geostub.cjs");
-const { whereBackend, clock, D28, P, off } = require("./where-fixture.cjs");
+const { WITH_PLAN, open, advance, until, atRest, text } = require("./helpers.cjs");
+const { geoStub, leaks, HERE } = require("./geostub.cjs");
 
-const SHOTS = "/private/tmp/claude-501/chi-shots/where";
+const SHOTS = require("./shots.cjs")("loc");
 const shot = async (page, name) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
 };
-const TODAY = '#rail .pg[data-date="' + D28 + '"]';
-const MIN = 60000;
+const D12 = '#rail .pg[data-date="2037-12-12"]';
 
-async function ready(page, { storage = { "chi.where": "on" }, coords = true } = {}) {
-  const nowMs = clock("13:52");
-  const be = whereBackend({ nowMs, coords });
-  await open(page, { backend: be, nowMs, tab: "days", storage });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the checks draw");
-  return be;
+function seed(at = true, over = {}) {
+  const s = JSON.parse(JSON.stringify(WITH_PLAN));
+  if (at) Object.assign(s.stays.find((x) => x.id === "planstay0001"), { lat: String(HERE.lat + 2400 / 111195), lng: String(HERE.lng), ...over });
+  return s;
+}
+async function ready(page, { where = "on", geo = {}, at = true, over = {}, ...opts } = {}) {
+  await geoStub(page, geo);
+  const backend = await open(page, { seed: seed(at, over), tab: "days", storage: where ? { "mat.where": where } : {}, ...opts });
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
+  return backend;
 }
 async function openCard(page) {
-  await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").click(), TODAY);
-  await until(() => page.evaluate(() => document.getElementById("stay").classList.contains("is-open")), "the hotel card opens");
-  // Risen all the way (it slides up in real time), for the pictures.
-  await until(() => page.evaluate(() => getComputedStyle(document.getElementById("stay")).transform === "none" || Math.abs(document.getElementById("stay").getBoundingClientRect().bottom - innerHeight) < 1), "the hotel card has risen", 3000);
+  await page.dispatchEvent(D12 + " .tk-stay", "click");
+  await atRest(page, "#stay", { message: "the card opens" });
+  await until(() => page.evaluate(() => getComputedStyle(document.getElementById("stay")).transform === "none"), "the card has risen");
 }
-async function clean(page, backend, pos) {
-  assert.deepEqual(await leaks(page, backend, pos, { latOnly: !!pos }), [], "the phone's position is in no request and no storage");
-  assert.equal(await page.evaluate(() => window.__geoWatch), 0, "never watchPosition");
-}
-const line = (page) => page.evaluate(() => {
-  const d = document.querySelector("#stayBody .sy-dist");
-  return d ? d.outerHTML : null;
+const dist = (page) => page.evaluate(() => {
+  const d = document.querySelector("#stay .sy-dist");
+  return d ? { box: d.querySelector(".here").textContent, text: d.querySelector(".dist").textContent } : null;
 });
-const LINE = '<div class="sy-dist"><span class="g-bl" role="img" aria-label="11 blocks north"><b>11</b>BLOCKS<i>N</i></span><span class="dist">1.4 mi from here</span></div>';
+
+const SIZES = [
+  { tag: "393", viewport: { width: 393, height: 852 } },
+  { tag: "320", viewport: { width: 320, height: 568 } },
+  { tag: "844-sideways", viewport: { width: 844, height: 390 } },
+  { tag: "1440-wide", viewport: { width: 1440, height: 900 }, mobile: false },
+];
 
 module.exports = [
-  {
-    name: "the line and its sign, after Please take me here and before the keys",
+  ...SIZES.map(({ tag, viewport, mobile }) => ({
+    name: "the hotel card says how far, at " + tag,
+    viewport,
+    mobile,
     async run({ page }) {
-      await geoStub(page);
       const backend = await ready(page);
-      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "asked");
+      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await openCard(page);
-      await until(async () => (await line(page)) === LINE, "the line shows");
-      const order = await page.evaluate(() => [...document.getElementById("stayBody").children].map((n) => n.className));
-      const i = order.indexOf("sy-dist");
-      assert.equal(order[i - 1], "sy-ask");
-      assert.equal(order[i + 1], "r-btns");
-      await shot(page, "stay-with-line");
-      await clean(page, backend);
+      await until(async () => (await dist(page)) !== null, "the distance shows");
+      assert.deepEqual(await dist(page), { box: "現在地", text: "2.4 km from here" });
+      const lay = await page.evaluate(() => {
+        const d = document.querySelector("#stay .sy-dist").getBoundingClientRect();
+        const key = document.querySelector("#stay .drv").getBoundingClientRect();
+        const s = document.getElementById("stay");
+        return { under: d.top >= key.bottom - 0.5, sw: s.scrollWidth, cw: s.clientWidth };
+      });
+      assert.ok(lay.under && lay.sw <= lay.cw, JSON.stringify(lay));
+      await page.evaluate(() => document.querySelector("#stay .sy-dist").scrollIntoView({ block: "center" }));
+      await shot(page, "4-card-distance-" + tag);
+      assert.deepEqual(await leaks(page, backend, HERE, { latOnly: true }), [], "these places share the phone's longitude: its latitude is checked");
     },
-  },
+  })),
   ...[
-    ["off", {}, { "chi.where": "off" }],
-    ["refused", { mode: "refused", permission: "denied" }, { "chi.where": "refused" }],
-    ["no answer", { mode: "silent" }, { "chi.where": "on" }],
-    ["stale", { ageMs: 200000 }, { "chi.where": "on" }],
-    ["rough", { accuracy: 400 }, { "chi.where": "on" }],
-    ["no geolocation", { mode: "none" }, { "chi.where": "on" }],
-  ].map(([tag, stub, storage]) => ({
-    name: "no line when the position is " + tag,
+    ["off", { where: "off" }],
+    ["refused", { geo: { mode: "refused" } }],
+    ["stale", { geo: { ageMs: 4 * 60000 } }],
+    ["rough", { geo: { accuracy: 800 } }],
+    ["no coordinates for the stay", { at: false }],
+  ].map(([what, opts]) => ({
+    name: "no distance on the card: " + what,
     async run({ page }) {
-      await geoStub(page, stub);
-      const backend = await ready(page, { storage });
+      await ready(page, opts);
+      await new Promise((r) => setTimeout(r, 120));
       await openCard(page);
-      await page.waitForTimeout(300);
-      assert.equal(await line(page), null);
-      if (tag === "off") await shot(page, "stay-without-line");
-      await clean(page, backend);
+      assert.equal(await dist(page), null);
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .here").length), 0);
     },
   })),
   {
-    name: "no line when the stay is not on the map",
+    name: "far away still says how far, in whole kilometres",
     async run({ page }) {
-      await geoStub(page);
-      const backend = await ready(page, { coords: false });
-      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "asked");
+      await ready(page, { over: { lat: String(HERE.lat + 0.3), lng: String(HERE.lng) } });
+      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await openCard(page);
-      await page.waitForTimeout(300);
-      assert.equal(await line(page), null);
-      await clean(page, backend);
+      await until(async () => (await dist(page)) !== null, "the distance shows");
+      assert.equal((await dist(page)).text, "33 km from here");
     },
   },
   {
-    name: "30 miles still says so, past 16 blocks the sign holds only the letter; over 50 km says nothing",
-    async run({ page, newPhone }) {
-      const far = off(P, 2250 - 48000, 37);
-      await geoStub(page, far);
-      const backend = await ready(page);
-      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "asked");
+    name: "(b) over 50 km: nothing said",
+    async run({ page }) {
+      await ready(page, { over: { lat: String(HERE.lat + 0.6), lng: String(HERE.lng) } });
+      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await openCard(page);
-      await until(() => line(page), "the line shows");
-      assert.equal(await line(page), '<div class="sy-dist"><span class="g-bl far" role="img" aria-label="north"><i>N</i></span><span class="dist">30 mi from here</span></div>');
-      await clean(page, backend, far);
-      const away = off(P, 2250 - 51000, 37);
-      const other = await newPhone();
-      await geoStub(other, away);
-      const b2 = await ready(other);
-      await until(() => other.evaluate(() => window.__geoCalls.length > 0), "asked");
-      await openCard(other);
-      await other.waitForTimeout(300);
-      assert.equal(await line(other), null);
-      await clean(other, b2, away);
+      await new Promise((r) => setTimeout(r, 120));
+      assert.equal(await dist(page), null);
     },
   },
   {
-    name: "the line goes once the position is stale, and the keys keep their nodes and focus",
+    name: "(b) the card drops the distance once the position is no longer usable",
     async run({ page }) {
-      await geoStub(page);
       const backend = await ready(page);
-      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "asked");
+      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await openCard(page);
-      await until(async () => (await line(page)) === LINE, "the line shows");
-      await page.focus("#stayBody .r-btns a");
-      const key = await page.evaluateHandle(() => document.querySelector("#stayBody .r-btns a"));
+      await until(async () => (await dist(page)) !== null, "the distance shows");
       await page.evaluate(() => window.__geoSet({ mode: "silent" }));
-      await advance(page, backend, 3 * MIN + 20000);
-      await until(async () => (await line(page)) === null, "the line goes");
-      assert.equal(await page.evaluate((k) => k === document.querySelector("#stayBody .r-btns a") && document.activeElement === k, key), true);
-      await clean(page, backend);
+      await advance(page, backend, 3 * 60000 + 20000);
+      await until(async () => (await dist(page)) === null, "the old distance goes");
+      assert.equal(await page.evaluate(() => document.getElementById("stay").classList.contains("is-open")), true);
+    },
+  },
+  {
+    name: "a stay with no Japanese (no driver key) still says how far",
+    async run({ page }) {
+      await ready(page, { over: { nameJp: "", addressJp: "" } });
+      await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
+      await openCard(page);
+      await until(async () => (await dist(page)) !== null, "the distance shows");
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .drv").length), 0);
+      assert.equal(await text(page, "#stay .sy-dist .dist"), "2.4 km from here");
     },
   },
 ];

@@ -1,22 +1,23 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The stamp book on the phone: the way in from Days, eight rings, pressing,
+// The stamp book on the phone: the way in from Days, twelve rings, pressing,
 // the refusals, holding a stamp up, History and undo, an older Sheet with no
 // stamp tabs, a phone on another time zone, and no sideways scroll. The
 // fake backend runs the real backend code. Every name and drawing here is
-// invented; the dates are the fixture trip's own (the seven days of the seed).
+// invented; the dates are the fixture trip's own (the eleven days of the seed).
 
+const shotPath = require("./shots.cjs");
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON28, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 const HOUR = 3600000;
 const KEY = "test-key";
-const FIRST = Date.parse("2026-12-26T00:00:00-06:00");
-// An arbitrary spread of drawings and inks over the seven days (invented).
-const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain"];
+const FIRST = Date.parse("2037-12-10T00:00:00+09:00");
+// An arbitrary spread of drawings and inks over the eleven days (invented).
+const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain", "lantern", "onsen", "temple", "plane"];
 const INK = ["ai", "shu", "matsu"];
-const NAME = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"];
+const NAME = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo"];
 
-// Seven day stamps (s01 on Dec 26, s03 on Dec 28 ... s07 on Jan 1) and the issue stamp.
+// Eleven day stamps (s01 on Dec 10, s03 on Dec 12 ...) and the issue stamp.
 const DEFS = [
   ...MOTIF.map((motif, i) => ({
     id: "s" + String(i + 1).padStart(2, "0"),
@@ -30,15 +31,15 @@ const DEFS = [
   })),
   { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-const TODAY = "s03"; // Dec 28, the fixture clock's day
+const TODAY = "s03"; // Dec 12, the fixture clock's day
 
-async function backendWith(defs = DEFS, seed = WITH_PLAN, nowMs = NOON28) {
+async function backendWith(defs = DEFS, seed = WITH_PLAN, nowMs = NOON12) {
   const backend = makeBackend(seed, { now: nowMs });
   for (const d of defs) backend.fake.tables.StampDefs.push({ ...d });
   return backend;
 }
 
-async function ready(page, { defs = DEFS, backend, nowMs = NOON28, seed } = {}) {
+async function ready(page, { defs = DEFS, backend, nowMs = NOON12, seed } = {}) {
   const be = backend || (await backendWith(defs, seed || WITH_PLAN, nowMs));
   await open(page, { backend: be, nowMs, tab: "days" });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
@@ -48,14 +49,7 @@ async function ready(page, { defs = DEFS, backend, nowMs = NOON28, seed } = {}) 
 const press = (be, action = "pressStamp") => be.requests.filter((r) => r.action === action);
 const isOpen = (page) => page.evaluate(() => document.getElementById("book").classList.contains("is-open"));
 // Open, and risen all the way (the panel slides up over half a second of real time).
-const waitBook = (page) =>
-  until(
-    () => page.evaluate(() => {
-      const b = document.getElementById("book");
-      return b.classList.contains("is-open") && Math.abs(b.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the book opens",
-  );
+const waitBook = (page) => atRest(page, "#book", { message: "the book opens" });
 const openBook = async (page) => {
   await page.click("#stampBtn");
   await waitBook(page);
@@ -96,33 +90,27 @@ module.exports = [
     },
   },
   {
-    name: "the Placemat pill on the Days top line opens the placemat: eight spots, today's open, the rest not, and the legend",
+    name: "the Days bar button reads the count and opens the book: twelve cells, today's ring open, the rest not",
     async run({ page }) {
       await ready(page);
       await until(() => visible(page, "#stampBtn"), "the stamp button shows");
-      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 0 of 8");
-      assert.equal(await text(page, "#stampBtn"), "Placemat");
+      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Stamp book, 0 of 12");
+      assert.equal(await text(page, "#stampBtn"), "0/12");
       assert.equal((await page.locator("#stampBtn").boundingBox()).height >= 44, true, "a 44 px tap target");
       await openBook(page);
-      assert.equal(await page.locator("#bookGrid .bk-cell").count(), 8);
-      assert.equal(await text(page, "#bookN"), "0 of 8");
-      assert.equal(await text(page, ".bk-rule"), "One stamp a day, pressed on the day, where you are. New Year’s Eve gets the fireworks.");
-      assert.equal(await text(page, ".bk-title"), "Placemat");
-      const map = await page.locator("#bookMap").innerHTML();
-      assert.ok(map.includes("Souvenir of Chicago") && map.includes("Mo &amp; Izzah · Dec 26 to Jan 1") && map.includes("Lake Michigan"), map.slice(0, 300));
-      assert.equal(/[\u3040-\u30ff\u4e00-\u9fff]/.test(await text(page, "#book")), false, "no Japanese on the placemat");
-      // The legend: one line a day, today's says so, New Year's Eve gets the fireworks.
-      assert.equal(await page.locator("#bookLeg .bk-row").count(), 7);
-      assert.equal(await text(page, '#bookLeg .bk-row[data-def="' + TODAY + '"]'), "3Place CharlieMon Dec 28Stamp it today");
-      assert.equal(await text(page, '#bookLeg .bk-row[data-def="s06"] em'), "Fireworks");
+      assert.equal(await page.locator("#bookGrid .bk-cell").count(), 12);
+      assert.equal(await text(page, "#bookN"), "0 of 12");
+      assert.equal(await text(page, "#bookSpan"), "2037.12.10 → 12.20");
+      assert.equal(await text(page, ".bk-rule"), "One stamp a day, pressed on the day, in the place.");
+      assert.equal(await text(page, ".bk-title"), "スタンプ帳 Stamp book");
+      assert.equal(await text(page, ".bk-h b"), "MAT 記念スタンプ帳");
       assert.match(await cellClass(page, TODAY), /is-open/);
       assert.match(await cellClass(page, "s02"), /is-missed/);
       assert.match(await cellClass(page, "s04"), /is-soon/);
       assert.match(await cellClass(page, "iss"), /is-open/, "the issue stamp is open from the start");
-      // an open spot says today; a spot not open shows the day's number; New Year's Eve is a burst
-      assert.equal(await text(page, cell(TODAY) + " .bk-ghost"), "today");
-      assert.equal(await text(page, cell("s04") + " .bk-ghost"), "4");
-      assert.match(await page.locator(cell("s06") + " .bk-ghost").getAttribute("class"), /is-nye/);
+      // an open ring: the day number over PRESS; a ring not open: the day number over the weekday
+      assert.equal(await text(page, cell(TODAY) + " .bk-ghost"), "12PRESS");
+      assert.equal(await text(page, cell("s04") + " .bk-ghost"), "13Sun");
       assert.equal(await stampsDrawn(page), 0, "nothing is drawn until it is pressed");
       assert.equal(await page.locator("#bookGrid .bk-cell").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)), true);
     },
@@ -139,24 +127,24 @@ module.exports = [
       await idle(page);
       assert.equal(press(be).length, 1, "one pressStamp for two taps");
       assert.equal(await text(page, "#bookSay"), "Stamped.");
-      assert.equal(await text(page, "#bookN"), "1 of 8");
-      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 1 of 8");
+      assert.equal(await text(page, "#bookN"), "1 of 12");
+      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Stamp book, 1 of 12");
       assert.equal(await isOpen(page), true);
       assert.equal(await page.locator("#book .bk-look").count(), 0, "the second tap did not hold the stamp up");
       assert.match(await cellClass(page, TODAY), /is-have/);
-      // the Today row: me at 13:20 Chicago time, the others not yet
-      assert.equal(await text(page, "#bookTH"), "Today");
+      // the Today row: me at 13:20 Japan time, the others not yet
+      assert.equal(await text(page, "#bookTH"), "今日 Today");
       assert.equal(await who(page, 1), "You|13:20");
-      assert.equal(await who(page, 2), "Izzah|not yet");
+      assert.equal(await who(page, 2), "Aron|not yet");
       assert.equal(await page.locator("#bookWho .bk-p.is-in").count(), 1);
       // one row, one History line, in the backend
       assert.equal(be.fake.tables.Stamps.length, 1);
-      assert.deepEqual([be.fake.tables.Stamps[0].id, be.fake.tables.Stamps[0].who], [TODAY + "|Mo", "Mo"]);
-      assert.equal(be.fake.tables.Log.filter((r) => r.kind === "stamp").map((r) => r.summary)[0], "stamped Dec 28");
+      assert.deepEqual([be.fake.tables.Stamps[0].id, be.fake.tables.Stamps[0].who], [TODAY + "|Mika", "Mika"]);
+      assert.equal(be.fake.tables.Log.filter((r) => r.kind === "stamp").map((r) => r.summary)[0], "stamped Dec 12");
       // it stays across a reload
       await page.reload();
       await until(() => visible(page, "#stampBtn"), "the button again");
-      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 1 of 8");
+      assert.equal(await text(page, "#stampBtn"), "1/12");
     },
   },
   {
@@ -165,29 +153,29 @@ module.exports = [
       const be = await ready(page);
       await openBook(page);
       await page.click(cell("s04"));
-      assert.equal(await text(page, "#bookSay"), "Dec 29 opens on the day.");
+      assert.equal(await text(page, "#bookSay"), "Dec 13 opens on the day.");
       await until(() => page.evaluate((s) => document.querySelector(s).classList.contains("nope"), cell("s04")), "the small shake");
       await page.click(cell("s02"));
-      assert.equal(await text(page, "#bookSay"), "Dec 27 has closed.");
+      assert.equal(await text(page, "#bookSay"), "Dec 11 has closed.");
       assert.equal(press(be).length, 0);
       assert.equal(await stampsDrawn(page), 0);
       assert.equal(be.fake.tables.Stamps.length, 0);
-      assert.equal(await text(page, "#bookN"), "0 of 8");
+      assert.equal(await text(page, "#bookN"), "0 of 12");
     },
   },
   {
     name: "the issue stamp can be pressed before any day (and shows the book's year); the Today row then follows it",
     async run({ page }) {
-      // Dec 17 in Chicago: before the trip
-      const nowMs = Date.parse("2026-12-17T12:00:00-06:00");
+      // Dec 1 in Japan: before the trip
+      const nowMs = Date.parse("2037-12-01T12:00:00+09:00");
       const be = await ready(page, { nowMs });
       await openBook(page);
-      assert.equal(await text(page, "#bookTH"), "The placemat’s own stamp");
+      assert.equal(await text(page, "#bookTH"), "発行 The book");
       assert.match(await cellClass(page, "s01"), /is-soon/);
       assert.match(await cellClass(page, "iss"), /is-open/);
       await page.click(cell("iss"));
       await until(() => stampsDrawn(page).then((n) => n === 1), "the issue stamp is drawn");
-      assert.match(await page.locator("#bookGrid .bk-st").innerHTML(), /2026/);
+      assert.match(await page.locator("#bookGrid .bk-st").innerHTML(), /2037/);
       assert.equal(await who(page, 1), "You|12:00");
       await idle(page);
       assert.equal(be.fake.tables.Log.find((r) => r.kind === "stamp").summary, "stamped the book");
@@ -197,17 +185,17 @@ module.exports = [
     name: "a held stamp opens on tap, shows its name, place, day and time, and closes on tap and on Escape with focus back on its ring",
     async run({ page }) {
       const be = await backendWith();
-      assert.equal((await be.fake({ key: KEY, actor: "Mo", action: "pressStamp", args: { def: TODAY, at: new Date(NOON28 - HOUR).toISOString(), seed: 4242 } })).ok, true);
+      assert.equal((await be.fake({ key: KEY, actor: "Mika", action: "pressStamp", args: { def: TODAY, at: new Date(NOON12 - HOUR).toISOString(), seed: 4242 } })).ok, true);
       await ready(page, { backend: be });
       await openBook(page);
       assert.equal(await stampsDrawn(page), 1);
       await page.click(cell(TODAY));
       await until(() => page.locator("#book .bk-look").count().then((n) => n === 1), "the stamp is held up");
       const t = await text(page, ".bk-lt");
-      assert.match(t, /^Testville Charlie/);
+      assert.match(t, /試3 Testville Charlie/);
       assert.match(t, /Place Charlie/);
-      assert.match(t, /Mon Dec 28 · stamped 12:20/);
-      assert.equal(await text(page, ".bk-lx"), "Tap to put it back");
+      assert.match(t, /Sat Dec 12 · stamped 12:20/);
+      assert.equal(await text(page, ".bk-lx"), "Tap to close");
       assert.equal(await page.evaluate(() => document.activeElement.className), "bk-look");
       assert.equal(await page.evaluate(() => document.getElementById("bookScroll").inert), true, "the page behind is not reachable");
       await page.click(".bk-look");
@@ -220,7 +208,7 @@ module.exports = [
       assert.equal(await isOpen(page), true);
       assert.equal(await page.evaluate(() => document.activeElement.dataset.def), TODAY);
       await page.keyboard.press("Escape");
-      await until(async () => !(await isOpen(page)), "the book closes");
+      await atRest(page, "#book", { open: false, message: "the book closes" });
       assert.equal(await page.evaluate(() => document.activeElement.id), "stampBtn", "focus returns to the Days button");
     },
   },
@@ -257,7 +245,7 @@ module.exports = [
       assert.equal(await page.locator("#bookPage.thump").count(), 0);
       await page.click(cell("s04"));
       assert.equal(await page.locator(cell("s04") + ".nope").count(), 0, "no shake");
-      assert.equal(await text(page, "#bookSay"), "Dec 29 opens on the day.");
+      assert.equal(await text(page, "#bookSay"), "Dec 13 opens on the day.");
     },
   },
   {
@@ -272,9 +260,9 @@ module.exports = [
       await page.click(cell(TODAY));
       await until(() => stampsDrawn(page).then((n) => n === 1), "pressed");
       await page.click("#bookDone");
-      await until(async () => !(await isOpen(page)), "the book closes");
+      await atRest(page, "#book", { open: false, message: "the book closes" });
       await until(() => page.locator(".tk-stampline").count().then((n) => n === 0), "the line goes");
-      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 1 of 8");
+      assert.equal(await text(page, "#stampBtn"), "1/12");
     },
   },
   {
@@ -286,11 +274,11 @@ module.exports = [
       await until(() => stampsDrawn(page).then((n) => n === 1), "pressed");
       await idle(page);
       await page.click("#bookDone");
-      await until(async () => !(await isOpen(page)), "closed");
+      await atRest(page, "#book", { open: false, message: "closed" });
       await page.click("#youBtn");
       await page.click("#setHist");
       await until(() => page.locator("#tape .tp-row").count().then((n) => n >= 1), "the tape shows");
-      assert.match(await text(page, "#tape .tp-row .tp-s"), /^Mo stamped Dec 28$/);
+      assert.match(await text(page, "#tape .tp-row .tp-s"), /^Mika stamped Dec 12$/);
       await page.click("#tape .tp-row button.tp-undo");
       await until(() => page.locator("#tape .tp-row.is-undone").count().then((n) => n === 1), "undone");
       await page.click("#histDone");
@@ -298,7 +286,7 @@ module.exports = [
       await waitBook(page);
       assert.equal(await stampsDrawn(page), 0, "the ring is empty");
       assert.match(await cellClass(page, TODAY), /is-open/);
-      assert.equal(await text(page, "#bookN"), "0 of 8");
+      assert.equal(await text(page, "#bookN"), "0 of 12");
       assert.equal(be.fake.tables.Stamps[0].gone, "yes");
       // while the window is open it can be pressed again
       await advance(page, be, 60000);
@@ -319,8 +307,8 @@ module.exports = [
       await until(() => stampsDrawn(page).then((n) => n === 1), "pressed");
       await idle(page);
       await page.click("#bookDone");
-      await until(async () => !(await isOpen(page)), "closed");
-      // 03:20 on Dec 29 in Chicago: Dec 28's window closed at 03:00
+      await atRest(page, "#book", { open: false, message: "closed" });
+      // 03:20 on Dec 13 in Japan: Dec 12's window closed at 03:00
       await advance(page, be, 14 * HOUR);
       await page.click("#youBtn");
       await page.click("#setHist");
@@ -332,13 +320,13 @@ module.exports = [
       await waitBook(page);
       assert.equal(await stampsDrawn(page), 0);
       assert.match(await cellClass(page, TODAY), /is-missed/, "an empty ring, no PRESS");
-      assert.equal(await text(page, cell(TODAY) + " .bk-ghost"), "3");
+      assert.equal(await text(page, cell(TODAY) + " .bk-ghost"), "12Sat");
       const before = press(be).length;
       await page.click(cell(TODAY));
-      assert.equal(await text(page, "#bookSay"), "Dec 28 has closed.");
+      assert.equal(await text(page, "#bookSay"), "Dec 12 has closed.");
       assert.equal(press(be).length, before, "nothing sent");
       assert.equal(be.fake.tables.Stamps[0].gone, "yes");
-      assert.equal(await text(page, "#bookN"), "0 of 8");
+      assert.equal(await text(page, "#bookN"), "0 of 12");
     },
   },
   {
@@ -352,14 +340,14 @@ module.exports = [
       await idle(page);
       assert.equal(be.fake.tables.Stamps.length, 0);
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.outbox().waiting), 1);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).length), 1);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).length), 1);
       await advance(page, be, 5 * 60000);
       be.failWith = null;
       await page.evaluate(() => globalThis.__matTest.store.flush());
       await idle(page);
       assert.equal(be.fake.tables.Stamps.length, 1);
-      assert.equal(be.fake.tables.Stamps[0].at, new Date(NOON28).toISOString(), "stamped with the time it was pressed, not when it arrived");
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).length), 0);
+      assert.equal(be.fake.tables.Stamps[0].at, new Date(NOON12).toISOString(), "stamped with the time it was pressed, not when it arrived");
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).length), 0);
     },
   },
   {
@@ -367,13 +355,13 @@ module.exports = [
     async run({ page }) {
       const be = await ready(page);
       await openBook(page);
-      const r = await be.fake({ key: KEY, actor: "Izzah", action: "pressStamp", args: { def: TODAY, at: new Date(NOON28 - 2 * 60000).toISOString() } });
+      const r = await be.fake({ key: KEY, actor: "Aron", action: "pressStamp", args: { def: TODAY, at: new Date(NOON12 - 2 * 60000).toISOString() } });
       assert.equal(r.ok, true);
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
-      await until(async () => (await who(page, 2)) === "Izzah|13:18", "Izzah's time shows");
+      await until(async () => (await who(page, 2)) === "Aron|13:18", "Aron's time shows");
       assert.equal(await page.locator("#bookWho .bk-p.is-in").count(), 1);
-      assert.equal(await stampsDrawn(page), 0, "Izzah's drawing is not on my page");
-      assert.equal(await text(page, "#bookN"), "0 of 8");
+      assert.equal(await stampsDrawn(page), 0, "Aron's drawing is not on my page");
+      assert.equal(await text(page, "#bookN"), "0 of 12");
     },
   },
   {
@@ -381,7 +369,7 @@ module.exports = [
     async run({ page }) {
       const odd = DEFS.map((d) => (d.id === TODAY ? { ...d, name_en: "<img src=x onerror=window.__pwn=1>", name_ja: "<b>x</b>", place: "<i>p</i>", motif: "no-such-drawing" } : d));
       const be = await backendWith(odd);
-      assert.equal((await be.fake({ key: KEY, actor: "Mo", action: "pressStamp", args: { def: TODAY, at: new Date(NOON28).toISOString(), seed: 99 } })).ok, true);
+      assert.equal((await be.fake({ key: KEY, actor: "Mika", action: "pressStamp", args: { def: TODAY, at: new Date(NOON12).toISOString(), seed: 99 } })).ok, true);
       await ready(page, { backend: be });
       await openBook(page);
       assert.equal(await stampsDrawn(page), 1, "the ring is drawn");
@@ -391,51 +379,51 @@ module.exports = [
       await advance(page, be, 1000);
       await page.click(cell(TODAY));
       await until(() => page.locator("#book .bk-look").count().then((n) => n === 1), "held up");
-      assert.match(await text(page, ".bk-lt"), /<img src=x onerror=window.__pwn=1>/);
+      assert.match(await text(page, ".bk-lt"), /<b>x<\/b> <img src=x onerror=window.__pwn=1>/);
       assert.equal(await page.locator(".bk-look img, .bk-look b").count(), 0);
       assert.equal(await page.evaluate(() => window.__pwn), undefined);
       assert.match(await page.locator(".bk-look .bk-st").innerHTML(), /&lt;IMG/);
     },
   },
   {
-    name: "a phone still on Tokyo time: today's stamp is the Chicago day's, not the phone's",
-    timezoneId: "Asia/Tokyo",
+    name: "a phone still on Toronto time: today's stamp is the Japan day's, not the phone's",
+    timezoneId: "America/Toronto",
     async run({ page }) {
-      // 20:00Z Dec 28 is 14:00 on Dec 28 in Chicago and 05:00 on Dec 29 in Tokyo.
-      const nowMs = Date.parse("2026-12-28T20:00:00Z");
+      // 20:00Z Dec 12 is 15:00 on Dec 12 in Toronto and 05:00 on Dec 13 in Japan.
+      const nowMs = Date.parse("2037-12-12T20:00:00Z");
       const be = await ready(page, { nowMs });
       await openBook(page);
-      assert.match(await cellClass(page, TODAY), /is-open/, "Dec 28 is open in Chicago");
-      assert.match(await cellClass(page, "s04"), /is-soon/, "Dec 29 has not begun in Chicago");
-      assert.equal(await text(page, "#bookTH"), "Today");
-      await page.click(cell("s04"));
-      assert.equal(await text(page, "#bookSay"), "Dec 29 opens on the day.");
+      assert.match(await cellClass(page, "s04"), /is-open/, "Dec 13 is open");
+      assert.match(await cellClass(page, TODAY), /is-missed/, "Dec 12 closed at 03:00 in Japan");
+      assert.equal(await text(page, "#bookTH"), "今日 Today");
       await page.click(cell(TODAY));
-      await until(() => stampsDrawn(page).then((n) => n === 1), "Dec 28's stamp is pressed");
+      assert.equal(await text(page, "#bookSay"), "Dec 12 has closed.");
+      await page.click(cell("s04"));
+      await until(() => stampsDrawn(page).then((n) => n === 1), "Dec 13's stamp is pressed");
       await idle(page);
-      assert.equal(be.fake.tables.Stamps[0].id, TODAY + "|Mo");
-      // the time shown is Chicago time
-      assert.equal(await who(page, 1), "You|14:00");
+      assert.equal(be.fake.tables.Stamps[0].id, "s04|Mika");
+      // the time shown is Japan time
+      assert.equal(await who(page, 1), "You|05:00");
     },
   },
   {
-    name: "History: nobody acts on someone else's stamp: Izzah's line has no Undo for Mo, Mo's own has",
+    name: "History: nobody acts on someone else's stamp: Aron's line has no Undo for Mika, Mika's own has",
     async run({ page }) {
       const be = await backendWith();
-      const at = new Date(NOON28 - 60000).toISOString();
-      assert.equal((await be.fake({ key: KEY, actor: "Izzah", action: "pressStamp", args: { def: TODAY, at } })).ok, true);
+      const at = new Date(NOON12 - 60000).toISOString();
+      assert.equal((await be.fake({ key: KEY, actor: "Aron", action: "pressStamp", args: { def: TODAY, at } })).ok, true);
       await ready(page, { backend: be });
       await openBook(page);
       await page.click(cell(TODAY));
       await until(() => stampsDrawn(page).then((n) => n === 1), "pressed");
       await idle(page);
       await page.click("#bookDone");
-      await until(async () => !(await isOpen(page)), "closed");
+      await atRest(page, "#book", { open: false, message: "closed" });
       await page.click("#youBtn");
       await page.click("#setHist");
       await until(() => page.locator("#tape .tp-row").count().then((n) => n >= 2), "the tape shows both");
       const rows = await page.$$eval("#tape .tp-row", (rs) => rs.map((r) => [r.querySelector(".tp-s").textContent, r.querySelector("button.tp-undo") !== null]));
-      assert.deepEqual(rows.filter((r) => /stamped/.test(r[0])).sort(), [["Izzah stamped Dec 28", false], ["Mo stamped Dec 28", true]]);
+      assert.deepEqual(rows.filter((r) => /stamped/.test(r[0])).sort(), [["Aron stamped Dec 12", false], ["Mika stamped Dec 12", true]]);
     },
   },
   {
@@ -449,7 +437,7 @@ module.exports = [
         const days = document.getElementById("vDays");
         const btn = document.getElementById("stampBtn").getBoundingClientRect();
         const sq = [...document.querySelectorAll("#pager .sq")].map((e) => e.getBoundingClientRect());
-        const tk = document.querySelector('#rail .pg[data-date="2026-12-28"] .tk').getBoundingClientRect();
+        const tk = document.querySelector('#rail .pg[data-date="2037-12-12"] .tk').getBoundingClientRect();
         const count = document.getElementById("dayCount").getBoundingClientRect();
         return {
           docScroll: document.documentElement.scrollWidth > innerWidth,
@@ -467,10 +455,10 @@ module.exports = [
       assert.equal(m.daysScroll, false, JSON.stringify(m));
       assert.ok(m.btn[0] >= 43.5 && m.btn[1] >= 43.5, "button size " + JSON.stringify(m));
       assert.equal(m.btnIn && m.countIn, true, JSON.stringify(m));
-      assert.equal(m.squares, 7);
+      assert.equal(m.squares, 11);
       assert.equal(m.squaresIn, true, JSON.stringify(m));
       assert.equal(m.ticketIn, true, JSON.stringify(m));
-      await page.screenshot({ path: "/private/tmp/claude-501/mat-shots/chi/stamp-book/7-narrow-320-days.png" });
+      await page.screenshot({ path: shotPath("stamp-book/7-narrow-320-days.png") });
     },
   },
   ...[
@@ -478,11 +466,11 @@ module.exports = [
     { name: "844 x 390 held sideways", viewport: { width: 844, height: 390 } },
     { name: "1280 x 800", viewport: { width: 1280, height: 800 } },
   ].map(({ name, viewport }) => ({
-    name: "no sideways scroll, and Done and every spot reachable, at " + name,
+    name: "no sideways scroll, and Done and every ring reachable, at " + name,
     viewport,
     async run({ page }) {
       const be = await backendWith();
-      assert.equal((await be.fake({ key: KEY, actor: "Mo", action: "pressStamp", args: { def: TODAY, at: new Date(NOON28).toISOString(), seed: 31337 } })).ok, true);
+      assert.equal((await be.fake({ key: KEY, actor: "Mika", action: "pressStamp", args: { def: TODAY, at: new Date(NOON12).toISOString(), seed: 31337 } })).ok, true);
       await ready(page, { backend: be });
       await openBook(page);
       const fit = await page.evaluate(() => {
@@ -496,17 +484,17 @@ module.exports = [
           page: page.left >= phone.left - 0.5 && page.right <= phone.right + 0.5,
           done: done.top >= 0 && done.bottom <= innerHeight && done.right <= innerWidth && done.width >= 43.5 && done.height >= 43.5,
           doneBox: [done.left, done.top, done.right, done.bottom].map(Math.round),
-          onMap: [...document.querySelectorAll("#bookGrid .bk-cell .bk-well")].every((w) => { const r = w.getBoundingClientRect(); return r.left >= page.left - 1 && r.right <= page.right + 1 && r.top >= page.top - 1 && r.bottom <= page.bottom + 1; }),
+          cols: getComputedStyle(document.getElementById("bookGrid")).gridTemplateColumns.split(" ").length,
         };
       });
       assert.deepEqual([fit.doc, fit.scroll, fit.page, fit.done], [true, true, true, true], JSON.stringify(fit));
-      assert.equal(fit.onMap, true, "every spot is on the placemat's map");
+      assert.equal(fit.cols, viewport.height < 520 && viewport.width > viewport.height ? 6 : 3);
       // the last ring can be scrolled to and is tappable
       await page.locator(cell("iss")).scrollIntoViewIfNeeded();
       const box = await page.locator(cell("iss")).boundingBox();
       assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= viewport.width);
       await page.click("#bookDone");
-      await until(async () => !(await isOpen(page)), "closed");
+      await atRest(page, "#book", { open: false, message: "closed" });
     },
   })),
 ];

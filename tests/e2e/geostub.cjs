@@ -11,8 +11,8 @@
 // In the page: window.__geoCalls (each request's options), window.__geoWatch
 // (watchPosition calls), window.__geoSet(patch) to change the answer later.
 
-// A made-up spot no fixture or seed uses, so its digits are easy to find.
-const HERE = { lat: 41.9000612, lng: -87.7000213 };
+// Gion, Kyoto: a spot no fixture or seed uses, so its digits are easy to find.
+const HERE = { lat: 35.0036612, lng: 135.7787213 };
 
 async function geoStub(page, cfg = {}) {
   await page.addInitScript((c) => {

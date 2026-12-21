@@ -1,16 +1,13 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// "Before we go": the bookings and prep from the planner's Book Now tab, the
-// workings a screen lists them with (the screen itself is not built yet: its
-// look is Mo's pick). Pure: no DOM, no storage, no clock of its own (callers
-// pass the instant). Ported from the Japan app's js/todos.js; its look-only
-// words (the slip pad's numbers, the "済" ticked line, the tab's name) stay
-// there.
+// "Before we go": the bookings and prep from the planner's Book Now tab, as
+// the Days screen lists them. Pure: no DOM, no storage, no clock of its own
+// (callers pass the instant).
 //
 // Days to a book-by date are counted on the Toronto calendar: the friends are
 // at home when they use this list. A tick's day is the phone's own (R21).
 
 import { dateIn } from "./time.js";
-import { dayHead } from "./format.js";
+import { dayHead, localDay } from "./format.js";
 
 export const HOME_TZ = "America/Toronto";
 // Within this many days (not late) the date is printed heavier.
@@ -100,6 +97,18 @@ export function doneTodos(todos) {
   return list.map((t, i) => ({ t, i })).sort((a, b) => (at(b.t) === at(a.t) ? a.i - b.i : at(b.t) > at(a.t) ? 1 : -1)).map((x) => x.t);
 }
 
+// "済 Mika · Dec 3" (the day in the phone's own zone), or "Booked in the planner",
+// or for a tick whose Status the planner computes, that it works it out.
+export function tickedLine(t) {
+  const who = str(t && t.tickedBy);
+  if (!who) return "Booked in the planner";
+  // True for as long as the row stays so, formula or not by now: nothing writes it later (ruling 6a).
+  if (t.plannerComputes === true) return "Marked done by " + who + ". The planner worked this one out itself, so the app left it as it was.";
+  const day = localDay(Date.parse(t.tickedAt));
+  if (!day) return "済 " + who;
+  return "済 " + who + " · " + dayHead(day, []).en.split(" ").slice(1).join(" ");
+}
+
 // What an undone tick left in the planner, worth saying on the undo bar,
 // from the item as shown before the undo and the backend's reply to it
 // ({ planner, todo }): "pending" (the app's Booked could not be taken back
@@ -114,6 +123,14 @@ export function untickOutcome(before, data) {
   const wasWritten = !!before && str(before.tickedBy) !== "" && before.plannerComputes !== true && isBooked(before.status);
   if (data.planner === "kept" && wasWritten && !isBooked(after.status)) return "kept";
   return null;
+}
+
+// The number printed on a slip's counterfoil in the pad (the Before list's
+// look): the planner's own # (two digits at the least), or, for an id that
+// is not a short whole number, the slip's place in the pad (`position`, from 0).
+export function slipNo(id, position = 0) {
+  const s = typeof id === "string" ? id.trim() : String(id == null ? "" : id);
+  return "No." + (/^\d{1,3}$/.test(s) ? s : String(position + 1)).padStart(2, "0");
 }
 
 // The first line of a Book Now item a pull could not read: "#4 · row 7 ·
@@ -139,4 +156,79 @@ export function isStale(pulledAt, nowMs) {
 export function showBeforeTab({ loaded = false, beforeTrip = false, openCount = 0 } = {}) {
   if (!loaded) return false;
   return beforeTrip || openCount > 0;
+}
+
+// The tab button's accessible name: "To-do, 5 open, 2 yours" (its key says To-do).
+export function tabName(openCount, mineCount = 0) {
+  if (!(openCount > 0)) return "To-do";
+  return "To-do, " + openCount + " open" + (mineCount > 0 ? ", " + mineCount + " yours" : "");
+}
+
+// ---- who each booking waits on (#91): the planner's Who column ----
+
+// The words for all of us, matched whole after trimming, any case.
+const EVERYONE = ["everyone", "everybody", "all", "all of us", "all 3", "all three"];
+
+// Who the planner says an item waits on: { all, names }. From t.who (free
+// text from the planner, "" when it has no Who column), split on , & + / and
+// the word "and"; each part matched whole to a person's name without regard
+// to case (names in the planner's order, each once). A part that is nobody's
+// name is dropped: it is never printed. The everyone words, or every person
+// named, is all of us ({ all: true, names: [] }).
+export function waitsOn(t, people) {
+  const nobody = { all: false, names: [] };
+  const who = str(t && t.who);
+  if (!who) return nobody;
+  const names = (Array.isArray(people) ? people : []).map((p) => str(p && p.name)).filter(Boolean);
+  const found = [];
+  for (const raw of who.split(/[,&+/;\n]|\band\b/i)) {
+    const part = raw.replace(/\s+/g, " ").trim().toLowerCase();
+    if (!part) continue;
+    if (EVERYONE.includes(part)) return { all: true, names: [] };
+    const name = names.find((n) => n.toLowerCase() === part);
+    if (name && !found.includes(name)) found.push(name);
+  }
+  if (names.length && names.every((n) => found.includes(n))) return { all: true, names: [] };
+  return { all: false, names: found };
+}
+
+// Whether an item is this phone's person's to do: still open, and claimed by
+// them, or claimed by nobody and waiting on them (or on all of us).
+export function isMine(t, me, people) {
+  const who = str(me);
+  if (!t || !who || isDone(t)) return false;
+  const by = str(t.claimedBy);
+  if (by) return by === who;
+  const w = waitsOn(t, people);
+  return w.all || w.names.includes(who);
+}
+
+// How many of the open items are mine.
+export function mineCount(todos, me, people) {
+  return openTodos(todos).filter((t) => isMine(t, me, people)).length;
+}
+
+// "A and B", "A, B and C".
+const andList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+
+// Who an item waits on (waitsOn's answer), in words for `me`'s phone: "all of
+// us", "you", "Aron", "you and Aron" (you first), or "" for nobody.
+export function waitWords(w, me) {
+  if (!w) return "";
+  if (w.all) return "all of us";
+  const who = str(me);
+  const names = who && w.names.includes(who) ? [who, ...w.names.filter((n) => n !== who)] : w.names;
+  return andList(names.map((n) => (n === who ? "you" : n)));
+}
+
+// The line a slip gains when someone other than the one it waits on is doing
+// it: "Waiting on you · Tess’s doing it", "Waiting on Aron · you’re doing
+// it", "Waiting on all of us · Mika’s doing it". "" when nobody is doing it,
+// nobody is waited on, or the one doing it is the only one waited on.
+export function waitLine(t, me, people) {
+  const by = str(t && t.claimedBy);
+  if (!by) return "";
+  const w = waitsOn(t, people);
+  if (!w.all && (w.names.length === 0 || (w.names.length === 1 && w.names[0] === by))) return "";
+  return "Waiting on " + waitWords(w, me) + " · " + (by === str(me) ? "you’re" : by + "’s") + " doing it";
 }

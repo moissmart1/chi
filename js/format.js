@@ -1,46 +1,64 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // How figures, days and sentences are written on screen. Pure: no DOM.
 
-import { HOME_CURRENCY, HOME_SIGN, TRIP_SIGN } from "./trip.js";
-
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WK = ["日", "月", "火", "水", "木", "金", "土"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// The trip's owner: the first person by order, or "the organiser" with no trip loaded.
+export const ORGANISER = "the organiser";
+export function ownerName(people) {
+  const first = Array.isArray(people) ? people[0] : null;
+  return first && typeof first.name === "string" && first.name.trim() ? first.name : ORGANISER;
+}
 
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-const cents = (sign, c) => {
-  const v = Math.round(c);
+// Whole yen: yen(14500) -> "¥14,500".
+export function yen(n) {
+  const v = Math.round(n);
+  return (v < 0 ? "-" : "") + "¥" + grouped(Math.abs(v));
+}
+
+// Integer cents with a sign before them: "C$130.63".
+const cash = (sign, cents) => {
+  const v = Math.round(cents);
   const abs = Math.abs(v);
   return (v < 0 ? "-" : "") + sign + grouped(Math.floor(abs / 100)) + "." + String(abs % 100).padStart(2, "0");
 };
 
-// Integer cents at home (Canadian): dollars(13063) -> "$130.63".
-export function dollars(c) {
-  return cents(HOME_SIGN, c);
-}
+// Integer Canadian cents: dollars(13063) -> "C$130.63". The app's dollar is
+// Canadian, and says so wherever it shows (issue #144).
+export const dollars = (cents) => cash("C$", cents);
 
-// Integer cents of the trip's currency: tripMoney(285000) -> "US$2,850.00".
-// Never a bare $: both currencies are dollars.
-export function tripMoney(c) {
-  return cents(TRIP_SIGN, c);
-}
+// Integer US cents: usd(4185) -> "US$41.85" (issue #144: rung up in US
+// dollars, saved in Canadian).
+export const usd = (cents) => cash("US$", cents);
 
-// The figure as it was entered, in its own currency.
+// The figure as it was entered: yen for a yen line, dollars for a dollar line.
 export function typed(e) {
-  const c = Math.round(e.amount * 100);
-  return e.currency === HOME_CURRENCY ? dollars(c) : tripMoney(c);
+  return e.currency === "CAD" ? dollars(Math.round(e.amount * 100)) : yen(e.amount);
 }
 
-const parts = (date) => date.split("-").map(Number); // "2026-12-11" -> [2026, 12, 11]
+const parts = (date) => date.split("-").map(Number); // "2037-12-11" -> [2037, 12, 11]
 const weekday = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
-// A day heading: { en, city } ("Sun Dec 27", and the day's city from the Days rows).
+// A receipt day heading: { jp, en, city }.
 export function dayHead(day, days) {
-  if (day === "pre") return { en: "Before the trip", city: "" };
+  if (day === "pre") return { jp: "出発前", en: "Before the trip", city: "" };
   const [y, m, d] = parts(day);
   const w = weekday(y, m, d);
   const row = (days || []).find((x) => x.date === day);
-  return { en: WD[w] + " " + MON[m - 1] + " " + d, city: (row && row.city) || "" };
+  return { jp: m + "月" + d + "日(" + WK[w] + ")", en: WD[w] + " " + MON[m - 1] + " " + d, city: (row && row.city) || "" };
+}
+
+const WD_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// A date's weekday: { jp: "水", en: "Wed", long: "Wednesday" }.
+export function weekdayOf(day) {
+  const [y, m, d] = parts(day);
+  const w = weekday(y, m, d);
+  return { jp: WK[w], en: WD[w], long: WD_LONG[w] };
 }
 
 // The register's day: "Sat 12", or "Before" for before the trip.
@@ -57,25 +75,39 @@ export function tripSpan(trip) {
   return MON[m1 - 1] + " " + d1 + " to " + (m1 === m2 ? "" : MON[m2 - 1] + " ") + d2;
 }
 
-// The people's initials, in order ("MI" for Mo and Izzah). The app's printed
-// mark is its name (js/config.js APP_NAME); this stays for anything that needs the initials.
+// The issuer's mark: first letters of the names, in order ("MAT").
 export function issuer(people) {
   return people.map((p) => [...String(p.name)][0] || "").join("").toUpperCase();
 }
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-// HTML for a figure, escaped first, with . , $ each in <span class="pt">.
+// HTML for a figure, escaped first, with . , ¥ $ each in <span class="pt">.
 export function pt(str) {
   return String(str)
     .replace(/[&<>"']/g, (c) => ESC[c])
-    .replace(/[.,$]/g, '<span class="pt">$&</span>');
+    .replace(/[.,¥$]/g, '<span class="pt">$&</span>');
 }
 
 // "13:20" in the phone's own time zone.
 export function clock(ms) {
   const d = new Date(ms);
   return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+// A stamp refused because the same transfer was stamped already (#164):
+// "Aron already stamped this at 14:30", the time on this phone's clock.
+export function stampedText(by, ms) {
+  return by + " already stamped this at " + clock(ms);
+}
+
+// "Fri Dec 20, 14:12 Japan time": a moment in Japan's time (UTC+9, no summer
+// time) whatever zone the phone is in; "" when ms is not a time.
+export function japanTime(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms + 9 * 3600000);
+  const two = (n) => String(n).padStart(2, "0");
+  return WD[d.getUTCDay()] + " " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + " Japan time";
 }
 
 // The day of a moment in the phone's own time zone, as "YYYY-MM-DD" ("" when ms is not a time).
@@ -90,12 +122,24 @@ export function freshText(ms) {
   return "Up to date " + clock(ms);
 }
 
+// The words for everyone on a trip of n people (issue 103): "both", "all
+// three" ... "all six", else "everyone". And, for one of them, the rest:
+// "the other one" ... "the other five", else "the others".
+const COUNT_WORDS = ["", "one", "two", "three", "four", "five", "six"];
+export function allOf(n) {
+  if (n === 2) return "both";
+  return Number.isInteger(n) && n >= 3 && n <= 6 ? "all " + COUNT_WORDS[n] : "everyone";
+}
+export function theOthers(n) {
+  return Number.isInteger(n) && n >= 2 && n <= 6 ? "the other " + COUNT_WORDS[n - 1] : "the others";
+}
+
 // Who a change came through, after its sentence: " (through Claude)", " (from the planner)" or "".
 export function viaText(via) {
   return via === "claude" ? " (through Claude)" : via === "planner" ? " (from the planner)" : "";
 }
 
-// A history entry as one sentence: "Izzah rang up Deep dish US$42.50".
+// A history entry as one sentence: "Aron rang up Tempura ¥101".
 export function historySentence(entry) {
   return entry.who + " " + entry.summary + viaText(entry.via);
 }
@@ -108,8 +152,42 @@ export function sentence(s) {
   return "You’re square.";
 }
 
-// The undo bar's line for the store's lastChange.
-export function changeText(c) {
+// The words line on the display (#149): who paid and who is in the split, as
+// a list of parts: a string is plain text, { b } a name in bold, { out } the
+// boxed "not ..." at the end. Names only, never "you": a second person reads it
+// over a shoulder. Order is the trip's order of people. Pure.
+export function whoWords(payer, split, names, mode) {
+  const inSplit = names.filter((n) => (split || []).includes(n));
+  const out = names.filter((n) => !inSplit.includes(n));
+  const list = (arr) => arr.flatMap((n, i) => (i ? [", ", { b: n }] : [{ b: n }]));
+  const parts = payer ? [{ b: payer }, " paid · "] : [];
+  const uneven = !!mode && mode !== "equal";
+  if (inSplit.length > 4) parts.push(uneven ? "split unevenly " : "split ", { b: String(inSplit.length) }, " ways");
+  else if (uneven) parts.push("split unevenly: ", ...list(inSplit));
+  else if (inSplit.length === 1 && names.length > 1) parts.push("for ", { b: inSplit[0] }, " only");
+  else parts.push("split ", ...list(inSplit));
+  if (out.length) parts.push(" · ", { out: "not " + out.join(", ") });
+  return parts;
+}
+
+// What the ring-up note adds after the amount (#163): who paid and who is in
+// the split, in the words line's own words (whoWords) without its boxed
+// "not ..." part, whenever the payer is not this phone's person (me) or the
+// split is not everyone; else "". e: the line; names: the trip's people in
+// order. Pure.
+export function ringWords(e, me, names) {
+  if (!e || !Array.isArray(names) || !names.length) return "";
+  const split = Array.isArray(e.split) ? e.split : [];
+  const everyone = names.every((n) => split.includes(n));
+  if (e.paidBy === me && everyone) return "";
+  const parts = whoWords(e.paidBy, split, names, e.splitMode);
+  if (parts.length && typeof parts[parts.length - 1] === "object" && parts[parts.length - 1].out !== undefined) parts.splice(-2, 2);
+  return parts.map((x) => (typeof x === "string" ? x : x.b)).join("");
+}
+
+// The undo bar's line for the store's lastChange. who: { me, names } (the
+// phone's person and the trip's people), for the ring-up note's words (#163).
+export function changeText(c, who = null) {
   const item = c.item || {};
   if (c.kind === "stop") {
     switch (c.action) {
@@ -120,19 +198,40 @@ export function changeText(c) {
       default: return "Undone.";
     }
   }
+  // A stay: its booking edited (Edit stay), or one added by bulk add.
+  if (c.kind === "stay") {
+    switch (c.action) {
+      case "add": return "Added " + item.name + ".";
+      case "edit": return "Changed " + item.name + ".";
+      case "delete": return "Removed " + item.name + ".";
+      case "restore": return "Put back " + item.name + ".";
+      default: return "Undone.";
+    }
+  }
+  // A paper for the whole trip (issue #94).
+  if (c.kind === "paper") {
+    switch (c.action) {
+      case "add": return "Added a document: " + item.title + ".";
+      case "edit": return "Changed " + item.title + ".";
+      case "delete": return "Removed " + item.title + ".";
+      case "restore": return "Put back " + item.title + ".";
+      default: return "Undone.";
+    }
+  }
   // A ticket picture on a stop (js/tickets.js).
   if (c.kind === "ticket") {
     if (c.action === "add") return "Added a ticket picture.";
     if (c.action === "remove") return "Removed a ticket picture.";
+    // Marked a booking page or a ticket (setTicketRole).
+    if (c.action === "edit") return item.role === "booking" ? "Made a booking." : "Made a ticket.";
     return "Undone.";
   }
-  // A "Before we go" item (js/todos.js), for when its screen is built.
   if (c.kind === "todo") {
     switch (c.action) {
-      case "tick": return "Ticked off " + item.item + ".";
+      case "tick": return "Marked " + item.item + " done.";
       case "claim": return "You’re on " + item.item + ".";
       case "takeover": return "Took over " + item.item + ".";
-      case "unclaim": return "Handed back " + item.item + ".";
+      case "unclaim": return "Unassigned " + item.item + ".";
       // An undone tick, with what it left in the planner (js/todos.js untickOutcome).
       default:
         if (c.planner === "pending") return "Undone. The planner couldn’t be changed back, so it may still say Booked.";
@@ -141,7 +240,10 @@ export function changeText(c) {
     }
   }
   switch (c.action) {
-    case "add": return "Rang up " + item.title + " " + typed(item) + ".";
+    case "add": {
+      const words = who ? ringWords(item, who.me, who.names) : "";
+      return "Added " + item.title + " " + typed(item) + (words ? " · " + words : "") + ".";
+    }
     case "edit": return "Changed " + item.title + ".";
     case "delete": return "Deleted " + item.title + ".";
     case "restore": return "Brought back " + item.title + ".";

@@ -1,0 +1,409 @@
+/* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
+// Is this phone ready for no signal (issue 84). What is said comes from
+// js/ready.js; the strip at the top of the phone says it (js/views/net.js,
+// model().strip, on every tab, Days too); this holds the sheet "This phone".
+//
+// mountReady(phone, store, { keep, clock, storage, durable, onFetch, beforeOpen, refillShell })
+//   refillShell(): ask the worker to keep the offline copy again (app.js); called on the minute while it is not kept.
+//   -> { update(quiet), model(), subscribe(fn), passStarted(forced), passSettled(again, started), checkShell(), open(from), close(restoreFocus), isOpen() }
+// - Nothing of it stands on Days (version 50, 2A; the board's face and its
+//   foot left with the board, #98 C): when this phone is not ready the strip
+//   at the top says so, its words open the sheet and its key 取込 fetches.
+//   The sheet (#rdy) carries data-kind: the model's kind ("" before it is
+//   decided), whether it is open or not.
+// - update(quiet): read everything again and redraw; listeners hear of it when
+//   what is said changed (unless quiet: Days' own redraw asks that way).
+//   Also on its own: the store, a picture kept, a minute, the worker taking
+//   the page (controllerchange), online/offline, and a pass starting or
+//   settling (passStarted, passSettled, from app.js's one fetch helper).
+// - The sheet "This phone" (a tap on the strip's words): the app's
+//   dark sheet, rows in the You sheet's row style. Done, Escape and the
+//   scrim close it; focus goes back to what opened it. #phone has rdy-open
+//   while it is up. It redraws while open.
+// - One visually hidden status line says only when a pass the person asked
+//   for starts ("Fetching 9 ticket pictures") and how it ended.
+// Every word is set with textContent.
+
+import { phoneReady, sheetFor, slipLine, track, KEY_JP, refillAfter, refillTick, REFILL_START } from "../ready.js";
+import { aheadPictures, fetchMode, isFetching } from "../tickets.js";
+import { standalone } from "./first.js";
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const put = (node, text) => {
+  if (node.textContent !== text) node.textContent = text;
+};
+const MINUTE_MS = 60000;
+const DECIDE_MS = 4000;
+
+// Rule 4: the app itself opens with no signal. A controller alone is not
+// enough: a page keeps its controller for its whole life, even after Forget
+// this phone unregisters the worker and deletes the kept shell (fix round C1).
+// So: a registration with an active worker AND a mat-shell- cache. Asked
+// asynchronously; the answer is kept and the line reads it. A click-through
+// test with no worker can stand in for it (MAT_TEST_SHELL, only beside the
+// fake backend).
+const testShell = () => typeof globalThis.MAT_FAKE_API === "function" && globalThis.MAT_TEST_SHELL === true;
+async function shellKept() {
+  if (testShell()) return true;
+  try {
+    const sw = navigator.serviceWorker;
+    if (!sw || typeof sw.getRegistration !== "function" || !globalThis.caches) return false;
+    const reg = await sw.getRegistration();
+    if (!reg || !reg.active) return false;
+    // Not a cache's name: the shell itself must be in it (a refill that failed half way
+    // leaves nothing; the worker deletes what it could not fill). The page and the app's
+    // script stand for the whole list, which the worker writes all at once (addAll).
+    const page = new URL("./", reg.scope).href;
+    const app = new URL("js/app.js", reg.scope).href;
+    // caches.match with cacheName, never caches.open: open makes the cache when it is not there,
+    // so a look that lands just after the worker deleted a refill that failed would leave an
+    // empty mat-shell- cache behind (the phoneready flake of run 46096048563).
+    for (const name of await caches.keys()) {
+      if (!name.startsWith("mat-shell-")) continue;
+      if ((await caches.match(page, { cacheName: name })) && (await caches.match(app, { cacheName: name }))) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function mountReady(phone, store, { keep, clock, storage, durable = true, onFetch = () => {}, beforeOpen = () => {}, refillShell = null } = {}) {
+  const now = () => (clock && clock.now ? clock.now() : Date.now());
+  const read = (k) => {
+    try {
+      return storage ? storage.getItem(k) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Said to a screen reader only, once at the start and once at the end of a pass someone asked for.
+  const say = el("span", "rdy-say");
+  say.id = "rdySay";
+  say.setAttribute("role", "status");
+  phone.append(say);
+
+  // ---- the sheet ----
+  const scrim = el("div", "scrim");
+  scrim.id = "rdyScrim";
+  scrim.hidden = true;
+  const sheet = el("div", "sheet rdy-sheet");
+  sheet.id = "rdy";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "This phone");
+  sheet.inert = true;
+  sheet.dataset.kind = "";
+  const top = el("div", "sheet-top");
+  const title = el("span");
+  const titleJp = el("i", "rdy-tjp", "端末");
+  titleJp.setAttribute("aria-hidden", "true");
+  title.append(titleJp, document.createTextNode("This phone"));
+  const done = el("button", "", "Done");
+  done.type = "button";
+  done.id = "rdyDone";
+  top.append(title, done);
+  const body = el("div", "set rdy-set");
+  const verdict = el("p", "rdy-v");
+  verdict.id = "rdyVerdict";
+  const rows = el("div", "rdy-rows");
+  const sheetKey = el("button", "go-btn rdy-go");
+  sheetKey.type = "button";
+  sheetKey.id = "rdyGo";
+  const goJp = el("i", "", KEY_JP);
+  goJp.setAttribute("aria-hidden", "true");
+  const goT = el("span");
+  sheetKey.append(goJp, goT);
+  body.append(verdict, rows, sheetKey);
+  sheet.append(top, body);
+  phone.append(scrim, sheet);
+
+  // ---- state ----
+  let current = null;
+  let sig = "";
+  let progress = null;
+  let failed = false;
+  let asked = false; // the pass running was asked for by a person (Fetch now)
+  let passing = false; // a pass that has sent a request is running (fix round I2)
+  let keepSettled = false; // the keep has answered once (fix round I1): nothing is said before
+  // #184: this phone has never been ready (mat.readyOnce unset). Read once at the start, so the
+  // notice at the head of Days stays for the rest of this open and is not drawn on a later one.
+  let firstHere = read("mat.readyOnce") === null;
+  let slipOn = false; // the notice has been drawn in this open: it stays, with its last words
+  const subs = new Set(); // what the line says changed (the strip, the store, the trip check)
+  const env = () => ({
+    have: (id) => keep.have(id),
+    lasting: keep.lasting === true,
+    mode: fetchMode(storage),
+    shell,
+    // The plan is saved in mat.cache, or (too big for it, issue #133) in IndexedDB, as mat.cacheIn says.
+    kept: durable && read("mat.key") !== null && (read("mat.cache") !== null || read("mat.cacheIn") !== null),
+    // Unsent changes this phone could not save (review round 4, R4-2): never "everything is on this phone".
+    queueFailed: store.state.queueStorageFailed === true,
+    // The plan as shown could not be saved here (issue #126): mat.cache is an older copy.
+    cacheFailed: store.state.cacheStorageFailed === true,
+    noStore: !durable || keep.none === true,
+    standalone: standalone(),
+    fetching: passing && isFetching(store),
+    progress,
+    failed,
+    first: firstHere,
+  });
+  // Rule 4's answer (shellKept), asked again on controllerchange, a worker changing state, the keep opening and the minute.
+  let shell = testShell();
+  let refill = { ...REFILL_START }; // the refill's back-off (js/ready.js refillAfter)
+  let shellKnown = shell; // rule 4 has been answered once: nothing is said before (no "Setting up" flash on an ordinary launch)
+  let asking = false;
+  let askAgain = false;
+  const watched = new WeakSet();
+  async function checkShell() {
+    if (asking) {
+      askAgain = true;
+      return;
+    }
+    asking = true;
+    let ok = false;
+    try {
+      ok = await shellKept();
+      // A worker still installing or waiting: ask again when it changes state.
+      const reg = navigator.serviceWorker && navigator.serviceWorker.getRegistration ? await navigator.serviceWorker.getRegistration() : null;
+      for (const w of reg ? [reg.installing, reg.waiting] : []) {
+        if (w && !watched.has(w)) {
+          watched.add(w);
+          w.addEventListener("statechange", () => checkShell());
+        }
+      }
+    } catch {
+      ok = false;
+    }
+    asking = false;
+    const first = !shellKnown;
+    shellKnown = true;
+    if (ok !== shell || first) {
+      shell = ok;
+      update();
+    }
+    if (askAgain) {
+      askAgain = false;
+      checkShell();
+    }
+  }
+  const missingNow = (s, at) => {
+    if (!s || s.status !== "ready" || s.ticketsReady !== true || !s.trip) return 0;
+    try {
+      return aheadPictures(s, at).filter((x) => !keep.have(x.id)).length;
+    } catch {
+      return 0;
+    }
+  };
+
+  function drawSheet(m) {
+    if (!opened) return;
+    if (!m) {
+      close(true);
+      return;
+    }
+    // The last note says what the trip's organiser can see (issue 96): only on a person's own link.
+    const s = store.state;
+    const first = Array.isArray(s.people) && s.people[0] && typeof s.people[0].name === "string" ? s.people[0].name : "";
+    const sh = sheetFor(m, { owner: first, mine: s.personal === true && typeof s.me === "string" ? s.me : "" });
+    put(verdict, sh.verdict);
+    verdict.classList.toggle("is-ready", m.kind === "ready" || m.kind === "ready-off");
+    const want = JSON.stringify([sh.rows, sh.notes]);
+    if (rows.dataset.sig !== want) {
+      rows.dataset.sig = want;
+      const parts = sh.rows.map((r) => {
+        const row = el("div", "set-r rdy-row");
+        row.dataset.row = r.id;
+        const left = el("span");
+        left.append(el("span", "rdy-l", r.label));
+        for (const x of r.lines || []) left.append(el("small", "", x));
+        row.append(left, el("b", "", r.value));
+        return row;
+      });
+      for (const n of sh.notes) parts.push(el("p", "set-r rdy-note-r", n));
+      rows.replaceChildren(...parts);
+    }
+    sheetKey.hidden = !sh.key;
+    put(goT, sh.key);
+  }
+
+  // The keep opens after the page starts (and again for a new link): read everything again once it has.
+  let keepOpening = null;
+  function update(quiet = false) {
+    if (keep.ready !== keepOpening) {
+      keepOpening = keep.ready;
+      const settle = () => {
+        keepSettled = true;
+        checkShell();
+        update();
+      };
+      Promise.resolve(keepOpening).then(settle, settle);
+    }
+    const s = store.state;
+    const at = now();
+    progress = track(progress, missingNow(s, at), passing && isFetching(store));
+    let m = null;
+    try {
+      // Until IndexedDB and the worker check have answered once, nothing is said (no amber flash, no jump of the rail).
+      m = keepSettled && shellKnown ? phoneReady(s, at, env()) : null;
+    } catch {
+      m = null;
+    }
+    // IndexedDB is there but did not open (WebKit's hang): try it again (the keep paces its own tries).
+    if (m && m.kind === "nokeep" && m.why === "fails" && !keep.lasting && !keep.none && typeof keep.reopen === "function") {
+      Promise.resolve(keep.reopen()).then(() => keep.lasting && update(), () => {});
+    }
+    if (m && m.n === 0) failed = false;
+    // The first time this phone is ready is written down (only the key, no word of the trip).
+    if (m && (m.kind === "ready" || m.kind === "ready-off") && read("mat.readyOnce") === null) {
+      try {
+        if (storage) storage.setItem("mat.readyOnce", "1");
+      } catch {
+        // private mode: it is shown again next open
+      }
+    }
+    // The notice: armed by a first pass (or no signal part-way) on a phone that was never ready.
+    if (m && firstHere && m.mode !== "open" && (m.kind === "fetching" || m.kind === "wait")) slipOn = true;
+    current = m;
+    // What is said, even while the sheet is closed ("" before it is decided).
+    sheet.dataset.kind = m ? m.kind : "";
+    drawSheet(m);
+    const next = JSON.stringify(m) + (keepSettled && shellKnown ? "" : "?");
+    if (next === sig) return m;
+    sig = next;
+    if (!quiet) for (const f of subs) f(m);
+    return m;
+  }
+
+  // ---- the sheet's opening and closing ----
+  let opened = false;
+  let opener = null;
+  function open(from) {
+    if (!current) return;
+    beforeOpen();
+    opener = from || document.activeElement;
+    opened = true;
+    drawSheet(current);
+    sheet.classList.add("is-open");
+    sheet.inert = false;
+    scrim.hidden = false;
+    phone.classList.add("rdy-open");
+    sheet.scrollTop = 0;
+    done.focus({ preventScroll: true });
+  }
+  function close(restoreFocus = true) {
+    if (!opened) return;
+    opened = false;
+    sheet.classList.remove("is-open");
+    sheet.inert = true;
+    scrim.hidden = true;
+    phone.classList.remove("rdy-open");
+    if (sheet.contains(document.activeElement)) document.activeElement.blur();
+    const back = opener;
+    opener = null;
+    if (restoreFocus && back && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
+  }
+  done.addEventListener("click", () => close());
+  scrim.addEventListener("click", () => close());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !ev.isComposing && opened) close();
+  });
+  const fetchKey = (ev) => {
+    if (ev.currentTarget.getAttribute("aria-disabled") === "true") return;
+    onFetch();
+  };
+  sheetKey.addEventListener("click", fetchKey);
+
+  // ---- a pass, from app.js's helper ----
+  function passStarted(forced) {
+    passing = true;
+    failed = false;
+    if (forced) {
+      asked = true;
+      const n = missingNow(store.state, now());
+      put(say, "Saving " + (n === 1 ? "1 ticket picture" : n + " ticket pictures") + " for no signal");
+    }
+    update();
+  }
+  // again: the pass ended only because the store was saving (it is tried again when it is idle),
+  // or because the setting stopped fetching by itself: neither is a failure.
+  // started: the pass sent a request (a forced one that sent none, as with the store saving, is settled too).
+  function passSettled(again = false, started = true) {
+    passing = false;
+    const s = store.state;
+    const n = missingNow(s, now());
+    if (started || !again) failed = !again && s.online !== false && n > 0 && !isFetching(store);
+    const m = update();
+    if (asked && !isFetching(store) && !again) {
+      asked = false;
+      put(say, !m ? "" : m.kind === "failed" ? m.l1 : m.n === 0 ? "Ready for no signal" : m.l1);
+    }
+  }
+
+  // ---- redraws ----
+  store.subscribe(() => update());
+  keep.subscribe(() => update());
+  window.addEventListener("online", () => update());
+  window.addEventListener("offline", () => update());
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener("controllerchange", () => checkShell());
+  } catch {
+    // no worker here
+  }
+  checkShell();
+  // Decided after 4 s whatever has answered (review round 4): a stalled IndexedDB or worker check
+  // must not hold back "No signal", "1 to send" or the storage warning. What has not answered
+  // reads as not kept.
+  setTimeout(() => {
+    if (keepSettled && shellKnown) return;
+    keepSettled = true;
+    shellKnown = true;
+    update();
+  }, DECIDE_MS);
+  setInterval(() => {
+    if (document.visibilityState === "hidden") return;
+    // The offline copy is not kept (a refill that failed on weak signal): ask the worker again, with
+    // signal, backing off (1, 2, 4 … 30 minutes; roaming data costs), never after the phone said it is full.
+    if (!shell && shellKnown && refillShell && store.state.online !== false) {
+      const t = refillTick(refill);
+      refill = t.state;
+      if (t.go) refillShell();
+    }
+    checkShell();
+    update();
+  }, MINUTE_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") update();
+  });
+
+  return {
+    update: (quiet) => update(quiet),
+    model: () => current,
+    subscribe(fn) {
+      subs.add(fn);
+      return () => subs.delete(fn);
+    },
+    // Whether the first answers are in (IndexedDB, the worker): until then nothing is said.
+    decided: () => keepSettled && shellKnown,
+    // The notice at the head of Days (js/ready.js slipLine): null when it is not drawn.
+    slip: () => (slipOn ? slipLine(current) : null),
+    passStarted,
+    passSettled,
+    checkShell,
+    // A refill ended: true (kept), false (failed), "full" (storage full), null (a newer worker fills its own).
+    refillDone(result) {
+      refill = refillAfter(refill, result);
+    },
+    refillState: () => ({ ...refill }),
+    open,
+    close,
+    isOpen: () => opened,
+  };
+}

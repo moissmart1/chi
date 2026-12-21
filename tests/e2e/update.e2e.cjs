@@ -1,13 +1,13 @@
-// A new release loads on its own (Mo, 2026-12-03: Home Screen apps "can't
+// A new release loads on its own (the owner, 2026-11-17: Home Screen apps "can't
 // refresh"): when the offline worker says a new version has taken over, the
 // page reloads itself as soon as nothing is open; and History shows at once
 // from what the phone already holds.
 
 const assert = require("node:assert/strict");
-const { SEED, NOON28, open, until, advance } = require("./helpers.cjs");
+const { SEED, NOON12, open, until, advance } = require("./helpers.cjs");
 
 const ready = async (page, opts = {}) => {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   return backend;
 };
@@ -15,7 +15,7 @@ const ready = async (page, opts = {}) => {
 const announce = (page) => page.evaluate(() => new Promise((resolve) => {
   const ch = new MessageChannel();
   ch.port1.onmessage = () => resolve(true);
-  navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "chi-new-version" }, ports: [ch.port2] }));
+  navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "mat-new-version" }, ports: [ch.port2] }));
   setTimeout(() => resolve(false), 500);
 }));
 const mark = (page) => page.evaluate(() => { window.__notReloaded = true; });

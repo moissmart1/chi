@@ -2,20 +2,16 @@
 // The uneven split panel (#un), opened from the register. It works on the
 // register's draft: draft.mode ("parts" | "exact" | null), draft.parts
 // ({ name: 1..99 }), draft.exact ({ name: typed string }), plus the draft's
-// amt, cur, rate and split. It changes those and calls onChange(); the
+// amt, cur, rate, usdRate and split. It changes those and calls onChange(); the
 // register redraws everything, this panel included, through render().
 //
-// Amounts are handled in cents of the entered currency (Canadian or US
-// dollars: both have cents).
+// Amounts are handled in whole units of the entered currency: yen, or cents.
 
-import { expenseShares } from "../money.js";
-import { tripMoney, dollars } from "../format.js";
-import { HOME_CURRENCY } from "../trip.js";
+import { expenseShares, sharesWeighted } from "../money.js";
+import { yen, dollars, usd } from "../format.js";
 
 export const MAX_PARTS = 99;
 const MAX_DIGITS = 8;
-// The least height the panel is ever given, in px.
-const UN_MIN_ROOM = 120;
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -24,20 +20,30 @@ function el(tag, cls, text) {
   return n;
 }
 
-// A typed amount ("12.5", "1450") in cents. Both currencies have cents, so
-// cur only says which sign to print (showUnits).
-export function toUnits(str) {
+// A typed amount ("12.5", "14500") in whole units: cents for dollars, yen for yen.
+export function toUnits(str, cur) {
   const [whole = "", dec = ""] = String(str || "").split(".");
+  if (cur === "JPY") return Number(whole || 0);
   return Number(whole || 0) * 100 + Number((dec + "00").slice(0, 2));
 }
 
-// Cents back to the number the backend takes (12.5 for 1250 cents).
-export const fromUnits = (units) => units / 100;
-export const showUnits = (units, cur) => (cur === HOME_CURRENCY ? dollars(units) : tripMoney(units));
+// Whole units back to the number the backend takes (12.5 for 1250 cents).
+export const fromUnits = (units, cur) => (cur === "JPY" ? units : units / 100);
+export const showUnits = (units, cur) => (cur === "JPY" ? yen(units) : cur === "USD" ? usd(units) : dollars(units));
 
-// What a typed amount can hold: digits, one point and two decimals.
-export function cleanAmount(str) {
+// Whole units of the entered currency in Canadian cents, or null with no rate
+// to turn them by: yen at rate (yen per C$), US cents at usdRate (US$ per C$,
+// issue #144), rounded to the cent as the money page rounds a yen line (cadCents).
+export function inCadCents(units, cur, rate, usdRate) {
+  if (cur === "JPY") return rate > 0 ? Math.round((units / rate) * 100) : null;
+  if (cur === "USD") return usdRate > 0 ? Math.round(units / usdRate) : null;
+  return units;
+}
+
+// What a typed amount can hold: digits, and for dollars one point and two decimals.
+export function cleanAmount(str, cur) {
   const s = String(str).replace(/[^\d.]/g, "");
+  if (cur === "JPY") return s.replace(/\./g, "").slice(0, MAX_DIGITS);
   const dot = s.indexOf(".");
   if (dot === -1) return s.slice(0, MAX_DIGITS);
   return s.slice(0, dot).slice(0, MAX_DIGITS) + "." + s.slice(dot + 1).replace(/\./g, "").slice(0, 2);
@@ -48,11 +54,11 @@ export function cleanAmount(str) {
 // the amounts to add up to the total (left === 0).
 export function splitOf(d) {
   if (d.mode === "exact") {
-    const total = toUnits(d.amt);
-    const units = d.split.map((n) => toUnits(d.exact[n]));
+    const total = toUnits(d.amt, d.cur);
+    const units = d.split.map((n) => toUnits(d.exact[n], d.cur));
     const left = total - units.reduce((a, u) => a + u, 0);
     const everyone = units.every((u) => u >= 1);
-    return { mode: "exact", vals: units.map((u) => fromUnits(u)), units, left, everyone, ok: total > 0 && left === 0 && everyone };
+    return { mode: "exact", vals: units.map((u) => fromUnits(u, d.cur)), units, left, everyone, ok: total > 0 && left === 0 && everyone };
   }
   if (d.mode === "parts") {
     const vals = d.split.map((n) => d.parts[n] || 1);
@@ -69,7 +75,7 @@ export function mountUneven(host, { onChange }) {
   un.setAttribute("role", "group");
   un.setAttribute("aria-label", "Uneven split");
   const top = el("div", "un-top");
-  const done = el("button", "", "Set split");
+  const done = el("button", "", "Done");
   done.type = "button";
   done.id = "unDone";
   top.append(el("span", "", "Uneven split"), done);
@@ -108,7 +114,7 @@ export function mountUneven(host, { onChange }) {
   rows.addEventListener("input", (ev) => {
     const input = ev.target.closest("input.un-val");
     if (!input || !draft) return;
-    const clean = cleanAmount(input.value);
+    const clean = cleanAmount(input.value, draft.cur);
     if (clean !== input.value) input.value = clean;
     draft.exact[input.closest(".un-row").dataset.p] = clean;
     onChange();
@@ -161,22 +167,25 @@ export function mountUneven(host, { onChange }) {
     }
     for (const b of modes.children) b.classList.toggle("is-on", b.dataset.mode === d.mode);
 
-    const total = toUnits(d.amt);
+    const total = toUnits(d.amt, d.cur);
     const split = splitOf(d);
     let cents = null;
-    if (d.mode === "parts" && total > 0 && (d.cur === HOME_CURRENCY || d.rate > 0)) {
-      cents = expenseShares({ amount: fromUnits(total), currency: d.cur, rate: d.rate, split: d.split, splitMode: "parts", splitVals: d.split.map((n) => d.parts[n] || 1) });
+    if (d.mode === "parts" && total > 0 && d.cur === "USD") {
+      const cad = inCadCents(total, "USD", d.rate, d.usdRate);
+      if (cad > 0) cents = sharesWeighted(cad, d.split, d.split.map((n) => d.parts[n] || 1));
+    } else if (d.mode === "parts" && total > 0 && (d.cur === "CAD" || d.rate > 0)) {
+      cents = expenseShares({ amount: fromUnits(total, d.cur), currency: d.cur, rate: d.rate, split: d.split, splitMode: "parts", splitVals: d.split.map((n) => d.parts[n] || 1) });
     }
     for (const row of rows.children) {
       const name = row.dataset.p;
       const val = row.querySelector(".un-val");
       const amt = row.querySelector(".un-amt");
       if (d.mode === "exact") {
-        val.inputMode = "decimal";
-        val.placeholder = showUnits(0, d.cur);
+        val.inputMode = d.cur === "JPY" ? "numeric" : "decimal";
+        val.placeholder = d.cur === "JPY" ? "¥0" : d.cur === "USD" ? "US$0.00" : "C$0.00";
         const v = d.exact[name] || "";
         if (val.value !== v) val.value = v;
-        const u = toUnits(v);
+        const u = toUnits(v, d.cur);
         amt.textContent = u > 0 ? showUnits(u, d.cur) : "";
       } else {
         const n = d.parts[name] || 1;
@@ -201,18 +210,15 @@ export function mountUneven(host, { onChange }) {
   // The panel stands above the register: it may be no taller than the room
   // there (a Safari tab on a small phone has little), and its rows scroll
   // inside it while the title, Set split and the mode chips stay in view.
+  // Never so small that its title and Done are squeezed away (a keyboard can
+  // shrink the layout viewport to almost nothing, the reasoning slip can make
+  // the register tall): css/register.css keeps it 120 px tall below the notch
+  // and brings it down over the top of the register by any shortfall.
   function fit() {
     const phone = host.parentElement;
     if (!phone) return;
     const room = phone.clientHeight - host.offsetHeight - 16; // 8 px gap below, 8 above
-    // Never so small that its title and Done are squeezed away (a keyboard
-    // can shrink the layout viewport to almost nothing). With less room than
-    // that it comes down over the top of the register by the shortfall, so
-    // its top stays 8 px inside the screen instead of leaving it.
-    un.style.setProperty("--un-room", Math.max(UN_MIN_ROOM, room) + "px");
-    const short = UN_MIN_ROOM - room;
-    if (short > 0) un.style.bottom = "calc(100% + 8px - " + short + "px)";
-    else un.style.removeProperty("bottom");
+    un.style.setProperty("--un-room", room + "px");
   }
 
   function open() {

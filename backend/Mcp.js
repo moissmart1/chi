@@ -149,7 +149,7 @@ function mcpStopFields_(args) {
     out.time = time;
   }
   if (args.travel_min !== undefined && args.travel_min < 0) mcpBad_("travel_min has to be 0 or more.");
-  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note"].forEach(function (k) {
+  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "name_jp", "address_jp"].forEach(function (k) {
     if (args[k] !== undefined) out[mcpCamel_(k)] = args[k];
   });
   return out;
@@ -178,12 +178,22 @@ function mcpAsk_(action, args, actor) {
   return { ok: false, message: env.error === "server" ? MSG_.server : env.message };
 }
 
+// A stay as the connector may see it: never how to get in (issue 136: a door
+// code). The load leaves it out already (load_); a save's or an undo's answer
+// carries the stay as saved, so it is taken out here too.
+function mcpNoEntry_(kind, item) {
+  if (kind !== "stay" || !item || typeof item !== "object") return item;
+  var out = {};
+  Object.keys(item).forEach(function (k) { if (k !== "entry") out[k] = item[k]; });
+  return out;
+}
+
 // A write: { <kind>: the saved item, log_id }.
 function mcpWrite_(kind, action, args, who) {
   var r = mcpAsk_(action, args, who.actor);
   if (!r.ok) return r;
   var value = {};
-  value[kind] = r.data[kind];
+  value[kind] = mcpNoEntry_(kind, r.data[kind]);
   value.log_id = r.data.logId;
   return { ok: true, value: value };
 }
@@ -199,7 +209,8 @@ function mcpWrite_(kind, action, args, who) {
 // owner's error log (reportError_ in Actions.js): the shared key while it
 // exists, the token and the planner's id.
 function secretsAnywhere_() {
-  return [tripKey_(), claudeToken_(), plannerId_()].filter(function (s) { return typeof s === "string" && s !== ""; });
+  // The ticket desk's address and key too (auto-add), so neither can reach a reply or a log.
+  return [tripKey_(), claudeToken_(), plannerId_(), getProp_("TICKET_DESK_KEY"), getProp_("TICKET_DESK_URL")].filter(function (s) { return typeof s === "string" && s !== ""; });
 }
 
 function mcpSecrets_(people) {
@@ -237,7 +248,7 @@ function mcpDollars_(cents) {
   var v = Math.round(cents);
   var abs = Math.abs(v);
   var c = String(abs % 100);
-  return (v < 0 ? "-" : "") + "$" + String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + (c.length < 2 ? "0" + c : c);
+  return (v < 0 ? "-" : "") + "C$" + String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + (c.length < 2 ? "0" + c : c);
 }
 
 function mcpPositive_(n) {
@@ -248,20 +259,8 @@ function mcpPositive_(n) {
 // unreadable): live, every name one of the people, amounts it can read.
 // The others are set aside, as on the phones.
 function mcpMoneyLines_(d, names) {
-  var isName = function (n) { return typeof n === "string" && names.indexOf(n) !== -1; };
-  var expenses = d.expenses.filter(function (x) {
-    if (x.deleted || !isName(x.paidBy) || !Array.isArray(x.split) || !x.split.length || !x.split.every(isName)) return false;
-    if (!mcpPositive_(x.amount) || (x.currency !== TRIP_CURRENCY_ && x.currency !== HOME_CURRENCY_)) return false;
-    if (x.currency === TRIP_CURRENCY_ && !mcpPositive_(x.rate)) return false;
-    if (x.splitMode === "parts" || x.splitMode === "exact") {
-      if (!Array.isArray(x.splitVals) || x.splitVals.length !== x.split.length || !x.splitVals.every(mcpPositive_)) return false;
-    }
-    return true;
-  });
-  var payments = d.payments.filter(function (x) {
-    return !x.removed && isName(x.from) && isName(x.to) && mcpPositive_(x.cad);
-  });
-  return { expenses: expenses, payments: payments };
+  // The same lines the backend's own sums read (Pure.js moneyLines, #164).
+  return moneyLines(d, names);
 }
 
 function mcpOwed_(list) {
@@ -297,20 +296,22 @@ function mcpGetTrip_(args, who) {
       has_picture: mcpHasPicture_(t.d.people),
       days: t.d.days,
       stops: t.d.stops.filter(live),
-      stays: t.d.stays.filter(live),
+      stays: t.d.stays.filter(live).map(function (sy) { return mcpNoEntry_("stay", sy); }),
       expenses: t.expenses,
       payments: t.payments,
       owed: mcpOwed_(owedList(t.names, t.expenses, t.payments, true)),
       owed_direct: mcpOwed_(owedList(t.names, t.expenses, t.payments, false)),
+      // Which of the two the app shows: the trip's one Simplify setting, the owner's (#165).
+      simplify: tripSimplify(t.d.people),
       todos: mcpTodos_(t.d.todos || []),
     },
   };
 }
 
-// "Before we go": each item still open, and how many are done.
+// "Before we go" (Task 19): each item still open, and how many are done.
 function mcpTodos_(todos) {
   var open = todos.filter(function (x) { return !x.done; }).map(function (x) {
-    return { id: x.id, item: x.item, book_by: x.bookBy, claimed_by: x.claimedBy };
+    return { id: x.id, item: x.item, book_by: x.bookBy, claimed_by: x.claimedBy, who: x.who };
   });
   return { open: open, done: todos.length - open.length };
 }
@@ -345,6 +346,7 @@ function mcpExplainDebt_(args, who) {
       simplified: simplified ? { amount: mcpDollars_(simplified.cents) } : null,
       direct: direct ? { amount: mcpDollars_(direct.cents) } : null,
       routed_via: simplified ? routedVia(simplified, directList, t.names) : null,
+      simplify: tripSimplify(t.d.people),
       shared: shared,
     },
   };
@@ -381,7 +383,7 @@ function mcpDefaultDay_() {
 
 function mcpAddExpense_(args, who) {
   // The app's own register only offers these; the backend takes any real date.
-  if (args.day !== undefined && args.day !== "pre" && tripDates_().indexOf(args.day) === -1) {
+  if (args.day !== undefined && args.day !== "pre" && moneyDates_().indexOf(args.day) === -1) {
     mcpBad_("day has to be pre or one of the trip’s days, as YYYY-MM-DD.");
   }
   var expense = {
@@ -418,7 +420,7 @@ function mcpSaveStay_(args, who) {
   if (args.id === undefined) {
     ["name", "first_night", "last_night"].forEach(function (k) { if (args[k] === undefined) mcpBad_(k + " is missing."); });
   }
-  ["name", "first_night", "last_night", "name_jp", "address_jp", "note", "place", "link", "photo"].forEach(function (k) {
+  ["name", "first_night", "last_night", "name_jp", "address_jp", "note", "place", "link", "photo", "tk_ref", "tk_name", "tk_people", "tk_room", "address_en", "phone"].forEach(function (k) {
     if (args[k] !== undefined) stay[mcpCamel_(k)] = args[k];
   });
   var request = { stay: stay };
@@ -448,7 +450,7 @@ function mcpUndo_(args, who) {
   var value = {};
   // A picture's undo answers with the person: only whether they now have one.
   if (kind === "picture") value.person = { name: r.data.person.name, has_picture: !!r.data.person.photo };
-  else value[kind] = r.data[kind];
+  else value[kind] = mcpNoEntry_(kind, r.data[kind]);
   // A "Before we go" undo through Claude never touches the planner (R49):
   // "pending" when it took off a tick the planner had taken (the put-back is
   // left to the next pull), "kept" otherwise.
@@ -491,11 +493,13 @@ function mcpTools_() {
       travel_min: { type: "integer", description: "Minutes it takes to get there, 0 to 600.", required: false, minimum: 0, maximum: 600 },
       fixed: arg("boolean", "True when the time can’t move (a booking)."),
       place: arg("string", "A place name or a Google Maps link."),
-      sign_jp: arg("string", "Optional: the place name as the local signs show it. Kept in the Sheet; the app does not print it."),
+      sign_jp: arg("string", "The place name in Japanese, as on the signs."),
       booked: arg("boolean", "True when it is booked."),
       link: arg("string", "A https:// link, such as the booking."),
       photo: arg("string", "A https:// link to a photo."),
       note: arg("string", "A note, under 300 letters."),
+      name_jp: arg("string", "The place’s full name in Japanese, to show a taxi driver."),
+      address_jp: arg("string", "The address in Japanese, to show a taxi driver."),
     };
   };
   var changeArgs = stopArgs(false);
@@ -503,13 +507,13 @@ function mcpTools_() {
   return [
     {
       name: "get_trip",
-      description: "Use this first to see the whole trip: its days, stops (each with its ticket details as text in tkRef, tkName, tkPeople and tkSeat, but never the ticket pictures, which only the app can add, read or remove), stays, expenses and payments, who owes whom now, and the bookings still to make before the trip. Amounts owed are in Canadian dollars; a stop with fromPlanner true has its day, time, name, booked and fixed set in the planner: change those there, not here.",
+      description: "Use this first to see the whole trip: its days, stops (each with its ticket details as text in tkRef, tkName, tkPeople and tkSeat, but never the ticket pictures, which only the app can add, read or remove), stays (each with its booking details as text in tkRef, tkName, tkPeople and tkRoom, but never its booking pictures, which only the app can add, read or remove), expenses and payments, who owes whom now, and the bookings still to make before the trip. Amounts owed are in Canadian dollars; simplify says whether the app shows everyone owed (fewest payments) or owed_direct (the trip’s one setting, the organiser’s).",
       args: {},
       run: mcpGetTrip_,
     },
     {
       name: "explain_debt",
-      description: "Use this when someone asks why one person owes another: it gives each one’s paid, share, sent and received, both readings of the debt and the expenses they share.",
+      description: "Use this when someone asks why one person owes another: it gives each one’s paid, share, sent and received, both readings of the debt (simplify says which one the app shows everyone) and the expenses they share.",
       args: { from: arg("string", "The name of the one who owes.", true), to: arg("string", "The name of the one who is owed.", true) },
       run: mcpExplainDebt_,
     },
@@ -520,9 +524,9 @@ function mcpTools_() {
       args: {
         title: arg("string", "What it was for, under 80 letters.", true),
         amount: arg("number", "The amount, in the currency given.", true),
-        currency: arg("string", "USD for US dollars or CAD for Canadian dollars.", true, [TRIP_CURRENCY_, HOME_CURRENCY_]),
+        currency: arg("string", "JPY for yen or CAD for Canadian dollars.", true, ["JPY", "CAD"]),
         paid_by: arg("string", "The name of the one who paid.", true),
-        day: arg("string", "The day, YYYY-MM-DD, or pre for before the trip; by default today in Chicago."),
+        day: arg("string", "The day, YYYY-MM-DD, or pre for before the trip. Left out, it is today’s date in Japan."),
         split: arg("array", "The names of those who share it; by default everyone."),
         note: arg("string", "A note, under 200 letters."),
         kind: arg("string", "food, transport, stay, activity or shopping.", false, ["food", "transport", "stay", "activity", "shopping"]),
@@ -541,12 +545,18 @@ function mcpTools_() {
         first_night: arg("string", "The first night, YYYY-MM-DD. Needed without an id."),
         last_night: arg("string", "The last night, YYYY-MM-DD. Needed without an id."),
         id: arg("string", "The stay’s id, from get_trip, to change that stay; fields left out keep their values."),
-        name_jp: arg("string", "Optional: a second name for the place, as the locals write it."),
-        address_jp: arg("string", "The street address, to show a taxi driver."),
+        name_jp: arg("string", "The name in Japanese."),
+        address_jp: arg("string", "The address in Japanese, to show a taxi driver."),
         note: arg("string", "A note, under 300 letters."),
         place: arg("string", "A place name or a Google Maps link."),
         link: arg("string", "A https:// link, such as the booking."),
         photo: arg("string", "A https:// link to a photo."),
+        tk_ref: arg("string", "The booking reference (tkRef), under 60 letters."),
+        tk_name: arg("string", "The name the booking is under (tkName), under 60 letters."),
+        tk_people: arg("string", "How many people are in the room (tkPeople), under 60 letters."),
+        tk_room: arg("string", "The room, such as Tatami room for 3 (tkRoom), under 60 letters."),
+        address_en: arg("string", "The address in Latin letters, as a visitor writes it on a form such as the arrival card (addressEn), under 160 letters."),
+        phone: arg("string", "The stay’s phone number (phone): digits, spaces, +, - and brackets, under 24."),
       },
       run: mcpSaveStay_,
     },
@@ -554,17 +564,17 @@ function mcpTools_() {
     {
       name: "set_day",
       write: true,
-      description: "Use this to change a day’s guest check: its city, title, train line and the stations it runs from and to. " + MCP_UNDOABLE_,
+      description: "Use this to change a day’s ticket: its city, title, train line and the stations it runs from and to. " + MCP_UNDOABLE_,
       args: {
         date: arg("string", "The day, YYYY-MM-DD, one of the trip’s days.", true),
         city: arg("string", "The city."),
         title: arg("string", "The day’s title, under 80 letters."),
-        line_jp: arg("string", "Optional: the line’s name in another language. The app prints the English one first."),
+        line_jp: arg("string", "The train line in Japanese."),
         line_en: arg("string", "The train line in English."),
         line_colour: arg("string", "The line’s colour, like #2FB6E8."),
-        from_jp: arg("string", "Optional: the starting station’s name in another language."),
+        from_jp: arg("string", "The station it starts from, in Japanese."),
         from_en: arg("string", "The station it starts from, in English."),
-        to_jp: arg("string", "Optional: the end station’s name in another language."),
+        to_jp: arg("string", "The station it ends at, in Japanese."),
         to_en: arg("string", "The station it ends at, in English."),
       },
       run: mcpSetDay_,

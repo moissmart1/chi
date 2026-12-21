@@ -1,19 +1,15 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The line sheet: what opens when an expense on the receipt is tapped. Your
 // share, who rang it up, a note, that line's history, edit and delete.
-// A line brought in from the planner (fromPlanner) is locked: no Edit, its
-// note shown but not typed into, words saying to change it there; Delete stays.
 //
-// mountLine(root, store, { onEdit(id) }) -> { open(id), close(), isOpen() }
+// mountLine(root, store, { onEdit(id) }) -> { open(id), close(), isOpen(), typing() }
 // root is the phone. The sheet draws from store.state and redraws on every
 // store change; it closes itself when its line is no longer on the receipt.
 // Text from people or the Sheet goes in with textContent only.
 
-import { expenseShares, cadCents, tripCents } from "../money.js";
-import { dollars, tripMoney, typed, dayHead, pt, historySentence } from "../format.js";
+import { expenseShares, cadCents, jpyOf } from "../money.js";
+import { dollars, yen, typed, dayHead, pt, localDay, historySentence, allOf } from "../format.js";
 import { fillSeal } from "../picture.js";
-import { tripDate } from "../time.js";
-import { HOME_CURRENCY } from "../trip.js";
 
 const NO_HISTORY = "History needs a connection.";
 const UNSAVED = "Not saved yet.";
@@ -22,8 +18,7 @@ const HISTORY_FAILED = "Couldn’t load the history.";
 const MARKUP = `
 <div class="sheet-top"><span>This line</span><button type="button" id="lnDone">Done</button></div>
 <div class="ln" id="lineBody"></div>
-<p class="ln-pl" id="lnPl" hidden>From the planner. Change it there and it comes in here. Deleted here, it stays out.</p>
-<div class="ln-btns"><button type="button" id="lnRetry" hidden>Try again</button><button type="button" id="lnEdit">Edit</button><button type="button" id="lnDel" class="danger">Delete</button></div>`;
+<div class="ln-btns"><button type="button" id="lnRetry" hidden>Retry</button><button type="button" id="lnEdit">Edit</button><button type="button" id="lnDel" class="danger">Delete</button></div>`;
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -39,11 +34,11 @@ function fig(tag, cls, str) {
   return n;
 }
 
-// "Fri Dec 11" for a moment, on the trip's calendar (as History groups it).
+// "Fri Dec 11" for a moment, in the phone's own time zone.
 function dateOf(iso) {
   const t = Date.parse(iso);
   if (!isFinite(t)) return "";
-  return dayHead(tripDate(t), []).en;
+  return dayHead(localDay(t), []).en;
 }
 
 // The part of a line that decides what the sheet shows, so history is fetched
@@ -67,7 +62,6 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
   const editBtn = sheet.querySelector("#lnEdit");
   const delBtn = sheet.querySelector("#lnDel");
   const retryBtn = sheet.querySelector("#lnRetry");
-  const plWords = sheet.querySelector("#lnPl");
 
   // The sections that change while the sheet is open are built once and
   // filled in on each draw, so a note being typed is never wiped.
@@ -103,7 +97,9 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
   let shownSig = "";
   let fetchNo = 0;
 
-  const current = () => store.state.expenses.find((x) => x.id === lineId && !x.deleted) || null;
+  // A yen line with no rate (store.state.noRate, #119) opens here too.
+  const current = () => store.state.expenses.find((x) => x.id === lineId && !x.deleted) || (store.state.noRate || []).find((x) => x.id === lineId && !x.deleted) || null;
+  const isHeld = (e) => (store.state.noRate || []).includes(e);
 
   function drawLine(e) {
     const s = store.state;
@@ -112,8 +108,9 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
     title.textContent = e.title;
     amount.replaceChildren(fig("span", "", typed(e)));
-    const other = e.currency === HOME_CURRENCY ? tripMoney(tripCents(e)) : dollars(cadCents(e));
-    amount.append(el("i", "", "about " + other));
+    const held = isHeld(e);
+    if (held) amount.append(el("i", "", "No rate yet. Not in the dollar totals"));
+    else amount.append(el("i", "", "about " + (e.currency === "CAD" ? yen(jpyOf(e)) : dollars(cadCents(e)))));
 
     paid.replaceChildren(seal(e.paidBy), el("b", "", e.paidBy + " paid"));
 
@@ -129,10 +126,15 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
     const uneven = !!e.splitMode && e.splitMode !== "equal";
     dl.replaceChildren(
       row("Day", e.day === "pre" ? "Before the trip" : dayHead(e.day, s.days).en),
-      row("Shared by", ...e.split.map(seal), ...(everyone ? [el("span", "", names.length === 2 ? "both" : names.length === 3 ? "all three" : "everyone")] : []), ...(uneven ? [el("span", "", "uneven")] : [])),
+      row("Shared by", ...e.split.map(seal), ...(everyone ? [el("span", "", allOf(names.length))] : []), ...(uneven ? [el("span", "", "uneven")] : [])),
     );
 
-    if (s.me) {
+    if (s.me && held) {
+      // No dollars yet, so no share in dollars: said plainly instead.
+      share.hidden = false;
+      share.textContent = "Your share counts once it has a rate. Edit, then Save, gives it today’s rate.";
+      share.classList.add("is-none");
+    } else if (s.me) {
       const mine = e.split.includes(s.me) ? expenseShares(e)[s.me] : 0;
       share.hidden = false;
       if (e.split.includes(s.me)) {
@@ -147,18 +149,12 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
     }
 
     const when = dateOf(e.addedAt);
-    by.textContent = "Rung up" + (e.addedBy ? " by " + e.addedBy : "") + (when ? ", " + when : "");
+    by.textContent = "Added" + (e.addedBy ? " by " + e.addedBy : "") + (when ? ", " + when : "");
 
     // An unsaved line cannot be edited or noted: it can be sent again or dropped.
     const unsaved = store.unsaved(e.id);
-    // A planner line is changed in the planner (its next pull brings it in).
-    const locked = e.fromPlanner === true;
-    noteBox.hidden = unsaved || (locked && !e.note);
-    note.readOnly = locked;
-    note.placeholder = locked ? "" : "add a note";
-    noteSave.hidden = locked;
-    editBtn.hidden = unsaved || locked;
-    plWords.hidden = !locked;
+    noteBox.hidden = unsaved;
+    editBtn.hidden = unsaved;
     retryBtn.hidden = !e.failed;
     if (sentNote !== null && !e.pending && e.note === sentNote) sentNote = null; // saved: the field follows the line again
     const holdsSent = sentNote !== null && note.value === sentNote;
@@ -261,7 +257,7 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
   const saveNote = () => {
     const e = current();
-    if (!e || store.unsaved(e.id) || e.fromPlanner === true) return;
+    if (!e || store.unsaved(e.id)) return;
     const text = note.value.trim();
     if (text === (e.note || "")) return;
     sentNote = text;
@@ -281,8 +277,7 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
   editBtn.addEventListener("click", () => {
     const id = lineId;
-    const e = current();
-    if (!id || !e || e.fromPlanner === true) return;
+    if (!id) return;
     close(false);
     onEdit(id);
   });
@@ -300,7 +295,22 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
     else store.deleteExpense(id);
   });
 
-  store.subscribe(render);
+  // The trip was taken off this phone: the sheet closes and nothing of the line stays drawn.
+  function wipe() {
+    close(false);
+    for (const n of [title, amount, paid, dl, share, by, log]) n.replaceChildren();
+    note.value = "";
+    shownNote = "";
+    sentNote = null;
+    shownSig = "";
+  }
 
-  return { open, close: (restoreFocus) => close(restoreFocus), isOpen: () => sheet.classList.contains("is-open") };
+  store.subscribe(() => {
+    if (store.state.status === "nokey") wipe();
+    else render();
+  });
+
+  const isOpen = () => sheet.classList.contains("is-open");
+  // A note typed and not saved yet (a new open leaves the sheet up, #161).
+  return { open, close: (restoreFocus) => close(restoreFocus), isOpen, typing: () => isOpen() && note.value.trim() !== shownNote };
 }

@@ -1,17 +1,11 @@
 // Money maths in integer Canadian cents. Pure: no DOM, no globals, no imports.
-//
-// A line is in the home currency ("CAD", HOME_CURRENCY in js/trip.js; this
-// file can't import it, tests/money.test.js checks the two agree) or in the
-// trip's (US dollars). Both have 100 cents to the unit. e.rate is how many
-// trip dollars one home dollar bought that day (about 0.72).
 
 export function cadCents(e) {
-  return e.currency === "CAD" ? Math.round(e.amount * 100) : Math.round((e.amount / e.rate) * 100);
+  return e.currency === "JPY" ? Math.round((e.amount / e.rate) * 100) : Math.round(e.amount * 100);
 }
 
-// The line in the trip's currency, in cents.
-export function tripCents(e) {
-  return e.currency === "CAD" ? Math.round(e.amount * e.rate * 100) : Math.round(e.amount * 100);
+export function jpyOf(e) {
+  return e.currency === "JPY" ? e.amount : Math.round(e.amount * e.rate);
 }
 
 export function shares(cents, names) {
@@ -125,6 +119,15 @@ export function direct(people, expenses, payments) {
   const out = [];
   for (const a of people) for (const b of people) if (d[a][b] > 0) out.push({ from: a, to: b, cents: d[a][b] });
   return out;
+}
+
+// The trip's Simplify setting (#165, the owner's call: one switch for the
+// whole trip): the owner's, the first person by order (people as load gives
+// them, each { name, simplify }); every other person's own value is not read.
+// On when there is nobody or the owner's row says nothing.
+export function tripSimplify(people) {
+  const first = Array.isArray(people) ? people[0] : null;
+  return first ? first.simplify !== false : true;
 }
 
 export function owedList(people, expenses, payments, simplify) {

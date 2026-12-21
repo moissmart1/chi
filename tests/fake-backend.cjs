@@ -5,24 +5,21 @@
 // on write, only patched columns written, same return values, and cells read
 // back the way Sheets hands them back (a stored "'=x" reads as "=x").
 //
-// seed = { expenses?, payments?, people?, addPeople?, days?, stops?, stays?,
-// missingColumns?, missingTabs?, props? } (see constraints R6). props: more
-// Script Properties as they are kept ({ PLAN_FOLLOW: "on" }). A stop may
-// carry fromPlanner, tkFromPlanner and movedFrom: the cells a plan pull writes. An expense may carry
-// plannerId: it is then a line brought in from the planner (its planner_id). addPeople: more
-// People rows ({ name, initials, ... }) after the seed's Mo and Izzah;
-// missingColumns: ["Tab.column", ...] an older Sheet lacks until migrate
-// (ensureColumns_) adds them; missingTabs: ["Tab", ...] an older Sheet lacks
-// altogether until migrate adds them.
-// The planner sheet: planner: its Payments tab as rows (row 1 its column
-// names; null: the planner has no Payments tab); plannerId: PLANNER_ID in
-// Script Properties; paymentsPulledAt: PAYMENTS_PULLED_AT; paymentProblems:
-// { at, list, more }, kept as PAYMENT_PROBLEMS; todoProblems: the same, kept
-// as TODO_PROBLEMS; plannerTabs: { "Book Now": rows, "Change Log": rows } the
-// planner's other tabs, as Sheets hands them back from A1 (a tab left out is
-// not there).
+// seed = { expenses?, payments?, people?, days?, stops?, stays?, planner?,
+// plannerId? } (see constraints R6). planner: the planner sheet's Payments tab
+// as rows (row 1 its column names; null: the planner has no Payments tab);
+// plannerId: PLANNER_ID in Script Properties; paymentProblems: { at, list, more }, kept as PAYMENT_PROBLEMS; todoProblems: the same, kept as TODO_PROBLEMS; missingColumns: ["Tab.column", ...]
+// an older Sheet lacks until migrate (ensureColumns_) adds them; missingTabs:
+// ["Tab", ...] an older Sheet lacks altogether until migrate adds them;
+// meals: Meals rows in the Sheet's own column names (date, meal, rank, ...);
+// bags: Bags rows in the Sheet's own column names (flight, who, cabin_kg, ...);
+// trip: { key: value } patches to the Trip tab (start: "2037-12-09"); daysBefore:
+// Days rows in the Sheet's column names put above the seeded days, in order
+// (the 12-day trip of tests/fixtures/dec9.json);
+// plannerTabs: { "Book Now": rows, "Change Log": rows } the planner's other
+// tabs, as Sheets hands them back from A1 (a tab left out is not there).
 // stops and stays are arrays in API shape (deleted: true marks
-// one deleted), each logged as added by Mo; days is a per-date patch in the
+// one deleted), each logged as added by Mika; days is a per-date patch in the
 // Sheet's own column names.
 // The returned function takes a request body and resolves to the envelope.
 // Options: clock (() => ISO string); test-only: lockFails (() => boolean;
@@ -34,8 +31,9 @@
 // fake.beforeConnectorWrite (test-only: set it to run code just before a
 // request the connector makes reaches handle_), fake.primitives (the in-memory helpers), fake.props (Script
 // Properties), fake.propReads (every Script Properties key read, in order),
-// fake.setRate(rate, source) (today's rate and where it came from: "live",
-// "last" or "fallback"; default 0.72, "live"), fake.planner ({ rows, fails,
+// fake.setRate(rate, source, usd) (today's rate and where it came from: "live",
+// "last" or "fallback"; default 111, "live"; usd: US dollars per Canadian
+// dollar, default null, none known), fake.planner ({ rows, fails,
 // reads }: the planner's Payments tab; fails makes reading it throw, with the
 // planner's id in the error's text; reads counts the reads; also tabs (the
 // other tabs by name, which its writes change as Sheets would), writes (every
@@ -49,9 +47,37 @@
 // before the planner lock is taken: another hand editing the planner),
 // formulas and spilled ({ tab: { cell: ... } }: cells the planner computes,
 // by a formula in the cell or one spilled into it) and formulaFails (the
-// computed check's read fails)), fake.tableReads
+// computed check's read fails)),
+// fake.desk ({ answer(payload) -> object | null | throws, calls }: the ticket
+// shelf, the newsletter desk as deskPost_ reaches it; calls lists each payload
+// it was sent, key included; set: TICKET_DESK_URL and TICKET_DESK_KEY present,
+// from seed.desk === true), fake.cache (the script cache: { key: value }),
+// fake.tableReads
 // (readTable_ calls per tab), fake.geocoder ({ answer(query, region) }: the
-// stand-in for Apps Script's geocoder; default finds nothing).
+// stand-in for Apps Script's geocoder; default finds nothing), fake.calls
+// (issue 16: every storage primitive the backend called, by name, and for
+// the Sheet reads and getProp_ also by tab or key, as "readTable_:People";
+// a test may zero it with fake.resetCalls()).
+//
+// The Photo Desk (backend/Photos.js): the Sheets advanced service is played
+// by an in-memory one over separate spreadsheets (fake.sheets: { books: id ->
+// { title, tabs: { name: rows } } with rows arrays of cells from row 1,
+// calls: every request { op, id, range }, fails: (op, id, range) => true
+// makes that request throw (a 429), created: how many were made }). Appends
+// land on the first empty row under the header, as Sheets' table rule does
+// for these tabs. Each tab keeps its sheet id and column count (books[id].meta),
+// and a batchGet whose range names a tab that is not there, or columns past
+// the tab's edge, throws as Sheets does. seed.photoDesk = { frames: [[n, date,
+// daily, line, from, to, stop, cue, tip], ...] (up to nine cells), quiet:
+// [[date, from, to, why], ...], old: true (the index book as version 86/87
+// made it: Frames of four columns, no Picks or Quiet tab) } makes the ten
+// books as migrate would and turns PHOTO_DESK on (no seed: the desk is off,
+// nothing made). fake.photoBooks() lists their ids (test
+// only). fake.photoGate (test-only): an async function run before each
+// addPhoto reaches the backend; it may hold it (a hanging upload) and, when
+// it resolves "fail", the request answers as if it never got there
+// (a network failure, thrown). Script-cache keys starting "photo_" expire
+// after the seconds they were put for (real time); others never do.
 
 const fs = require("fs");
 const path = require("path");
@@ -66,6 +92,8 @@ const MONEY = script("Money.js");
 const MCP = script("Mcp.js");
 const KEYS = script("Keys.js");
 const SETUP = script("Setup.js");
+const FLIGHTS = script("Flights.js");
+const PHOTOS = script("Photos.js");
 
 const TRIP_KEY = "test-key";
 // The release check's key in tests (the real one lives outside the repo):
@@ -73,7 +101,7 @@ const TRIP_KEY = "test-key";
 const CHECK_KEY = "test-check-key";
 const sha256 = (t) => crypto.createHash("sha256").update(String(t), "utf8").digest("hex");
 const CLAUDE_TOKEN = "claude-token";
-const RATE = 0.72;
+const RATE = 111;
 const SHEET_URL = "https://example.test/sheet";
 
 const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -124,31 +152,38 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
   if (seed && seed.paymentProblems) props.PAYMENT_PROBLEMS = JSON.stringify(seed.paymentProblems);
   // todoProblems: the last Book Now pull's list as load hands it back ({ at, list, more }).
   if (seed && seed.todoProblems) props.TODO_PROBLEMS = JSON.stringify(seed.todoProblems);
-  // props: any other Script Properties, as they are kept (PLAN_FOLLOW: "on", say).
-  if (seed && seed.props) Object.assign(props, copy(seed.props));
   const planner = {
     rows: seed && seed.planner !== undefined ? copy(seed.planner) : [], fails: false, reads: 0,
     tabs: copy((seed && seed.plannerTabs) || {}), writes: [], cellFails: false, appendFails: false,
     lockFails: false, calls: [], between: null, formulas: {}, spilled: {}, formulaFails: false,
   };
-  const held = { app: false, owner: false, planner: false };
+  const held = { app: false, planner: false };
   const plannerCall = (op, tab, cell) => planner.calls.push({ op, tab, ...(cell ? { cell } : {}), appLock: held.app, plannerLock: held.planner });
   const missing = new Set((seed && seed.missingColumns) || []);
   const missingTabs = new Set((seed && seed.missingTabs) || []);
   const tableReads = {};
   const sheetCalls = { hasTab: 0, hasColumn: 0, orNull: 0 };
   const propReads = [];
-  const rate = { rate: RATE, source: "live" };
+  const rate = { rate: RATE, source: "live", usd: null };
   const cache = {}; // the script cache, for the trip key
   let lockWaited = 0; // ms the in-memory lock has made callers wait
-  // The owner's run log (Logger.log) and the executions log (console.error).
-  const logged = [];
-  // The mail desk at DESK_URL (postJson_ above).
-  const deskPosts = [];
-  const fakeDesk = { answer: () => ({ ok: true }) };
-  const consoleLines = [];
   // The stand-in geocoder (Env.js geocode_): answer(query, region) -> { lat, lng } | null, or throws.
   const geocoder = { answer: () => null };
+  // The ticket shelf (Env.js deskPost_): answer(payload) stands in for the desk's web app.
+  const desk = { answer: (body) => body.action === "plannercheck" && seed ? seed.plannerCheck || null : null, calls: [] };
+  // The airports' flight feeds (Env.js flightFetch_): answer(req) -> { code, text } | null, or throws
+  // (made-up answers only); calls lists each request ({ method, url, body }). Default: no answer.
+  const flightFeed = { answer: () => null, calls: [] };
+  if (seed && seed.desk) {
+    props.TICKET_DESK_URL = "https://script.google.com/macros/s/desk-invented/exec";
+    props.TICKET_DESK_KEY = "desk-key-invented-" + "5".repeat(46);
+  }
+  const scriptCache = {};
+  const cacheEnds = {}; // "photo_" keys: when each runs out (ms)
+  const sheets = fakeSheets();
+  // The owner's run log (Logger.log) and the executions log (console.error).
+  const logged = [];
+  const consoleLines = [];
 
   const headers = (tab) => {
     const h = P.TABS[tab];
@@ -168,12 +203,13 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
       tableReads[tab] = (tableReads[tab] || 0) + 1;
       return tables[tab].map((r) => readRow(tab, r));
     },
-    appendObj_(tab, obj) {
+    appendObj_(tab, obj, readBack) {
       const h = headers(tab);
       const cells = P.objToRow(h, obj);
       const stored = {};
       h.forEach((col, i) => { stored[col] = cells[i]; });
       tables[tab].push(stored);
+      if (readBack) return readRow(tab, stored);
     },
     updateWhere_(tab, column, value, patch) {
       if (value === "" || value === null || value === undefined) return null;
@@ -255,26 +291,6 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
     delProp_(key) {
       delete props[key];
     },
-    // Same as Env.js: SHA-256 in hex, a new 64-hex personal key, and the
-    // cached shared key forgotten.
-    sha256Hex_: (t) => sha256(t),
-    newPersonKey_: () => crypto.randomBytes(32).toString("hex"),
-    // Same as Env.js: a JSON body POSTed to an address, its JSON answer or
-    // null. Test-only: fake.desk(url, body) plays the other end (default
-    // { ok: true }; return null or throw for no usable answer); every call is
-    // kept in fake.deskPosts with PERSON_KEYS as it was at that moment.
-    postJson_(url, body) {
-      deskPosts.push({ url, body: copy(body), personKeys: Object.prototype.hasOwnProperty.call(props, "PERSON_KEYS") ? props.PERSON_KEYS : null });
-      try {
-        const answer = fakeDesk.answer(url, copy(body));
-        return answer === undefined ? null : copy(answer);
-      } catch (e) {
-        return null;
-      }
-    },
-    forgetTripKey_() {
-      delete cache.TRIP_KEY;
-    },
     // Test-only: lockFails() returning true plays a lock that never frees up
     // (same envelope as Env.js withLock_).
     // A lock that is not freed waits its 8 seconds first (lockWaited), as
@@ -290,19 +306,6 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
         return fn();
       } finally {
         held.app = was;
-      }
-    },
-    // Same as Env.js: the owner's own lock for a whole mailLinks run; a run
-    // started while one holds it (here: from inside the desk's answer) is
-    // refused at once.
-    withOwnerRunLock_(fn) {
-      if (held.owner) return false;
-      held.owner = true;
-      try {
-        fn();
-        return true;
-      } finally {
-        held.owner = false;
       }
     },
     // Same as Env.js: the planner lock, a different lock; null when busy.
@@ -322,22 +325,94 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
       }
     },
     geocode_: (q, region) => geocoder.answer(q, region),
+    // Same as Env.js: null when the desk is not set up or its answer is not an object; never throws.
+    deskPost_(payload) {
+      if (!props.TICKET_DESK_URL || !props.TICKET_DESK_KEY) return null;
+      const body = { ...copy(payload), k: props.TICKET_DESK_KEY };
+      desk.calls.push(copy(body));
+      try {
+        const got = desk.answer(copy(body));
+        return got && typeof got === "object" ? copy(got) : null;
+      } catch {
+        return null;
+      }
+    },
+    deskReady_: () => !!props.TICKET_DESK_URL && !!props.TICKET_DESK_KEY,
+    // Same as Env.js: a zone's offset from UTC in minutes at an instant; null when it can't be read.
+    zoneOffsetMin_(tz, ms) {
+      try {
+        const p = {};
+        for (const x of new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms))) p[x.type] = x.value;
+        return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 60000) * 60000) / 60000);
+      } catch {
+        return null;
+      }
+    },
+    // Same as Env.js: only the two feeds' own addresses; null when it could not be made; never throws.
+    flightFetch_(req) {
+      if (!req || (req.url.indexOf(P.FL_HND_URL_) !== 0 && req.url.indexOf(P.FL_NRT_URL_) !== 0)) return null;
+      flightFeed.calls.push(copy(req));
+      try {
+        const got = flightFeed.answer(copy(req));
+        return got && typeof got === "object" ? { code: got.code, text: String(got.text) } : null;
+      } catch {
+        return null;
+      }
+    },
+    // Same as Sheets.js (issue 155): a print of the named tabs the Sheet has,
+    // every stored cell, in the order given; null when none is there.
+    // Test-only: a test changes fake.tables directly to play an edit made
+    // outside the app (the Sheets API, a script).
+    planPrint_(tabs) {
+      const parts = tabs.filter((t) => P.TABS[t] && !missingTabs.has(t)).map((t) => [t, tables[t]]);
+      return parts.length ? sha256(JSON.stringify(parts)) : null;
+    },
+    cacheGet_(key) {
+      if (Object.prototype.hasOwnProperty.call(cacheEnds, key) && Date.now() >= cacheEnds[key]) {
+        delete scriptCache[key];
+        delete cacheEnds[key];
+      }
+      return Object.prototype.hasOwnProperty.call(scriptCache, key) ? scriptCache[key] : null;
+    },
+    cachePut_(key, value, seconds) {
+      scriptCache[key] = String(value);
+      if (String(key).indexOf("photo_") === 0 && typeof seconds === "number") cacheEnds[key] = Date.now() + seconds * 1000;
+    },
+    cacheDrop_(key) {
+      delete scriptCache[key];
+      delete cacheEnds[key];
+    },
     clockMs_: () => Date.now() + lockWaited,
     getRate_: () => rate.rate,
-    getRateInfo_: () => ({ rate: rate.rate, source: rate.source }),
+    getRateInfo_: () => ({ rate: rate.rate, source: rate.source, usd: rate.usd }),
     nowIso_: () => now(),
     sheetUrl_: () => SHEET_URL,
     // Same as Env.js: 20 letters and digits, starting with a letter.
     newId_: () => "m" + crypto.randomBytes(16).toString("hex").slice(0, 19),
-    // Today in the trip's zone (Env.js), by this backend's clock.
-    today_: () => dayIn(now(), world.TRIP_TZ_),
+    // Today in the Trip tab's zone, by this backend's clock.
+    today_: () => dayIn(now(), world.tripInfo_().tz || "Asia/Tokyo"),
     claudeToken_: () => (Object.prototype.hasOwnProperty.call(props, "CLAUDE_TOKEN") && props.CLAUDE_TOKEN) || null,
     ensureClaudeToken_() {
       if (!primitives.claudeToken_()) props.CLAUDE_TOKEN = crypto.randomBytes(16).toString("hex");
     },
+    // Same as Env.js: several Script Properties in one read (recorded in
+    // propReads as one entry, the keys joined by "+").
+    getProps_(keys) {
+      propReads.push(keys.join("+"));
+      const out = {};
+      for (const k of keys) out[k] = Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null;
+      return out;
+    },
     // Same as Env.js: PLANNER_ID, and the planner's Payments tab as the
     // Sheets API hands it back. Reading throws when it cannot read.
     plannerId_: () => (Object.prototype.hasOwnProperty.call(props, "PLANNER_ID") && props.PLANNER_ID) || null,
+    // Same as Env.js: SHA-256 in hex, a new 64-hex personal key, and the
+    // cached shared key forgotten.
+    sha256Hex_: (t) => sha256(t),
+    newPersonKey_: () => crypto.randomBytes(32).toString("hex"),
+    forgetTripKey_() {
+      delete cache.TRIP_KEY;
+    },
     plannerRows_() {
       plannerCall("read", "Payments");
       planner.reads++;
@@ -399,6 +474,15 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
       rows.splice(at - 1, 0, new Array(start).fill("").concat(copy(values)));
       planner.writes.push({ kind: "append", tab, headerRow, values: copy(values) });
     },
+    // Same as Env.js: the day at an ISO instant in a zone; "" when either cannot be read.
+    dayIn_(iso, tz) {
+      if (typeof iso !== "string" || !isFinite(Date.parse(iso))) return "";
+      try {
+        return dayIn(iso, tz);
+      } catch {
+        return "";
+      }
+    },
     // Same as Env.js: now in Toronto, "YYYY-MM-DD HH:MM ET", by this backend's clock.
     torontoNow_() {
       const parts = {};
@@ -407,23 +491,40 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
     },
   };
   Object.assign(world, primitives);
+  // Issue 16: every primitive the backend calls is counted (calls[name], and
+  // calls["name:tab"] for the Sheet reads and getProp_), so a test can hold a
+  // request to a budget of Sheet and Script Properties reads. Only calls the
+  // backend makes through its global names count, not the fake's own.
+  const calls = {};
+  const BY_FIRST_ARG = ["readTable_", "readTableOrNull_", "columnValues_", "cellsAt_", "hasTab_", "hasColumn_", "getProp_"];
+  for (const name of Object.keys(primitives)) {
+    const f = primitives[name];
+    if (typeof f !== "function") continue;
+    world[name] = function (...args) {
+      calls[name] = (calls[name] || 0) + 1;
+      if (BY_FIRST_ARG.includes(name)) calls[name + ":" + args[0]] = (calls[name + ":" + args[0]] || 0) + 1;
+      return f.apply(this, args);
+    };
+  }
   world.CHECK_KEY_HASH = sha256(CHECK_KEY);
+  world.Sheets = sheets.api;
   world.Logger = { log: (t) => logged.push(String(t)) };
   world.console = { error: (t) => consoleLines.push(String(t)), log: (t) => consoleLines.push(String(t)), warn: (t) => consoleLines.push(String(t)) };
   KEYS.runInContext(world);
   SETUP.runInContext(world);
   ACTIONS.runInContext(world);
+  FLIGHTS.runInContext(world);
   MONEY.runInContext(world);
   MCP.runInContext(world);
+  PHOTOS.runInContext(world);
   // A request the connector hands to handle_ is recorded like one from a phone.
   const handle = world.handle_;
 
   seedWorld(P, primitives, tables, props, seed || {}, now);
+  if (seed && seed.photoDesk) seedPhotoDesk(P, sheets, props, seed.photoDesk);
 
   const requests = [];
-  const fake = (request) => {
-    const body = copy(request);
-    requests.push(copy(body));
+  const answer = (body) => {
     let env;
     try {
       env = handle(body);
@@ -431,7 +532,27 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
       // Same as doPost's last-resort catch.
       env = { ok: false, error: "server", message: "Something went wrong on our side. Try again." };
     }
-    return Promise.resolve(copy(env));
+    return copy(env);
+  };
+  const fake = (request) => {
+    const body = copy(request);
+    requests.push(copy(body));
+    if (body && body.action === "addPhoto" && typeof fake.photoGate === "function") {
+      return Promise.resolve(fake.photoGate(copy(body))).then((said) => {
+        if (said === "fail") throw new Error("network");
+        return answer(body);
+      });
+    }
+    return Promise.resolve(answer(body));
+  };
+  fake.photoGate = null;
+  fake.sheets = sheets;
+  fake.photoBooks = () => {
+    try {
+      return JSON.parse(props.PHOTO_BOOKS || "[]");
+    } catch {
+      return [];
+    }
   };
   // The connector reaches the actions through handleAs_ with the holder
   // { kind: "claude" } (never with a key): such a request is recorded like
@@ -451,13 +572,15 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
   // Test-only: a request through the connector's own path (handleAs_ as the
   // holder { kind: "claude" }, as Mcp.js makes it after its token check),
   // as `actor` (default the trip's first person). A phone's via: "claude" is
-  // ignored by the backend.
+  // ignored by the backend (fix round 1).
   fake.claude = (action, args = {}, actor) => Promise.resolve(copy(world.handleAs_({ kind: "claude", name: actor || world.peopleNames_()[0] }, { action, args: copy(args) })));
   fake.mcp = (msg, params) => copy(world.mcp_(copy(msg), copy(params)));
   fake.tables = tables;
   fake.requests = requests;
   fake.primitives = primitives;
   fake.geocoder = geocoder;
+  fake.calls = calls;
+  fake.resetCalls = () => { for (const k of Object.keys(calls)) delete calls[k]; };
   fake.world = world; // test-only: replace a helper (e.g. make updateById_ throw)
   fake.lockWaitedMs = () => lockWaited;
   // Test-only: what the Plan 1 backend (0a66cbd) answered to load, for a
@@ -489,8 +612,6 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
       },
     };
   };
-  fake.deskPosts = deskPosts;
-  Object.defineProperty(fake, "desk", { get: () => fakeDesk.answer, set: (fn) => { fakeDesk.answer = fn; } });
   fake.props = props;
   fake.logged = logged;
   fake.consoleLines = consoleLines;
@@ -503,14 +624,27 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
     world.setPersonKeys_(keys);
     return key;
   };
+  // Test-only (issue 103): gives `name` a look-only link, written through
+  // setViewerKeys_ as the owner's phone would; VIEWER_KEYS holds only its hash.
+  fake.viewerKey = (name) => {
+    const key = crypto.randomBytes(32).toString("hex");
+    const keys = world.viewerKeys_();
+    keys[name] = { hash: sha256(key), at: now() };
+    world.setViewerKeys_(keys);
+    return key;
+  };
   fake.CHECK_KEY = CHECK_KEY;
   fake.planner = planner;
+  fake.desk = desk;
+  fake.flightFeed = flightFeed;
+  fake.cache = scriptCache;
   fake.tableReads = tableReads;
   fake.sheetCalls = sheetCalls;
   fake.propReads = propReads;
-  fake.setRate = (r, source) => {
+  fake.setRate = (r, source, usd) => {
     rate.rate = r;
     rate.source = source;
+    if (usd !== undefined) rate.usd = usd;
   };
   return fake;
 }
@@ -520,9 +654,10 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
 // but every row goes through the same converters and sheet helpers.
 function seedWorld(P, prim, tables, props, seed, now) {
   const rows = P.setupSeedRows();
+  // daysBefore: Days rows (the Sheet's column names) above the seeded Dec 10 row, in order.
+  for (const o of seed.daysBefore || []) prim.appendObj_("Days", o);
   for (const tab of ["Trip", "People", "Days"]) for (const o of rows[tab]) prim.appendObj_(tab, o);
-  // More people than the seed's two, for the cases that need three or more.
-  for (const [i, p] of (seed.addPeople || []).entries()) prim.appendObj_("People", { order: rows.People.length + i + 1, etransfer: "", simplify: true, email: "", photo: "", ...p });
+  for (const [key, value] of Object.entries(seed.trip || {})) prim.updateWhere_("Trip", "key", key, { value });
   for (const [name, patch] of Object.entries(seed.people || {})) prim.updateWhere_("People", "name", name, patch);
   for (const [date, patch] of Object.entries(seed.days || {})) prim.updateWhere_("Days", "date", date, patch);
 
@@ -536,10 +671,8 @@ function seedWorld(P, prim, tables, props, seed, now) {
     const row = P.expenseToRow(e);
     row.added_at = e.addedAt;
     if (e.deleted) row.deleted_at = e.addedAt;
-    // plannerId: a line brought in from the planner (its tie, as a pull writes it).
-    if (typeof e.plannerId === "string" && e.plannerId) row.planner_id = e.plannerId;
     prim.appendObj_("Expenses", row);
-    const saved = P.logSnap_("expense", P.expenseFromRow(lastRow("Expenses")));
+    const saved = P.expenseFromRow(lastRow("Expenses"));
     const live = { ...saved, deleted: false };
     const base = { at: e.addedAt, who: e.addedBy, kind: "expense", ref: saved.id };
     events.push({ ...base, action: "add", summary: P.summarize("add", "expense", null, live), before: null, after: live });
@@ -569,22 +702,21 @@ function seedWorld(P, prim, tables, props, seed, now) {
       const at = now();
       const row = toRow(given);
       row.deleted_at = given.deleted ? at : "";
-      // A stop led by the planner's Plan tab (fromPlanner), its ticket details
-      // by the Tickets tab (tkFromPlanner), moved there from a day (movedFrom):
-      // the cells a pull writes.
-      if (kind === "stop") {
-        if (given.fromPlanner) row.planner = "yes";
-        if (given.tkFromPlanner) row.tk_planner = "yes";
-        if (given.movedFrom) row.moved_from = given.movedFrom;
-      }
+      // A stop's own zone (Stops.tz) is typed in the Sheet only: no action writes it, so the seed puts it in the cell.
+      if (kind === "stop" && typeof given.tz === "string") row.tz = given.tz;
       prim.appendObj_(tab, row);
-      const saved = P.logSnap_(kind, fromRow(lastRow(tab)));
+      const saved = fromRow(lastRow(tab));
       const live = { ...saved, deleted: false };
-      const base = { at, who: "Mo", kind, ref: saved.id };
+      const base = { at, who: "Mika", kind, ref: saved.id };
       events.push({ ...base, action: "add", summary: P.summarize("add", kind, null, live), before: null, after: live });
       if (saved.deleted) events.push({ ...base, action: "delete", summary: P.summarize("delete", kind, live, saved), before: live, after: saved });
     }
   }
+
+  // Meals rows in the Sheet's own column names (typed into the Sheet: no Log row).
+  for (const o of seed.meals || []) prim.appendObj_("Meals", o);
+  // Bags rows in the Sheet's own column names (typed into the Sheet: no Log row).
+  for (const o of seed.bags || []) prim.appendObj_("Bags", o);
 
   // Log ids follow time order (a stable sort keeps each add before its delete).
   events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -595,6 +727,200 @@ function seedWorld(P, prim, tables, props, seed, now) {
     });
   });
   if (events.length) props.LOGSEQ = String(events.length);
+}
+
+// The Sheets advanced service, in memory, for the Photo Desk's books
+// (backend/Photos.js): create, batchUpdate, and Values.batchGet / append /
+// update / clear with A1 ranges. Cells keep their type as written (RAW).
+function fakeSheets() {
+  const books = {};
+  const state = { books, calls: [], fails: null, created: 0 };
+  const colNum = (letters) => letters.split("").reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;
+  const colName = (i) => {
+    let s = "";
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+  const parse = (range) => {
+    const m = /^([^!]+)!([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/.exec(range);
+    if (!m) throw new Error("Unable to parse range: " + range);
+    const c1 = colNum(m[2]);
+    const r1 = m[3] ? Number(m[3]) : 1;
+    if (m[4] === undefined) return { tab: m[1], c1, r1, c2: c1, r2: m[3] ? r1 : Infinity };
+    return { tab: m[1], c1, r1, c2: colNum(m[4]), r2: m[5] ? Number(m[5]) : Infinity };
+  };
+  // Sheets' own refusal of a range past a tab's columns.
+  const edge = (id, range, p) => {
+    const m = books[id].meta[p.tab];
+    if (m && p.c2 !== Infinity && p.c2 >= m.columnCount) {
+      throw new Error("Range ('" + p.tab + "'!" + range.split("!")[1] + ") exceeds grid limits. Max rows: 1000, max columns: " + m.columnCount);
+    }
+  };
+  const tabOf = (id, name) => {
+    const b = books[id];
+    if (!b) throw new Error("Requested entity was not found.");
+    if (!b.tabs[name]) throw new Error("Unable to parse range: " + name);
+    return b.tabs[name];
+  };
+  const empty = (v) => v === undefined || v === null || v === "";
+  const touch = (op, id, range) => {
+    state.calls.push({ op, id, range });
+    if (typeof state.fails === "function" && state.fails(op, id, range)) {
+      const e = new Error("Quota exceeded for quota metric 'Read requests' (429)");
+      throw e;
+    }
+  };
+  const read = (id, range) => {
+    const p = parse(range);
+    const rows = tabOf(id, p.tab);
+    edge(id, range, p);
+    const out = [];
+    const last = Math.min(p.r2, rows.length);
+    for (let r = p.r1; r <= last; r++) {
+      const row = rows[r - 1] || [];
+      const cells = [];
+      for (let c = p.c1; c <= p.c2; c++) cells.push(empty(row[c]) ? "" : row[c]);
+      while (cells.length && empty(cells[cells.length - 1])) cells.pop();
+      out.push(cells);
+    }
+    while (out.length && out[out.length - 1].length === 0) out.pop();
+    return out;
+  };
+  const write = (id, range, values) => {
+    const p = parse(range);
+    const rows = tabOf(id, p.tab);
+    values.forEach((vals, i) => {
+      const r = p.r1 + i;
+      while (rows.length < r) rows.push([]);
+      vals.forEach((v, j) => {
+        rows[r - 1][p.c1 + j] = v;
+      });
+    });
+  };
+  const copyCells = (v) => JSON.parse(JSON.stringify(v));
+  state.api = {
+    Spreadsheets: {
+      create(spec) {
+        touch("create", "", "");
+        state.created++;
+        const id = "fakebook" + crypto.randomBytes(16).toString("hex");
+        const tabs = {};
+        const meta = {};
+        for (const s of spec.sheets || []) {
+          const head = ((s.data && s.data[0] && s.data[0].rowData) || []).map((rd) => (rd.values || []).map((v) => (v.userEnteredValue ? v.userEnteredValue.stringValue : "")));
+          tabs[s.properties.title] = head;
+          const g = s.properties.gridProperties || {};
+          meta[s.properties.title] = { sheetId: s.properties.sheetId, columnCount: g.columnCount || 26, rowCount: g.rowCount || 1000 };
+        }
+        books[id] = { title: spec.properties.title, tabs, meta, formats: [] };
+        return { spreadsheetId: id };
+      },
+      // The tabs' properties (whatever `fields` asks, all of them are given).
+      get(id, opts) {
+        touch("get", id, (opts && opts.fields) || "");
+        const b = books[id];
+        if (!b) throw new Error("Requested entity was not found.");
+        return { sheets: Object.keys(b.meta).map((title) => ({ properties: { sheetId: b.meta[title].sheetId, title, gridProperties: { columnCount: b.meta[title].columnCount } } })) };
+      },
+      // addSheet, appendDimension (COLUMNS) and repeatCell (kept in formats); others refused.
+      batchUpdate(req, id) {
+        touch("batchUpdate", id, "");
+        const b = books[id];
+        if (!b) throw new Error("Requested entity was not found.");
+        const byId = (sheetId) => Object.keys(b.meta).find((t) => b.meta[t].sheetId === sheetId);
+        const replies = [];
+        for (const r of (req && req.requests) || []) {
+          if (r.addSheet) {
+            const p = r.addSheet.properties || {};
+            if (b.meta[p.title]) throw new Error("A sheet with the name \"" + p.title + "\" already exists.");
+            let sheetId = p.sheetId;
+            if (sheetId === undefined) {
+              sheetId = 1000;
+              while (byId(sheetId) !== undefined) sheetId++;
+            } else if (byId(sheetId) !== undefined) throw new Error("A sheet with id " + sheetId + " already exists.");
+            const g = p.gridProperties || {};
+            b.tabs[p.title] = [];
+            b.meta[p.title] = { sheetId, columnCount: g.columnCount || 26, rowCount: g.rowCount || 1000, frozen: g.frozenRowCount || 0 };
+            replies.push({ addSheet: { properties: { sheetId, title: p.title, gridProperties: { ...g } } } });
+          } else if (r.appendDimension) {
+            const t = byId(r.appendDimension.sheetId);
+            if (t === undefined || r.appendDimension.dimension !== "COLUMNS") throw new Error("Invalid appendDimension");
+            b.meta[t].columnCount += r.appendDimension.length;
+            replies.push({});
+          } else if (r.repeatCell) {
+            const range = r.repeatCell.range || {};
+            if (byId(range.sheetId) === undefined) throw new Error("No grid with id: " + range.sheetId);
+            b.formats.push({ tab: byId(range.sheetId), ...range, type: r.repeatCell.cell.userEnteredFormat.numberFormat.type });
+            replies.push({});
+          } else throw new Error("Not played by the fake: " + Object.keys(r).join(","));
+        }
+        return { spreadsheetId: id, replies };
+      },
+      Values: {
+        batchGet(id, opts) {
+          touch("batchGet", id, (opts.ranges || []).join(","));
+          return { spreadsheetId: id, valueRanges: opts.ranges.map((r) => {
+            const values = read(id, r);
+            return values.length ? { range: r, values: copyCells(values) } : { range: r };
+          }) };
+        },
+        append(resource, id, range, opts) {
+          touch("append", id, range);
+          if (!opts || opts.valueInputOption !== "RAW") throw new Error("RAW only here");
+          const p = parse(range);
+          const rows = tabOf(id, p.tab);
+          // The table from row 1 down: the first row under it with nothing in it.
+          let r = 2;
+          while (r <= rows.length && (rows[r - 1] || []).some((v) => !empty(v))) r++;
+          const vals = copyCells(resource.values);
+          write(id, p.tab + "!A" + r, vals);
+          const width = Math.max(...vals.map((v) => v.length));
+          return { spreadsheetId: id, updates: { updatedRange: p.tab + "!A" + r + ":" + colName(width - 1) + (r + vals.length - 1), updatedRows: vals.length } };
+        },
+        update(resource, id, range, opts) {
+          touch("update", id, range);
+          if (!opts || opts.valueInputOption !== "RAW") throw new Error("RAW only here");
+          write(id, range, copyCells(resource.values));
+          return { spreadsheetId: id, updatedRange: range, updatedRows: resource.values.length };
+        },
+        clear(resource, id, range) {
+          touch("clear", id, range);
+          const p = parse(range);
+          const rows = tabOf(id, p.tab);
+          for (let r = p.r1; r <= Math.min(p.r2, rows.length); r++) {
+            const row = rows[r - 1] || [];
+            for (let c = p.c1; c <= Math.min(p.c2, row.length - 1); c++) row[c] = "";
+          }
+          return { spreadsheetId: id, clearedRange: range };
+        },
+      },
+    },
+  };
+  return state;
+}
+
+// The index book as versions 86 and 87 made it: Frames n | date | daily | line, no Picks or Quiet.
+function oldIndexSpec(P) {
+  const spec = JSON.parse(JSON.stringify(P.photoBookSpec(0)));
+  spec.sheets = spec.sheets.filter((s) => s.properties.title !== "Picks" && s.properties.title !== "Quiet");
+  const frames = spec.sheets.find((s) => s.properties.title === "Frames");
+  frames.properties.gridProperties.columnCount = 4;
+  frames.data[0].rowData[0].values = frames.data[0].rowData[0].values.slice(0, 4);
+  return spec;
+}
+
+// The ten books as migrate makes them (photoSetup_), the frames (and quiet times) typed in, and the desk on.
+function seedPhotoDesk(P, sheets, props, desk) {
+  const ids = [];
+  for (let i = 0; i <= P.PHOTO_LIMITS.books; i++) ids.push(sheets.api.Spreadsheets.create(i === 0 && desk.old ? oldIndexSpec(P) : P.photoBookSpec(i)).spreadsheetId);
+  const frames = sheets.books[ids[0]].tabs.Frames;
+  for (const f of desk.frames || []) frames.push(f.slice(0, desk.old ? 4 : 9));
+  const quiet = sheets.books[ids[0]].tabs.Quiet;
+  if (quiet) for (const q of desk.quiet || []) quiet.push(q.slice());
+  props.PHOTO_BOOKS = JSON.stringify(ids);
+  props.PHOTO_DESK = desk.off ? "off" : "on";
+  sheets.calls.length = 0;
+  sheets.created = 0;
 }
 
 module.exports = { createFakeBackend, CHECK_KEY, sha256 };
