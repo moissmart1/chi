@@ -80,7 +80,7 @@ export function meetText(stop, day, trip) {
   let when = date ? dayHead(date).en : "date not set";
   when += ", " + (time || "time not set");
   const zone = zoneOf(trip, day);
-  if (zone !== "Asia/Tokyo") when += " (" + zone.split("/").pop().replace(/_/g, " ") + " time)";
+  if (zone !== zoneOf(trip, null)) when += " (" + zone.split("/").pop().replace(/_/g, " ") + " time)";
   const place = words(s.place);
   const sign = isWords(words(s.signJp)) ? words(s.signJp) : "";
   // The saved place when it is words, else what the sign says, else nothing.

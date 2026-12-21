@@ -49,7 +49,7 @@ const firstRefusedAgo = (storage, at = NOW) => storage.setItem("chi.keyDoubt", S
 //   net.garble         actions that reach the backend but get a non-envelope reply
 //   net.knownOffline   the phone itself says it has no network: nothing is sent
 //   timeoutMs          how long the api waits for a reply (the app's own 30 s by default)
-// Aron owes Mika C$1,500: room for the stamps these cases make (#164: a
+// Aron owes Mika $1,500: room for the stamps these cases make (#164: a
 // payment is never more than is owed now).
 const OWES = { expenses: [{ id: "exp00009", day: "pre", title: "Lodge", amount: 3000, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"] }] };
 
@@ -97,7 +97,7 @@ const queueOf = (storage) => JSON.parse(storage.getItem("chi.queue") || "[]");
 const byId = (list, id) => list.find((x) => x.id === id);
 
 function draft(over = {}) {
-  return { day: "2037-12-11", title: "Dinner", amount: 14500, currency: "JPY", paidBy: "Mika", split: ALL.slice(), splitMode: "equal", splitVals: [], note: "", kind: "", ...over };
+  return { day: "2037-12-11", title: "Dinner", amount: 145, currency: "USD", paidBy: "Mika", split: ALL.slice(), splitMode: "equal", splitVals: [], note: "", kind: "", ...over };
 }
 
 // The id of the line a write token made.
@@ -216,7 +216,7 @@ test("api uses MAT_FAKE_API in place of fetch, and a rejection from it is a netw
 test("Boot paints from cache first", async () => {
   const p = phone({ seed: SEED });
   const empty = await backend(createFakeBackend());
-  const cached = { id: "cached0001", ...draft({ title: "Cached" }), rate: 111, addedBy: "Mika", addedAt: "2037-12-11T01:00:00.000Z", deleted: false };
+  const cached = { id: "cached0001", ...draft({ title: "Cached" }), rate: 0.72, addedBy: "Mika", addedAt: "2037-12-11T01:00:00.000Z", deleted: false };
   p.storage.setItem("chi.cache", JSON.stringify({ data: { ...empty, expenses: [cached] }, rev: 0, loadedAt: 1000 }));
   const release = p.net.hold("load");
   const seen = [];
@@ -835,7 +835,7 @@ test("Optimistic add", async () => {
   assert.equal(line.pending, true);
   assert.equal(line.title, "Dinner");
   assert.equal(line.rate, p.store.state.rateToday);
-  assert.equal(line.rate, 111);
+  assert.equal(line.rate, 0.72);
   assert.deepEqual(p.store.state.lastChange, { token: t, action: "add", kind: "expense", item: p.store.state.lastChange.item, canUndo: true });
   await p.store.idle();
   const server = byId((await backend(p.fake)).expenses, id);
@@ -1067,18 +1067,18 @@ test("a queued line looks the same after a reload: its time and rate are kept", 
   await one.store.idle();
   const shown = byId(one.store.state.expenses, id);
   assert.equal(shown.addedAt, new Date(NOW).toISOString());
-  assert.equal(shown.rate, 111);
+  assert.equal(shown.rate, 0.72);
   // the next day the cached rate has moved on
   const cache = JSON.parse(one.storage.getItem("chi.cache"));
-  cache.data.rateToday = 120;
+  cache.data.rateToday = 0.75;
   one.storage.setItem("chi.cache", JSON.stringify(cache));
   const two = phone({ fake: one.fake, storage: one.storage, nowMs: NOW + 86400000 });
   two.net.offline = true;
   await two.store.boot();
-  assert.equal(two.store.state.rateToday, 120);
+  assert.equal(two.store.state.rateToday, 0.75);
   const again = byId(two.store.state.expenses, id);
   assert.equal(again.addedAt, new Date(NOW).toISOString());
-  assert.equal(again.rate, 111);
+  assert.equal(again.rate, 0.72);
   assert.equal(again.addedBy, "Mika");
   assert.equal(again.pending, true);
 });
@@ -1665,14 +1665,14 @@ test("Undo right after a write", async () => {
 test("Undo of an edit and of a delete", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
-  const t1 = p.store.updateExpense("seedexp004", { amount: 4500 });
+  const t1 = p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4500);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 29.5);
   p.store.undo(t1);
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
   await p.store.idle();
-  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 4200);
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 27.3);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
 
   const t2 = p.store.deleteExpense("seedexp006");
   await p.store.idle();
@@ -1713,24 +1713,24 @@ test("undo of an unknown or already undone token does nothing", async () => {
 test("A failed undo puts things back", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
-  const t = p.store.updateExpense("seedexp004", { amount: 4500 });
+  const t = p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
   p.net.failing.add("undo");
   p.store.undo(t);
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
   await p.store.idle();
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4500);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 29.5);
   // A failed fetch may have left the phone: no reply, so the fate is unknown.
   assert.equal(p.store.state.notice, UNCONFIRMED);
   // Only the undo failed; the confirming ask answered: not no signal (2026-12-06).
   assert.equal(p.store.state.online, true);
-  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 4500);
+  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 29.5);
 });
 
 test("an undo from the bar whose reply is lost says it is checking, and the next contact shows it undone", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
-  const t = p.store.updateExpense("seedexp004", { amount: 4500 });
+  const t = p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
   p.net.lose.add("undo");
   p.store.undo(t);
@@ -1739,14 +1739,14 @@ test("an undo from the bar whose reply is lost says it is checking, and the next
   p.net.lose.clear();
   await p.store.checkRev();
   await p.store.idle();
-  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 4200, "the undo landed");
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200, "the screen shows what the backend holds");
+  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 27.3, "the undo landed");
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3, "the screen shows what the backend holds");
 });
 
 test("Stale undo from history", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
-  p.store.updateExpense("seedexp004", { amount: 4500 });
+  p.store.updateExpense("seedexp004", { amount: 29.5 });
   p.store.updateExpense("seedexp004", { amount: 4600 });
   await p.store.idle();
   await p.store.loadHistory();
@@ -1766,7 +1766,7 @@ test("a stale undo bar shows the notice and then what the backend has", async ()
   await a.store.boot();
   await b.store.boot();
   await a.store.loadHistory();
-  const t = a.store.updateExpense("seedexp004", { amount: 4500 });
+  const t = a.store.updateExpense("seedexp004", { amount: 29.5 });
   await a.store.idle();
   await b.store.refresh();
   b.store.updateExpense("seedexp004", { amount: 4600 });
@@ -1788,7 +1788,7 @@ test("a stale undo from history shows the notice, then the backend's data and a 
   const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Aron" }) });
   await a.store.boot();
   await b.store.boot();
-  a.store.updateExpense("seedexp004", { amount: 4500 });
+  a.store.updateExpense("seedexp004", { amount: 29.5 });
   await a.store.idle();
   await a.store.loadHistory();
   const mine = a.store.state.history.entries[0];
@@ -1830,7 +1830,7 @@ test("after an undo from History the tape is loaded again from the first page", 
   await b.store.boot();
   await a.store.loadHistory();
   const del = a.store.state.history.entries.find((e) => e.ref === "seedexp005" && e.action === "delete");
-  b.store.updateExpense("seedexp004", { amount: 4500 }); // another phone, after the tape was loaded
+  b.store.updateExpense("seedexp004", { amount: 29.5 }); // another phone, after the tape was loaded
   await b.store.idle();
   const before = sent(a.fake, "history");
   await a.store.undoEntry(del.id);
@@ -1846,7 +1846,7 @@ test("two overlapping first-page loads: the older request answering last never r
   const releaseA = p.net.hold("history");
   const a = p.store.loadHistory(); // reaches the backend now: sees ten entries
   await until(() => sent(p.fake, "history") === 1);
-  await backend(p.fake, "updateExpense", { id: "seedexp004", patch: { amount: 4500 } });
+  await backend(p.fake, "updateExpense", { id: "seedexp004", patch: { amount: 29.5 } });
   const releaseB = p.net.hold("history");
   const b = p.store.loadHistory(); // sees eleven
   await until(() => sent(p.fake, "history") === 2);
@@ -1864,7 +1864,7 @@ test("two overlapping first-page loads: the older request answering last never r
 
 test("an older-page append is ignored when a first-page load started after it", async () => {
   const expenses = [];
-  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 100, currency: "JPY", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
+  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 1, currency: "USD", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
   const p = phone({ seed: { expenses, payments: [] } });
   await p.store.boot();
   await p.store.loadHistory();
@@ -2129,7 +2129,7 @@ test("History", async () => {
 
 test("loadHistory({ older: true }) appends the next page", async () => {
   const expenses = [];
-  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 100, currency: "JPY", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
+  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 1, currency: "USD", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
   const p = phone({ seed: { expenses } });
   await p.store.boot();
   await p.store.loadHistory();
@@ -2144,7 +2144,7 @@ test("loadHistory({ older: true }) appends the next page", async () => {
 
 test("a failed first-page refresh stays marked through Show older and clears on a fresh first page", async () => {
   const expenses = [];
-  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 100, currency: "JPY", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
+  for (let i = 0; i < 205; i++) expenses.push({ id: "bulk" + String(i).padStart(6, "0"), day: "pre", title: "Line " + i, amount: 1, currency: "USD", paidBy: "Mika", split: ALL.slice(), addedAt: new Date(Date.UTC(2037, 10, 1) + i * 1000).toISOString() });
   const p = phone({ seed: { expenses } });
   await p.store.boot();
   await p.store.loadHistory();
@@ -2327,7 +2327,7 @@ test("outbox counts lines not yet on the backend: sending or waiting, never refu
   const p = phone({ seed: SEED });
   await p.store.boot();
   assert.deepEqual(p.store.outbox(), { unsent: 0, waiting: 0 });
-  const draft = (title) => ({ day: "2037-12-11", title, amount: 500, currency: "JPY", paidBy: "Mika", split: ALL.slice() });
+  const draft = (title) => ({ day: "2037-12-11", title, amount: 5, currency: "USD", paidBy: "Mika", split: ALL.slice() });
 
   const release = p.net.hold("addExpense");
   p.store.addExpense(draft("Sending"));
@@ -2474,17 +2474,17 @@ test("an edit whose reply is lost: shown after contact, and Undo takes it back",
   const p = phone({ seed: SEED });
   await p.store.boot();
   p.net.lose.add("updateExpense");
-  const t = p.store.updateExpense("seedexp004", { amount: 4500 });
+  const t = p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
   assert.equal(p.store.state.notice, UNCONFIRMED);
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
   p.net.lose.clear();
   p.store.clearNotice();
   // Undo before any contact: it waits for the backend's answer, then undoes.
   await p.store.undo(t);
   await p.store.idle();
-  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 4200);
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 27.3);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
   assert.equal(p.store.state.lastChange.action, "undo");
   assert.equal(p.store.state.notice, null);
 });
@@ -2708,9 +2708,9 @@ test("a mistyped payer is set aside, not counted as owing nobody (H3)", async ()
   assert.deepEqual(p.store.state.setAside.map((x) => [x.id, x.reason]), [["exp00001", "name"]]);
 });
 
-test("a yen line with a blank rate is held out of the maths (H4, #119); a bad yen amount and a bad payment are set aside", async () => {
+test("a US dollar line with a blank rate is held out of the maths (H4, #119); a bad US dollar amount and a bad payment are set aside", async () => {
   const fake = createFakeBackend({
-    expenses: [{ id: "exp00002", day: "pre", title: "Taxi", amount: 3000, currency: "JPY", paidBy: "Mika", split: ALL }, { id: "exp00003", day: "pre", title: "Fine", amount: 30, currency: "CAD", paidBy: "Mika", split: ALL }, { id: "exp00004", day: "pre", title: "Bus", amount: 500, currency: "JPY", paidBy: "Mika", split: ALL }],
+    expenses: [{ id: "exp00002", day: "pre", title: "Taxi", amount: 30, currency: "USD", paidBy: "Mika", split: ALL }, { id: "exp00003", day: "pre", title: "Fine", amount: 30, currency: "CAD", paidBy: "Mika", split: ALL }, { id: "exp00004", day: "pre", title: "Bus", amount: 5, currency: "USD", paidBy: "Mika", split: ALL }],
     payments: [{ id: "pay000001", from: "Aron", to: "Mika", cad: 5, seed: 1, rot: 0 }, { id: "pay000002", from: "Aron", to: "Mika", cad: 5, seed: 1, rot: 0 }],
   });
   fake.tables.Expenses[0].rate = "";
@@ -2721,7 +2721,7 @@ test("a yen line with a blank rate is held out of the maths (H4, #119); a bad ye
   p.store.subscribe(draw);
   await p.store.boot();
   assert.deepEqual(p.store.state.expenses.map((e) => e.id), ["exp00003"]);
-  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount, e.currency]), [["exp00002", 3000, "JPY"]]);
+  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount, e.currency]), [["exp00002", 30, "USD"]]);
   assert.deepEqual(p.store.state.payments.map((x) => x.id), ["pay000001"]);
   assert.deepEqual(p.store.state.setAside, [
     { kind: "expense", id: "exp00004", title: "Bus", reason: "amount" },
@@ -2730,18 +2730,18 @@ test("a yen line with a blank rate is held out of the maths (H4, #119); a bad ye
   for (const v of Object.values(balances(ALL, p.store.state.expenses, p.store.state.payments))) assert.ok(Number.isFinite(v));
 });
 
-// ---------- #119: a yen line saved with no rate ----------
+// ---------- #119: a US dollar line saved with no rate ----------
 
 const HELD_SEED = {
   expenses: [
-    { id: "exp00011", day: "2037-12-11", title: "Dinner", amount: 11100, currency: "JPY", rate: 111, paidBy: "Mika", split: ALL },
-    { id: "exp00012", day: "2037-12-11", title: "Onsen entry", amount: 3000, currency: "JPY", rate: 111, paidBy: "Aron", split: ALL },
+    { id: "exp00011", day: "2037-12-11", title: "Dinner", amount: 72, currency: "USD", rate: 0.72, paidBy: "Mika", split: ALL },
+    { id: "exp00012", day: "2037-12-11", title: "Onsen entry", amount: 19.46, currency: "USD", rate: 0.72, paidBy: "Aron", split: ALL },
   ],
   payments: [{ id: "pay000011", from: "Tess", to: "Mika", cad: 10, seed: 1, rot: 0 }],
 };
 
 for (const [label, cell] of [["blank", ""], ["zero", 0], ["missing", undefined]]) {
-  test("#119: a yen line whose rate is " + label + " is held: not in expenses, not set aside, balances as without it", async () => {
+  test("#119: a US dollar line whose rate is " + label + " is held: not in expenses, not set aside, balances as without it", async () => {
     const fake = createFakeBackend(HELD_SEED);
     if (cell === undefined) delete fake.tables.Expenses[1].rate;
     else fake.tables.Expenses[1].rate = cell;
@@ -2763,7 +2763,7 @@ for (const [label, cell] of [["blank", ""], ["zero", 0], ["missing", undefined]]
   });
 }
 
-test("#119: a deleted yen line with no rate is not held", async () => {
+test("#119: a deleted US dollar line with no rate is not held", async () => {
   const fake = createFakeBackend(HELD_SEED);
   fake.tables.Expenses[1].rate = "";
   fake.tables.Expenses[1].deleted_at = "2037-12-11T05:00:00.000Z";
@@ -2779,17 +2779,17 @@ test("#119: saving a held line on the phone gives it today's rate: counted at on
   const p = phone({ fake });
   p.store.subscribe(draw);
   await p.store.boot();
-  assert.equal(p.store.state.rateToday, 111);
+  assert.equal(p.store.state.rateToday, 0.72);
   p.store.updateExpense("exp00012", {});
   // Shown counted before the reply: in expenses, at today's rate, out of noRate.
   assert.deepEqual(p.store.state.noRate, []);
-  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 111);
+  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 0.72);
   await p.store.idle();
   const server = byId((await backend(fake)).expenses, "exp00012");
-  assert.equal(server.rate, 111);
-  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 111);
+  assert.equal(server.rate, 0.72);
+  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 0.72);
   assert.deepEqual(p.store.state.noRate, []);
-  // ¥3,000 at 111 = C$27.03 (2702.7 rounds up), 901 cents each.
+  // US$19.46 at 0.72 = $27.03 (2702.78 rounds up), 901 cents each.
   const names = p.store.state.people.map((x) => x.name);
   assert.deepEqual(balances(names, p.store.state.expenses, p.store.state.payments), { Mika: 4765, Aron: -1531, Tess: -3234 });
   const h = await backend(fake, "history", { ref: "exp00012" });
@@ -2797,7 +2797,7 @@ test("#119: saving a held line on the phone gives it today's rate: counted at on
   assert.match(h.entries[0].summary, /^changed Onsen entry: rate$/);
 });
 
-test("#119: an edit of a held line's note gives it the rate too; a held line edited to dollars takes one too, so its yen shows", async () => {
+test("#119: an edit of a held line's note gives it the rate too; a held line edited to dollars takes one too, so its US dollar figure shows", async () => {
   const fake = createFakeBackend(HELD_SEED);
   fake.tables.Expenses[1].rate = "";
   fake.tables.Expenses[0].rate = "";
@@ -2808,9 +2808,9 @@ test("#119: an edit of a held line's note gives it the rate too; a held line edi
   p.store.updateExpense("exp00011", { currency: "CAD", amount: 100 });
   await p.store.idle();
   const rows = (await backend(fake)).expenses;
-  assert.equal(byId(rows, "exp00012").rate, 111);
+  assert.equal(byId(rows, "exp00012").rate, 0.72);
   assert.equal(byId(rows, "exp00012").note, "cash");
-  assert.equal(byId(rows, "exp00011").rate, 111, "as an add gives every line a rate: its yen is ¥11,100, not ¥0");
+  assert.equal(byId(rows, "exp00011").rate, 0.72, "as an add gives every line a rate: its US dollar figure is US$72.00, not US$0.00");
   assert.deepEqual(p.store.state.noRate, []);
   assert.deepEqual(p.store.state.expenses.map((e) => e.id).sort(), ["exp00011", "exp00012"]);
 });
@@ -2825,22 +2825,22 @@ test("#119: a phone with no rate of its own still sends the save; the line stays
   assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.note]), [["exp00012", "cash"]]);
   await p.store.idle();
   assert.deepEqual(p.store.state.noRate, []);
-  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 111);
+  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 0.72);
 });
 
 test("an edit undone while its request is out, whose reply is then lost, is settled against the backend", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
   p.net.lose.add("updateExpense");
-  const t = p.store.updateExpense("seedexp004", { amount: 4500 });
+  const t = p.store.updateExpense("seedexp004", { amount: 29.5 });
   p.store.undo(t);
   await p.store.idle();
   p.net.lose.clear();
   await p.store.checkRev();
   await p.store.idle();
-  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 4200, "the backend ends undone");
+  assert.equal(byId((await backend(p.fake)).expenses, "seedexp004").amount, 27.3, "the backend ends undone");
   const line = byId(p.store.state.expenses, "seedexp004");
-  assert.equal(line.amount, 4200);
+  assert.equal(line.amount, 27.3);
   assert.equal("pending" in line, false, "nothing left pending on the phone");
 });
 
@@ -2943,43 +2943,43 @@ test("a stamp that never left, restored after a reload, is sent once (N2)", asyn
   assert.equal(p.fake.tables.Settlements.length, 1);
 });
 
-test("#100: a stamp in yen sends cad, jpy and rate; shown at once with its yen; no signal, it is kept with its yen and sent once after a reload", async () => {
+test("#100: a stamp in US dollars sends cad, usd and rate; shown at once with its US dollars; no signal, it is kept with its US dollars and sent once after a reload", async () => {
   const p = phone({ seed: OWES, me: "Aron" });
   await p.store.boot();
   p.net.knownOffline = true;
-  p.store.addPayment({ from: "Aron", to: "Mika", cad: 216.22, jpy: 24000, rate: 111 });
+  p.store.addPayment({ from: "Aron", to: "Mika", cad: 216.22, usd: 155.68, rate: 0.72 });
   const shown = p.store.state.payments[0];
-  assert.deepEqual([shown.cad, shown.jpy, shown.rate, shown.pending], [216.22, 24000, 111, true]);
+  assert.deepEqual([shown.cad, shown.usd, shown.rate, shown.pending], [216.22, 155.68, 0.72, true]);
   await p.store.idle();
-  assert.deepEqual([queueOf(p.storage)[0].payment.jpy, queueOf(p.storage)[0].payment.rate], [24000, 111]);
+  assert.deepEqual([queueOf(p.storage)[0].payment.usd, queueOf(p.storage)[0].payment.rate], [155.68, 0.72]);
   const q = phone({ fake: p.fake, storage: p.storage, me: "Aron" });
   await q.store.boot();
   await q.store.idle();
   assert.equal(p.fake.tables.Settlements.length, 1);
   const row = p.fake.tables.Settlements[0];
-  assert.deepEqual([Number(row.cad), Number(row.jpy), Number(row.rate)], [216.22, 24000, 111]);
-  assert.deepEqual(q.store.state.payments.map((x) => [x.cad, x.jpy, x.rate, "pending" in x]), [[216.22, 24000, 111, false]]);
-  // Balances read cad only: as a plain C$216.22 stamp.
+  assert.deepEqual([Number(row.cad), Number(row.usd), Number(row.rate)], [216.22, 155.68, 0.72]);
+  assert.deepEqual(q.store.state.payments.map((x) => [x.cad, x.usd, x.rate, "pending" in x]), [[216.22, 155.68, 0.72, false]]);
+  // Balances read cad only: as a plain $216.22 stamp.
   const names = q.store.state.people.map((x) => x.name);
   const plain = q.store.state.payments.map((x) => ({ from: x.from, to: x.to, cad: x.cad }));
   assert.deepEqual(balances(names, q.store.state.expenses, q.store.state.payments), balances(names, q.store.state.expenses, plain));
 });
 
-test("#100: yen without a rate (or a rate without yen) is not sent: the stamp goes as dollars only", async () => {
+test("#100: US dollars without a rate (or a rate without US dollars) is not sent: the stamp goes as dollars only", async () => {
   const p = phone({ seed: LODGE, me: "Aron" });
   await p.store.boot();
-  p.store.addPayment({ from: "Aron", to: "Mika", cad: 25, jpy: 2775 });
-  p.store.addPayment({ from: "Aron", to: "Mika", cad: 30, rate: 111 });
+  p.store.addPayment({ from: "Aron", to: "Mika", cad: 25, usd: 18 });
+  p.store.addPayment({ from: "Aron", to: "Mika", cad: 30, rate: 0.72 });
   await p.store.idle();
   const sentPays = p.net.sent.filter((b) => b.action === "addPayment").map((b) => b.args.payment);
-  assert.deepEqual(sentPays.map((x) => ["jpy" in x, "rate" in x]), [[false, false], [false, false]]);
+  assert.deepEqual(sentPays.map((x) => ["usd" in x, "rate" in x]), [[false, false], [false, false]]);
   assert.equal(p.fake.tables.Settlements.length, 2);
 });
 
 test("an undo from History whose reply is lost says it is checking and reloads on the next contact (N6)", async () => {
   const p = phone({ seed: SEED });
   await p.store.boot();
-  p.store.updateExpense("seedexp004", { amount: 4500 });
+  p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
   await p.store.loadHistory();
   const entry = p.store.state.history.entries.find((e) => e.ref === "seedexp004" && e.action === "edit");
@@ -2989,7 +2989,7 @@ test("an undo from History whose reply is lost says it is checking and reloads o
   p.net.lose.clear();
   await p.store.checkRev();
   await p.store.idle();
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200, "the backend's undone line is shown");
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3, "the backend's undone line is shown");
 });
 
 // ---------- stops (Plan 2, Task 7) ----------
@@ -3894,7 +3894,7 @@ test("a stop in a saved queue from before a reload is never sent; the expense be
   storage.setItem("chi.queue", JSON.stringify([
     { stop, sent: true },
     { undo: true, kind: "stop", args: { stop }, logId: 1, actor: "Mika" },
-    { expense, addedAt: "2037-12-11T03:00:00.000Z", rate: 111, addedBy: "Mika", failed: false, sent: false },
+    { expense, addedAt: "2037-12-11T03:00:00.000Z", rate: 0.72, addedBy: "Mika", failed: false, sent: false },
   ]));
   const p = phone({ seed: { stops: [SKY] }, storage });
   await p.store.boot();
@@ -3968,9 +3968,9 @@ test("an expense edit with no reply still waits for the next contact (unchanged 
   const p = phone({ seed: SEED });
   await p.store.boot();
   p.net.lose.add("updateExpense");
-  p.store.updateExpense("seedexp004", { amount: 4500 });
+  p.store.updateExpense("seedexp004", { amount: 29.5 });
   await p.store.idle();
-  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 4200);
+  assert.equal(byId(p.store.state.expenses, "seedexp004").amount, 27.3);
   assert.equal(sent(p.fake, "load"), 1, "only the boot load");
   assert.equal(sent(p.fake, "rev"), 1, "and the one confirming ask (no reply is not no signal on its own, 2026-12-06)");
 });
@@ -4136,8 +4136,8 @@ test("R36: a waited-on stop edit refused by the backend comes back with its reas
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
 const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
 const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
-const PX7 = { payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 24750, currency: "JPY", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" };
-const PQ3 = { ...PX7, payment_id: "Q3", description: "Noodle bar", amount_cad: "", amount: 3600, vendor: "Ramen Ya", booking_ref: "" };
+const PX7 = { payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 160, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" };
+const PQ3 = { ...PX7, payment_id: "Q3", description: "Noodle bar", amount_cad: "", amount: 26, vendor: "Ramen Ya", booking_ref: "" };
 
 test("syncPayments pulls, reloads so the lines are there, says what came in, and resolves with the counts", async () => {
   const p = phone({ seed: { ...SEED, planner: [PHEAD, prow(PX7), prow(PQ3), prow({ ...PX7, payment_id: "P5", split_type: "personal" })], plannerId: PLANNER_ID } });
@@ -4548,8 +4548,8 @@ const SDEFS = [
   { id: "d2", date: "2030-01-06", name_ja: "二", name_en: "Second", place: "Second Place", motif: "tower", ink: "ai", shape: "square" },
   { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-// 10:00 in Japan on Jan 5 2030, inside d1's window.
-const IN_D1 = Date.UTC(2030, 0, 5, 1);
+// 10:00 in Chicago on Jan 5 2030, inside d1's window.
+const IN_D1 = Date.UTC(2030, 0, 5, 16);
 const HOUR = 3600000;
 const CLOSED_LINE = "That stamp’s day has closed.";
 
@@ -5815,7 +5815,7 @@ test("load sends ready when the phone has an answer, and nothing when it has non
   p.said.answer = false;
   await p.store.refresh();
   // After another phone's change, the load the 20-second check makes carries it too.
-  await p.fake({ key: KEY, actor: "Aron", action: "addExpense", args: { expense: { id: "exp0000r96", day: "2037-12-11", title: "Made-up tea", amount: 900, currency: "JPY", paidBy: "Aron", split: ALL } } });
+  await p.fake({ key: KEY, actor: "Aron", action: "addExpense", args: { expense: { id: "exp0000r96", day: "2037-12-11", title: "Made-up tea", amount: 9, currency: "USD", paidBy: "Aron", split: ALL } } });
   p.said.answer = true;
   await p.store.checkRev();
   // Anything but true or false is nothing.
@@ -5929,7 +5929,7 @@ test("a changed answer held 30 s makes one load, not two, and none with no signa
   hidden.on = false;
   // While saving (a write in flight): nothing either.
   const release = q.net.hold("addExpense");
-  q.store.addExpense({ id: "exp0000s96", day: "2037-12-11", title: "Made-up snack", amount: 300, currency: "JPY", paidBy: "Tess", split: ALL });
+  q.store.addExpense({ id: "exp0000s96", day: "2037-12-11", title: "Made-up snack", amount: 3, currency: "USD", paidBy: "Tess", split: ALL });
   q.store.readyTick();
   assert.equal(qLoads(), 1, "while saving: nothing");
   release();
@@ -6824,15 +6824,15 @@ test("#119 fix round 1: undoing the edit that gave a held line its rate takes th
   await p.store.boot();
   const names = p.store.state.people.map((x) => x.name);
   const before = balances(names, p.store.state.expenses, p.store.state.payments);
-  const t = p.store.updateExpense("exp00012", { amount: 4000 });
+  const t = p.store.updateExpense("exp00012", { amount: 40 });
   await p.store.idle();
-  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 111);
+  assert.equal(byId(p.store.state.expenses, "exp00012").rate, 0.72);
   p.store.undo(t);
   // Held again at once, and after the backend's answer.
-  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount]), [["exp00012", 3000]]);
+  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount]), [["exp00012", 19.46]]);
   await p.store.idle();
   await p.store.refresh();
-  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount]), [["exp00012", 3000]]);
+  assert.deepEqual(p.store.state.noRate.map((e) => [e.id, e.amount]), [["exp00012", 19.46]]);
   assert.equal(byId(p.store.state.expenses, "exp00012"), undefined);
   assert.ok(!(Number(fake.tables.Expenses[1].rate) > 0), "the rate cell is blank again");
   assert.deepEqual(balances(names, p.store.state.expenses, p.store.state.payments), before);

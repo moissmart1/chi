@@ -43,6 +43,7 @@ import { APP_NAME } from "./config.js";
 import { tripNow, daysToGo } from "./plan.js";
 import { aheadPictures, sameName } from "./tickets.js";
 import { dayHead } from "./format.js";
+import { TRIP_TZ } from "./trip.js";
 
 const AMBER = ["nokeep", "fetching", "wait", "failed", "missing", "setup"];
 export const isAmber = (kind) => AMBER.includes(kind);
@@ -204,7 +205,7 @@ export function phoneReady(s, nowMs, env) {
   const today = tripNow(s, nowMs).date;
   const end = lastDay(s.days);
   if (end && today > end) return null;
-  const toGo = daysToGo({ ...s.trip, tz: s.trip.tz || "Asia/Tokyo" }, nowMs, today);
+  const toGo = daysToGo({ ...s.trip, tz: s.trip.tz || TRIP_TZ }, nowMs, today);
   const ahead = aheadPictures(s, nowMs);
   const missing = ahead.filter((t) => !env.have(t.id));
   const n = missing.length;

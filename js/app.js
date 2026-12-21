@@ -8,6 +8,7 @@ import { createStore } from "./store.js";
 import { createClock } from "./clock.js";
 import { freshText } from "./format.js";
 import { defaultRingDay, tripDay } from "./time.js";
+import { TRIP_TZ } from "./trip.js";
 import { mountDays } from "./views/days.js";
 import { mountMoney } from "./views/money.js";
 import { settleState } from "./views/slip.js";
@@ -159,7 +160,7 @@ function withKey(storage, keyHere) {
 }
 
 // Something is left to settle: a payment open for anyone (the list Money's
-// slip draws) or a yen line still waiting for a rate (js/board.js leftToSettle,
+// slip draws) or a US dollar line still waiting for a rate (js/board.js leftToSettle,
 // the strip's own rule).
 function unsettled(s) {
   if (!s || s.status !== "ready" || !Array.isArray(s.people) || !s.people.length) return false;
@@ -253,7 +254,7 @@ function mountTabs(store, storage) {
     if (viewer()) return "days";
     if (trip && trip.start) {
       const at = Date.now();
-      const today = tripDay({ ...trip, tz: trip.tz || "Asia/Tokyo" }, at, tripNow(store.state, at).date);
+      const today = tripDay({ ...trip, tz: trip.tz || TRIP_TZ }, at, tripNow(store.state, at).date);
       if (tripOver(store.state, at) && unsettled(store.state)) return OWED;
       if (!keptTab) return "days";
       if (today !== "pre" && today !== "post" && keptDay !== today) return "days";

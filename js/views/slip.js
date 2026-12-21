@@ -14,13 +14,15 @@
 // import time, so tests import this module in Node.
 
 import { owedList, direct, routedVia, balances, tripSimplify } from "../money.js";
-import { dollars, yen, pt, dayHead, localDay, tripSpan, issuer, ownerName } from "../format.js";
+import { dollars, tripMoney, pt, dayHead, localDay, tripSpan, issuer, ownerName } from "../format.js";
 import { paidStampSVG, boxSealSVG } from "../stamp.js";
 import { wetInk } from "../fx.js";
 import { thud } from "../sound.js";
 import { drawWorking, routeSentence, whyLines, fillParts, centsNote, CENTS_NOTE } from "./working.js";
 import { copyText } from "../clip.js";
 import { rateDay } from "../time.js";
+import { cadCents } from "../money.js";
+import { HOME_CURRENCY, TRIP_CURRENCY, HOME_SIGN, TRIP_SIGN } from "../trip.js";
 
 const ARM_MS = 8000;
 // Settling (effect 1A, Mo 2026-12-06): the last stamp lands; SEAL_MS later a
@@ -49,22 +51,18 @@ export function sentCents(str) {
   return cents > 0 && cents <= MAX_CENTS ? cents : null;
 }
 
-// ---- a payment handed over in yen (#100) ----
-// The rate a yen payment is stamped at: today's, to two places (what the line
-// says, and what is saved), or null with no rate on the phone (never guessed).
+// ---- a payment handed over in US dollars (#100) ----
+// The rate a US dollar payment is stamped at (US$ per C$): today's, to four
+// places as the backend keeps it (what the line says, and what is saved), or
+// null with no rate on the phone (never guessed).
 export function stampRate(rateToday) {
   const r = Number(rateToday);
-  return isFinite(r) && r > 0 ? Math.round(r * 100) / 100 : null;
+  return isFinite(r) && r > 0 ? Math.round(r * 10000) / 10000 : null;
 }
-// What was typed into the yen box, as digits only: no commas, no leading zeros, at most 9.
-// Yen has no decimals: anything from a point on is dropped ("24,000.00" is ¥24,000).
-export function yenDigits(str) {
-  return String(str ?? "").split(".")[0].replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
-}
-// Which rate the phone has, in the words of the line under a yen amount
+// Which rate the phone has, in the words of the line under a US dollar amount
 // (coordinator's ruling, fix round 1): never "today’s rate" when it is not.
 // The backend's stand-in (rateSource "fallback"): "the stand-in rate". Today's
-// rate from a load on an earlier Japan day: "the rate of Fri Dec 11". The last
+// rate from a load on an earlier trip day: "the rate of Mon Dec 28". The last
 // good rate when today's could not be fetched ("last"; its day is not known),
 // or a rate with no load to date it: "the last rate fetched".
 export function rateWords(source, loadedAt, nowMs) {
@@ -73,34 +71,36 @@ export function rateWords(source, loadedAt, nowMs) {
   const day = rateDay(loadedAt);
   return day === rateDay(nowMs) ? "today’s rate" : "the rate of " + dayHead(day, []).en;
 }
-// Whole yen -> the cents it stamps: Math.round((yen / rate) * 100).
-export const yenCents = (n, rate) => Math.round((n / rate) * 100);
-// Cents -> whole yen at the rate: the other way.
-export const centsYen = (cents, rate) => Math.round((cents * rate) / 100);
-// "¥111.00": a rate as the slip says it.
-export const rateText = (rate) => "¥" + rate.toFixed(2);
-// "¥24,000 at ¥111.00": a stamped payment's yen, or "" for one in dollars.
-export function paidYenText(p) {
-  return p && Number(p.jpy) > 0 && Number(p.rate) > 0 ? yen(p.jpy) + " at " + rateText(Number(p.rate)) : "";
+// US cents -> the Canadian cents they stamp at the rate, rounded exactly as
+// the money page rounds a US dollar line (cadCents in js/money.js).
+export const tripToHome = (usCents, rate) => cadCents({ amount: usCents / 100, currency: TRIP_CURRENCY, rate });
+// Canadian cents -> US cents at the rate: the other way (as tripCents rounds).
+export const homeToTrip = (cents, rate) => Math.round((cents / 100) * rate * 100);
+// "US$0.7234": a rate as the slip says it (US dollars to one Canadian dollar).
+export const rateText = (rate) => TRIP_SIGN + rate.toFixed(4);
+// "US$170.00 at US$0.7234": a stamped payment's US dollars, or "" for one in Canadian dollars.
+export function paidTripText(p) {
+  return p && Number(p.usd) > 0 && Number(p.rate) > 0 ? tripMoney(Math.round(Number(p.usd) * 100)) + " at " + rateText(Number(p.rate)) : "";
 }
-// The line under a yen amount, before the second tap: { stamps: "C$216.22",
-// small: "¥24,000 at ¥111.00 to the dollar, today’s rate. C$5.51 stays to pay." },
-// or null when the box holds no amount. owedCents: what the transfer is;
-// which: rateWords() for the rate.
-export function convWords(digits, rate, owedCents, which = "today’s rate") {
-  const n = Number(yenDigits(digits));
-  if (!(n > 0) || !(rate > 0)) return null;
-  const cents = yenCents(n, rate);
+// The line under a US dollar amount, before the second tap: { stamps: "$235.00",
+// small: "US$170.00 at US$0.7234 to the Canadian dollar, today’s rate. $5.51 stays to pay." },
+// or null when the box holds no amount. typed: the box as typed (US$, with
+// cents); owedCents: what the transfer is; which: rateWords() for the rate.
+export function convWords(typed, rate, owedCents, which = "today’s rate") {
+  const us = sentCents(typed);
+  if (!(us > 0) || !(rate > 0)) return null;
+  const cents = tripToHome(us, rate);
   const left = owedCents - cents;
   return {
     stamps: dollars(cents),
-    small: yen(n) + " at " + rateText(rate) + " to the dollar, " + which + "." + (left > 0 ? " " + dollars(left) + " stays to pay." : ""),
+    small: tripMoney(us) + " at " + rateText(rate) + " to the Canadian dollar, " + which + "." + (left > 0 ? " " + dollars(left) + " stays to pay." : ""),
   };
 }
 // The key beside the amount, from the register (js/views/register.js kCur).
-const CUR_KEY = { CAD: ["C$ → ¥", "Enter it in yen"], JPY: ["¥ → C$", "Enter it in dollars"] };
-// "24000" -> "24,000" for the yen box.
-const grouped = (digits) => (digits ? yen(Number(digits)).slice(1) : "");
+const CUR_KEY = {
+  [HOME_CURRENCY]: [HOME_SIGN + " → " + TRIP_SIGN, "Enter it in US dollars"],
+  [TRIP_CURRENCY]: [TRIP_SIGN + " → " + HOME_SIGN, "Enter it in Canadian dollars"],
+};
 
 // The words of the 振込先 field: the address and its sub-line, or, with no
 // address saved (empty or spaces), the sentence that says so.
@@ -122,7 +122,7 @@ const OVERPAY_SLACK_CENTS = 100;
 // with Simplify on, the smaller of what the payer owes and the receiver is
 // owed overall; with it off, the transfer itself (the direct pair debt).
 // "" when `cents` fits, else the backend's sentence: "That is more than
-// Aron owes now (C$48.20)" ("you owe" for the viewer). v: what read() gives;
+// Aron owes now ($48.20)" ("you owe" for the viewer). v: what read() gives;
 // t: the open transfer. Pure.
 export function overText(v, t, cents) {
   const bal = v.bal || {};
@@ -160,7 +160,7 @@ const plain = (cents) => Math.floor(cents / 100) + "." + String(cents % 100).pad
 export function remindText(me, transfer, people) {
   const mine = (people || []).find((p) => p.name === me);
   const address = mine && mine.etransfer ? String(mine.etransfer).trim() : "";
-  return transfer.from + ", you owe me " + dollars(transfer.cents) + " for the Japan trip." + (address ? " e-Transfer: " + address : "");
+  return transfer.from + ", you owe me " + dollars(transfer.cents) + " for the Chicago trip." + (address ? " e-Transfer: " + address : "");
 }
 
 function el(tag, cls, text) {
@@ -224,7 +224,7 @@ const newestFirst = (a, b) => (a.stampedAt === b.stampedAt ? 0 : String(b.stampe
 
 // What is left to settle, for the Days strip and the app's opening screen
 // (#99): viewerOwed on a state whose lists may not be loaded yet, plus held,
-// the yen lines still waiting for a rate (store.state.noRate: Money says they
+// the US dollar lines still waiting for a rate (store.state.noRate: Money says they
 // are not counted yet). Reads only; changes nothing.
 export function settleState(s) {
   const arr = (v) => (Array.isArray(v) ? v : []);
@@ -262,11 +262,11 @@ function read(s) {
 export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
   // What this phone is doing on the slip; never saved.
   // typed: the amount was changed by hand, so a sync must not overwrite it.
-  // cur: what the armed amount is in, "CAD" (always on arming) or "JPY" (#100;
-  // amt is then whole yen, digits only). swap: { cur, amt, shown } from the
+  // cur: what the armed amount is in, "CAD" (always on arming) or "USD" (#100;
+  // amt is then US dollars as typed, with cents). swap: { cur, amt, shown } from the
   // last press of the key, so pressing it back gives the figure that was there.
   // checking: the transfer whose stamp waits on a fresh load (#164).
-  const ui = { armed: null, amt: "", typed: false, err: false, work: null, lines: false, rm: null, older: false, ask: false, cur: "CAD", swap: null, checking: null };
+  const ui = { armed: null, amt: "", typed: false, err: false, work: null, lines: false, rm: null, older: false, ask: false, cur: HOME_CURRENCY, swap: null, checking: null };
   let fresh = new Set(); // payment ids to draw with the hit, once
   let armTimer = null;
   const notice = el("p", "slip-provisional", "Provisional. Some changes haven’t synced. Check the amount again before sending money.");
@@ -302,7 +302,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
   }
 
   // A figure typed into a row that then disarmed: offered again when that
-  // row is armed next, only while what it owes (and the rate, in yen) is
+  // row is armed next, only while what it owes (and the rate, in US dollars) is
   // still exactly what it was. Otherwise the owed amount, as always.
   let kept = null;
 
@@ -414,16 +414,16 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     const left = el("div", "s-l");
     left.append(el("div", "s-who", who(v, t.from, true) + " → " + who(v, t.to)));
     if (armed) {
-      const inYen = ui.cur === "JPY";
+      const inTrip = ui.cur === TRIP_CURRENCY;
       const amt = el("label", "s-amt is-edit");
       const input = el("input");
       input.id = "stampAmt";
       input.type = "text";
-      input.inputMode = inYen ? "numeric" : "decimal";
+      input.inputMode = "decimal";
       input.autocomplete = "off";
-      input.setAttribute("aria-label", inYen ? "Amount handed over, in yen" : "Amount sent, in dollars");
-      input.value = inYen ? grouped(ui.amt) : ui.amt;
-      amt.append(el("span", "s-cur", inYen ? "¥" : "C$"), input);
+      input.setAttribute("aria-label", inTrip ? "Amount handed over, in US dollars" : "Amount sent, in Canadian dollars");
+      input.value = ui.amt;
+      amt.append(el("span", "s-cur", inTrip ? TRIP_SIGN : HOME_SIGN), input);
       // The register's key: only with a rate on the phone (never guessed).
       if (v.rate) {
         const [label, aria] = CUR_KEY[ui.cur];
@@ -433,7 +433,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
         amt.classList.add("has-key");
       }
       left.append(amt);
-      if (inYen) {
+      if (inTrip) {
         const conv = el("div", "s-conv");
         conv.setAttribute("aria-live", "polite");
         fillConv(conv, v, t);
@@ -479,7 +479,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     return row;
   }
 
-  // "Stamps $216.22" and what it is in yen, under a yen amount; hidden while the box holds none.
+  // "Stamps $235.00" and what it is in US dollars, under a US dollar amount; hidden while the box holds none.
   function fillConv(conv, v, t) {
     const w = convWords(ui.amt, v.rate, t.cents, v.rateWords);
     conv.hidden = !w;
@@ -497,9 +497,9 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     const amt = el("div", "s-amt");
     amt.innerHTML = pt(dollars(centsOf(p)));
     left.append(el("div", "s-who", who(v, p.from, true) + " → " + who(v, p.to)), amt);
-    // Handed over in yen (#100): what and at which rate, under the dollars.
-    const inYen = paidYenText(p);
-    if (inYen) left.append(el("div", "s-yen", inYen));
+    // Handed over in US dollars (#100): what and at which rate, under the Canadian dollars.
+    const inTrip = paidTripText(p);
+    if (inTrip) left.append(el("div", "s-trip", inTrip));
     left.append(el("div", "s-sub", paidSub(v, p)));
     const spot = button("spot");
     spot.dataset.pid = p.id;
@@ -714,12 +714,12 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     }
     // Drop what no longer exists.
     if (ui.armed && !v.open.some((t) => t.key === ui.armed)) disarm();
-    // Yen with no rate any more: back to the owed amount in dollars.
-    if (ui.armed && ui.cur === "JPY" && !v.rate) Object.assign(ui, { cur: "CAD", typed: false, swap: null });
+    // US dollars with no rate any more: back to the owed amount in Canadian dollars.
+    if (ui.armed && ui.cur === TRIP_CURRENCY && !v.rate) Object.assign(ui, { cur: HOME_CURRENCY, typed: false, swap: null });
     // Untouched, the armed amount follows the transfer as syncs change it.
     if (ui.armed && !ui.typed) {
       const owed = v.open.find((t) => t.key === ui.armed).cents;
-      ui.amt = ui.cur === "JPY" ? String(centsYen(owed, v.rate)) : plain(owed);
+      ui.amt = ui.cur === TRIP_CURRENCY ? plain(homeToTrip(owed, v.rate)) : plain(owed);
     }
     if (ui.work && !v.open.some((t) => t.key === ui.work)) ui.work = null;
     if (ui.rm && !v.stamps.some((p) => p.id === ui.rm)) ui.rm = null;
@@ -735,7 +735,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     const cents = centsNote(v.people.map((p) => p.name), v.live, v.payments);
     const sig = JSON.stringify([
       v.me, v.owner, v.ownerName, v.simplify, v.open, why, cents, v.address, v.purpose, v.mark, v.rate, v.rateWords,
-      v.stamps.map((p) => [p.id, p.from, p.to, p.cad, p.seed, p.rot, p.jpy, p.rate, paidDay(v, p)]),
+      v.stamps.map((p) => [p.id, p.from, p.to, p.cad, p.seed, p.rot, p.usd, p.rate, paidDay(v, p)]),
       ui.work ? [v.live.map((e) => [e.id, e.title, e.amount, e.currency, e.rate, e.paidBy, e.split, e.splitMode, e.splitVals, e.day]), v.payments.map((p) => [p.id, p.removed])] : 0,
       { ...ui, amt: undefined, swap: undefined },
       seal.phase === "stamped" ? null : seal.phase,
@@ -811,10 +811,10 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
   function stamp(key) {
     const t = view && view.open.find((x) => x.key === key);
     if (!t) return;
-    // In yen: the dollars it stamps at today's rate, and every check on those.
-    const inYen = ui.cur === "JPY" && view.rate ? Number(yenDigits(ui.amt)) : 0;
+    // In US dollars: the Canadian dollars it stamps at today's rate, and every check on those.
+    const inTrip = ui.cur === TRIP_CURRENCY && view.rate ? sentCents(ui.amt) || 0 : 0;
     const rate = view.rate;
-    let cents = inYen > 0 ? yenCents(inYen, rate) : ui.cur === "JPY" ? null : sentCents(ui.amt);
+    let cents = inTrip > 0 ? tripToHome(inTrip, rate) : ui.cur === TRIP_CURRENCY ? null : sentCents(ui.amt);
     if (cents !== null && !(cents > 0 && cents <= MAX_CENTS)) cents = null;
     // More than the trip's plan leaves room for: said here, before any stamp
     // is drawn, in the backend's own words (review M3).
@@ -831,7 +831,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     disarm();
     ui.checking = key;
     draw(true);
-    const payment = inYen > 0 ? { from: t.from, to: t.to, cad: cents / 100, jpy: inYen, rate } : { from: t.from, to: t.to, cad: cents / 100 };
+    const payment = inTrip > 0 ? { from: t.from, to: t.to, cad: cents / 100, usd: inTrip / 100, rate } : { from: t.from, to: t.to, cad: cents / 100 };
     Promise.resolve()
       .then(() => store.stampFresh(payment))
       .catch(() => {
@@ -862,33 +862,30 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     ui.typed = false;
     ui.err = false;
     ui.rm = null;
-    ui.cur = "CAD";
+    ui.cur = HOME_CURRENCY;
     ui.swap = null;
     const k = kept;
     kept = null;
-    if (k && k.key === key && k.cents === t.cents && (k.cur === "CAD" || (view.rate && k.rate === view.rate))) Object.assign(ui, { amt: k.amt, typed: true, cur: k.cur });
+    if (k && k.key === key && k.cents === t.cents && (k.cur === HOME_CURRENCY || (view.rate && k.rate === view.rate))) Object.assign(ui, { amt: k.amt, typed: true, cur: k.cur });
     startTimer();
     draw();
   }
 
   // The key beside the armed amount (#100): what is in the box, in the other
-  // currency at today's rate (whole yen, or cents). Untouched, it is what is
+  // currency at today's rate, in cents. Untouched, it is what is
   // owed there, exactly. Pressed back before anything is typed, the figure
   // that was there comes back as it was.
   function swapCur() {
     const t = view && view.open.find((x) => x.key === ui.armed);
     const rate = view && view.rate;
     if (!t || !rate) return;
-    const to = ui.cur === "CAD" ? "JPY" : "CAD";
+    const to = ui.cur === HOME_CURRENCY ? TRIP_CURRENCY : HOME_CURRENCY;
     let amt;
     if (ui.swap && ui.swap.cur === to && ui.swap.shown === ui.amt) amt = ui.swap.amt;
-    else if (!ui.typed) amt = to === "JPY" ? String(centsYen(t.cents, rate)) : plain(t.cents);
-    else if (to === "JPY") {
+    else if (!ui.typed) amt = to === TRIP_CURRENCY ? plain(homeToTrip(t.cents, rate)) : plain(t.cents);
+    else {
       const c = sentCents(ui.amt);
-      amt = c === null ? "" : String(centsYen(c, rate));
-    } else {
-      const n = Number(yenDigits(ui.amt));
-      amt = n > 0 ? plain(yenCents(n, rate)) : "";
+      amt = c === null ? "" : plain(to === TRIP_CURRENCY ? homeToTrip(c, rate) : tripToHome(c, rate));
     }
     ui.swap = { cur: ui.cur, amt: ui.amt, shown: amt };
     ui.cur = to;
@@ -1005,23 +1002,10 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     if (ev.target.id !== "stampAmt") return;
     ui.typed = true;
     startTimer(); // typing is not leaving it alone
-    if (ui.cur !== "JPY") {
-      ui.amt = ev.target.value;
-      return;
-    }
-    // Yen: digits only, shown with thousands commas; the caret keeps its
-    // place among the digits. The line under it follows as it is typed.
+    ui.amt = ev.target.value;
+    if (ui.cur !== TRIP_CURRENCY) return;
+    // US dollars: the line under it follows as it is typed.
     const input = ev.target;
-    const caret = input.selectionStart ?? input.value.length;
-    const before = yenDigits(input.value.slice(0, caret)).length;
-    ui.amt = yenDigits(input.value);
-    const shown = grouped(ui.amt);
-    if (input.value !== shown) {
-      input.value = shown;
-      let at = 0;
-      for (let seen = 0; at < shown.length && seen < before; at++) if (/\d/.test(shown[at])) seen++;
-      input.setSelectionRange(at, at);
-    }
     const t = view && view.open.find((x) => x.key === ui.armed);
     const conv = input.closest(".s-l") && input.closest(".s-l").querySelector(".s-conv");
     if (t && conv) fillConv(conv, view, t);

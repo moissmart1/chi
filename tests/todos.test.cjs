@@ -1793,7 +1793,7 @@ const PAYHEAD = ["payment_id", "date_paid", "payer", "description", "category", 
 const payRow = (o) => PAYHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
 
 test("fix C2: a filled-down checkbox column past the Payments header (S) changes nothing: same payments, no problems, not capped", () => {
-  const rows = [PAYHEAD, payRow({ payment_id: "X7", payer: "Mika", description: "Made-up inn", amount: 24750, currency: "JPY", split_between: "Mika", split_type: "equal", include_in_split: "yes" }), payRow({ payment_id: "X8", payer: "Mika", description: "Made-up bus", amount: 3000, currency: "JPY", split_between: "Mika", split_type: "equal", include_in_split: "yes" })];
+  const rows = [PAYHEAD, payRow({ payment_id: "X7", payer: "Mika", description: "Made-up inn", amount: 247.5, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" }), payRow({ payment_id: "X8", payer: "Mika", description: "Made-up bus", amount: 30, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" })];
   const plain = P.paymentsFromRows(rows);
   const boxes = [rows[0].concat([""]), ...rows.slice(1).map((r) => r.concat([true]))];
   for (let i = 0; i < 350; i++) boxes.push(new Array(PAYHEAD.length).fill("").concat([false]));

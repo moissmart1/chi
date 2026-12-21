@@ -1,12 +1,13 @@
-// Ring it up asks "Yen or dollars?" (issue #90): the rule, yenAsk(d, state),
-// line by line. A trip Dec 9 to 20 in Japan whose Dec 9 is on Eastern time.
+// Ring it up asks "US$ or $?" (issue #90): the rule, curAsk(d, state), line
+// by line. A made-up trip Dec 9 to 20 in Chicago whose Dec 9 is on Eastern
+// time.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { yenAsk, YEN_ASK_CENTS } from "../js/views/register.js";
+import { curAsk } from "../js/views/register.js";
 
 const STATE = {
-  trip: { name: "Japan 2037", start: "2037-12-09", end: "2037-12-20", tz: "Asia/Tokyo" },
+  trip: { name: "Chicago 2037", start: "2037-12-09", end: "2037-12-20", tz: "America/Chicago" },
   days: [
     { date: "2037-12-09", tz: "America/New_York" },
     { date: "2037-12-10", tz: "" },
@@ -14,87 +15,66 @@ const STATE = {
   ],
 };
 
-// A new entry of C$12,000 on Sat Dec 12, the currency key untouched.
+// A new entry of $120.00 on Sat Dec 12, the currency key untouched.
 const draft = (over = {}) => ({
-  amt: "12000", cur: "CAD", curTouched: false, day: "2037-12-12", editId: null, orig: null,
+  amt: "120", cur: "CAD", curTouched: false, day: "2037-12-12", editId: null, orig: null,
   split: ["Mika", "Aron", "Tess"], mode: null, parts: {}, exact: {}, ...over,
 });
 
-test("the figure is C$500, in cents (issue #90)", () => {
-  assert.equal(YEN_ASK_CENTS, 50000);
+test("a new Canadian dollar entry on a day in Chicago asks, whatever its size, cents or not", () => {
+  assert.equal(curAsk(draft(), STATE), true);
+  assert.equal(curAsk(draft({ amt: "500" }), STATE), true);
+  assert.equal(curAsk(draft({ amt: "4.50" }), STATE), true, "a US and a Canadian figure look alike: cents say nothing");
+  assert.equal(curAsk(draft({ amt: "0.01" }), STATE), true);
 });
 
-test("a new whole-dollar entry of C$500 or more on a day in Japan asks", () => {
-  assert.equal(yenAsk(draft(), STATE), true);
-  assert.equal(yenAsk(draft({ amt: "500" }), STATE), true);
-});
-
-test("1: a yen entry never asks", () => {
-  assert.equal(yenAsk(draft({ cur: "JPY" }), STATE), false);
+test("1: a US dollar entry never asks", () => {
+  assert.equal(curAsk(draft({ cur: "USD" }), STATE), false);
 });
 
 test("2: the currency key pressed during the entry: no question", () => {
-  assert.equal(yenAsk(draft({ curTouched: true }), STATE), false);
+  assert.equal(curAsk(draft({ curTouched: true }), STATE), false);
 });
 
-test("3: cents typed anywhere: no question", () => {
-  assert.equal(yenAsk(draft({ amt: "500." }), STATE), false);
-  assert.equal(yenAsk(draft({ amt: "500.00" }), STATE), false);
-  assert.equal(yenAsk(draft({ amt: "1200.50" }), STATE), false);
-});
-
-test("4: below the figure: no question (C$499, C$499.99)", () => {
-  assert.equal(yenAsk(draft({ amt: "499" }), STATE), false);
-  assert.equal(yenAsk(draft({ amt: "499.99" }), STATE), false);
-  assert.equal(yenAsk(draft({ amt: "" }), STATE), false);
-});
-
-test("5: the same digits must be a legal yen amount (at most 10,000,000)", () => {
-  assert.equal(yenAsk(draft({ amt: "10000000" }), STATE), true);
-  assert.equal(yenAsk(draft({ amt: "10000001" }), STATE), false);
-  assert.equal(yenAsk(draft({ amt: "123456789" }), STATE), false, "nine digits");
+test("4: nothing typed: no question", () => {
+  assert.equal(curAsk(draft({ amt: "" }), STATE), false);
+  assert.equal(curAsk(draft({ amt: "0" }), STATE), false);
+  assert.equal(curAsk(draft({ amt: "." }), STATE), false);
 });
 
 test("6: before the trip, Dec 9 on Eastern, and a day past the end never ask", () => {
-  assert.equal(yenAsk(draft({ day: "pre" }), STATE), false);
-  assert.equal(yenAsk(draft({ day: "2037-12-09" }), STATE), false, "Dec 9 is on Eastern time");
-  assert.equal(yenAsk(draft({ day: "2037-12-08" }), STATE), false, "the eve is before the trip");
-  assert.equal(yenAsk(draft({ day: "2037-12-21" }), STATE), false);
-  assert.equal(yenAsk(draft({ day: "2037-12-10" }), STATE), true, "Dec 10 has a row in the trip's zone");
-  assert.equal(yenAsk(draft({ day: "2037-12-20" }), STATE), true, "the last day, with no row, is the trip's zone");
+  assert.equal(curAsk(draft({ day: "pre" }), STATE), false);
+  assert.equal(curAsk(draft({ day: "2037-12-09" }), STATE), false, "Dec 9 is on Eastern time");
+  assert.equal(curAsk(draft({ day: "2037-12-08" }), STATE), false, "the eve is before the trip");
+  assert.equal(curAsk(draft({ day: "2037-12-21" }), STATE), false);
+  assert.equal(curAsk(draft({ day: "2037-12-10" }), STATE), true, "Dec 10 has a row in the trip's zone");
+  assert.equal(curAsk(draft({ day: "2037-12-20" }), STATE), true, "the last day, with no row, is the trip's zone");
 });
 
 test("6: no trip, or no dates, never asks", () => {
-  assert.equal(yenAsk(draft(), { trip: null, days: [] }), false);
-  assert.equal(yenAsk(draft(), { trip: { start: "2037-12-09" }, days: [] }), false);
-  assert.equal(yenAsk(draft(), {}), false);
+  assert.equal(curAsk(draft(), { trip: null, days: [] }), false);
+  assert.equal(curAsk(draft(), { trip: { start: "2037-12-09" }, days: [] }), false);
+  assert.equal(curAsk(draft(), {}), false);
 });
 
 test("7: an edit asks only when its amount was changed in this opening", () => {
-  const orig = { amount: 650, currency: "CAD" };
-  assert.equal(yenAsk(draft({ editId: "e1", orig, amt: "650" }), STATE), false, "amount unchanged");
-  assert.equal(yenAsk(draft({ editId: "e1", orig, amt: "700" }), STATE), true, "amount changed");
-  assert.equal(yenAsk(draft({ editId: "e1", orig: { amount: 650.5, currency: "CAD" }, amt: "650" }), STATE), true, "cents dropped is a change");
+  const orig = { amount: 65, currency: "CAD" };
+  assert.equal(curAsk(draft({ editId: "e1", orig, amt: "65" }), STATE), false, "amount unchanged");
+  assert.equal(curAsk(draft({ editId: "e1", orig, amt: "65.00" }), STATE), false, "the same cents");
+  assert.equal(curAsk(draft({ editId: "e1", orig, amt: "70" }), STATE), true, "amount changed");
+  assert.equal(curAsk(draft({ editId: "e1", orig: { amount: 65.5, currency: "CAD" }, amt: "65" }), STATE), true, "cents dropped is a change");
 });
 
-test("7: an edit of a yen line never asks", () => {
-  const orig = { amount: 12000, currency: "JPY" };
-  assert.equal(yenAsk(draft({ editId: "e1", orig, cur: "JPY", amt: "15000" }), STATE), false);
-  assert.equal(yenAsk(draft({ editId: "e1", orig, cur: "CAD", curTouched: true, amt: "15000" }), STATE), false, "switched to dollars with the key");
+test("7: an edit of a US dollar line never asks", () => {
+  const orig = { amount: 120, currency: "USD" };
+  assert.equal(curAsk(draft({ editId: "e1", orig, cur: "USD", amt: "150" }), STATE), false);
+  assert.equal(curAsk(draft({ editId: "e1", orig, cur: "CAD", curTouched: true, amt: "150" }), STATE), false, "switched to Canadian dollars with the key");
 });
 
-test("exact split in whole figures asks; any cents in it does not", () => {
-  const exact = { Mika: "6000", Aron: "4000", Tess: "2000" };
-  assert.equal(yenAsk(draft({ mode: "exact", exact }), STATE), true);
-  assert.equal(yenAsk(draft({ mode: "exact", exact: { ...exact, Mika: "5999.50", Tess: "2000.50" } }), STATE), false);
-  // A figure of someone out of the split does not count.
-  assert.equal(yenAsk(draft({ mode: "exact", split: ["Mika", "Aron"], exact: { Mika: "8000", Aron: "4000", Tess: "1.5" } }), STATE), true);
-  // Cents kept in exact figures while the mode is parts do not count either.
-  assert.equal(yenAsk(draft({ mode: "parts", exact: { Mika: "1.5" } }), STATE), true);
-});
-
-test("a parts split asks; parts are not money", () => {
-  assert.equal(yenAsk(draft({ mode: "parts", parts: { Mika: 2, Aron: 1, Tess: 1 } }), STATE), true);
+test("an uneven split asks the same: parts and exact amounts are not the currency", () => {
+  assert.equal(curAsk(draft({ mode: "exact", exact: { Mika: "60", Aron: "40", Tess: "20" } }), STATE), true);
+  assert.equal(curAsk(draft({ mode: "exact", exact: { Mika: "59.50", Aron: "40", Tess: "20.50" } }), STATE), true);
+  assert.equal(curAsk(draft({ mode: "parts", parts: { Mika: 2, Aron: 1, Tess: 1 } }), STATE), true);
 });
 
 // The words line (#149 B).

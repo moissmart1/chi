@@ -15,7 +15,7 @@ const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "plan.j
 const SHARED = "test-key";
 const T = { t: "claude-token" };
 const rpc = (name, args) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-const ramen = (id = "exp0000001", paidBy = "Mika") => ({ id, day: "2037-12-12", title: "Ramen", amount: 1200, currency: "JPY", paidBy, split: ["Mika", "Aron", "Tess"] });
+const ramen = (id = "exp0000001", paidBy = "Mika") => ({ id, day: "2037-12-12", title: "Ramen", amount: 12, currency: "USD", paidBy, split: ["Mika", "Aron", "Tess"] });
 
 // A backend with a personal key for each name given; keys[name] is the key.
 function world(names = ["Mika", "Aron", "Tess"], seed = { ...SEED, ...PLAN }) {
@@ -251,7 +251,7 @@ test("a claim on a Before item: on your link you can't take over someone else's 
 });
 
 test("stamps are pressed as the key's person only, whatever the phone says", async () => {
-  const at = "2030-01-05T01:00:00.000Z";
+  const at = "2030-01-05T16:00:00.000Z";
   const fake = createFakeBackend({}, { clock: () => at });
   fake.tables.StampDefs.push({ id: "d1", date: "2030-01-05", name_ja: "試験", name_en: "Testville", place: "Test Hall", motif: "lantern", ink: "shu", shape: "round" });
   const key = fake.personKey("Aron");
@@ -294,7 +294,7 @@ test("issue 135: the check key's load carries no expense title or note and no Be
   const check = (await w.as(w.fake.CHECK_KEY, "load")).data;
   assert.equal(JSON.stringify(check).includes("QZ7731905"), false);
   const e = check.expenses.find((x) => x.id === "exp0000077");
-  assert.deepEqual([e.title, e.note, e.amount, e.paidBy], ["", "", 1200, "Mika"]);
+  assert.deepEqual([e.title, e.note, e.amount, e.paidBy], ["", "", 12, "Mika"]);
   assert.deepEqual([check.todos[0].item, check.todos[0].note, check.todos[0].link], ["Night bus", "", ""]);
   assert.equal(check.expenses.length, mine.expenses.length);
   assert.ok(check.days.length > 0 && Array.isArray(check.stops), "what ship's live check waits for is still there");

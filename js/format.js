@@ -1,6 +1,8 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // How figures, days and sentences are written on screen. Pure: no DOM.
 
+import { HOME_CURRENCY, HOME_SIGN, TRIP_SIGN, TRIP_UTC_OFFSET_MS, TRIP_ZONE_WORD } from "./trip.js";
+
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WK = ["日", "月", "火", "水", "木", "金", "土"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -14,30 +16,25 @@ export function ownerName(people) {
 
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-// Whole yen: yen(14500) -> "¥14,500".
-export function yen(n) {
-  const v = Math.round(n);
-  return (v < 0 ? "-" : "") + "¥" + grouped(Math.abs(v));
-}
-
-// Integer cents with a sign before them: "C$130.63".
+// Integer cents with a sign before them: "$130.63".
 const cash = (sign, cents) => {
   const v = Math.round(cents);
   const abs = Math.abs(v);
   return (v < 0 ? "-" : "") + sign + grouped(Math.floor(abs / 100)) + "." + String(abs % 100).padStart(2, "0");
 };
 
-// Integer Canadian cents: dollars(13063) -> "C$130.63". The app's dollar is
-// Canadian, and says so wherever it shows (issue #144).
-export const dollars = (cents) => cash("C$", cents);
+// Integer cents at home (Canadian): dollars(13063) -> "$130.63" (HOME_SIGN,
+// js/trip.js).
+export const dollars = (cents) => cash(HOME_SIGN, cents);
 
-// Integer US cents: usd(4185) -> "US$41.85" (issue #144: rung up in US
-// dollars, saved in Canadian).
-export const usd = (cents) => cash("US$", cents);
+// Integer cents of the trip's currency: tripMoney(285000) -> "US$2,850.00".
+// Never a bare $: both currencies are dollars.
+export const tripMoney = (cents) => cash(TRIP_SIGN, cents);
 
-// The figure as it was entered: yen for a yen line, dollars for a dollar line.
+// The figure as it was entered, in its own currency.
 export function typed(e) {
-  return e.currency === "CAD" ? dollars(Math.round(e.amount * 100)) : yen(e.amount);
+  const c = Math.round(e.amount * 100);
+  return e.currency === HOME_CURRENCY ? dollars(c) : tripMoney(c);
 }
 
 const parts = (date) => date.split("-").map(Number); // "2037-12-11" -> [2037, 12, 11]
@@ -82,11 +79,11 @@ export function issuer(people) {
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-// HTML for a figure, escaped first, with . , ¥ $ each in <span class="pt">.
+// HTML for a figure, escaped first, with . , $ each in <span class="pt">.
 export function pt(str) {
   return String(str)
     .replace(/[&<>"']/g, (c) => ESC[c])
-    .replace(/[.,¥$]/g, '<span class="pt">$&</span>');
+    .replace(/[.,$]/g, '<span class="pt">$&</span>');
 }
 
 // "13:20" in the phone's own time zone.
@@ -101,13 +98,13 @@ export function stampedText(by, ms) {
   return by + " already stamped this at " + clock(ms);
 }
 
-// "Fri Dec 20, 14:12 Japan time": a moment in Japan's time (UTC+9, no summer
-// time) whatever zone the phone is in; "" when ms is not a time.
-export function japanTime(ms) {
+// "Thu Dec 31, 14:12 Chicago time": a moment on the trip's clock (its fixed
+// offset, js/trip.js) whatever zone the phone is in; "" when ms is not a time.
+export function tripTime(ms) {
   if (!Number.isFinite(ms)) return "";
-  const d = new Date(ms + 9 * 3600000);
+  const d = new Date(ms + TRIP_UTC_OFFSET_MS);
   const two = (n) => String(n).padStart(2, "0");
-  return WD[d.getUTCDay()] + " " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + " Japan time";
+  return WD[d.getUTCDay()] + " " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + " " + TRIP_ZONE_WORD;
 }
 
 // The day of a moment in the phone's own time zone, as "YYYY-MM-DD" ("" when ms is not a time).
@@ -139,7 +136,7 @@ export function viaText(via) {
   return via === "claude" ? " (through Claude)" : via === "planner" ? " (from the planner)" : "";
 }
 
-// A history entry as one sentence: "Aron rang up Tempura ¥101".
+// A history entry as one sentence: "Aron rang up Deep dish US$42.50".
 export function historySentence(entry) {
   return entry.who + " " + entry.summary + viaText(entry.via);
 }

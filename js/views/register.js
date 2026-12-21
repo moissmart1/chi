@@ -6,24 +6,22 @@
 // mountRegister(root, store, { now, storage, onClose }) -> { open(day?, title?), edit(id), close(), newOpen() -> still up, isOpen() }
 // onClose(): called each time the register closes.
 // root is the phone; the register sits at its bottom over the Money view.
-// A new entry starts in yen when the day it is for is a trip day in Japan's
-// zone, else in dollars (issue #141, openCur; fix round 1: the entry's day,
-// not today), also the next one after ringing up. While nothing is typed and
-// the ¥/$ key is untouched it follows its day: stepped to another day, or
-// left open with a title typed across a 30-minute absence (newOpen; an
-// untouched pad is put away then, #161). The ¥/$ key switches the
-// one in hand (a switched entry keeps it), a line being changed keeps its own
-// currency, and a half-typed entry keeps its currency when put away and reopened.
-// Ring it up on whole dollars of $500 or more on a day in Japan, the ¥/$ key
-// untouched, asks "Yen or dollars?" once first (issue #90, yenAsk).
-// storage is only used to clear the old chi.cur memory once.
-// The dollar is Canadian and says so, C$ (issue #144). On a day not in
-// Japan's zone, with a US dollar rate known (usdToday from the backend), the
-// currency key also offers US$: C$ → US$ → ¥. A US$ amount is saved as a C$
-// line at that rate, its note keeping the original ("US$41.85 → C$57.30").
-// The line under the amount says what each figure is: the total turned into
-// the other currency, and each share in C$, rounded as the money page splits
-// it (issue #143). A new line with the same amount and currency as one already
+// A new entry starts in US dollars (the trip's currency) when the day it is
+// for is a trip day in the trip's own zone (Chicago), else in Canadian dollars
+// (issue #141, openCur; fix round 1: the entry's day, not today), also the
+// next one after ringing up. While nothing is typed and the currency key is
+// untouched it follows its day: stepped to another day, or left open with a
+// title typed across a 30-minute absence (newOpen; an untouched pad is put
+// away then, #161). The currency key ($ → US$, US$ → $) switches the one in
+// hand (a switched entry keeps it), a line being changed keeps its own
+// currency, and a half-typed entry keeps its currency when put away and
+// reopened. Ring it up on Canadian dollars on a trip day in the trip's zone,
+// the currency key untouched, asks "US$ or $?" once first (issue #90,
+// curAsk). storage is only used to clear the old chi.cur memory once.
+// A US dollar is always printed US$, never a bare $ (js/trip.js); both
+// currencies have cents. The line under the amount says what each figure
+// is: the total turned into the other currency, and each share in Canadian
+// dollars, rounded as the money page splits it (issue #143). A new line with the same amount and currency as one already
 // on its day, by anyone, queued ones too, asks once whether to add another
 // (issue #148). A chip on a typed name only sets the kind (issue #147).
 
@@ -31,9 +29,10 @@
 import { STORAGE_PREFIX } from "../config.js";
 import { defaultRingDay, newId } from "../time.js";
 import { tripNow, zoneOf } from "../plan.js";
-import { yen, dollars, usd, typed, pt, dayShort, whoWords } from "../format.js";
+import { dollars, tripMoney, typed, pt, dayShort, whoWords } from "../format.js";
 import { mountUneven, splitOf, toUnits, fromUnits, inCadCents } from "./uneven.js";
-import { shares, sharesWeighted } from "../money.js";
+import { shares } from "../money.js";
+import { HOME_CURRENCY, TRIP_CURRENCY, HOME_SIGN, TRIP_SIGN } from "../trip.js";
 import { isWide } from "../shape.js";
 import { fillSeal } from "../picture.js";
 import { paidMost, lineNames, reasonText, shareCard } from "../turn.js";
@@ -54,11 +53,10 @@ export { whoWords };
 
 const MAX_DIGITS = 8;
 // The biggest amount the backend takes (validateExpense in backend/Pure.js):
-// 10,000,000 in either currency, in the register's units (yen, or cents).
-// A US$ amount is held to the same figure, and its C$ again when saved.
-export const MAX_UNITS = { JPY: 10000000, CAD: 1000000000, USD: 1000000000 };
-// The sign before each currency's figures.
-export const SIGN = { JPY: "¥", CAD: "C$", USD: "US$" };
+// 10,000,000 in either currency, in cents.
+export const MAX_UNITS = { [TRIP_CURRENCY]: 1000000000, [HOME_CURRENCY]: 1000000000 };
+// The sign before each currency's figures (js/trip.js): "$" and "US$".
+export const SIGN = { [HOME_CURRENCY]: HOME_SIGN, [TRIP_CURRENCY]: TRIP_SIGN };
 const HOLD_MS = 500;
 const DAY_MS = 86400000;
 // Below this much room above the register, the reasoning lies over the seals
@@ -67,19 +65,16 @@ const WHY_MIN_ROOM = 200;
 const SIDEWAYS = "(orientation:landscape) and (max-height:520px)";
 const WHY_NOTE = "Each box is a tenth of a share. Counts what each of you paid for the group, plus what was sent on the slip. A hint, not a rule: whoever pays, the slip sorts it out.";
 const FIELDS = ["title", "amount", "currency", "paidBy", "day", "kind"]; // split, splitMode, splitVals go together
-// Ring it up asks "Yen or dollars?" (issue #90) for a whole-dollar amount of
-// at least this much, in cents: $500, the owner's figure.
-export const YEN_ASK_CENTS = 50000;
 // How long the question's keys ignore taps after it appears, so the second tap
 // of a double tap on Ring it up answers nothing.
 const ASK_GUARD_MS = 400;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Whether `day` ("YYYY-MM-DD") is a trip day in the trip's own zone (Japan):
-// between the trip's start and end, and its row, if any, in no other zone.
-// The eve ("pre", or a date before the start) and a day in its own zone (the
-// Toronto travel day) are not. Pure.
-export function yenDay(state, day) {
+// Whether `day` ("YYYY-MM-DD") is a trip day in the trip's own zone
+// (Chicago): between the trip's start and end, and its row, if any, in no
+// other zone. The eve ("pre", or a date before the start) and a day in its
+// own zone (a Toronto travel day) are not. Pure.
+export function tripCurDay(state, day) {
   const trip = state && state.trip;
   if (!trip || !DATE_RE.test(trip.start || "") || !DATE_RE.test(trip.end || "") || typeof day !== "string" || !DATE_RE.test(day)) return false;
   if (day < trip.start || day > trip.end) return false;
@@ -89,15 +84,15 @@ export function yenDay(state, day) {
 
 // The currency the register opens an entry in (issue #141): a line being
 // changed (line) keeps its own; a half-typed entry put away (kept, with an
-// amount) keeps the one it was typed in; a new entry starts in yen when the
-// day it is for (day: "YYYY-MM-DD" or "pre") is a trip day in Japan's zone
-// (yenDay), else in dollars: before the trip, the eve, the Toronto travel
-// day, a day on another zone's clock. (After the trip Ring up opens on the
-// last day, a Japan day: yen.) Pure: no DOM.
+// amount) keeps the one it was typed in; a new entry starts in US dollars
+// when the day it is for (day: "YYYY-MM-DD" or "pre") is a trip day in the
+// trip's zone (tripCurDay), else in Canadian dollars: before the trip, the
+// eve, a Toronto travel day, a day on another zone's clock. (After the trip
+// Ring up opens on the last day, a Chicago day: US dollars.) Pure: no DOM.
 export function openCur(state, day, { line = null, kept = null } = {}) {
-  if (line) return line.currency === "JPY" ? "JPY" : "CAD";
-  if (kept && kept.amt) return kept.cur === "JPY" ? "JPY" : "CAD";
-  return yenDay(state, day) ? "JPY" : "CAD";
+  if (line) return line.currency === TRIP_CURRENCY ? TRIP_CURRENCY : HOME_CURRENCY;
+  if (kept && kept.amt) return kept.cur === TRIP_CURRENCY ? TRIP_CURRENCY : HOME_CURRENCY;
+  return tripCurDay(state, day) ? TRIP_CURRENCY : HOME_CURRENCY;
 }
 
 // The payer a receipt opens with (#163): this phone's own person (me), so a
@@ -110,81 +105,57 @@ export function openPayer(draft, me, names, title = "") {
   return kept ? draft.payer : me;
 }
 
-// Whether Ring up offers US$ (issue #144): whenever a US dollar rate is known
-// (state.usdToday, US$ per C$), on any day, a Japan day too (Dec 20 at Dulles
-// on the way home). With none, never: no guessing. It is never the starting
-// currency (openCur), only a stop on the key. Pure.
-export function usdOffered(state) {
-  return Number(state && state.usdToday) > 0;
+// What the currency key turns `cur` into: $ ↔ US$ (Canadian and US dollars). Pure.
+export function nextCur(cur) {
+  return cur === HOME_CURRENCY ? TRIP_CURRENCY : HOME_CURRENCY;
 }
 
-// What the currency key turns `cur` into: C$ → US$ → ¥ → C$ where US$ is
-// offered (offered: usdOffered), else C$ ↔ ¥. Pure.
-export function nextCur(cur, offered) {
-  if (cur === "CAD") return offered ? "USD" : "JPY";
-  if (cur === "USD") return "JPY";
-  return "CAD";
-}
-
-// The line under the amount (issue #143): "≈ C$84.96 · C$28.32 each". The
-// total in the other currency (C$ for yen and US$, yen for C$), then each
-// share in C$, rounded as the money page splits a line (shares in
+// The line under the amount (issue #143): "≈ $59.03 · $29.51–29.52 each".
+// The total in the other currency ($ for US$, US$ for $), then each share in
+// Canadian dollars, rounded as the money page splits a line (shares in
 // js/money.js: whole cents, the odd ones to the first names), so "each" is
-// what the settlement will count; "C$28.32–28.33 each" when the cents do not
+// what the settlement will count; "$28.32–28.33 each" when the cents do not
 // divide evenly. One person (or nobody) in the split: the total only. An
-// uneven split says "uneven". units: the amount in whole units of cur;
-// rate: yen per C$; usdRate: US$ per C$. Pure.
-export function convHint({ units, cur, rate, usdRate, split, mode }) {
+// uneven split says "uneven". units: the amount in cents of cur; rate: US$
+// per C$. Every figure is worked in whole cents, as tripCents and cadCents
+// round a saved line. Pure.
+export function convHint({ units, cur, rate, split, mode }) {
   if (!(units > 0)) return "";
   if (mode && mode !== "equal") return "uneven";
-  const cad = inCadCents(units, cur, rate, usdRate);
+  const cad = inCadCents(units, cur, rate);
   const out = [];
-  if (cur === "CAD") {
-    if (rate > 0) out.push("≈ " + yen(Math.round((units / 100) * rate)));
+  if (cur === HOME_CURRENCY) {
+    if (rate > 0) out.push("≈ " + tripMoney(Math.round(fromUnits(units) * rate * 100)));
   } else if (cad !== null) out.push("≈ " + dollars(cad));
   const names = split || [];
   if (names.length > 1 && cad > 0) {
     const each = Object.values(shares(cad, names));
     const lo = Math.min(...each);
     const hi = Math.max(...each);
-    out.push((lo === hi ? dollars(lo) : dollars(lo) + "–" + dollars(hi).slice(2)) + " each");
+    out.push((lo === hi ? dollars(lo) : dollars(lo) + "–" + dollars(hi).slice(HOME_SIGN.length)) + " each");
   }
   return out.join(" · ");
 }
 
 // A line already on `line`'s day with the same amount and currency (issue
 // #148), by anyone: the lines on screen, queued and held ones included
-// (state.expenses has this phone's unsent lines; state.noRate the yen lines
-// with no rate). line: { day, amount, currency } as the backend takes it. Pure.
+// (state.expenses has this phone's unsent lines; state.noRate the US dollar
+// lines with no rate). line: { day, amount, currency } as the backend takes
+// it. Amounts are compared in whole cents. Pure.
 export function dupOf(state, line) {
-  const unit = (e) => (e.currency === "JPY" ? Math.round(Number(e.amount)) : Math.round(Number(e.amount) * 100));
-  const want = unit(line);
+  const cents = (e) => Math.round(Number(e.amount) * 100);
+  const cur = (e) => (e.currency === TRIP_CURRENCY ? TRIP_CURRENCY : HOME_CURRENCY);
+  const want = cents(line);
   const all = [...((state && state.expenses) || []), ...((state && state.noRate) || [])];
-  // A US$ receipt is also the same line when the note says the same US$ figure
-  // ("US$41.85 →"): two phones with different US dollar rates convert it to
-  // different C$ cents (I1).
-  const us = usdFigure(line.note);
-  return all.find((e) => e && !e.deleted && e.day === line.day && (
-    ((e.currency === "JPY" ? "JPY" : "CAD") === line.currency && unit(e) === want) || (us !== "" && usdFigure(e.note) === us)
-  )) || null;
-}
-
-// The "US$41.85" a converted line's note starts with, else "".
-export function usdFigure(note) {
-  const m = /^(US\$[\d,]+\.\d{2}) →/.exec(String(note || ""));
-  return m ? m[1] : "";
+  return all.find((e) => e && !e.deleted && e.day === line.day && cur(e) === cur(line) && cents(e) === want) || null;
 }
 
 // The question for a line found by dupOf: "Already added: Sandwiches
-// C$41.85 by Mika. Add another?" ("by you" for this phone's person). Pure.
+// US$41.85 by Mika. Add another?" ("by you" for this phone's person). Pure.
 export function dupText(e, me) {
   const who = e.addedBy || e.paidBy || "";
-  return "Already added: " + e.title + " " + (usdFigure(e.note) || typed(e)) + " by " + (who && who === me ? "you" : who) + ". Add another?";
+  return "Already added: " + e.title + " " + typed(e) + " by " + (who && who === me ? "you" : who) + ". Add another?";
 }
-
-// The note a US$ line is saved with (issue #144): "US$41.85 → C$57.30".
-export const usdNote = (usCents, cadCents) => usd(usCents) + " → " + dollars(cadCents);
-const USD_NOTE_RE = /^US\$[\d,]+\.\d{2} → C\$[\d,]+\.\d{2}$/;
 
 // The kind a chip gives the line (#147): a chip that wrote the name (filled)
 // holds it while the name still reads as it was; a chip tagged onto a name the
@@ -194,49 +165,22 @@ export function kindOf(tagged, name) {
   return tagged.filled === false || String(name).trim() === tagged.title ? tagged.kind : "";
 }
 
-// The note a changed line is saved with: its own, except a converted US$ note
-// once the amount or currency moved (the figure no longer holds). Pure.
-export function noteAfterEdit(orig, line) {
-  const was = orig ? orig.note || "" : "";
-  const moved = !!orig && (line.amount !== orig.amount || line.currency !== orig.currency);
-  return moved && USD_NOTE_RE.test(was) ? "" : was;
-}
-
-// Whether Ring it up should ask "Yen or dollars?" before ringing up this
-// draft (issue #90): an amount typed in dollars, the currency key never
-// pressed during this entry, no cents anywhere, at least YEN_ASK_CENTS, a
-// legal yen amount as the same digits, on a trip day in the trip's own zone
-// (Japan), and new or with its amount changed. Since #141 a new entry for a
-// Japan day starts in yen, so this is left for dollars that were never chosen:
-// digits typed on a dollar day (the eve) and then stepped onto a Japan day, a
-// half-typed one kept from such a day, or a dollar line changed. Pure: no DOM.
-export function yenAsk(d, state) {
-  if (!d || d.cur !== "CAD" || d.curTouched === true) return false;
-  const amt = String(d.amt || "");
-  if (amt.includes(".")) return false;
-  if (d.mode === "exact" && (d.split || []).some((n) => String((d.exact || {})[n] || "").includes("."))) return false;
-  const cents = toUnits(amt, "CAD");
-  if (!(cents >= YEN_ASK_CENTS)) return false;
-  if (!(Number(amt) <= MAX_UNITS.JPY)) return false;
-  if (!yenDay(state, d.day)) return false;
+// Whether Ring it up should ask "US$ or $?" before ringing up this draft
+// (issue #90): an amount in Canadian dollars, the currency key never pressed
+// during this entry, on a trip day in the trip's own zone (Chicago), and new
+// or with its amount changed. Since #141 a new entry for a Chicago day starts
+// in US dollars, so this is left for Canadian dollars that were never chosen:
+// digits typed on a Canadian-dollar day (the eve) and then stepped onto a
+// Chicago day, a half-typed one kept from such a day, or a Canadian-dollar
+// line changed. (In Japan the rule also wanted a large whole figure, as a yen
+// amount looks; a US and a Canadian figure look alike, so any amount asks.)
+// Pure: no DOM.
+export function curAsk(d, state) {
+  if (!d || d.cur !== HOME_CURRENCY || d.curTouched === true) return false;
+  const cents = toUnits(d.amt);
+  if (!(cents > 0)) return false;
+  if (!tripCurDay(state, d.day)) return false;
   if (d.editId) return !!d.orig && cents !== Math.round(Number(d.orig.amount) * 100);
-  return true;
-}
-
-// A yen amount below this many yen, typed with the ¥/$ key untouched, asks
-// "¥60 or C$60?" once (pilot fix: after the trip, Dec 20 is a Japan day and
-// starts in yen, so a C$60 taxi home typed as 60 would save as ¥60).
-export const SMALL_YEN = 100;
-
-// Whether Ring it up should ask "¥60 or C$60?" (the same question as #90):
-// yen never chosen (the key untouched), a whole amount from ¥1 to ¥99, not
-// asked before for this entry (smallAsked), and new or with its amount
-// changed. Ordinary yen (¥450 coffee) never asks. Pure: no DOM.
-export function smallYenAsk(d) {
-  if (!d || d.cur !== "JPY" || d.curTouched === true || d.smallAsked === true) return false;
-  const n = toUnits(d.amt, "JPY");
-  if (!(n > 0 && n < SMALL_YEN)) return false;
-  if (d.editId) return !!d.orig && (d.orig.currency !== "JPY" || n !== Math.round(Number(d.orig.amount)));
   return true;
 }
 
@@ -244,7 +188,7 @@ export function smallYenAsk(d) {
 const MARKUP = `
 <div class="reg-top"><span id="regTitle">Add expense</span><button type="button" id="regDone">Done</button></div>
 <div class="lcd">
-  <div class="lcd-1"><input id="xWhat" type="text" maxlength="80" placeholder="what was it?" autocomplete="off" enterkeyhint="done" aria-label="What was it"><span id="xAmt">C$0</span></div>
+  <div class="lcd-1"><input id="xWhat" type="text" maxlength="80" placeholder="what was it?" autocomplete="off" enterkeyhint="done" aria-label="What was it"><span id="xAmt">$0</span></div>
   <div class="lcd-2">
     <div class="step"><button type="button" id="dPrev" aria-label="Earlier day">‹</button><span id="xDay"></span><button type="button" id="dNext" aria-label="Later day">›</button></div>
     <span id="xConv"></span>
@@ -260,13 +204,13 @@ const MARKUP = `
 </div>
 <div class="pad" id="pad">
   <button type="button" class="key" data-k="7">7</button><button type="button" class="key" data-k="8">8</button><button type="button" class="key" data-k="9">9</button><button type="button" class="key" data-k="del" aria-label="Delete">⌫</button>
-  <button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button><button type="button" class="key" data-k="cur" id="kCur">C$ → ¥</button>
+  <button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button><button type="button" class="key" data-k="cur" id="kCur">$ → US$</button>
   <button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key go" data-k="go" id="kGo" disabled>Add</button>
   <button type="button" class="key" data-k="0">0</button><button type="button" class="key" data-k="00">00</button><button type="button" class="key" data-k=".">.</button>
 </div>
-<div class="ask" id="xAsk" role="group" aria-label="Yen or dollars?" tabindex="-1" hidden>
-  <button type="button" class="ask-y" id="askYen"><b></b><span></span></button>
-  <button type="button" class="ask-d" id="askCad"><b></b><span></span></button>
+<div class="ask" id="xAsk" role="group" aria-label="US dollars or Canadian?" tabindex="-1" hidden>
+  <button type="button" class="ask-y" id="askTrip"><b></b><span></span></button>
+  <button type="button" class="ask-d" id="askHome"><b></b><span></span></button>
   <div class="go-off" id="askOff" aria-hidden="true"></div>
   <button type="button" class="ask-b" id="askBack">‹ Back</button>
 </div>
@@ -302,7 +246,6 @@ function dayOptions(trip) {
 
 // The amount as stored, back as the keys would have typed it.
 function typedAmount(e) {
-  if (e.currency === "JPY") return String(Math.round(e.amount));
   const cents = Math.round(e.amount * 100);
   return cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100);
 }
@@ -367,17 +310,16 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
   // tagged: { label, kind, title, filled }: the chip whose kind the line
   // carries while its title still reads `title`; filled: the chip wrote that
   // title (another chip may then replace it, #147).
-  // curTouched: the ¥/$ key was pressed during this entry (issue #90: then Ring it up never asks).
+  // curTouched: the currency key was pressed during this entry (issue #90: then Ring it up never asks).
   // dupAsked: "Already rung up" was asked for this entry (#148: never twice).
-  // smallAsked: "¥60 or C$60?" was asked for this entry (never twice).
-  const blank = () => ({ amt: "", tagged: null, split: names(), mode: null, parts: {}, exact: {}, curTouched: false, chosen: false, dupAsked: false, smallAsked: false });
-  let draft = { ...blank(), editId: null, orig: null, cur: "CAD", payer: "", day: "pre", rate: null, usdRate: null };
+  const blank = () => ({ amt: "", tagged: null, split: names(), mode: null, parts: {}, exact: {}, curTouched: false, chosen: false, dupAsked: false });
+  let draft = { ...blank(), editId: null, orig: null, cur: HOME_CURRENCY, payer: "", day: "pre", rate: null };
   let opened = false;
-  // The question in the pad's place: "cur" ("Yen or dollars?", issue #90) or
+  // The question in the pad's place: "cur" ("US$ or $?", issue #90) or
   // "dup" ("Already rung up", #148), or false; its keys answer once askLive.
   let asking = false;
   let dupMsg = "";
-  let askWords = "Yen or dollars?"; // the question's line: #90's, or "¥60 or C$60?"
+  const ASK_WORDS = TRIP_SIGN + " or " + HOME_SIGN + "?"; // the question's line (#90)
   let askLive = false;
   let askTimer = null;
   // After the question closes by a tap (an answer or Back) the pad is back in
@@ -419,8 +361,8 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
   // A chip that wrote the name holds its kind while the name still reads so; a
     // chip tagged onto a typed name holds it whatever the name becomes (#147).
   const kindNow = () => kindOf(draft.tagged, what.value);
-  // A line being changed keeps its own rate; one with none (a yen line saved
-  // with no rate, #119) takes today's when it is saved, as the backend does.
+  // A line being changed keeps its own rate; one with none (a US dollar line
+  // saved with no rate, #119) takes today's when it is saved, as the backend does.
   const rate = () => (draft.orig && draft.orig.rate > 0 ? draft.orig.rate : store.state.rateToday);
 
   function drawSeals() {
@@ -515,35 +457,20 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     reg.style.setProperty("--why-top", line.offsetTop + line.offsetHeight + 8 + "px");
   }
 
-  // A US$ draft in C$: { cad, vals } (vals: an exact split's figures in C$,
-  // in the split's order), or null with no US dollar rate or a figure the
-  // backend would refuse.
-  function usdInCad() {
-    const units = toUnits(draft.amt, "USD");
-    const cad = inCadCents(units, "USD", null, draft.usdRate);
-    if (!(cad > 0) || cad > MAX_UNITS.CAD) return null;
-    const split = splitOf(draft);
-    if (split.mode !== "exact") return { cad, vals: split.vals };
-    const w = sharesWeighted(cad, draft.split, split.units);
-    if (draft.split.some((n) => !(w[n] >= 1))) return null;
-    return { cad, vals: draft.split.map((n) => w[n] / 100) };
-  }
-
   function canGo() {
-    const units = toUnits(draft.amt, draft.cur);
-    return units > 0 && units <= MAX_UNITS[draft.cur] && what.value.trim() !== "" && splitOf(draft).ok && (draft.cur !== "USD" || !!usdInCad());
+    const units = toUnits(draft.amt);
+    return units > 0 && units <= MAX_UNITS[draft.cur] && what.value.trim() !== "" && splitOf(draft).ok;
   }
 
   function render() {
     drawSeals();
     drawTurn();
     draft.rate = rate();
-    draft.usdRate = Number(store.state.usdToday) > 0 ? Number(store.state.usdToday) : null;
-    const units = toUnits(draft.amt, draft.cur);
+    const units = toUnits(draft.amt);
     const sym = SIGN[draft.cur];
     const shown = draft.amt === "" ? "0" : draft.amt.replace(/^\d+/, (w) => String(Number(w)).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
     amtOut.innerHTML = pt(sym + shown);
-    $("kCur").textContent = SIGN[draft.cur] + " → " + SIGN[nextCur(draft.cur, usdOffered(store.state, draft.day))];
+    $("kCur").textContent = SIGN[draft.cur] + " → " + SIGN[nextCur(draft.cur)];
     $("xDay").textContent = dayShort(draft.day);
     const opts = dayOptions(store.state.trip);
     const i = opts.indexOf(draft.day);
@@ -551,7 +478,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     $("dNext").disabled = i === -1 || i >= opts.length - 1;
 
     const split = splitOf(draft);
-    $("xConv").textContent = convHint({ units, cur: draft.cur, rate: draft.rate, usdRate: draft.usdRate, split: draft.split, mode: split.mode });
+    $("xConv").textContent = convHint({ units, cur: draft.cur, rate: draft.rate, split: draft.split, mode: split.mode });
     unevenBtn.classList.toggle("is-on", split.mode !== "equal");
 
     const kind = kindNow();
@@ -600,12 +527,14 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     const amt = [el("span", "q", "?")];
     for (const part of shown.split(/(,)/)) if (part) amt.push(part === "," ? el("span", "pt", ",") : document.createTextNode(part));
     amtOut.replaceChildren(...amt);
-    $("xConv").textContent = askWords;
-    $("xAsk").setAttribute("aria-label", askWords);
-    const n = Number(draft.amt);
+    $("xConv").textContent = ASK_WORDS;
+    $("xAsk").setAttribute("aria-label", ASK_WORDS);
+    // The same cents in each currency, and each turned into the other at the
+    // day's rate, worked in whole cents as a saved line is (js/money.js).
+    const cents = toUnits(draft.amt);
     const r = draft.rate;
-    const asYen = r > 0 ? "about " + dollars(Math.round((n / r) * 100)) : "";
-    const asCad = r > 0 ? "about " + yen(Math.round(n * r)) : "";
+    const asTrip = r > 0 ? "about " + dollars(inCadCents(cents, TRIP_CURRENCY, r)) : "";
+    const asHome = r > 0 ? "about " + tripMoney(Math.round(fromUnits(cents) * r * 100)) : "";
     const verb = draft.editId ? "Save as " : "Add ";
     const fill = (b, figure, word, about) => {
       b.querySelector("b").textContent = figure;
@@ -614,9 +543,8 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
       if (about) words.append(el("i", "", about));
       b.setAttribute("aria-label", verb + shown + " " + word + (about ? ", " + about : ""));
     };
-    fill($("askYen"), yen(n), "yen", asYen);
-    // Whole dollars (no cents can get here): "$12,000", not "$12,000.00".
-    fill($("askCad"), dollars(n * 100).replace(/\.00$/, ""), "dollars", asCad);
+    fill($("askTrip"), tripMoney(cents), "US dollars", asTrip);
+    fill($("askHome"), dollars(cents), "Canadian dollars", asHome);
     const off = $("askOff");
     if (draft.editId) off.textContent = "Save";
     else off.textContent = "Add";
@@ -660,8 +588,8 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     if (asking !== "cur" || !askLive) return;
     endAsk();
     quietPad();
-    // The same whole digits, and an exact split's figures, are now in the
-    // currency chosen: yen (#90), or dollars (a small yen amount).
+    // The same digits, and an exact split's figures, are now in the currency
+    // chosen (#90).
     const was = draft.cur;
     draft.cur = cur;
     if (!canGo()) {
@@ -704,22 +632,19 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     if (k === "go") return ringUp();
     if (k === "cur") {
       draft.curTouched = true;
-      draft.cur = nextCur(draft.cur, usdOffered(store.state, draft.day));
-      if (draft.cur === "JPY") {
-        draft.amt = draft.amt.split(".")[0];
-        for (const n of Object.keys(draft.exact)) draft.exact[n] = draft.exact[n].split(".")[0];
-      }
+      // The digits stay as typed: both currencies have cents.
+      draft.cur = nextCur(draft.cur);
     } else if (k === "del") {
       draft.amt = draft.amt.slice(0, -1);
     } else if (k === ".") {
-      if (draft.cur !== "JPY" && !draft.amt.includes(".")) draft.amt = (draft.amt || "0") + "."; // cents in C$ and US$
+      if (!draft.amt.includes(".")) draft.amt = (draft.amt || "0") + "."; // cents in both
     } else {
       // Append as much of the key as fits: two decimals, eight digits.
       const dec = draft.amt.split(".")[1];
       let add = dec === undefined ? k : k.slice(0, 2 - dec.length);
       add = add.slice(0, MAX_DIGITS - draft.amt.replace(".", "").length);
       // Nothing past the backend's limit: as much of the key as stays within it.
-      while (add && toUnits(draft.amt + add, draft.cur) > MAX_UNITS[draft.cur]) add = add.slice(0, -1);
+      while (add && toUnits(draft.amt + add) > MAX_UNITS[draft.cur]) add = add.slice(0, -1);
       if (!add) return;
       draft.amt += add;
       if (/^0+$/.test(draft.amt)) draft.amt = "";
@@ -730,7 +655,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
 
   // Exact amounts that no longer add up: open the panel on what is left to assign.
   function showGap() {
-    if (draft.mode === "exact" && toUnits(draft.amt, draft.cur) > 0 && !splitOf(draft).ok) unevenUp();
+    if (draft.mode === "exact" && toUnits(draft.amt) > 0 && !splitOf(draft).ok) unevenUp();
   }
 
   // One sheet at a time: the uneven panel opens with the reasoning folded
@@ -740,37 +665,22 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     uneven.open();
   }
 
-  // The line as the backend takes it. A US$ draft goes as C$ at today's US
-  // dollar rate, the original kept in its note (#144). A line being changed
-  // keeps its note, except a US$ note whose figure no longer holds.
+  // The line as the backend takes it, in the currency it was typed in. A line
+  // being changed keeps its note.
   function fields() {
-    const units = toUnits(draft.amt, draft.cur);
+    const units = toUnits(draft.amt);
     const split = splitOf(draft);
-    const line = {
-      day: draft.day, title: what.value.trim(), amount: fromUnits(units, draft.cur), currency: draft.cur,
+    return {
+      day: draft.day, title: what.value.trim(), amount: fromUnits(units), currency: draft.cur,
       paidBy: draft.payer, split: draft.split.slice(), splitMode: split.mode, splitVals: split.vals, kind: kindNow(),
+      note: draft.orig ? draft.orig.note || "" : "",
     };
-    if (draft.cur === "USD") {
-      const c = usdInCad() || { cad: 0, vals: split.vals };
-      return { ...line, amount: c.cad / 100, currency: "CAD", splitVals: c.vals, note: usdNote(units, c.cad) };
-    }
-    return { ...line, note: noteAfterEdit(draft.orig, line) };
   }
 
   function ringUp() {
     if (!canGo()) return;
-    // Dollars typed where yen is likely: ask once first (issue #90).
-    if (!asking && yenAsk(draft, store.state)) {
-      askWords = "Yen or dollars?";
-      return openAsk("cur");
-    }
-    // A small yen amount, likely dollars: ask once (never twice for one entry).
-    if (!asking && smallYenAsk(draft)) {
-      draft.smallAsked = true;
-      const n = toUnits(draft.amt, "JPY");
-      askWords = yen(n) + " or " + dollars(n * 100).replace(/\.00$/, "") + "?";
-      return openAsk("cur");
-    }
+    // Canadian dollars typed where US dollars are likely: ask once first (issue #90).
+    if (!asking && curAsk(draft, store.state)) return openAsk("cur");
     proceed();
   }
 
@@ -798,7 +708,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
       if (line.note !== (draft.orig.note || "")) patch.note = line.note;
       if (splitDiffers(line, draft.orig)) Object.assign(patch, { split: line.split, splitMode: line.splitMode, splitVals: line.splitVals });
       try {
-        // A yen line with no rate is saved even unchanged: the backend gives it today's rate (#119).
+        // A US dollar line with no rate is saved even unchanged: the backend gives it today's rate (#119).
         const unrated = (store.state.noRate || []).some((x) => x.id === draft.editId);
         if (Object.keys(patch).length || unrated) store.updateExpense(draft.editId, patch);
       } finally {
@@ -891,7 +801,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     e.split.forEach((n, i) => {
       const v = e.splitVals[i];
       if (mode === "parts") draft.parts[n] = v;
-      if (mode === "exact") draft.exact[n] = e.currency === "JPY" ? String(v) : typedAmount({ currency: "CAD", amount: v });
+      if (mode === "exact") draft.exact[n] = typedAmount({ amount: v });
     });
     what.value = e.title;
     show();
@@ -927,8 +837,8 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     if (b && !b.disabled && !padQuiet) press(b.dataset.k);
   });
   $("regDone").addEventListener("click", close);
-  $("askYen").addEventListener("click", () => answer("JPY"));
-  $("askCad").addEventListener("click", () => answer("CAD"));
+  $("askTrip").addEventListener("click", () => answer(TRIP_CURRENCY));
+  $("askHome").addEventListener("click", () => answer(HOME_CURRENCY));
   $("askBack").addEventListener("click", () => askBack(false));
   $("dupAdd").addEventListener("click", () => dupAnswer(true));
   $("dupNo").addEventListener("click", () => dupAnswer(false));
@@ -1011,8 +921,9 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
     render();
   });
 
-  // A new entry with nothing typed and the ¥/$ key untouched follows its day
-  // (fix round 1): yen on a day in Japan, dollars on the eve or the Toronto day.
+  // A new entry with nothing typed and the currency key untouched follows its
+  // day (fix round 1): US dollars on a day in Chicago, Canadian dollars on the
+  // eve or a Toronto day.
   // Once digits are typed, or the key pressed, the currency stays as it is.
   function followDay() {
     if (!draft.editId && draft.amt === "" && !draft.curTouched) draft.cur = openCur(store.state, draft.day);
@@ -1029,7 +940,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
 
   // A new open (js/app.js: back after 30 minutes or more away, or on a new
   // trip day; issue #161): an untouched pad (a new entry, nothing typed, no
-  // chip, the ¥/$ key and the uneven panel never used, no question up, no payer, split or day chosen) is put
+  // chip, the currency key and the uneven panel never used, no question up, no payer, split or day chosen) is put
   // away. One with anything in it stays; with no amount typed its day is
   // today's again and its currency follows (#141 fix round 1, M1: left open
   // across the flight). Nothing typed is ever changed. Returns true while the

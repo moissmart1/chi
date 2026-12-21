@@ -16,7 +16,7 @@
 // - state: dayState(...) ("used", "today", "ahead"); minutes: the trip zone's
 //   minutes past midnight; nextId: today's next stop (nextStopId, which keeps
 //   a stop just started for a while, R38), else null;
-//   total: the day's logged yen (dayTotalYen), printed as the fare when above
+//   total: the day's logged spending in US cents (dayTotalTrip), printed as the fare when above
 //   zero; toGo: days until the trip starts (daysToGo), counted down on Day 1;
 //   stampOpen: today's stamp in the stamp book is open and not yet pressed,
 //   so the ticket carries a line, .tk-stampline, that opens the book.
@@ -46,8 +46,8 @@
 //   reads exactly as it did.
 // - zone: on a day whose zone is not the trip's (T1 現地時刻), { word,
 //   clocks } where word names the zone ("Eastern") and clocks, only while the
-//   day is today, is { local, japan, japanDate } (js/plan.js zoneClocks): the
-//   two clocks over a hotel desk, 現地 and 日本, at the end of .tk-head
+//   day is today, is { local, trip, tripDate } (js/plan.js zoneClocks): the
+//   two clocks over a hotel desk, 現地 and the trip's own (Chicago), at the end of .tk-head
 //   (.zs > .zc ×2), then the line .zs-say "Times on this ticket are local,
 //   Eastern." On any other day only that line. null on a day in the trip's
 //   zone: the ticket is then node for node as it was.
@@ -99,7 +99,8 @@
 //   on a map (js/plan.js viewMapsUrl), never directions from the phone.
 
 import { minutesOf, issueLine, isPast, nextLine, mapsUrl, viewMapsUrl, safeHref, gateDate } from "../plan.js";
-import { dayHead, yen, weekdayOf } from "../format.js";
+import { dayHead, tripMoney, weekdayOf } from "../format.js";
+import { TRIP_PLACE } from "../trip.js";
 import { keyJp } from "../keyjp.js";
 import { rng, gateStampSVG } from "../stamp.js";
 import { nightsShort, nightsLong } from "../staywords.js";
@@ -696,7 +697,7 @@ function clockFace(minutes) {
   return wrap.firstChild;
 }
 
-// One clock and its words: 現地 Eastern 07:00, or 日本 Japan 21:00 水 Wed.
+// One clock and its words: 現地 Eastern 07:00, or Chicago 20:00 水 Wed.
 function zoneClock(jp, en, minutes, wd, dim) {
   const c = el("div", dim ? "zc is-dim" : "zc");
   c.setAttribute("aria-hidden", "true");
@@ -715,9 +716,9 @@ function zoneStrip(zone) {
   const zs = el("div", "zs");
   const c = zone.clocks;
   if (c) {
-    const wd = weekdayOf(c.japanDate);
-    zs.append(zoneClock("現地", zone.word, c.local, "", false), zoneClock("日本", "Japan", c.japan, wd.jp + " " + wd.en, true));
-    zs.append(el("span", "zs-vh", "Local time " + hhmm(c.local) + ", " + zone.word + ". Japan " + hhmm(c.japan) + ", " + wd.long + "."));
+    const wd = weekdayOf(c.tripDate);
+    zs.append(zoneClock("現地", zone.word, c.local, "", false), zoneClock("", TRIP_PLACE, c.trip, wd.jp + " " + wd.en, true));
+    zs.append(el("span", "zs-vh", "Local time " + hhmm(c.local) + ", " + zone.word + ". " + TRIP_PLACE + " " + hhmm(c.trip) + ", " + wd.long + "."));
   } else {
     zs.classList.add("is-say");
   }
@@ -795,7 +796,7 @@ export function ticketEl(model) {
   const kind = el("div", "tk-kind");
   const k = el("span", "", "一日乗車券");
   k.append(el("i", "", "1-Day Ticket"));
-  const fare = el("span", "fare", total > 0 ? yen(total) : "");
+  const fare = el("span", "fare", total > 0 ? tripMoney(total) : "");
   // The day's spending says what it is (#174 A).
   if (total > 0) {
     const w = el("small", "", "支出");

@@ -248,7 +248,7 @@ function mcpDollars_(cents) {
   var v = Math.round(cents);
   var abs = Math.abs(v);
   var c = String(abs % 100);
-  return (v < 0 ? "-" : "") + "C$" + String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + (c.length < 2 ? "0" + c : c);
+  return (v < 0 ? "-" : "") + HOME_SIGN_ + String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + (c.length < 2 ? "0" + c : c);
 }
 
 function mcpPositive_(n) {
@@ -524,9 +524,9 @@ function mcpTools_() {
       args: {
         title: arg("string", "What it was for, under 80 letters.", true),
         amount: arg("number", "The amount, in the currency given.", true),
-        currency: arg("string", "JPY for yen or CAD for Canadian dollars.", true, ["JPY", "CAD"]),
+        currency: arg("string", "USD for US dollars or CAD for Canadian dollars.", true, [TRIP_CURRENCY_, HOME_CURRENCY_]),
         paid_by: arg("string", "The name of the one who paid.", true),
-        day: arg("string", "The day, YYYY-MM-DD, or pre for before the trip. Left out, it is today’s date in Japan."),
+        day: arg("string", "The day, YYYY-MM-DD, or pre for before the trip. Left out, it is today’s date in Chicago."),
         split: arg("array", "The names of those who share it; by default everyone."),
         note: arg("string", "A note, under 200 letters."),
         kind: arg("string", "food, transport, stay, activity or shopping.", false, ["food", "transport", "stay", "activity", "shopping"]),

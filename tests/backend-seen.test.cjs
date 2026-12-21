@@ -279,11 +279,11 @@ test("a Toronto evening open after 19:00, before the trip, keeps Toronto's day; 
   assert.equal(mika.data.roll[0].opened, "2037-11-27");
 });
 
-test("a Japan open before 09:00 during the trip gets the Japan day", async () => {
+test("a Chicago open late in the evening during the trip gets the Chicago day", async () => {
   const w = world();
   await w.load(w.keys.Aron, { ready: true });
-  // Sat Dec 12, 07:30 in Japan (22:30 on Dec 11 in UTC, 17:30 in Toronto).
-  w.at.now = "2037-12-11T22:30:00.000Z";
+  // Sat Dec 12, 23:30 in Chicago (05:30 on Dec 13 in UTC, 00:30 on Dec 13 in Toronto).
+  w.at.now = "2037-12-13T05:30:00.000Z";
   await w.load(w.keys.Aron, { ready: false });
   assert.deepEqual(w.seen().Aron, { o: "2037-11-25", r: 0, d: "2037-12-12" });
   // A link made during the trip is dated the same way.
@@ -294,14 +294,17 @@ test("a Japan open before 09:00 during the trip gets the Japan day", async () =>
   assert.equal(mika.data.roll[2].linkDay, "2037-12-12");
 });
 
-test("the switchover: the last minute of the Toronto day before, then the trip's first day in Japan", async () => {
-  // The trip starts Thu Dec 10 in Asia/Tokyo: 00:00 there is 15:00 on Dec 9 UTC (10:00 in Toronto, Dec 9).
-  const w = world({ now: "2037-12-09T14:59:00.000Z" });
+test("the switchover: Toronto's day until the trip's first day begins in Chicago, then Chicago's", async () => {
+  // The trip starts Thu Dec 10 in America/Chicago: 00:00 there is 06:00 on Dec 10 UTC (01:00 in Toronto).
+  const w = world({ now: "2037-12-10T04:59:00.000Z" });
   await w.load(w.keys.Aron, { ready: true });
-  assert.deepEqual(w.seen().Aron, { o: "2037-12-09", r: 1, d: "2037-12-09" }, "09:59 in Toronto, 23:59 in Japan: still Toronto's Dec 9");
-  w.at.now = "2037-12-09T15:00:00.000Z";
+  assert.deepEqual(w.seen().Aron, { o: "2037-12-09", r: 1, d: "2037-12-09" }, "23:59 in Toronto, 22:59 in Chicago: still Toronto's Dec 9");
+  w.at.now = "2037-12-10T05:59:00.000Z";
   await w.load(w.keys.Aron, { ready: false });
-  assert.deepEqual(w.seen().Aron, { o: "2037-12-09", r: 0, d: "2037-12-10" }, "00:00 Dec 10 in Japan: the trip's day");
+  assert.deepEqual(w.seen().Aron, { o: "2037-12-09", r: 0, d: "2037-12-10" }, "00:59 Dec 10 in Toronto, 23:59 Dec 9 in Chicago: Toronto's Dec 10");
+  w.at.now = "2037-12-10T06:00:00.000Z";
+  await w.load(w.keys.Aron, { ready: true });
+  assert.deepEqual(w.seen().Aron, { o: "2037-12-09", r: 1, d: "2037-12-10" }, "00:00 Dec 10 in Chicago: the trip's day");
 });
 
 test("readyKept: the answer says whether the phone's ready flag is stored; a busy lock says false", async () => {

@@ -8,7 +8,7 @@
 // - root is the phone. now() is the real time (the phone's clock; a press is
 //   judged by it, so the demo clock is never used here).
 // - A stamp is open, not yet open, closed or held: js/stampbook.js stateOf, in
-//   Japan time whatever zone the phone is in. Tapping an open ring presses it
+//   Chicago time whatever zone the phone is in. Tapping an open ring presses it
 //   (store.pressStamp: shown at once, kept on the phone until the backend has
 //   it); a held stamp is held up large; a ring that is not open says so in one
 //   line under the page and shakes a little. Nothing is sent for those.
@@ -26,7 +26,7 @@
 //   state or stamp did, so a press landing keeps its landing and a person
 //   holding a stamp up is left alone.
 
-import { bookStampSVG, countText, dayNumber, departureDay, japanClock, japanDay, lockedLine, monthDay, spanText, stateOf, tiltOf, usableDefs, weekdayOf } from "../stampbook.js";
+import { bookStampSVG, countText, dayNumber, departureDay, tripClock, tripDate, lockedLine, monthDay, spanText, stateOf, tiltOf, usableDefs, weekdayOf } from "../stampbook.js";
 import { calm, wetInk } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { fillSeal } from "../picture.js";
@@ -76,7 +76,7 @@ export function chop() {
 }
 
 // Who has pressed a stamp, as the book's Today row draws it: one item per person
-// (seal, "You" or the name, the Japan clock time of their press or "not yet").
+// (seal, "You" or the name, the Chicago clock time of their press or "not yet").
 export function whoNodes(s, d) {
   return list(s.people).map((p) => {
     const x = list(s.stamps).find((st) => st && st.def === d.id && st.who === p.name && !st.gone);
@@ -84,7 +84,7 @@ export function whoNodes(s, d) {
     const seal = el("i", "bk-seal");
     fillSeal(seal, p, p.name);
     const text = el("span");
-    text.append(el("b", "", p.name === s.me ? "You" : p.name), el("i", "", x && isFinite(isoMs(x.at)) ? japanClock(isoMs(x.at)) : "not yet"));
+    text.append(el("b", "", p.name === s.me ? "You" : p.name), el("i", "", x && isFinite(isoMs(x.at)) ? tripClock(isoMs(x.at)) : "not yet"));
     item.append(seal, text);
     return item;
   });
@@ -290,8 +290,8 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
     t.append([d.name_ja, d.name_en].filter(Boolean).join(" ") || "Stamp");
     if (d.place) t.append(el("i", "", d.place));
     const at = isoMs(stamp.at);
-    const day = d.date || (isFinite(at) ? japanDay(at) : ""); // own day: the pressed stamp's own date, not "today"
-    const when = (day ? weekdayOf(day) + " " + monthDay(day) : "") + (isFinite(at) ? (day ? " · " : "") + "stamped " + japanClock(at) : "");
+    const day = d.date || (isFinite(at) ? tripDate(at) : ""); // own day: the pressed stamp's own date, not "today"
+    const when = (day ? weekdayOf(day) + " " + monthDay(day) : "") + (isFinite(at) ? (day ? " · " : "") + "stamped " + tripClock(at) : "");
     if (when) t.append(el("i", "", when));
     if (stamp.here === true) t.append(el("i", "in", "pressed in " + (d.place || "the place")));
     card.append(t);

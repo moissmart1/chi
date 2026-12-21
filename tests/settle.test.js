@@ -38,13 +38,13 @@ test("#163 ringWords: another payer, a partial split, both: the words line's wor
 });
 
 test("#163 changeText: the ring-up note says the payer and split only when they are not the usual", () => {
-  const gift = { title: "Gift", amount: 3300, currency: "JPY", paidBy: "Aron", split: ["Mika"], splitMode: "equal" };
+  const gift = { title: "Gift", amount: 33, currency: "USD", paidBy: "Aron", split: ["Mika"], splitMode: "equal" };
   const who = { me: "Mika", names: NAMES };
-  assert.equal(changeText({ action: "add", kind: "expense", item: gift }, who), "Added Gift ¥3,300 · Aron paid · for Mika only.");
+  assert.equal(changeText({ action: "add", kind: "expense", item: gift }, who), "Added Gift US$33.00 · Aron paid · for Mika only.");
   const own = { ...gift, paidBy: "Mika", split: NAMES };
-  assert.equal(changeText({ action: "add", kind: "expense", item: own }, who), "Added Gift ¥3,300.");
+  assert.equal(changeText({ action: "add", kind: "expense", item: own }, who), "Added Gift US$33.00.");
   // Without the people (an older caller): the plain note, as before.
-  assert.equal(changeText({ action: "add", kind: "expense", item: gift }), "Added Gift ¥3,300.");
+  assert.equal(changeText({ action: "add", kind: "expense", item: gift }), "Added Gift US$33.00.");
   // Only a ring-up says it: a change keeps its own words.
   assert.equal(changeText({ action: "edit", kind: "expense", item: gift }, who), "Changed Gift.");
 });
@@ -73,7 +73,7 @@ test("#166 cantPay: who owes the viewer, in the trip's order, only while the vie
   assert.deepEqual(cantPay({ ...v, me: null }), []);
 });
 
-// Mika paid C$90 for the three of them: Aron and Tess owe her C$30 each.
+// Mika paid $90 for the three of them: Aron and Tess owe her $30 each.
 const STATE = (over = {}) => ({
   trip: { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", tz: "Asia/Tokyo" },
   days: [{ date: "2037-12-12" }], eves: [], stops: [], stays: [],
@@ -93,11 +93,11 @@ test("#166 owedNoAddress: everyone owed with no address (spaces count as none), 
 test("#166 the owner's trip check lists anyone owed money with no address", () => {
   const now = Date.parse("2037-12-12T03:00:00Z");
   const lines = missing(STATE(), now).filter((l) => l.kind === "etransfer");
-  assert.deepEqual(lines.map((l) => [l.title, l.date, l.open.type]), [["Mika is owed C$60.00 and has no e-Transfer address", "2037-12-12", "you-mail"]]);
+  assert.deepEqual(lines.map((l) => [l.title, l.date, l.open.type]), [["Mika is owed $60.00 and has no e-Transfer address", "2037-12-12", "you-mail"]]);
   // Aron paid instead: he is owed and has no address; a tap opens Money.
   const aron = STATE({ state: { expenses: [{ ...STATE().expenses[0], paidBy: "Aron" }] }, people: { Mika: { etransfer: "m@example.com" } } });
   const l2 = missing(aron, now).filter((l) => l.kind === "etransfer");
-  assert.deepEqual(l2.map((l) => [l.title, l.why, l.open.type]), [["Aron is owed C$60.00 and has no e-Transfer address", "Only Aron can add it, in Settings on their phone.", "money"]]);
+  assert.deepEqual(l2.map((l) => [l.title, l.why, l.open.type]), [["Aron is owed $60.00 and has no e-Transfer address", "Only Aron can add it, in Settings on their phone.", "money"]]);
 });
 
 // ---- #165: one Simplify for the whole trip, the owner's ----
@@ -109,8 +109,8 @@ test("#165 tripSimplify: the owner's value, whatever anyone else's row says", ()
 });
 
 test("#165 viewerOwed: the plan uses the owner's value when a non-owner's own row says off", () => {
-  // Task 2's chain: Mika owes Aron C$10, Aron owes Tess C$10.
-  const line = (o) => ({ day: "2037-12-11", currency: "CAD", rate: 111, splitMode: "equal", splitVals: [], deleted: false, ...o });
+  // Task 2's chain: Mika owes Aron $10, Aron owes Tess $10.
+  const line = (o) => ({ day: "2037-12-11", currency: "CAD", rate: 0.72, splitMode: "equal", splitVals: [], deleted: false, ...o });
   const expenses = [
     line({ id: "c1", title: "Izakaya", amount: 20, paidBy: "Aron", split: ["Mika", "Aron"] }),
     line({ id: "c2", title: "Karaoke", amount: 20, paidBy: "Tess", split: ["Aron", "Tess"] }),
@@ -131,17 +131,17 @@ test("#165 simpLine: the setting in words, with the owner's name", () => {
 
 // ---- fix round 1: the slip refuses an amount the backend would (review M3) ----
 
-test("#164 overText, Simplify on: the smaller of what the payer owes and the receiver is owed, C$1.00 over allowed", () => {
+test("#164 overText, Simplify on: the smaller of what the payer owes and the receiver is owed, $1.00 over allowed", () => {
   const v = { me: "Mika", simplify: true, bal: { Mika: -4820, Aron: 4820, Tess: 0 } };
   const t = { from: "Mika", to: "Aron", cents: 4820 };
   assert.equal(overText(v, t, 4820), "");
-  assert.equal(overText(v, t, 4920), "", "+ C$1.00");
-  assert.equal(overText(v, t, 5000), "That is more than you owe now (C$48.20)");
-  assert.equal(overText({ ...v, me: "Aron" }, t, 5000), "That is more than Mika owes now (C$48.20)");
+  assert.equal(overText(v, t, 4920), "", "+ $1.00");
+  assert.equal(overText(v, t, 5000), "That is more than you owe now ($48.20)");
+  assert.equal(overText({ ...v, me: "Aron" }, t, 5000), "That is more than Mika owes now ($48.20)");
 });
 
 test("#164 overText, Simplify off: the direct transfer itself", () => {
   const v = { me: "Mika", simplify: false, bal: { Mika: -1000, Aron: 0, Tess: 1000 } };
   assert.equal(overText(v, { from: "Mika", to: "Aron", cents: 1000 }, 1000), "");
-  assert.equal(overText(v, { from: "Mika", to: "Aron", cents: 1000 }, 1200), "That is more than you owe now (C$10.00)");
+  assert.equal(overText(v, { from: "Mika", to: "Aron", cents: 1000 }, 1200), "That is more than you owe now ($10.00)");
 });

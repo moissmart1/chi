@@ -64,9 +64,9 @@ function flightDayName_(date) {
 
 // Each trip day's zone and its offset from UTC (minutes), for the stops'
 // own moments: { "YYYY-MM-DD": { tz, off } }. A day with no zone of its own
-// runs on the trip's (Trip tz, else Japan's).
+// runs on the trip's (Trip tz, else TRIP_TZ_ in Pure.js).
 function flightZones_() {
-  var tripTz = cellText_(tripInfo_().tz).trim() || "Asia/Tokyo";
+  var tripTz = cellText_(tripInfo_().tz).trim() || TRIP_TZ_;
   var out = {};
   readTable_("Days").forEach(function (r) {
     var date = cellDate_(r.date);

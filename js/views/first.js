@@ -258,7 +258,8 @@ export function mountFirst(root, store, { connected = true, onKey = () => {} } =
   function render(s) {
     const keyless = connected && s.status === "nokey";
     const refused = s.keyRefused ? (standalone() ? KEY_REFUSED_HOME : KEY_REFUSED) + (s.cleared ? " " + clearedText(s.cleared.kept, s.cleared.pictures) : "") : standalone() ? NO_KEY_HOME : NO_KEY;
-    const blocked = !connected ? NOT_CONNECTED : keyless ? refused : null;
+    // A Sheet set up for another trip (load's wrong_trip): its sentence, nothing else.
+    const blocked = !connected ? NOT_CONNECTED : keyless ? refused : s.tripProblem || null;
     const waiting = keyless && !s.keyRefused && s.linkChecking === true;
     if (!waiting) {
       checkingSince = null;

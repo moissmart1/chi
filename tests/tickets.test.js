@@ -777,7 +777,7 @@ function hangable(idb = fakeIndexedDB()) {
   };
   return h;
 }
-const dinner = { day: "2037-12-11", title: "Dinner", amount: 14500, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" };
+const dinner = { day: "2037-12-11", title: "Dinner", amount: 145, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" };
 // The add as the views make it: into the keep first, the store told once it is in a lasting keep.
 async function addKept(p, keep) {
   const id = "pic" + Math.random().toString(36).slice(2, 10);
@@ -1148,7 +1148,7 @@ test("store: a refused key takes every waiting picture out of chi.queue, and kee
   p.net.offline = true;
   await p.store.checkRev();
   p.store.addTicket(picture());
-  p.store.addExpense({ day: "2037-12-12", title: "Tea", amount: 500, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] });
+  p.store.addExpense({ day: "2037-12-12", title: "Tea", amount: 5, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] });
   const q0 = JSON.parse(p.storage.getItem("chi.queue"));
   assert.equal(q0.length, 2);
   p.fake.props.TRIP_KEY = "another-key";

@@ -406,7 +406,7 @@ function dispatch_(body, holder, pre) {
   if (action === "syncPayments") return syncPayments_(args, ctx);
   if (action === "syncTodos") return syncTodos_(args, ctx);
   // Fetching the day's rate can take a few seconds; do it before taking the lock.
-  // An edit uses it only for a yen line saved with no rate (#119); the day's
+  // An edit uses it only for a US dollar line saved with no rate (#119); the day's
   // rate is almost always kept already, so this is a property read.
   if (action === "addExpense" || action === "updateExpense") ctx.rate = getRate_();
   // A write's planner part (then_) runs after the app's lock is let go (R49).
@@ -610,10 +610,15 @@ function load_(holder, pre, args) {
   // As plannerId_ and deskReady_ (Env.js) read them.
   var plannerLinked = !!props.PLANNER_ID;
   var deskReady = !!props.TICKET_DESK_URL && !!props.TICKET_DESK_KEY;
+  // A Trip tab whose zone or currencies differ from the app's would show every
+  // figure and day wrongly: refused, with what to put back.
+  var trip = tripInfo_();
+  var wrong = tripMismatch(trip);
+  if (wrong) return err_("wrong_trip", wrong);
   var rate = getRateInfo_();
   var book = stampBook_();
   var data = {
-    trip: tripInfo_(),
+    trip: trip,
     people: (pre && pre.people ? pre.people : peopleRows_()).map(personFromRow).map(function (p) {
       // The release check's key reads no address and no picture of a person.
       if (holder && holder.kind === "check") {
@@ -656,10 +661,9 @@ function load_(holder, pre, args) {
       return e;
     }),
     payments: readTable_("Settlements").filter(function (r) { return cellText_(r.id) !== ""; }).map(paymentFromRow),
+    // US dollars per Canadian dollar today, and where it came from.
     rateToday: rate.rate,
     rateSource: rate.source,
-    // US dollars per Canadian dollar (issue #144), or null: then no US$ is offered.
-    usdToday: rate.usd === undefined ? null : rate.usd,
     // The Sheet's address holds its id: only the owner's own link is sent
     // it (issue 101). Friends, the check key, the retired shared key and
     // the connector get "", so it is on no other phone or cache.
@@ -740,7 +744,7 @@ function load_(holder, pre, args) {
   // it, so a phone whose answer was not written (a busy lock) says it again.
   if (holder && holder.kind === "person") {
     var names = data.people.map(function (p) { return p.name; });
-    var tz = data.trip.tz || "Asia/Tokyo";
+    var tz = TRIP_TZ_;
     var start = data.trip.start;
     var day = seenDay(torontoNow_().slice(0, 10), dayIn_(nowIso_(), tz), start);
     var ready = args ? args.ready : undefined;
@@ -750,7 +754,7 @@ function load_(holder, pre, args) {
     if (ready === true || ready === false) data.readyKept = noted.kept;
     if (names.length && names[0] === holder.name) {
       data.roll = rollFrom(noted.seen, names, personKeysFrom(props.PERSON_KEYS), function (at) {
-        return seenDay(dayIn_(at, "America/Toronto"), dayIn_(at, tz), start);
+        return seenDay(dayIn_(at, HOME_TZ_), dayIn_(at, tz), start);
       });
     }
   }
@@ -765,7 +769,11 @@ function load_(holder, pre, args) {
 function viewerLoad_() {
   var props = getProps_(["REV", "FLIGHT_ON", "FLIGHTS_STATE", "FLIGHTS_MAP"]);
   var rev = revOf_(props.REV);
-  var trip = viewerTrip(tripInfo_());
+  var raw = tripInfo_();
+  // The same refusal as a person's load: a Trip tab for another zone or currencies.
+  var wrong = tripMismatch(raw);
+  if (wrong) return err_("wrong_trip", wrong);
+  var trip = viewerTrip(raw);
   var days = readTable_("Days").filter(function (r) { return cellDate_(r.date) !== ""; }).map(dayFromRow);
   // Only what is on the plan: a removed stop or stay is not sent at all.
   var stops = readTable_("Stops").filter(function (r) { return cellText_(r.id) !== ""; }).map(stopFromRow).filter(function (st) { return !st.deleted; });
@@ -787,7 +795,6 @@ function viewerLoad_() {
     stamps: [],
     rateToday: null,
     rateSource: "fallback",
-    usdToday: null,
     sheetUrl: "",
     plannerLinked: false,
     todosPulledAt: "",
@@ -928,10 +935,10 @@ function editExpense_(id, patch, ctx, onlyChanged) {
 
   var cols = expenseToRow(editableOf_(v.value));
   var was = expenseToRow(editableOf_(cur));
-  // A line saved with no rate (a hand-typed yen row, #119) takes today's rate
-  // when a person saves it in the app, and from then on counts in dollars (a
-  // yen line) or shows its yen (one changed to dollars, as an add gives every
-  // line a rate). A planner pull leaves the rate as it is. Undo takes it off again.
+  // A line saved with no rate (a hand-typed US dollar row, #119) takes today's
+  // rate when a person saves it in the app, and from then on counts in
+  // Canadian dollars (a US dollar line) or shows its US dollars (one changed
+  // to Canadian, as an add gives every line a rate). A planner pull leaves the rate as it is. Undo takes it off again.
   if (!onlyChanged && !(Number(cur.rate) > 0) && Number(ctx.rate) > 0) cols.rate = ctx.rate;
   if (same_(cols, was)) return ok_({ expense: cur, logId: null }, rev_());
   if (onlyChanged) Object.keys(was).forEach(function (k) { if (same_(cols[k], was[k])) delete cols[k]; });
@@ -1122,9 +1129,9 @@ function plannerPatch_(cur, v) {
 function addPayment_(args, ctx) {
   var v = validatePayment(args.payment, ctx.names);
   if (!v.ok) return err_("bad_input", v.message);
-  // A payment in yen (#100) needs the jpy and rate columns migrate adds; one
-  // in dollars works on an older Sheet as before.
-  if (v.value.jpy !== undefined && (!hasColumn_("Settlements", "jpy") || !hasColumn_("Settlements", "rate"))) return err_("needs_migrate", MSG_.needsMigrate);
+  // A payment handed over in US dollars (#100) needs the usd and rate columns
+  // migrate adds; one in Canadian dollars works on an older Sheet as before.
+  if (v.value.usd !== undefined && (!hasColumn_("Settlements", "usd") || !hasColumn_("Settlements", "rate"))) return err_("needs_migrate", MSG_.needsMigrate);
   var id = v.value.id;
   var existing = findRow_("Settlements", id);
   if (existing) return ok_({ payment: paymentFromRow(existing), logId: firstLogId_("payment", id, "stamp") }, rev_());
@@ -1145,7 +1152,7 @@ function addPayment_(args, ctx) {
 // A payment that would pay more than is owed now (#164), by the sums the
 // load's lines give (Money.js, over Pure.js moneyLines): refused, nothing
 // written, rev unmoved. More than the plan every phone draws leaves room for
-// (Pure.js payRoom, by the trip's Simplify setting), by more than C$1.00. A stamp between the same two people in the
+// (Pure.js payRoom, by the trip's Simplify setting), by more than $1.00. A stamp between the same two people in the
 // last 24 hours is the likely reason: the refusal says who stamped it and when.
 // Returns the refusal's envelope, or null when it may be saved.
 function overpaid_(p, names) {
@@ -2660,7 +2667,7 @@ function stampDefById_(defs, id) {
 
 // The caller presses a stamp for themselves: { def, at } (at: the time on
 // their phone when they pressed, ISO; seed: optional, how the ink wore, 1 to
-// 4294967295). Whether it is open is judged by `at` (Japan time) and the
+// 4294967295). Whether it is open is judged by `at` (Chicago time) and the
 // backend's own clock for how late it arrived: see pressRefusal. Pressed
 // twice, it is one stamp (a resend answers the first). A lifted stamp is
 // pressed again, with a new time and seed, while its window is open. Never
@@ -3003,12 +3010,12 @@ function links_(holder) {
   var seen = seenFrom(getProp_("SEEN"));
   var names = peopleNames_();
   var trip = tripInfo_();
-  var tz = trip.tz || "Asia/Tokyo";
+  var tz = TRIP_TZ_;
   // Opened on the link they have: a first open dated before the link was made was of an older one.
   var openedOf = function (name) {
     if (!hasLink_(seen, name)) return "";
     var at = hasLink_(keys, name) ? keys[name].at : "";
-    var made = at ? seenDay(dayIn_(at, "America/Toronto"), dayIn_(at, tz), trip.start) : "";
+    var made = at ? seenDay(dayIn_(at, HOME_TZ_), dayIn_(at, tz), trip.start) : "";
     return seen[name].o >= made ? seen[name].o : "";
   };
   return ok_({

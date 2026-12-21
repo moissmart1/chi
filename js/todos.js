@@ -8,8 +8,10 @@
 
 import { dateIn } from "./time.js";
 import { dayHead, localDay } from "./format.js";
+import { HOME_TZ } from "./trip.js";
 
-export const HOME_TZ = "America/Toronto";
+// Home's calendar (js/trip.js), here too for those that read it from this file.
+export { HOME_TZ };
 // Within this many days (not late) the date is printed heavier.
 const SOON_DAYS = 3;
 // Older than this, the list is fetched again by itself.

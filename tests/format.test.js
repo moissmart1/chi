@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { yen, dollars, typed, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers } from "../js/format.js";
+import { tripMoney, dollars, typed, tripTime, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers } from "../js/format.js";
 
 test("issue 103: allOf and theOthers follow the number of people, 0 to 6", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((n) => allOf(n)), ["everyone", "everyone", "both", "all three", "all four", "all five", "all six", "everyone"]);
@@ -9,14 +9,21 @@ test("issue 103: allOf and theOthers follow the number of people, 0 to 6", () =>
   assert.equal(theOthers(2.5), "the others");
 });
 
-test("yen and dollars", () => {
-  assert.equal(yen(14500), "¥14,500");
-  assert.equal(yen(438340), "¥438,340");
-  assert.equal(yen(0), "¥0");
-  assert.equal(dollars(13063), "C$130.63");
-  assert.equal(dollars(5), "C$0.05");
-  assert.equal(dollars(394901), "C$3,949.01");
-  assert.equal(dollars(0), "C$0.00");
+test("US dollars (never a bare $) and Canadian dollars, from cents", () => {
+  assert.equal(tripMoney(14500), "US$145.00");
+  assert.equal(tripMoney(285000), "US$2,850.00");
+  assert.equal(tripMoney(0), "US$0.00");
+  assert.equal(tripMoney(-1250), "-US$12.50");
+  assert.equal(dollars(13063), "$130.63");
+  assert.equal(dollars(5), "$0.05");
+  assert.equal(dollars(394901), "$3,949.01");
+  assert.equal(dollars(0), "$0.00");
+});
+
+test("tripTime: a moment on the trip's clock (Chicago, UTC−6), whatever zone the phone is in", () => {
+  assert.equal(tripTime(Date.parse("2026-12-31T23:59:00-06:00")), "Thu Dec 31, 23:59 Chicago time");
+  assert.equal(tripTime(Date.parse("2027-01-01T06:05:00Z")), "Fri Jan 1, 00:05 Chicago time");
+  assert.equal(tripTime(NaN), "");
 });
 
 test("#6: ownerName is the first person by order, or the organiser with no trip", () => {
@@ -25,9 +32,10 @@ test("#6: ownerName is the first person by order, or the organiser with no trip"
 });
 
 test("typed shows the figure as entered", () => {
-  assert.equal(typed({ amount: 4200, currency: "JPY" }), "¥4,200");
-  assert.equal(typed({ amount: 130, currency: "CAD" }), "C$130.00");
-  assert.equal(typed({ amount: 12.5, currency: "CAD" }), "C$12.50");
+  assert.equal(typed({ amount: 42, currency: "USD" }), "US$42.00");
+  assert.equal(typed({ amount: 12.5, currency: "USD" }), "US$12.50");
+  assert.equal(typed({ amount: 130, currency: "CAD" }), "$130.00");
+  assert.equal(typed({ amount: 12.5, currency: "CAD" }), "$12.50");
 });
 
 test("dayHead", () => {
@@ -47,7 +55,7 @@ test("tripSpan", () => {
 });
 
 test("pt wraps punctuation in spans", () => {
-  assert.equal(pt("¥14,500"), '<span class="pt">¥</span>14<span class="pt">,</span>500');
+  assert.equal(pt("US$1,450.00"), 'US<span class="pt">$</span>1<span class="pt">,</span>450<span class="pt">.</span>00');
   assert.equal(pt("$1.50"), '<span class="pt">$</span>1<span class="pt">.</span>50');
 });
 
@@ -64,22 +72,22 @@ test("clock is the phone's local time", () => {
 });
 
 test("sentence", () => {
-  assert.equal(sentence({ kind: "owed", who: "Aron", cents: 25030 }), "Aron owes you C$250.30.");
-  assert.equal(sentence({ kind: "owed", who: null, cents: 57657 }), "You’re owed C$576.57.");
-  assert.equal(sentence({ kind: "owe", who: "Mika", cents: 28829 }), "You owe Mika C$288.29.");
-  assert.equal(sentence({ kind: "owe", who: null, cents: 600 }), "You owe C$6.00.");
+  assert.equal(sentence({ kind: "owed", who: "Aron", cents: 25030 }), "Aron owes you $250.30.");
+  assert.equal(sentence({ kind: "owed", who: null, cents: 57657 }), "You’re owed $576.57.");
+  assert.equal(sentence({ kind: "owe", who: "Mika", cents: 28829 }), "You owe Mika $288.29.");
+  assert.equal(sentence({ kind: "owe", who: null, cents: 600 }), "You owe $6.00.");
   assert.equal(sentence({ kind: "square", who: null, cents: 0 }), "You’re square.");
   assert.equal(sentence({ kind: "even", who: null, cents: 0 }), "You’re even overall.");
 });
 
 test("changeText", () => {
-  const dinner = { title: "Dinner", amount: 14500, currency: "JPY" };
-  assert.equal(changeText({ action: "add", kind: "expense", item: dinner }), "Added Dinner ¥14,500.");
+  const dinner = { title: "Dinner", amount: 145, currency: "USD" };
+  assert.equal(changeText({ action: "add", kind: "expense", item: dinner }), "Added Dinner US$145.00.");
   assert.equal(changeText({ action: "edit", kind: "expense", item: dinner }), "Changed Dinner.");
   assert.equal(changeText({ action: "delete", kind: "expense", item: dinner }), "Deleted Dinner.");
   assert.equal(changeText({ action: "restore", kind: "expense", item: dinner }), "Brought back Dinner.");
   const pay = { from: "Aron", to: "Mika", cad: 250 };
-  assert.equal(changeText({ action: "stamp", kind: "payment", item: pay }), "Stamped C$250.00 to Mika.");
+  assert.equal(changeText({ action: "stamp", kind: "payment", item: pay }), "Stamped $250.00 to Mika.");
   assert.equal(changeText({ action: "unstamp", kind: "payment", item: pay }), "Stamp removed.");
   assert.equal(changeText({ action: "restamp", kind: "payment", item: pay }), "Stamp put back.");
   assert.equal(changeText({ action: "undo", kind: "expense", item: dinner }), "Undone.");

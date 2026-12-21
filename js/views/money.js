@@ -5,18 +5,19 @@
 // root and redraws on every store change. Every figure comes from money.js and
 // format.js; text from people or the Sheet goes in with textContent only.
 
-import { standing, jpyOf, cadCents, expenseShares, working } from "../money.js";
+import { standing, tripCents, cadCents, expenseShares, working } from "../money.js";
 import { tripDay } from "../time.js";
 import { tripNow } from "../plan.js";
-import { mountSlip, viewerOwed, paidYenText } from "./slip.js";
+import { mountSlip, viewerOwed, paidTripText } from "./slip.js";
 import { beforeTrip } from "./working.js";
 import { keyJp } from "../keyjp.js";
-import { yen, dollars, typed, dayHead, issuer, pt, freshText, sentence, tripSpan, japanTime, ownerName } from "../format.js";
+import { tripMoney, dollars, typed, dayHead, issuer, pt, freshText, sentence, tripSpan, tripTime, ownerName } from "../format.js";
+import { HOME_CURRENCY, TRIP_CURRENCY } from "../trip.js";
 import { copyText } from "../clip.js";
 import { fillSeal } from "../picture.js";
 
 const UNREACHABLE = "Couldn’t reach the trip sheet.";
-export const standInRate = (people) => "Yen is being converted at a stand-in rate of 111. Tell " + ownerName(people) + ".";
+export const standInRate = (people) => "US dollars are being converted at a stand-in rate of 0.72. Tell " + ownerName(people) + ".";
 
 // The one line about Sheet rows the app has left out (store.state.setAside); people: the trip's, the owner first.
 export function setAsideText(list, people) {
@@ -27,17 +28,18 @@ export function setAsideText(list, people) {
     : list.length + " lines in the Sheet can’t be read (" + why + "). They’re left out of the totals. Tell " + ownerName(people) + ".";
 }
 
-// Yen lines saved with no rate (store.state.noRate, #119): shown in yen,
-// left out of every dollar figure, and said so. heldYen: their yen together.
+// US dollar lines saved with no rate (store.state.noRate, #119): shown in
+// US$, left out of every Canadian dollar figure, and said so. heldTrip: their
+// US dollars together, in whole cents.
 const heldOf = (s) => (Array.isArray(s.noRate) ? s.noRate.filter((e) => !e.deleted) : []);
-export const heldYen = (list) => list.reduce((a, e) => a + e.amount, 0);
+export const heldTrip = (list) => list.reduce((a, e) => a + tripCents(e), 0);
 const linesIn = (n) => (n === 1 ? "1 line" : n + " lines");
-// Under a subtotal or the total: "1 line in yen not counted yet".
-export const heldWords = (n) => linesIn(n) + " in yen not counted yet";
+// Under a subtotal or the total: "1 line in US$ not counted yet".
+export const heldWords = (n) => linesIn(n) + " in US$ not counted yet";
 // The top of the settlement summary.
 export function heldSummaryText(list) {
   if (!list.length) return "";
-  return "Not counted yet: " + linesIn(list.length) + " in yen with no rate (" + yen(heldYen(list)) + "). The dollar figures below leave " + (list.length === 1 ? "it" : "them") + " out.";
+  return "Not counted yet: " + linesIn(list.length) + " in US$ with no rate (" + tripMoney(heldTrip(list)) + "). The Canadian dollar figures below leave " + (list.length === 1 ? "it" : "them") + " out.";
 }
 
 // The settlement summary under the receipt: plain text to paste into the
@@ -65,7 +67,7 @@ export function settlementSummary(state, nowMs) {
     provisional,
     excluded: setAsideText(state.setAside, state.people),
     held: heldSummaryText(held),
-    // A held line sits in its place with its yen only: no dollars, no split.
+    // A held line sits in its place with its US dollars only: no Canadian dollars, no split.
     expenses: live.concat(held).sort(byDay).map((e) => (isHeld.has(e)
       ? { day: e.day, description: e.title, paidBy: e.paidBy, amount: e.amount, currency: e.currency, held: true }
       : {
@@ -75,8 +77,8 @@ export function settlementSummary(state, nowMs) {
         })),
     payments: state.payments.filter((p) => !p.removed).map((p) => ({
       from: p.from, to: p.to, cadCents: Math.round(p.cad * 100),
-      // Handed over in yen (#100): "¥24,000 at ¥111.00", else "".
-      yen: paidYenText(p),
+      // Handed over in US dollars (#100): "US$170.00 at 0.7234", else "".
+      trip: paidTripText(p),
     })),
     balances: bal,
     transfers: list.map(({ from, to, cents }) => ({ from, to, cents })),
@@ -89,9 +91,9 @@ const TIME_LINE = /^(Prepared|Last loaded) /;
 export const summaryFigures = (text) => text.split("\n").filter((line) => !TIME_LINE.test(line)).join("\n");
 
 export function summaryText(summary) {
-  const lines = [summary.trip + " — Settlement summary", "Dollar amounts are CAD.",
-    "Prepared " + japanTime(summary.preparedAt),
-    "Last loaded " + (summary.loadedAt === null ? "unknown" : japanTime(summary.loadedAt))];
+  const lines = [summary.trip + " — Settlement summary", "Dollar amounts are " + HOME_CURRENCY + " unless marked US$.",
+    "Prepared " + tripTime(summary.preparedAt),
+    "Last loaded " + (summary.loadedAt === null ? "unknown" : tripTime(summary.loadedAt))];
   if (summary.held) lines.push(summary.held);
   if (summary.provisional) lines.push(PROVISIONAL);
   if (summary.excluded) lines.push(summary.excluded);
@@ -101,14 +103,14 @@ export function summaryText(summary) {
       lines.push(dayHead(e.day).en + " · " + e.description + " · " + e.paidBy + " paid " + typed(e) + " (not counted yet, no rate)");
       continue;
     }
-    const yenLine = e.currency !== "CAD";
+    const tripLine = e.currency !== HOME_CURRENCY;
     lines.push(dayHead(e.day).en + " · " + e.description + " · " + e.paidBy + " paid " + typed(e) +
-      (yenLine ? " (" + dollars(e.cadCents) + " at " + e.rate + " JPY/CAD)" : ""));
+      (tripLine ? " (" + dollars(e.cadCents) + " at " + e.rate + " " + TRIP_CURRENCY + "/" + HOME_CURRENCY + ")" : ""));
     lines.push("  " + (SPLIT[e.splitMode] || SPLIT.equal) + ": " + Object.entries(e.sharesCadCents).map(([who, cents]) => who + " " + dollars(cents)).join(", "));
   }
   if (!summary.expenses.length) lines.push("None");
   lines.push("", "Recorded payments");
-  for (const p of summary.payments) lines.push(p.from + " → " + p.to + "  " + dollars(p.cadCents) + (p.yen ? " (" + p.yen + ")" : ""));
+  for (const p of summary.payments) lines.push(p.from + " → " + p.to + "  " + dollars(p.cadCents) + (p.trip ? " (" + p.trip + ")" : ""));
   if (!summary.payments.length) lines.push("None");
   lines.push("", "Balances");
   for (const [who, cents] of Object.entries(summary.balances)) {
@@ -200,14 +202,14 @@ function drawLine(e, ctx) {
     t.append(small);
   }
   if (held) {
-    // 保留, held: its yen counts on the receipt, its dollars are not known yet (#119).
+    // 保留, held: its US dollars count on the receipt, its Canadian dollars are not known yet (#119).
     const why = el("small", "rc-why");
     const mark = el("i", "rc-hold", "保留");
     mark.lang = "ja";
     mark.setAttribute("aria-hidden", "true");
-    why.append(mark, "No rate yet. Not in the dollar totals");
+    why.append(mark, "No rate yet. Not in the Canadian dollar totals");
     t.append(why);
-    row.setAttribute("aria-label", e.title + ", " + typed(e) + ", held: no rate yet, not in the dollar totals");
+    row.setAttribute("aria-label", e.title + ", " + typed(e) + ", held: no rate yet, not in the Canadian dollar totals");
   }
   if (e.failed) t.append(el("small", "rc-fail", "not saved, tap to retry"));
   else if (e.pending && !ctx.online) t.append(el("small", "rc-wait", "will send when signal returns"));
@@ -232,11 +234,11 @@ function drawDay(day, lines, ctx) {
     group.append(empty);
   } else {
     for (const e of lines) group.append(drawLine(e, ctx));
-    // The yen is every line's; the dollars are the counted lines' only.
+    // The US dollars are every line's; the Canadian dollars are the counted lines' only.
     const held = lines.filter((e) => ctx.held.has(e));
     const counted = lines.filter((e) => !ctx.held.has(e));
     const sub = el("div", "rc-sub");
-    sub.append(el("span", "", "小計 subtotal"), fig("b", "rc-cad", dollars(sum(counted, cadCents))), fig("b", "", yen(sum(counted, jpyOf) + heldYen(held))));
+    sub.append(el("span", "", "小計 subtotal"), fig("b", "rc-cad", dollars(sum(counted, cadCents))), fig("b", "", tripMoney(sum(counted, tripCents) + heldTrip(held))));
     group.append(sub);
     if (held.length) group.append(heldLine(held));
   }
@@ -244,7 +246,7 @@ function drawDay(day, lines, ctx) {
   return group;
 }
 
-// "保留 1 line in yen not counted yet ¥3,000", under a subtotal or the total.
+// "保留 1 line in US$ not counted yet US$30.00", under a subtotal or the total.
 function heldLine(held) {
   const row = el("div", "rc-held");
   const words = el("span");
@@ -252,7 +254,7 @@ function heldLine(held) {
   mark.lang = "ja";
   mark.setAttribute("aria-hidden", "true");
   words.append(mark, heldWords(held.length));
-  row.append(words, fig("b", "", yen(heldYen(held))));
+  row.append(words, fig("b", "", tripMoney(heldTrip(held))));
   return row;
 }
 
@@ -292,21 +294,21 @@ function drawReceipt(rc, s, live, ctx, parts, query) {
     days.push(none, el("div", "rule"));
   }
 
-  const totalYen = sum(live, jpyOf) + heldYen(held);
+  const totalTrip = sum(live, tripCents) + heldTrip(held);
   const tot = el("div", "rc-tot");
-  tot.append(el("span", "", query ? "合計 Trip total" : "合計 Total"), fig("b", "", yen(totalYen)));
+  tot.append(el("span", "", query ? "合計 Trip total" : "合計 Total"), fig("b", "", tripMoney(totalTrip)));
   const inDollars = el("div", "rc-sub");
-  inDollars.append(el("span", "", "in dollars"), fig("b", "", dollars(sum(live, cadCents))));
+  inDollars.append(el("span", "", "in Canadian dollars"), fig("b", "", dollars(sum(live, cadCents))));
   const heldTotal = held.length ? [heldLine(held)] : [];
   // The viewer's own share (#173): their part of every counted line, a line for one
-  // person only when it is theirs; in dollars, as everything owed is. The slip's
+  // person only when it is theirs; in Canadian dollars, as everything owed is. The slip's
   // "Your share came to" (working). Nobody chosen on this phone: no line.
   const mine = ctx.names.includes(ctx.me);
   const each = el("div", "rc-sub");
   if (mine) {
     const share = dollars(working(ctx.me, live, []).share);
     const words = el("span");
-    // Held yen is not in it (fix round 1, M1): the receipt's own 保留 mark, and its words for the ear.
+    // Held US dollars are not in it (fix round 1, M1): the receipt's own 保留 mark, and its words for the ear.
     if (held.length) {
       const mark = el("i", "rc-hold", "保留");
       mark.lang = "ja";
@@ -533,11 +535,11 @@ export function mountMoney(root, store, { onRing = () => {}, onLine = () => {}, 
     // the totals and the slip are just as provisional (#21 review M1).
     provisionalNote.hidden = !provisional;
     // The words stay dim; the three figures are bold and bright.
-    sayP.replaceChildren("The trip so far is ", el("b", "", dollars(sum(live, cadCents))), ", about ", el("b", "", yen(sum(live, jpyOf))),
+    sayP.replaceChildren("The trip so far is ", el("b", "", dollars(sum(live, cadCents))), ", about ", el("b", "", tripMoney(sum(live, tripCents))),
       ", across ", el("b", "", String(live.length)), live.length === 1 ? " receipt." : " receipts.");
-    // Yen lines with no rate are not in those figures (#119).
+    // US dollar lines with no rate are not in those figures (#119).
     const held = heldOf(s);
-    if (held.length) sayP.append(" " + held.length + " more in yen " + (held.length === 1 ? "is" : "are") + " not counted yet.");
+    if (held.length) sayP.append(" " + held.length + " more in US$ " + (held.length === 1 ? "is" : "are") + " not counted yet.");
     // Before the trip: its own line, from the counted lines only. Not printed when there are none.
     const split = beforeTrip(live);
     sayPre.hidden = split.pre.n === 0;

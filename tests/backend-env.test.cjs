@@ -57,87 +57,76 @@ test("tripKey_ keeps the key in the script cache for six hours, reading Script P
   assert.equal(none.tripKey_(), null);
 });
 
-test("getRateInfo_ says live for a fetched rate, last for an earlier day's, fallback for 111 (F7)", () => {
-  const live = world({ fetch: reply(200, { rates: { JPY: 108.4 } }) });
-  assert.deepEqual(JSON.parse(JSON.stringify(live.getRateInfo_())), { rate: 108.4, source: "live", usd: null });
-  assert.equal(live.getRate_(), 108.4);
-  const last = world({ props: { RATE_LAST: "107.9" }, fetch: reply(500, {}) });
-  assert.deepEqual(JSON.parse(JSON.stringify(last.getRateInfo_())), { rate: 107.9, source: "last", usd: null });
+test("getRateInfo_ says live for a fetched rate, last for an earlier day's, fallback for 0.72 (F7)", () => {
+  const live = world({ fetch: reply(200, { rates: { USD: 0.7234, JPY: 108.4 } }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(live.getRateInfo_())), { rate: 0.7234, source: "live" });
+  assert.equal(live.getRate_(), 0.7234);
+  assert.ok(live.calls.includes("fetch:https://open.er-api.com/v6/latest/CAD"), "asks for Canadian dollars");
+  const last = world({ props: { RATE_LAST: "0.7189" }, fetch: reply(500, {}) });
+  assert.deepEqual(JSON.parse(JSON.stringify(last.getRateInfo_())), { rate: 0.7189, source: "last" });
   const none = world({ fetch: () => { throw new Error("DNS error"); } });
-  assert.deepEqual(JSON.parse(JSON.stringify(none.getRateInfo_())), { rate: 111, source: "fallback", usd: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(none.getRateInfo_())), { rate: 0.72, source: "fallback" });
 });
 
-// Issue #144: US dollars per Canadian dollar from the same fetch, kept as the
-// yen rate is; its fallback is the last good figure, else null (never guessed).
-test("#144: getRateInfo_ keeps today's US dollar figure from the same fetch, falls back to the last one, else null", () => {
-  const both = world({ fetch: reply(200, { rates: { JPY: 108.4, USD: 0.7312 } }) });
-  assert.deepEqual(JSON.parse(JSON.stringify(both.getRateInfo_())), { rate: 108.4, source: "live", usd: 0.7312 });
-  assert.equal(both.props["RATE_USD_2037-12-10"], "0.7312");
-  assert.equal(both.props.RATE_USD_LAST, "0.7312");
-  assert.equal(both.calls.filter((c) => c.startsWith("fetch:")).length, 1, "one fetch for both");
-  // Kept for the day: no second fetch.
-  both.getRateInfo_();
-  assert.equal(both.calls.filter((c) => c.startsWith("fetch:")).length, 1);
-
-  const lastUsd = world({ props: { RATE_LAST: "107.9", RATE_USD_LAST: "0.72" }, fetch: reply(500, {}) });
-  assert.deepEqual(JSON.parse(JSON.stringify(lastUsd.getRateInfo_())), { rate: 107.9, source: "last", usd: 0.72 });
-
-  const absurd = world({ fetch: reply(200, { rates: { JPY: 108.4, USD: 72 } }) });
-  assert.deepEqual(JSON.parse(JSON.stringify(absurd.getRateInfo_())), { rate: 108.4, source: "live", usd: null });
-  assert.equal(absurd.props["RATE_USD_2037-12-10"], undefined);
-  assert.ok(absurd.props.RATE_USD_FAIL_AT, "the US dollar waits an hour before it is asked again");
-  absurd.getRateInfo_();
-  assert.equal(absurd.calls.filter((c) => c.startsWith("fetch:")).length, 1);
+// The Chicago app's own Script Properties, as its earlier versions kept them:
+// RATE_<day> and RATE_LAST hold US dollars per Canadian dollar.
+test("today's rate is fetched once and kept for the day under RATE_<day>; a kept one is never fetched again", () => {
+  const w = world({ fetch: reply(200, { rates: { USD: 0.7312 } }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 0.7312, source: "live" });
+  assert.equal(w.props["RATE_2037-12-10"], "0.7312");
+  assert.equal(w.props.RATE_LAST, "0.7312");
+  w.getRateInfo_();
+  assert.equal(w.calls.filter((c) => c.startsWith("fetch:")).length, 1, "kept for the day: no second fetch");
+  const kept = world({ props: { "RATE_2037-12-10": "0.73" }, fetch: () => { throw new Error("not called"); } });
+  assert.deepEqual(JSON.parse(JSON.stringify(kept.getRateInfo_())), { rate: 0.73, source: "live" });
+  // A failure waits an hour before the rate is asked again.
+  const down = world({ props: { RATE_LAST: "0.72" }, fetch: reply(500, {}) });
+  down.getRateInfo_();
+  assert.ok(down.props.RATE_FAIL_AT);
+  down.getRateInfo_();
+  assert.equal(down.calls.filter((c) => c.startsWith("fetch:")).length, 1);
 });
 
-test("#144: a fetch made for the US dollar alone never changes today's yen rate", () => {
-  const w = world({ props: { "RATE_2037-12-10": "108", RATE_LAST: "108" }, fetch: reply(200, { rates: { JPY: 109.9, USD: 0.73 } }) });
-  assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 108, source: "live", usd: 0.73 });
-  assert.equal(w.props["RATE_2037-12-10"], "108");
-  assert.equal(w.props.RATE_LAST, "108");
-  assert.equal(w.props["RATE_USD_2037-12-10"], "0.73");
-  // Both kept today: no fetch at all.
-  const kept = world({ props: { "RATE_2037-12-10": "108", "RATE_USD_2037-12-10": "0.73" }, fetch: () => { throw new Error("not called"); } });
-  assert.deepEqual(JSON.parse(JSON.stringify(kept.getRateInfo_())), { rate: 108, source: "live", usd: 0.73 });
-});
-
-test("#144: a failure fetching only the US dollar figure leaves RATE_FAIL_AT and the yen rate alone", () => {
-  const props = { "RATE_2037-12-10": "108", RATE_LAST: "108" };
-  const w = world({ props, fetch: reply(500, {}) });
-  assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 108, source: "live", usd: null });
-  assert.equal(Object.prototype.hasOwnProperty.call(w.props, "RATE_FAIL_AT"), false);
-  assert.equal(w.props["RATE_2037-12-10"], "108");
-  assert.ok(w.props.RATE_USD_FAIL_AT, "the US dollar waits an hour");
-  const noYen = world({ fetch: reply(500, {}) });
-  noYen.getRateInfo_();
-  assert.ok(noYen.props.RATE_FAIL_AT, "no yen rate kept: the yen still waits");
+test("the rate is kept to four decimals, and only between 0.5 and 1.0 US dollars a Canadian dollar", () => {
+  const long = world({ fetch: reply(200, { rates: { USD: 0.723456 } }) });
+  assert.equal(long.getRate_(), 0.7235);
+  assert.equal(long.props["RATE_2037-12-10"], "0.7235");
+  assert.equal(long.props.RATE_LAST, "0.7235");
+  for (const bad of [0.5, 1.0, 1.38, 0.2, 111, "x"]) {
+    const w = world({ fetch: reply(200, { rates: { USD: bad } }) });
+    assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 0.72, source: "fallback" }, String(bad));
+    assert.equal(w.props["RATE_2037-12-10"], undefined, String(bad));
+  }
+  // a feed that answers yen only has no US dollar rate
+  const yenOnly = world({ fetch: reply(200, { rates: { JPY: 108.4 } }) });
+  assert.equal(yenOnly.getRate_(), 0.72);
 });
 
 test("a successful rate fetch deletes the last-failure mark: the property is absent, not empty", () => {
-  const w = world({ props: { RATE_FAIL_AT: "2037-12-10T00:00:00.000Z" }, fetch: reply(200, { rates: { JPY: 108.4 } }) });
+  const w = world({ props: { RATE_FAIL_AT: "2037-12-10T00:00:00.000Z" }, fetch: reply(200, { rates: { USD: 0.7234 } }) });
   w.requireLiveRate_();
   assert.equal(Object.prototype.hasOwnProperty.call(w.props, "RATE_FAIL_AT"), false);
-  assert.equal(w.props["RATE_2037-12-10"], "108.4");
+  assert.equal(w.props["RATE_2037-12-10"], "0.7234");
   // Missing reads as no failure: the next call fetches without waiting an hour.
   assert.equal(w.shouldFetchRate(undefined, w.getProp_("RATE_FAIL_AT"), "2037-12-10T00:00:01.000Z"), true);
 });
 
 test("requireLiveRate_ (run by setup) fetches once and fails loudly with the reason (F7)", () => {
-  const ok = world({ fetch: reply(200, { rates: { JPY: 108.4 } }) });
+  const ok = world({ fetch: reply(200, { rates: { USD: 0.7234 } }) });
   ok.requireLiveRate_();
-  assert.equal(ok.props["RATE_2037-12-10"], "108.4");
+  assert.equal(ok.props["RATE_2037-12-10"], "0.7234");
 
   const blocked = world({ props: { RATE_FAIL_AT: new Date().toISOString() }, fetch: reply(403, {}) });
-  assert.throws(() => blocked.requireLiveRate_(), (e) => e.message === "Couldn’t fetch today’s yen rate from open.er-api.com: HTTP 403. The app would fall back to 111.");
+  assert.throws(() => blocked.requireLiveRate_(), (e) => e.message === "Couldn’t fetch today’s US dollar rate from open.er-api.com: HTTP 403. The app would fall back to 0.72.");
   assert.equal(blocked.calls.filter((c) => c.startsWith("fetch:")).length, 1, "tried even within the hour after a failure");
 
   const down = world({ fetch: () => { throw new Error("Address unavailable"); } });
-  assert.throws(() => down.requireLiveRate_(), /: Address unavailable\. The app would fall back to 111\.$/);
+  assert.throws(() => down.requireLiveRate_(), /: Address unavailable\. The app would fall back to 0\.72\.$/);
 
-  const odd = world({ fetch: reply(200, { rates: { JPY: 5 } }) });
+  const odd = world({ fetch: reply(200, { rates: { USD: 5 } }) });
   assert.throws(() => odd.requireLiveRate_(), /: an unexpected rate \(5\)\./);
 
-  const stored = world({ props: { "RATE_2037-12-10": "108" }, fetch: () => { throw new Error("not called"); } });
+  const stored = world({ props: { "RATE_2037-12-10": "0.72" }, fetch: () => { throw new Error("not called"); } });
   stored.requireLiveRate_();
 });
 
@@ -212,7 +201,7 @@ const byRange = (payments, book = BOOK, log = CLOG) => (id, range) => {
 };
 
 test("checkPlanner logs the row count or the problem, never a value or the id", () => {
-  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Secret Inn", amount: 24750, currency: "JPY", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
+  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Secret Inn", amount: 247.5, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
   const tabs = ["Payments", "Book Now", "Change Log"];
   const good = plannerWorld({ props: { PLANNER_ID }, tabs, get: byRange([PHEAD, row, [], row.map((c, i) => (i === 0 ? "X8" : c))]) });
   good.ctx.checkPlanner();
@@ -236,7 +225,7 @@ test("checkPlanner logs the row count or the problem, never a value or the id", 
 
   const all = [good, missing, fails, noTab, none].flatMap((w) => w.logged).join("\n");
   assert.equal(all.includes(PLANNER_ID), false);
-  assert.equal(/Secret Inn|24750|X7|Secret Tour|Hidden Inn|Private/.test(all), false);
+  assert.equal(/Secret Inn|247\.5|X7|Secret Tour|Hidden Inn|Private/.test(all), false);
 });
 
 test("checkPlanner asks for every permission first, the full Sheets one included (R46)", () => {
@@ -379,7 +368,7 @@ test("wave A 8: a Book Now column placed after Z is read, and every planner read
 });
 
 test("fix C2: checkPlanner counts payment rows within the header's columns only", () => {
-  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Made-up inn", amount: 100, currency: "JPY", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
+  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Made-up inn", amount: 1, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
   const boxes = [PHEAD.concat([""]), row.concat([true]), ...Array.from({ length: 5 }, () => PHEAD.map(() => "").concat([false]))];
   const w = plannerWorld({ props: { PLANNER_ID }, tabs: ["Payments", "Book Now", "Change Log"], get: byRange(boxes) });
   w.ctx.checkPlanner();

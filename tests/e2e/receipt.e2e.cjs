@@ -229,7 +229,7 @@ module.exports = [
   {
     name: "sentence, summary and receipt from the standard seed",
     async run({ page }) {
-      const { balances, owedList, standing, sentence, jpyOf, cadCents, yen, dollars } = await lib();
+      const { balances, owedList, standing, sentence, tripCents, cadCents, tripMoney, dollars } = await lib();
       await open(page, { seed: SEED, nowMs: NOON12 });
       await waitRows(page, 8);
 
@@ -268,7 +268,7 @@ module.exports = [
         const list = exps.filter((e) => e.day === day);
         const sub = await text(page, '.rc-group[data-day="' + day + '"] .rc-sub');
         assert.ok(sub.includes("小計"), day + " subtotal says 小計");
-        assert.ok(sub.includes(yen(list.reduce((a, e) => a + jpyOf(e), 0))), day + " subtotal yen: " + sub);
+        assert.ok(sub.includes(tripMoney(list.reduce((a, e) => a + tripCents(e), 0))), day + " subtotal yen: " + sub);
         assert.ok(sub.includes(dollars(list.reduce((a, e) => a + cadCents(e), 0))), day + " subtotal dollars: " + sub);
       }
       assert.ok((await text(page, '.rc-group[data-day="2037-12-11"] .rc-sub')).includes("¥27,400"));

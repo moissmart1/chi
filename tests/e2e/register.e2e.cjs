@@ -878,10 +878,10 @@ const askShown = (page) =>
     const t = (s) => (document.querySelector(s) ? document.querySelector(s).textContent : "");
     return {
       amt: t("#xAmt"), conv: t("#xConv"),
-      yen: [t("#askYen b"), t("#askYen span").replace(t("#askYen span i") || "", ""), document.querySelector("#askYen i") ? t("#askYen i") : null],
-      cad: [t("#askCad b"), t("#askCad span").replace(t("#askCad span i") || "", ""), document.querySelector("#askCad i") ? t("#askCad i") : null],
-      yenLabel: document.getElementById("askYen").getAttribute("aria-label"),
-      cadLabel: document.getElementById("askCad").getAttribute("aria-label"),
+      yen: [t("#askTrip b"), t("#askTrip span").replace(t("#askTrip span i") || "", ""), document.querySelector("#askTrip i") ? t("#askTrip i") : null],
+      cad: [t("#askHome b"), t("#askHome span").replace(t("#askHome span i") || "", ""), document.querySelector("#askHome i") ? t("#askHome i") : null],
+      yenLabel: document.getElementById("askTrip").getAttribute("aria-label"),
+      cadLabel: document.getElementById("askHome").getAttribute("aria-label"),
       back: t("#askBack"), off: t("#askOff"),
     };
   });
@@ -924,7 +924,7 @@ module.exports.push(
       await dinner(page);
       await waitAsk(page);
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       const row = await waitRow(page, "Dinner");
       assert.equal(row.amt, "¥12,000");
       const d = await until(() => savedTitled(backend, "Dinner")[0], "Dinner saved");
@@ -953,7 +953,7 @@ module.exports.push(
       await dinner(page);
       await waitAsk(page);
       await advance(page, backend, 400);
-      await page.click("#askCad");
+      await page.click("#askHome");
       const row = await waitRow(page, "Dinner");
       assert.equal(row.amt, "C$12,000.00");
       const d = await until(() => savedTitled(backend, "Dinner")[0], "Dinner saved");
@@ -985,9 +985,9 @@ module.exports.push(
       await expectText(page, "#xAmt", "C$1,200");
       await page.click("#kGo");
       await waitAsk(page);
-      await expectText(page, "#askYen b", "¥1,200");
+      await expectText(page, "#askTrip b", "¥1,200");
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await waitRow(page, "Dinner");
       assert.deepEqual((await until(() => savedTitled(backend, "Dinner")[0], "saved")).currency, "JPY");
     },
@@ -998,16 +998,16 @@ module.exports.push(
       const backend = await askReady(page);
       await dinner(page);
       await waitAsk(page);
-      await page.click("#askYen");
-      await page.click("#askCad");
+      await page.click("#askTrip");
+      await page.click("#askHome");
       await page.click("#askBack");
       await advance(page, backend, 399);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await idle(page);
       assert.equal(adds(backend).length, 0, "nothing saved");
       assert.equal(await asking(page), true, "still asking");
       await advance(page, backend, 1);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await waitRow(page, "Dinner");
       await idle(page);
       assert.equal(adds(backend).length, 1, "saved once");
@@ -1069,8 +1069,8 @@ module.exports.push(
       await page.click('#xQuick .chip[data-q="Lunch"]');
       await page.click("#kGo");
       await waitAsk(page);
-      await expectText(page, "#askYen b", "¥500");
-      await expectText(page, "#askCad b", "C$500");
+      await expectText(page, "#askTrip b", "¥500");
+      await expectText(page, "#askHome b", "C$500");
     },
   },
   {
@@ -1170,7 +1170,7 @@ module.exports.push(
       await page.click("#kGo");
       await waitAsk(page);
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await waitRow(page, "Dinner");
       const d = await until(() => savedTitled(backend, "Dinner")[0], "saved");
       assert.deepEqual([d.amount, d.currency, d.splitMode, d.split, d.splitVals], [12000, "JPY", "exact", ["Mika", "Aron", "Tess"], [6000, 4000, 2000]]);
@@ -1210,7 +1210,7 @@ module.exports.push(
       await expectText(page, "#regTitle", "Edit expense");
       await shot(page, "ask-edit-390.png");
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await waitClosed(page);
       await idle(page);
       assert.deepEqual(patches()[1], { amount: 12000, currency: "JPY" }, "the currency and the amount both in the patch");
@@ -1232,7 +1232,7 @@ module.exports.push(
       await dinner(page);
       await waitAsk(page);
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       const row = await waitRow(page, "Dinner", (r) => r.cls.includes("is-pending") && r.text.includes("will send when signal returns"), "pending");
       assert.equal(row.amt, "¥12,000");
       await expectText(page, "#net", /1 to send\./);
@@ -1366,7 +1366,7 @@ module.exports.push(
       await shot(page, "ask-no-rate-390.png");
       // Dollars (a yen line with no rate at all cannot be totalled on the receipt, before and after this change).
       await advance(page, backend, 400);
-      await page.click("#askCad");
+      await page.click("#askHome");
       await waitRow(page, "Dinner");
       const d = await until(() => savedTitled(backend, "Dinner")[0], "saved");
       assert.deepEqual([d.amount, d.currency], [12000, "CAD"]);
@@ -1411,7 +1411,7 @@ module.exports.push(
       await dinner(page);
       await waitAsk(page);
       await advance(page, backend, 400);
-      const right = await pointIn(page, "#askYen", 0.88, 0.75);
+      const right = await pointIn(page, "#askTrip", 0.88, 0.75);
       await doubleTapAt(page, right);
       await waitRow(page, "Dinner");
       assert.equal(await keyAt(page, right), "cur", "the currency key is under the second tap");
@@ -1425,7 +1425,7 @@ module.exports.push(
       await page.click("#kGo");
       await waitAsk(page);
       await advance(page, backend, 400);
-      const left = await pointIn(page, "#askYen", 0.3, 0.75);
+      const left = await pointIn(page, "#askTrip", 0.3, 0.75);
       await doubleTapAt(page, left);
       await waitRow(page, "Lunch");
       assert.equal(await keyAt(page, left), "5", "a digit is under the second tap");
@@ -1447,7 +1447,7 @@ module.exports.push(
       await dinner(page);
       await waitAsk(page);
       await advance(page, backend, 400);
-      const p = await pointIn(page, "#askCad", 0.5, 0.5);
+      const p = await pointIn(page, "#askHome", 0.5, 0.5);
       await doubleTapAt(page, p);
       await waitRow(page, "Dinner");
       assert.equal(await keyAt(page, p), "2", "a digit is under the second tap");
@@ -1511,7 +1511,7 @@ module.exports.push(
       await expectText(page, "#xDay", "Fri 11");
       assert.equal(await asking(page), true, "still asking");
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       await waitClosed(page);
       await idle(page);
       const d = saved(backend).find((x) => x.id === "seedexp013");
@@ -1524,17 +1524,17 @@ module.exports.push(
       const backend = await askReady(page);
       await dinner(page);
       await waitAsk(page);
-      await expectText(page, "#askYen i", "about C$108.11");
+      await expectText(page, "#askTrip i", "about C$108.11");
       backend.fake.setRate(120, "live");
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await idle(page);
-      await expectText(page, "#askYen i", "about C$100.00");
-      await expectText(page, "#askCad i", "about ¥1,440,000");
+      await expectText(page, "#askTrip i", "about C$100.00");
+      await expectText(page, "#askHome i", "about ¥1,440,000");
       await expectText(page, "#xAmt", "?12,000");
       await expectText(page, "#xConv", "Yen or dollars?");
       assert.equal(await visible(page, "#pad"), false);
       await advance(page, backend, 400);
-      await page.click("#askYen");
+      await page.click("#askTrip");
       const d = await until(() => savedTitled(backend, "Dinner")[0], "saved");
       assert.deepEqual([d.amount, d.currency, d.rate], [12000, "JPY", 120]);
     },
@@ -1554,7 +1554,7 @@ module.exports.push(
       await page.click("#kGo");
       await waitAsk(page);
       await advance(page, backend, 400);
-      await page.click("#askCad");
+      await page.click("#askHome");
       await waitClosed(page);
       await idle(page);
       assert.deepEqual(backend.requests.filter((r) => r.action === "updateExpense").map((r) => r.args.patch), [{ amount: 12000 }]);

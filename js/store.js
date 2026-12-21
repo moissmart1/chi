@@ -46,6 +46,7 @@ import { LOST as TICKET_LOST } from "./tickets.js";
 import { clearTrip } from "./forget.js";
 import { stampedText } from "./format.js";
 import { stopClocks } from "./plan.js";
+import { HOME_CURRENCY, TRIP_CURRENCY } from "./trip.js";
 
 const BUSY_RETRIES = 3;
 const BUSY_DELAY_MS = 400;
@@ -65,7 +66,7 @@ const TODO_PULLS = 4;
 
 // How often an open phone asks for the planner's payments on its own.
 const PAY_AUTO_MS = 10 * 60 * 1000;
-const DATA_KEYS = ["trip", "people", "days", "stops", "stays", "expenses", "payments", "rateToday", "rateSource", "usdToday", "sheetUrl", "plannerLinked", "todos", "todosPulledAt", "paymentsPulledAt", "stampDefs", "stamps", "paymentProblems", "todoProblems", "tickets", "ticketList", "roll", "papers", "links", "flights", "flightUse", "meals", "bags"];
+const DATA_KEYS = ["trip", "people", "days", "stops", "stays", "expenses", "payments", "rateToday", "rateSource", "sheetUrl", "plannerLinked", "todos", "todosPulledAt", "paymentsPulledAt", "stampDefs", "stamps", "paymentProblems", "todoProblems", "tickets", "ticketList", "roll", "papers", "links", "flights", "flightUse", "meals", "bags"];
 // Every kind of item the store keeps, the field it is found by and the flag
 // that marks it gone. Stays and day headers only ever change here through an
 // undo from History (their writes come in later tasks). A todo is an item
@@ -165,19 +166,20 @@ const isName = (names, n) => typeof n === "string" && names.includes(n);
 const positive = (n) => typeof n === "number" && isFinite(n) && n > 0;
 
 // Why money.js cannot use a row from the Sheet, or null when it can: a name
-// that is not one of the people, an amount it cannot read, or ("rate") a yen
-// line with no rate.
+// that is not one of the people, an amount it cannot read, or ("rate") a US
+// dollar line with no rate.
 function unreadable(kind, x, names) {
   if (kind === "expense") {
     if (!isName(names, x.paidBy)) return "name";
     if (!Array.isArray(x.split) || !x.split.length || !x.split.every((n) => isName(names, n))) return "name";
-    if (!positive(x.amount) || (x.currency !== "JPY" && x.currency !== "CAD")) return "amount";
+    if (!positive(x.amount) || (x.currency !== TRIP_CURRENCY && x.currency !== HOME_CURRENCY)) return "amount";
     if (x.splitMode === "parts" || x.splitMode === "exact") {
       if (!Array.isArray(x.splitVals) || x.splitVals.length !== x.split.length || !x.splitVals.every(positive)) return "amount";
     }
-    // A yen line whose only fault is no rate: its yen is readable, its dollars
-    // are not known yet (#119). Shown on the receipt in yen, kept out of the maths.
-    if (x.currency === "JPY" && !positive(x.rate)) return "rate";
+    // A US dollar line whose only fault is no rate: its US dollars are
+    // readable, its Canadian dollars are not known yet (#119). Shown on the
+    // receipt in US$, kept out of the maths.
+    if (x.currency === TRIP_CURRENCY && !positive(x.rate)) return "rate";
     return null;
   }
   if (!isName(names, x.from) || !isName(names, x.to)) return "name";
@@ -325,7 +327,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   const state = {
     status: "boot", online: true, rev: null, me: null,
-    trip: null, people: [], days: [], eves: [], stops: [], stays: [], expenses: [], payments: [], rateToday: null, rateSource: null, usdToday: null, sheetUrl: "", plannerLinked: false, todos: [], todosPulledAt: "", paymentsPulledAt: "", stampDefs: [], stamps: [], paymentProblems: { at: "", list: [], more: 0 }, todoProblems: { at: "", list: [], more: 0 }, tickets: [], ticketsReady: false, ticketList: false,
+    trip: null, people: [], days: [], eves: [], stops: [], stays: [], expenses: [], payments: [], rateToday: null, rateSource: null, sheetUrl: "", plannerLinked: false, todos: [], todosPulledAt: "", paymentsPulledAt: "", stampDefs: [], stamps: [], paymentProblems: { at: "", list: [], more: 0 }, todoProblems: { at: "", list: [], more: 0 }, tickets: [], ticketsReady: false, ticketList: false,
     // papers: the papers for the whole trip (issue #94); papersReady: the
     // backend sends them (migrate has made the Papers tab).
     papers: [], papersReady: false,
@@ -342,7 +344,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // a load, a rev check that found nothing new, or our own write moving rev
     // on by exactly one. What "Up to date HH:MM" says. loadedAt stays the last
     // full load (the rate's day and ready for no signal read it).
-    loadedAt: null, checkedAt: null, seenAt: null, lastChange: null, notice: null, setAside: [], noRate: [], keyRefused: false,
+    loadedAt: null, checkedAt: null, seenAt: null, lastChange: null, notice: null, setAside: [], noRate: [], keyRefused: false, tripProblem: null,
     // linkKept: a key is stored but no trip has loaded in this storage yet, and
     // the load got no answer (a link pasted with no signal, or a relaunch still
     // without it): status is "nokey" until a load lands, the no-key screen says
@@ -433,7 +435,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     for (const kind of ["expense", "payment"]) {
       lists[kind] = lists[kind].filter((x) => {
         const reason = unreadable(kind, x, names);
-        // A yen line with no rate stays through the changes below (an edit on
+        // A US dollar line with no rate stays through the changes below (an edit on
         // this phone may give it a rate) and is parted out after them (#119).
         if (!reason || reason === "rate") return true;
         aside.push({ kind, id: x.id, title: kind === "expense" ? x.title : x.from + " \u2192 " + x.to, reason });
@@ -466,9 +468,9 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       if (i >= 0) list[i] = shown;
       else list.push(shown);
     }
-    // Yen lines with no rate (#119): state.noRate, the live ones, for the
-    // receipt and the summary; never in state.expenses, so the money maths,
-    // the slip and Simplify see only lines with dollars.
+    // US dollar lines with no rate (#119): state.noRate, the live ones, for
+    // the receipt and the summary; never in state.expenses, so the money
+    // maths, the slip and Simplify see only lines with Canadian dollars.
     state.noRate = lists.expense.filter((x) => unreadable("expense", x, names) === "rate" && !x.deleted);
     lists.expense = lists.expense.filter((x) => unreadable("expense", x, names) !== "rate");
     for (const kind of Object.keys(LIST)) state[LIST[kind]] = lists[kind];
@@ -517,7 +519,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   function find(kind, id) {
     const hit = state[LIST[kind]].find((x) => keyOf(kind, x) === id);
     if (hit) return hit;
-    // A yen line with no rate is on the receipt too, and can be changed (#119).
+    // A US dollar line with no rate is on the receipt too, and can be changed (#119).
     return (kind === "expense" && state.noRate.find((x) => x.id === id)) || null;
   }
 
@@ -1418,6 +1420,9 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     } catch (err) {
       if (bootAt !== boots) return false; // an earlier boot's key: not this one's to judge
       state.linkChecking = false;
+      // A Sheet set up for another trip (its zone or currencies are not this
+      // app's): the backend's sentence is shown on the gate, nothing else.
+      if (err && err.code === "wrong_trip") state.tripProblem = err.message;
       // A key with no trip yet whose load got no answer (a link pasted with no
       // signal, or the app opened again still without it): the key is kept,
       // the no-key screen says so, and the app's checks try again (issue #85).
@@ -1448,6 +1453,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     if (reloadAfter !== null && mine > reloadAfter) reloadAfter = null;
     if (mine < appliedLoad) return true; // a newer load already landed
     appliedLoad = mine;
+    state.tripProblem = null;
     const data = copy(r.data);
     base = data;
     takeIdentity(data);
@@ -2051,7 +2057,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // person itself (a stop sheet); opts.onUnsure: called when no reply came.
   // opts.args: what to send, when it is not { id } (or { id, patch } for an edit).
   // opts.extra: what the backend is known to add to this change, shown with it
-  // but not sent (a yen line with no rate takes today's rate, #119).
+  // but not sent (a US dollar line with no rate takes today's rate, #119).
   function change(kind, id, action, apiAction, patch, { quiet = false, onUnsure = null, args: given = null, extra = null } = {}) {
     const before = find(kind, id);
     if (!before) return null;
@@ -2136,9 +2142,10 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     return op && op.outcome ? op.outcome : Promise.resolve(null);
   }
 
-  // jpy, rate: a payment handed over in yen (#100), both or neither; cad is
-  // still the amount that counts (the yen at that rate, to the cent).
-  function addPayment({ from, to, cad, jpy, rate }) {
+  // usd, rate: a payment handed over in US dollars (#100), both or neither;
+  // cad is still the amount that counts (the US dollars at that rate, to the
+  // cent).
+  function addPayment({ from, to, cad, usd, rate }) {
     const rnd = new Uint32Array(2);
     globalThis.crypto.getRandomValues(rnd);
     const payment = {
@@ -2147,7 +2154,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       rot: (rnd[1] % 201) / 10 - 13, // -13.0 to 7.0
     };
     payment.rot = Math.round(payment.rot * 10) / 10;
-    if (positive(jpy) && positive(rate)) Object.assign(payment, { jpy, rate });
+    if (positive(usd) && positive(rate)) Object.assign(payment, { usd, rate });
     return begin(stampOp(payment, { stampedBy: myName }));
   }
 

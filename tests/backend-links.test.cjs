@@ -601,7 +601,7 @@ test("a person's own name and their key's person are the same test: an actor nev
 test("no new permission: appsscript.json is as it was", () => {
   const m = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "backend", "appsscript.json"), "utf8"));
   assert.deepEqual(m, {
-    timeZone: "Asia/Tokyo",
+    timeZone: "America/Chicago",
     runtimeVersion: "V8",
     webapp: { executeAs: "USER_DEPLOYING", access: "ANYONE_ANONYMOUS" },
     oauthScopes: ["https://www.googleapis.com/auth/spreadsheets.currentonly", "https://www.googleapis.com/auth/script.external_request", "https://www.googleapis.com/auth/spreadsheets"],

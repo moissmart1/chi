@@ -13,7 +13,7 @@ const verb = (name, me, base) => (name === me ? base : base + "s");
 // Why a routed row sends money to someone the payer did not directly owe
 // (#151): a list of parts (a string is plain text, { b } a figure or name in
 // bold). From the two people's balances (bal: cents each, as balances() gives
-// them): "Aron owes C$771.00 in all and you get back C$744.00, so Aron pays
+// them): "Aron owes $771.00 in all and you get back $744.00, so Aron pays
 // you. Fewest payments." True for any number of people. Without the balances,
 // or when they do not show what the row says, the older wording is used.
 export function routeSentence(row, via, me, bal) {
@@ -75,7 +75,7 @@ export function centsNote(names, live, payments) {
 // The 端数 line's words.
 export const CENTS_NOTE = "Cents are rounded on each receipt, so shares can differ by a few cents.";
 
-// Before the trip and on it, from the counted lines only (a yen line with no
+// Before the trip and on it, from the counted lines only (a US dollar line with no
 // rate is not in `live`'s figures, as everywhere else): { pre: { n, cents }, trip: { n, cents } }.
 export function beforeTrip(live) {
   const out = { pre: { n: 0, cents: 0 }, trip: { n: 0, cents: 0 } };

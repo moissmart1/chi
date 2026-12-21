@@ -1,8 +1,8 @@
 // Every screen reads "today" and "now" from the Days clock (js/plan.js
 // tripNow), so a day in its own zone (Dec 9) is that place's everywhere. Only
-// the clock's own files, and the two that are Japan's or home's on purpose
+// the clock's own files, and the two that are the trip's or home's on purpose
 // (todos.js: due dates on the home calendar; stampbook.js: stamp windows in
-// Japan time), may read a zone's date or time themselves.
+// Chicago time), may read a zone's date or time themselves.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,26 +28,27 @@ test("no file under js/ but the clock's own calls nowIn( or dateIn(", () => {
   assert.deepEqual(found, []);
 });
 
-// japanDay( is Japan's date by the wall clock. Outside the stamp book's own
-// model (js/stampbook.js) it may only name a pressed stamp's own day
-// (views/stampbook.js, the one line marked "own day"), never "today".
-test("no file under js/ reads japanDay( for today but the stamp model and a pressed stamp's own day", () => {
+// tripDate( is the trip's date (Chicago, its fixed offset) by the wall clock.
+// Outside the clock's own file (js/time.js) and the stamp book's own model
+// (js/stampbook.js) it may only name a moment's own day (a pressed stamp's,
+// the lines marked "own day"), never "today".
+test("no file under js/ reads tripDate( for today but the stamp model and a moment's own day", () => {
   const found = [];
   for (const f of files(JS)) {
     const rel = path.relative(JS, f);
-    if (rel === "stampbook.js") continue;
+    if (rel === "stampbook.js" || rel === "time.js") continue;
     fs.readFileSync(f, "utf8").split("\n").forEach((line, i) => {
-      if (/\bjapanDay\(/.test(line) && !/import /.test(line) && !/own day/.test(line)) found.push(rel + ":" + (i + 1) + ": " + line.trim());
+      if (/\btripDate\(/.test(line) && !/import /.test(line) && !/own day/.test(line)) found.push(rel + ":" + (i + 1) + ": " + line.trim());
     });
   }
   assert.deepEqual(found, []);
 });
 
-test("the japanDay rule would have caught the stamp book's Today row", () => {
-  const old = "    const today = japanDay(m.t);";
-  assert.ok(/\bjapanDay\(/.test(old) && !/import /.test(old) && !/own day/.test(old));
+test("the tripDate rule would have caught the stamp book's Today row", () => {
+  const old = "    const today = tripDate(m.t);";
+  assert.ok(/\btripDate\(/.test(old) && !/import /.test(old) && !/own day/.test(old));
   const src = fs.readFileSync(path.join(JS, "views", "stampbook.js"), "utf8");
-  assert.match(src, /japanDay\(at\) : ""\); \/\/ own day/);
+  assert.match(src, /tripDate\(at\) : ""\); \/\/ own day/);
 });
 
 test("the rule would catch one (the allowed files do call them)", () => {

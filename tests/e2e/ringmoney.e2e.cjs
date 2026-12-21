@@ -226,7 +226,7 @@ module.exports = [
       await until(() => askShows(page), "the question shows");
       await expectText(page, "#xConv", "¥60 or C$60?");
       await advance(page, backend, GUARD);
-      await page.click("#askCad");
+      await page.click("#askHome");
       await idle(page);
       const [taxi] = titled(backend, "Taxi home");
       assert.deepEqual([taxi.currency, taxi.amount], ["CAD", 60]);

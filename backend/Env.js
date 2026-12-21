@@ -119,9 +119,10 @@ function newId_() {
   return "m" + Utilities.getUuid().replace(/-/g, "").slice(0, 19);
 }
 
-// Today, "YYYY-MM-DD", in the Trip tab's time zone.
+// Today, "YYYY-MM-DD", in the trip's time zone (TRIP_TZ_ in Pure.js; the
+// Trip tab's tz must agree with it).
 function today_() {
-  return Utilities.formatDate(new Date(), tripInfo_().tz || "Asia/Tokyo", "yyyy-MM-dd");
+  return Utilities.formatDate(new Date(), TRIP_TZ_, "yyyy-MM-dd");
 }
 
 // The token the Claude connector checks (Mcp.js), or null when there is none.
@@ -240,7 +241,7 @@ function dayIn_(iso, tz) {
 
 // Now in Toronto, as the planner's Change Log writes it: "YYYY-MM-DD HH:MM ET".
 function torontoNow_() {
-  return Utilities.formatDate(new Date(), "America/Toronto", "yyyy-MM-dd HH:mm") + " ET";
+  return Utilities.formatDate(new Date(), HOME_TZ_, "yyyy-MM-dd HH:mm") + " ET";
 }
 
 // ---- the ticket shelf: the newsletter desk, another script of the owner's (auto-add) ----

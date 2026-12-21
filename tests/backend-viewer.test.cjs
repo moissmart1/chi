@@ -16,10 +16,10 @@ const T0 = Date.parse("2037-12-01T09:00:00.000Z");
 const HEX64 = /[0-9a-f]{64}/;
 const VIEW_ONLY = "This is a look-only link. It can’t change anything.";
 const newKey = () => crypto.randomBytes(32).toString("hex");
-const ramen = (paidBy = "Mika", split = ["Mika", "Aron", "Tess"]) => ({ id: "exp" + crypto.randomBytes(4).toString("hex"), day: "2037-12-12", title: "Ramen", amount: 1200, currency: "JPY", paidBy, split });
+const ramen = (paidBy = "Mika", split = ["Mika", "Aron", "Tess"]) => ({ id: "exp" + crypto.randomBytes(4).toString("hex"), day: "2037-12-12", title: "Ramen", amount: 12, currency: "USD", paidBy, split });
 
 // The keys of a viewer's load (brief 2.3), sorted.
-const VIEWER_DATA_KEYS = ["days", "expenses", "flights", "me", "paymentProblems", "payments", "paymentsPulledAt", "people", "personal", "plannerLinked", "rateSource", "rateToday", "sheetUrl", "stampDefs", "stamps", "stays", "stops", "todoProblems", "todos", "todosPulledAt", "trip", "usdToday", "viewer"];
+const VIEWER_DATA_KEYS = ["days", "expenses", "flights", "me", "paymentProblems", "payments", "paymentsPulledAt", "people", "personal", "plannerLinked", "rateSource", "rateToday", "sheetUrl", "stampDefs", "stamps", "stays", "stops", "todoProblems", "todos", "todosPulledAt", "trip", "viewer"];
 const STOP_KEPT = ["id", "date", "time", "title", "detail", "place", "signJp", "fixed", "booked", "photo", "lat", "lng", "travelMin", "boards", "tz"];
 const STAY_KEPT = ["id", "name", "firstNight", "lastNight"];
 
@@ -62,7 +62,7 @@ function markWorld(w) {
     tk_ref: m("stay-tk_ref"), tk_name: m("stay-tk_name"), tk_people: m("stay-tk_people"), tk_room: m("stay-tk_room"), self_checkin: "yes", entry: m("stay-entry"),
   });
   add("Stays", { id: "markstay0002", name: m("removed-stay"), first_night: "2037-12-18", last_night: "2037-12-18", deleted_at: "2037-11-30T00:00:00Z" });
-  add("Expenses", { id: "markexp0001", day: "2037-12-12", title: m("expense-title"), amount: 500, currency: "JPY", rate: 111, paid_by: "Mika", split: "Mika,Aron", split_mode: "equal", note: m("expense-note"), added_by: "Mika", added_at: "2037-12-01T00:00:00Z" });
+  add("Expenses", { id: "markexp0001", day: "2037-12-12", title: m("expense-title"), amount: 5, currency: "USD", rate: 0.72, paid_by: "Mika", split: "Mika,Aron", split_mode: "equal", note: m("expense-note"), added_by: "Mika", added_at: "2037-12-01T00:00:00Z" });
   add("Settlements", { id: "markpay0001", from: "Aron", to: "Mika", cad: 12, stamped_by: "Aron", stamped_at: "2037-12-01T00:00:00Z", seed: 1, rot: 0 });
   add("Todos", { id: "T900", item: m("todo-title"), note: m("todo-note"), link: "https://example.test/" + m("todo-link"), who: m("todo-who") });
   add("Papers", { id: "markpaper001", kind: "other", title: m("paper-title"), note: m("paper-note"), added_by: "Mika", added_at: "2037-12-01T00:00:00Z" });
@@ -136,10 +136,10 @@ test("a viewer's load holds no private field, no person, no key, no Sheet addres
   assert.equal(/script\.google\.com|docs\.google\.com/.test(text), false);
   assert.deepEqual(Object.keys(r.data).sort(), VIEWER_DATA_KEYS);
   const d = r.data;
-  assert.deepEqual([d.viewer, d.me, d.personal, d.rateToday, d.rateSource, d.usdToday, d.sheetUrl, d.plannerLinked], [true, "", false, null, "fallback", null, "", false]);
+  assert.deepEqual([d.viewer, d.me, d.personal, d.rateToday, d.rateSource, d.sheetUrl, d.plannerLinked], [true, "", false, null, "fallback", "", false]);
   for (const k of ["people", "expenses", "payments", "todos", "stamps", "stampDefs", "flights"]) assert.deepEqual(d[k], [], k);
   assert.deepEqual(d.paymentProblems, { at: "", list: [], more: 0 });
-  assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", tz: "Asia/Tokyo" });
+  assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", tz: "America/Chicago" });
   const blankStop = P.stopFromRow({});
   for (const st of d.stops) {
     assert.deepEqual(Object.keys(st).sort(), Object.keys(blankStop).sort());

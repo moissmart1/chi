@@ -5,7 +5,8 @@
 
 import { dateIn } from "./time.js";
 import { bagKind } from "./bags.js";
-import { jpyOf } from "./money.js";
+import { tripCents } from "./money.js";
+import { TRIP_TZ } from "./trip.js";
 import { metres, walkMinutes, distanceText, point } from "./geo.js";
 // A cycle (tickets.js reads tripNow from here): both sides use the other only
 // inside functions, never while the module loads. Keep it so: a top-level use
@@ -81,8 +82,8 @@ export function daysToGo(trip, nowMs, today = dateIn(trip.tz, nowMs)) {
 // such a day is in force, "today" and "now" are that place's. A trip with no
 // such row reads exactly as nowIn(trip.tz) at every instant.
 
-const HOME_TZ = "Asia/Tokyo";
-const homeOf = (trip) => (trip && typeof trip.tz === "string" && trip.tz) || HOME_TZ;
+// The trip's own zone (js/trip.js); a Trip tab's tz must agree with it.
+const homeOf = (trip) => (trip && typeof trip.tz === "string" && trip.tz) || TRIP_TZ;
 const goodZones = new Map();
 const realZone = (tz) => {
   if (!goodZones.has(tz)) {
@@ -111,7 +112,7 @@ const rowsOf = (s) => list(s && s.eves).concat(list(s && s.days)).filter((d) => 
 // a day in the trip's zone (or no row with that date). It begins at its own
 // midnight. It ends at its own next midnight when the next date's row is in
 // the same zone; otherwise NEXT_GRACE_MIN after its last timed stop, never
-// before Japan's midnight ending that date (exactly then with no timed stop),
+// before the trip zone's midnight ending that date (exactly then with no timed stop),
 // never after its own next midnight.
 // A day in the trip's zone has a span only when a stop in its own zone
 // (Stops.tz, stopClocks) holds it past its midnight (the way home over the
@@ -140,14 +141,14 @@ export function daySpan(s, date) {
     return ends > own ? { begins, ends } : null;
   }
   if (after && zoneOf(trip, after) === zone) return { begins, ends: own };
-  const japan = instantOf(home, next, 0);
-  const held = last === null ? japan : Math.max(japan, instantOf(zone, date, last) + NEXT_GRACE_MIN * 60000);
+  const tripMidnight = instantOf(home, next, 0);
+  const held = last === null ? tripMidnight : Math.max(tripMidnight, instantOf(zone, date, last) + NEXT_GRACE_MIN * 60000);
   return { begins, ends: Math.min(own, held) };
 }
 
 // { date, minutes, zone, local }: the day in force at this instant, and the
 // minutes past midnight there. Inside a zoned row's span, that row's zone.
-// Else, when Japan's date is a zoned row's date that has not begun yet, that
+// Else, when the trip zone's date is a zoned row's date that has not begun yet, that
 // row's zone (local: true). Else the trip's zone (local: false).
 export function tripNow(s, nowMs) {
   const trip = s && s.trip;
@@ -172,8 +173,8 @@ export function tripNow(s, nowMs) {
     }
   }
   if (zoned.length) {
-    const japan = dateIn(home, nowMs);
-    const row = zoned.find((d) => d.date === japan);
+    const tripToday = dateIn(home, nowMs);
+    const row = zoned.find((d) => d.date === tripToday);
     const span = row ? daySpan(s, row.date) : null;
     if (span && nowMs < span.begins) {
       const zone = zoneOf(trip, row);
@@ -321,7 +322,7 @@ export const looksLikeFlight = (stop) => {
 // before (ticket, booking or a ticket still to come: `held(stop)`), is not a flight, and nothing has been
 // rung up for today since it began (`rungSince(instantMs)`). stops in stopsFor order.
 const NOT_PAID = new Set(["collect", "leave"]);
-export function paidAskId(stops, minutes, nextId, { held = () => false, rungSince = () => false, tz = "Asia/Tokyo" } = {}) {
+export function paidAskId(stops, minutes, nextId, { held = () => false, rungSince = () => false, tz = TRIP_TZ } = {}) {
   let last = null;
   for (const x of stops) if (!x.deleted && !NOT_PAID.has(bagKind(x)) && isPast(x, minutes, nextId) && (!last || stopMin(x) >= stopMin(last))) last = x;
   if (!last || held(last) || looksLikeFlight(last)) return null;
@@ -407,11 +408,12 @@ export function zoneWord(zone) {
 }
 
 // The two clocks over a hotel desk on a day in its own zone:
-// { local, japan, japanDate } (local and japan in minutes past midnight).
+// { local, trip, tripDate } (local and trip in minutes past midnight; trip is
+// the trip's own zone, js/trip.js).
 export function zoneClocks(s, nowMs, zone) {
   const home = homeOf(s && s.trip);
-  const j = nowIn(home, nowMs);
-  return { local: nowIn(zone, nowMs).minutes, japan: j.minutes, japanDate: j.date };
+  const t = nowIn(home, nowMs);
+  return { local: nowIn(zone, nowMs).minutes, trip: t.minutes, tripDate: t.date };
 }
 
 // The eve whose next day is `date` (the evening before it), or null.
@@ -672,11 +674,12 @@ export function dayMain(day, stops, tickets) {
   return { text: "", time: "", from: "" };
 }
 
-export function dayTotalYen(expenses, date) {
+// The day's logged spending in the trip's currency, in cents.
+export function dayTotalTrip(expenses, date) {
   let sum = 0;
   for (const e of expenses) {
     if (e.day !== date || e.deleted) continue;
-    const v = jpyOf(e);
+    const v = tripCents(e);
     if (Number.isFinite(v)) sum += v;
   }
   return sum;

@@ -81,7 +81,8 @@
 
 import { STORAGE_PREFIX } from "../config.js";
 import { keyJp } from "../keyjp.js";
-import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalYen, stayShownFor, hereLine, nearStops, nightOf, NIGHT_ENDS_MIN, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
+import { TRIP_TZ } from "../trip.js";
+import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, nightOf, NIGHT_ENDS_MIN, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
 import { issuer, dayShort, dayHead } from "../format.js";
 import { ticketEl } from "./ticket.js";
 import { meetText, hasSpot, spotWords } from "../meet.js";
@@ -300,7 +301,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // at the very top of the phone (js/views/net.js) says when this phone is
   // not ready, and the trip check is in You.
   const board = mountBoard({ onHotel, onMoney });
-  // The arrival board (effect 3B) is laid over the strip on the first open in Japan (js/views/arrival.js); it adds nothing here.
+  // The arrival board (effect 3B) is laid over the strip on the first open in Chicago (js/views/arrival.js); it adds nothing here.
   const arrival = mountArrival(root, { stripEl: board.el });
   // The notice of the first saving (#184 B): between the board and the rail, only while this phone saves
   // its tickets for the first time (js/ready.js slipLine). Words by textContent.
@@ -1238,7 +1239,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       return;
     }
     const days = list(s.days).filter((d) => d && typeof d.date === "string" && d.date);
-    const tz = s.trip.tz || "Asia/Tokyo";
+    const tz = s.trip.tz || TRIP_TZ;
     const nowMs = clock.now();
     // The Days clock: on a day in its own zone, that place's date and time.
     const now = tripNow(s, nowMs);
@@ -1299,7 +1300,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         // Bags sent ahead: on their way today, and to pack tonight (js/bags.js).
         bag: { transit: transitFor(stops, day.date), pack: packFor(stops, day.date) },
         stays,
-        total: dayTotalYen(expenses, day.date),
+        total: dayTotalTrip(expenses, day.date),
         today: now.date,
         mark,
         // Before 04:00, today's ticket shows last night's stay (R37).
@@ -1437,7 +1438,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     else showDay();
   }
 
-  const tzOf = (s) => s.trip.tz || "Asia/Tokyo";
+  const tzOf = (s) => s.trip.tz || TRIP_TZ;
   const tripReady = (s) => s.status === "ready" && s.trip && s.trip.start;
 
   // Ask the clock again: redraw when the trip zone's minute or day moved on.

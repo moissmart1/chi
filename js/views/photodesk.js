@@ -22,7 +22,7 @@
 import { APP_NAME, STORAGE_PREFIX, CACHE_PREFIX } from "../config.js";
 import { deskDates, dayOrder, shotsOn, roomOn, two, frameState, leadShot, dumpOf, shortLine, nowFrame, clockMin } from "../photos.js";
 import { fillSeal } from "../picture.js";
-import { japanClock } from "../stampbook.js";
+import { tripClock, tripDate } from "../stampbook.js";
 import { tripNow } from "../plan.js";
 
 const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -803,7 +803,7 @@ export function mountPhotoDesk(root, store, { getDesk = () => null, now = () => 
     const name = p.by === m.me ? WORDS.you : p.by;
     const st = p.state === "in" ? starsOf(m, p) : [];
     const who = st.map((s) => (s.by === m.me ? "you" : s.by)).sort((a, b) => (a === "you" ? -1 : b === "you" ? 1 : orderOf(a) - orderOf(b)));
-    node.querySelector(".pd-lk-who").textContent = name + (isFinite(at) ? " · " + daySmall(new Date(at + 9 * 3600000).toISOString().slice(0, 10)) + " " + japanClock(at) : "") + (who.length ? " · ★ " + who.length + " (" + namesText(who) + ")" : "");
+    node.querySelector(".pd-lk-who").textContent = name + (isFinite(at) ? " · " + daySmall(tripDate(at)) + " " + tripClock(at) : "") + (who.length ? " · ★ " + who.length + " (" + namesText(who) + ")" : ""); // own day: the like's own date, not "today"
     const isIn = p.state === "in";
     const starB = node.querySelector(".pd-star");
     const mineStar = m.stars.find((s) => s.frame === p.frame && s.by === m.me);

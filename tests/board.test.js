@@ -17,7 +17,7 @@ const NONE = owedOf([], { Mika: 0, Aron: 0, Tess: 0 });
 // ---- the clocks ----
 test("on the trip at 08:20 in Tokyo: here first, home second, no call line", () => {
   const c = clocksFor(seedState(), jp("2037-12-12T08:20"));
-  assert.deepEqual(c.first, { small: "東京 Tokyo · Sat", big: "08:20", home: false });
+  assert.deepEqual(c.first, { small: "Tokyo · Sat", big: "08:20", home: false });
   assert.deepEqual(c.second, { small: "Toronto · Fri", big: "18:20", home: true });
   assert.equal(c.say, null);
   assert.equal(c.aria, "Tokyo, Saturday 08:20. Toronto, Friday 18:20.");
@@ -36,10 +36,23 @@ test("a day in its own zone: that place's clock first", () => {
 test("before the trip: home first, Tokyo second, how far ahead Japan is (13 h in Toronto's summer)", () => {
   const c = clocksFor(seedState(), to("2037-11-21T19:00"));
   assert.deepEqual(c.first, { small: "Toronto · Sat", big: "19:00", home: true });
-  assert.deepEqual(c.second, { small: "東京 Tokyo · Sun", big: "09:00", home: false });
-  assert.deepEqual(c.say, { l1: "Japan is", l2: "14 h ahead" });
-  assert.equal(c.aria, "Toronto, Saturday 19:00. Tokyo, Sunday 09:00. Japan is 14 h ahead.");
+  assert.deepEqual(c.second, { small: "Tokyo · Sun", big: "09:00", home: false });
+  assert.deepEqual(c.say, { l1: "Tokyo is", l2: "14 h ahead" });
+  assert.equal(c.aria, "Toronto, Saturday 19:00. Tokyo, Sunday 09:00. Tokyo is 14 h ahead.");
   assert.equal(clocksFor(seedState(), Date.parse("2037-07-01T12:00:00-04:00")).say.l2, "13 h ahead");
+});
+
+test("the Chicago trip: before it, Toronto first and Chicago 1 h behind; on it, Chicago first", () => {
+  const days = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"].map((date) => ({ ...seedState().days[0], date }));
+  const s = seedState({ trip: { name: "Chicago", start: "2026-12-26", end: "2027-01-01", tz: "America/Chicago" }, days });
+  const before = clocksFor(s, to("2026-12-20T19:00"));
+  assert.deepEqual(before.first, { small: "Toronto · Sun", big: "19:00", home: true });
+  assert.deepEqual(before.second, { small: "Chicago · Sun", big: "18:00", home: false });
+  assert.deepEqual(before.say, { l1: "Chicago is", l2: "1 h behind" });
+  const on = clocksFor(s, Date.parse("2026-12-28T08:20:00-06:00"));
+  assert.deepEqual(on.first, { small: "Chicago · Mon", big: "08:20", home: false });
+  assert.deepEqual(on.second, { small: "Toronto · Mon", big: "09:20", home: true });
+  assert.equal(on.say, null);
 });
 
 test("before the trip: a half-hour difference is said as one decimal", () => {
@@ -52,19 +65,19 @@ test("before the trip: a half-hour difference is said as one decimal", () => {
 test("home's offset: before the trip, the evening before and Day 1 in Eastern time all show Toronto with Japan beside it; the trip's own days show here first", () => {
   const s = dec9State();
   const pre = (c) => c && [c.first.small, c.first.big, c.second.small, c.second.big, c.say && c.say.l1 + " " + c.say.l2];
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-07T09:00"))), ["Toronto · Mon", "09:00", "東京 Tokyo · Mon", "23:00", "Japan is 14 h ahead"], "Dec 7 09:00, Japan still on the 7th");
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-07T13:00"))), ["Toronto · Mon", "13:00", "東京 Tokyo · Tue", "03:00", "Japan is 14 h ahead"], "Dec 7 13:00, the Days clock already on the eve's zone");
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T00:30"))), ["Toronto · Tue", "00:30", "東京 Tokyo · Tue", "14:30", "Japan is 14 h ahead"], "Dec 8 00:30, the eve begun");
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T17:00"))), ["Toronto · Tue", "17:00", "東京 Tokyo · Wed", "07:00", "Japan is 14 h ahead"], "Dec 8 17:00");
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T20:00"))), ["Toronto · Tue", "20:00", "東京 Tokyo · Wed", "10:00", "Japan is 14 h ahead"], "the eve's bus evening");
-  assert.deepEqual(pre(clocksFor(s, et("2037-12-09T07:00"))), ["Toronto · Wed", "07:00", "東京 Tokyo · Wed", "21:00", "Japan is 14 h ahead"], "Day 1, the travel day in New York");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-07T09:00"))), ["Toronto · Mon", "09:00", "Tokyo · Mon", "23:00", "Tokyo is 14 h ahead"], "Dec 7 09:00, Japan still on the 7th");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-07T13:00"))), ["Toronto · Mon", "13:00", "Tokyo · Tue", "03:00", "Tokyo is 14 h ahead"], "Dec 7 13:00, the Days clock already on the eve's zone");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T00:30"))), ["Toronto · Tue", "00:30", "Tokyo · Tue", "14:30", "Tokyo is 14 h ahead"], "Dec 8 00:30, the eve begun");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T17:00"))), ["Toronto · Tue", "17:00", "Tokyo · Wed", "07:00", "Tokyo is 14 h ahead"], "Dec 8 17:00");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-08T20:00"))), ["Toronto · Tue", "20:00", "Tokyo · Wed", "10:00", "Tokyo is 14 h ahead"], "the eve's bus evening");
+  assert.deepEqual(pre(clocksFor(s, et("2037-12-09T07:00"))), ["Toronto · Wed", "07:00", "Tokyo · Wed", "21:00", "Tokyo is 14 h ahead"], "Day 1, the travel day in New York");
   // The line takes the key's room: no hotel key on a home-offset trip day.
   const day1 = stripFor(dec9State({ stays: [{ ...STAY, firstNight: "2037-12-09", lastNight: "2037-12-09" }] }), et("2037-12-09T07:00"));
-  assert.deepEqual([day1.kind, day1.say.l1, day1.key], ["clocks", "Japan is", null]);
+  assert.deepEqual([day1.kind, day1.say.l1, day1.key], ["clocks", "Tokyo is", null]);
   const japan = clocksFor(s, et("2037-12-09T12:50"));
-  assert.deepEqual([japan.first.small.startsWith("東京 Tokyo"), japan.second.home, japan.say], [true, true, null], "Day 2 on Japan's clock: here first");
+  assert.deepEqual([japan.first.small.startsWith("Tokyo"), japan.second.home, japan.say], [true, true, null], "Day 2 on Japan's clock: here first");
   const tokyo = clocksFor(s, jp("2037-12-10T19:00"));
-  assert.deepEqual([tokyo.first.small, tokyo.first.big, tokyo.second.big, tokyo.say], ["東京 Tokyo · Thu", "19:00", "05:00", null], "Dec 10 in Tokyo");
+  assert.deepEqual([tokyo.first.small, tokyo.first.big, tokyo.second.big, tokyo.say], ["Tokyo · Thu", "19:00", "05:00", null], "Dec 10 in Tokyo");
 });
 
 test("Dec 20 in Eastern time after the return: the over message once Japan's last day is past; a return day kept on Eastern time shows Japan beside home", () => {
@@ -73,7 +86,7 @@ test("Dec 20 in Eastern time after the return: the over message once Japan's las
   const back = dec9State({ days: dec9State().days.map((d) => (d.date === "2037-12-20" ? { ...d, tz: "America/New_York" } : d)) });
   // With no timed stop the day holds until Japan's midnight ending it (js/plan.js daySpan): 10:00 in Toronto.
   const c = clocksFor(back, et("2037-12-20T08:00"));
-  assert.deepEqual([c.first.small, c.first.big, c.second.small, c.second.big, c.say.l2], ["Toronto · Sun", "08:00", "東京 Tokyo · Sun", "22:00", "14 h ahead"]);
+  assert.deepEqual([c.first.small, c.first.big, c.second.small, c.second.big, c.say.l2], ["Toronto · Sun", "08:00", "Tokyo · Sun", "22:00", "14 h ahead"]);
 });
 
 test("no clocks: a destination on home's own offset, after the trip, not ready", () => {
@@ -123,9 +136,9 @@ test("the strip on a trip day with a hotel tonight: both clocks and the key, no 
   const noStay = stripFor(seedState(), jp("2037-12-12T08:20"), { owed: NONE });
   assert.deepEqual([noStay.key, noStay.say], [null, null], "no stay: the two clocks alone");
   const before = stripFor(seedState(), to("2037-11-21T19:00"), { owed: NONE });
-  assert.deepEqual([before.key, before.say], [null, { l1: "Japan is", l2: "14 h ahead" }], "before the trip: as it was");
+  assert.deepEqual([before.key, before.say], [null, { l1: "Tokyo is", l2: "14 h ahead" }], "before the trip: as it was");
   const day1 = stripFor(dec9State(), et("2037-12-09T07:00"), { owed: NONE });
-  assert.deepEqual([day1.kind, day1.key, day1.say], ["clocks", null, { l1: "Japan is", l2: "14 h ahead" }], "Day 1 in Eastern: Toronto with Japan beside it");
+  assert.deepEqual([day1.kind, day1.key, day1.say], ["clocks", null, { l1: "Tokyo is", l2: "14 h ahead" }], "Day 1 in Eastern: Toronto with Japan beside it");
   assert.equal(stripFor(seedState({ status: "loading" }), jp("2037-12-12T08:20"), { owed: NONE }), null);
 });
 
@@ -136,12 +149,12 @@ const over = (me, owed) => overFor(seedState({ me, people: PEOPLE }), DEC21, owe
 
 test("after the last day: the trip is over, and what is left for me, opening Money", () => {
   const oneOwe = owedOf([{ from: "Aron", to: "Mika", cents: 22173 }], { Mika: 22173, Aron: -22173, Tess: 0 });
-  assert.deepEqual(over("Aron", oneOwe), { kind: "over", small: "全日程", big: "終了", l1: "The trip is over.", l2: "You owe Mika C$221.73 · open Money", go: "money", aria: "The trip is over. You owe Mika C$221.73. Open Money" });
-  assert.equal(over("Mika", oneOwe).l2, "Aron owes you C$221.73 · open Money");
+  assert.deepEqual(over("Aron", oneOwe), { kind: "over", small: "全日程", big: "終了", l1: "The trip is over.", l2: "You owe Mika $221.73 · open Money", go: "money", aria: "The trip is over. You owe Mika $221.73. Open Money" });
+  assert.equal(over("Mika", oneOwe).l2, "Aron owes you $221.73 · open Money");
   const two = owedOf([{ from: "Aron", to: "Mika", cents: 20000 }, { from: "Tess", to: "Mika", cents: 2173 }], { Mika: 22173, Aron: -20000, Tess: -2173 });
-  assert.equal(over("Mika", two).l2, "You’re owed C$221.73 in all · open Money");
+  assert.equal(over("Mika", two).l2, "You’re owed $221.73 in all · open Money");
   const owesTwo = owedOf([{ from: "Mika", to: "Aron", cents: 20000 }, { from: "Mika", to: "Tess", cents: 2173 }], { Mika: -22173, Aron: 20000, Tess: 2173 });
-  assert.equal(over("Mika", owesTwo).l2, "You owe C$221.73 in all · open Money");
+  assert.equal(over("Mika", owesTwo).l2, "You owe $221.73 in all · open Money");
   assert.equal(over("Tess", oneOwe).l2, "1 payment still open · open Money", "nothing for me, one for the others");
   assert.equal(over("Tess", owedOf([{ from: "Aron", to: "Mika", cents: 100 }, { from: "Aron", to: "Mika", cents: 200 }], { Mika: 300, Aron: -300, Tess: 0 })).l2, "2 payments still open · open Money");
   assert.equal(over("Tess", oneOwe).aria, "The trip is over. 1 payment still open. Open Money");
@@ -175,22 +188,22 @@ test("the money is read only when the trip is over", () => {
 });
 
 // ---- what Money says is not settled yet (review M2) ----
-test("after the last day with yen lines still waiting for a rate: no amount, no 'settled', the lines are said and it opens Money", () => {
+test("after the last day with US dollar lines still waiting for a rate: no amount, no 'settled', the lines are said and it opens Money", () => {
   const oneOwe = { list: [{ from: "Aron", to: "Mika", cents: 22173 }], bal: { Mika: 22173, Aron: -22173, Tess: 0 } };
   const m = over("Aron", () => ({ ...oneOwe, held: 1 }));
-  assert.deepEqual([m.l2, m.go, m.aria], ["1 line in yen not counted yet · open Money", "money", "The trip is over. 1 line in yen not counted yet. Open Money"]);
-  assert.equal(over("Aron", () => ({ list: [], bal: {}, held: 2 })).l2, "2 lines in yen not counted yet · open Money", "all else settled");
+  assert.deepEqual([m.l2, m.go, m.aria], ["1 line in US$ not counted yet · open Money", "money", "The trip is over. 1 line in US$ not counted yet. Open Money"]);
+  assert.equal(over("Aron", () => ({ list: [], bal: {}, held: 2 })).l2, "2 lines in US$ not counted yet · open Money", "all else settled");
 });
 
 test("after the last day with a provisional settlement: the amount says provisional; nothing open says the balance is provisional", () => {
   const oneOwe = { list: [{ from: "Aron", to: "Mika", cents: 22173 }], bal: { Mika: 22173, Aron: -22173, Tess: 0 } };
   const m = over("Aron", () => ({ ...oneOwe, provisional: true }));
-  assert.deepEqual([m.l2, m.aria], ["You owe Mika C$221.73, provisional · open Money", "The trip is over. You owe Mika C$221.73, provisional. Open Money"]);
+  assert.deepEqual([m.l2, m.aria], ["You owe Mika $221.73, provisional · open Money", "The trip is over. You owe Mika $221.73, provisional. Open Money"]);
   const none = over("Aron", () => ({ list: [], bal: {}, provisional: true }));
   assert.deepEqual([none.l2, none.go], ["Provisional balance · open Money", "money"]);
 });
 
-test("leftToSettle: a payment open for anyone, or a yen line waiting for a rate", () => {
+test("leftToSettle: a payment open for anyone, or a US dollar line waiting for a rate", () => {
   assert.equal(leftToSettle({ list: [{ from: "Aron", to: "Mika", cents: 1 }], held: 0 }), true);
   assert.equal(leftToSettle({ list: [], held: 1 }), true);
   assert.equal(leftToSettle({ list: [], held: 0, provisional: true }), false, "provisional alone is a sync in progress, not money owed");

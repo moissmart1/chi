@@ -3,15 +3,16 @@
 // place): two clocks under one glass, tonight's hotel on a paper key that
 // opens the compass, and after the last day the message that the trip is
 // over. Pure: no DOM, no storage, no clock of its own
-// (callers pass the instant). Home is Toronto (js/todos.js HOME_TZ).
+// (callers pass the instant). Home is Toronto (js/trip.js HOME_TZ); the trip
+// is Chicago (js/trip.js TRIP_TZ).
 //
 // clocksFor(state, nowMs) -> null | { first, second, say, aria }
-//   a clock: { small: "東京 Tokyo · Sat", big: "08:20", home }
-//   say: { l1: "Japan is", l2: "14 h ahead" } before the trip, else null
+//   a clock: { small: "Chicago · Sat", big: "08:20", home }
+//   say: { l1: "Chicago is", l2: "1 h behind" } before the trip, else null
 // - on the trip: first is here (the Days clock's zone, js/plan.js tripNow),
 //   second is home; no line beside them (the owner, 2026-11-30: the key takes its room).
-// - before the trip: first is home, second the trip's zone; say "Japan is"
-//   "14 h ahead" (half hours "9.5 h").
+// - before the trip: first is home, second the trip's zone; say "Chicago is"
+//   "1 h behind" (half hours "9.5 h").
 // - a day on home's offset during the trip (the evening before, Day 1 in
 //   Eastern time): as before the trip, home first, the destination beside it
 //   and the line, no key. The destination: the zone most trip days run on.
@@ -27,25 +28,25 @@
 //   the Days clock's date is after the last day on the plan (plan.js
 //   tripOver). owed(): what is left to settle as Money reads it
 //   (js/views/slip.js settleState: viewerOwed's { list, bal, provisional }
-//   and held, the yen lines still waiting for a rate), asked only then.
-//   Worded as Money words it: yen lines held, "1 line in yen not counted
-//   yet" (no amount, it is not firm); else something open, what is left for
+//   and held, the US dollar lines still waiting for a rate), asked only then.
+//   Worded as Money words it: US dollar lines held, "1 line in US$ not
+//   counted yet" (no amount, it is not firm); else something open, what is left for
 //   me (", provisional" while the settlement is); else provisional,
 //   "Provisional balance"; each with go "money". All settled: l2 "", go null.
-// leftToSettle(o) -> whether a payment is open for anyone or a yen line is
+// leftToSettle(o) -> whether a payment is open for anyone or a US dollar line is
 //   held (the app opens on Money after the trip while it is, js/app.js).
 // stripFor(state, nowMs, { here, pinOf, owed }) -> null | the over message |
 //   { kind: "clocks", first, second, say, key, aria }.
 // arrivalFor(state, nowMs, { phoneOffsetMin, mark }) -> null | { date, city, local, home }
 //   what the arrival board prints (js/views/arrival.js) at the first open in the
-//   trip's zone: "12.10 THU", "Tokyo", the time there and the time at home. mark: the
+//   trip's zone: "12.26 SAT", "Chicago", the time there and the time at home. mark: the
 //   list in chi.arrived; "clock" (already shown) or "off" means never. Only on a day
 //   that runs in the trip's zone, from the first such day to the last (a departure day on
 //   home time never qualifies). Either the phone's own clock reads that zone's time, or
 //   (a phone still on home time) it is a day after the arrival day.
 
 import { tripNow, tripOver, daysToGo, stayShownFor, zoneOf } from "./plan.js";
-import { HOME_TZ } from "./todos.js";
+import { HOME_TZ, TRIP_TZ, TRIP_PLACE } from "./trip.js";
 import { stayTarget, distanceM, distanceText } from "./compass.js";
 import { standing } from "./money.js";
 import { dollars } from "./format.js";
@@ -65,9 +66,9 @@ function wallOf(zone, ms) {
   return { minutes, day: get("weekday"), offset };
 }
 
-// The place a zone names: Tokyo with its kanji; any other, the city in the zone's id.
-const cityOf = (zone) => String(zone || "").split("/").pop().replace(/_/g, " ");
-const markOf = (zone) => (zone === "Asia/Tokyo" ? "東京 " : "") + cityOf(zone);
+// The place a zone names: the trip's own (js/trip.js TRIP_PLACE); any other, the city in the zone's id.
+const cityOf = (zone) => (zone === TRIP_TZ ? TRIP_PLACE : String(zone || "").split("/").pop().replace(/_/g, " "));
+const markOf = (zone) => cityOf(zone);
 
 function clockOf(zone, ms, home) {
   const w = wallOf(zone, ms);
@@ -75,13 +76,13 @@ function clockOf(zone, ms, home) {
 }
 
 const ready = (s) => !!(s && s.status === "ready" && s.trip && s.trip.start);
-const onTrip = (s, nowMs, now) => daysToGo({ ...s.trip, tz: s.trip.tz || "Asia/Tokyo" }, nowMs, now.date) <= 0;
+const onTrip = (s, nowMs, now) => daysToGo({ ...s.trip, tz: s.trip.tz || TRIP_TZ }, nowMs, now.date) <= 0;
 
 // The trip's destination: the zone most of its days run on (a day on its own clock aside), else the trip's.
 function destOf(s) {
   const count = new Map();
   for (const d of list(s.days)) if (d && typeof d.date === "string") count.set(zoneOf(s.trip, d), (count.get(zoneOf(s.trip, d)) || 0) + 1);
-  let best = s.trip.tz || "Asia/Tokyo";
+  let best = s.trip.tz || TRIP_TZ;
   let most = 0;
   for (const [zone, n] of count) if (n > most) [best, most] = [zone, n];
   return best;
@@ -105,7 +106,7 @@ export function clocksFor(s, nowMs) {
   const b = clockOf(zone, nowMs, false);
   if (b.w.offset === home.offset) return null;
   const ahead = (b.w.offset - home.offset) / 60;
-  const say = { l1: (zone === "Asia/Tokyo" ? "Japan" : cityOf(zone)) + " is", l2: Math.abs(ahead) + " h " + (ahead < 0 ? "behind" : "ahead") };
+  const say = { l1: cityOf(zone) + " is", l2: Math.abs(ahead) + " h " + (ahead < 0 ? "behind" : "ahead") };
   return { first: a.clock, second: b.clock, say, aria: a.aria + " " + b.aria + " " + say.l1 + " " + say.l2 + "." };
 }
 
@@ -128,7 +129,7 @@ export function overFor(s, nowMs, owed) {
   const open = list(o.list);
   const held = o.held > 0 ? o.held : 0;
   let left = "";
-  if (held) left = (held === 1 ? "1 line" : held + " lines") + " in yen not counted yet";
+  if (held) left = (held === 1 ? "1 line" : held + " lines") + " in US$ not counted yet";
   else if (open.length) {
     const st = standing(s.me, open, o.bal || {});
     left =
@@ -154,7 +155,7 @@ export function stripFor(s, nowMs, { here = null, pinOf, owed = () => null } = {
 
 export function arrivalFor(s, nowMs, { phoneOffsetMin, mark } = {}) {
   if (!ready(s) || tripOver(s, nowMs) || !Array.isArray(mark) || mark.includes("clock") || mark.includes("off")) return null;
-  const zone = s.trip.tz || "Asia/Tokyo";
+  const zone = s.trip.tz || TRIP_TZ;
   const arrival = list(s.days).filter((d) => d && typeof d.date === "string" && zoneOf(s.trip, d) === zone).map((d) => d.date).sort()[0];
   const now = tripNow(s, nowMs);
   if (!arrival || now.zone !== zone || now.date < arrival || (s.trip.end && now.date > s.trip.end)) return null;
@@ -180,7 +181,7 @@ export function arrivalFor(s, nowMs, { phoneOffsetMin, mark } = {}) {
 const LANDED_MAX_MS = 12 * 60 * 60 * 1000;
 export function landedFor(s, nowMs, { mark } = {}) {
   if (!ready(s) || !Array.isArray(mark) || mark.includes("off")) return null;
-  const zone = (s.trip && s.trip.tz) || "Asia/Tokyo";
+  const zone = (s.trip && s.trip.tz) || TRIP_TZ;
   const arrival = list(s.days).filter((d) => d && typeof d.date === "string" && zoneOf(s.trip, d) === zone).map((d) => d.date).sort()[0];
   // Never on a day that runs on another zone (the departure day at home), whatever a fact says (review #1).
   if (tripNow(s, nowMs).zone !== zone) return null;

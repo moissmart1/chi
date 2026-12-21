@@ -254,7 +254,7 @@ test("the owner's unsent line still goes out as the owner after a friend's link 
   const w = await trip();
   const p = await on(w, "Mika");
   p.net.offline = true;
-  p.store.addExpense({ day: "2037-12-11", title: "Made-up ramen", amount: 900, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+  p.store.addExpense({ day: "2037-12-11", title: "Made-up ramen", amount: 9, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
   await p.store.idle();
   p.net.offline = false;
   await p.store.boot({ candidate: w.keys.Tess });
@@ -288,7 +288,7 @@ test("the owner's own new link is taken as today; a friend's phone still switche
 // Adds a line with no signal, as whoever the phone is.
 async function offlineLine(p, title, who) {
   p.net.offline = true;
-  p.store.addExpense({ day: "2037-12-11", title, amount: 900, currency: "JPY", paidBy: who, split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+  p.store.addExpense({ day: "2037-12-11", title, amount: 9, currency: "USD", paidBy: who, split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
   await p.store.idle();
   p.net.offline = false;
 }
@@ -473,7 +473,7 @@ for (const how of ["setLink", "cancelLink"]) {
     const owner = await on(w, "Mika");
     const p = await on(w, "Aron");
     p.net.offline = true;
-    p.store.addExpense({ day: "2037-12-11", title: "Kept ramen", amount: 900, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+    p.store.addExpense({ day: "2037-12-11", title: "Kept ramen", amount: 9, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
     await p.store.idle();
     const key = newLinkKey();
     const hash = await hashOfKey(key);

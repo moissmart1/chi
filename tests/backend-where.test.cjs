@@ -358,7 +358,7 @@ test("(c) a day whose city changes loses its coordinates; another change keeps t
 
 test("(d) an expense edit never runs the coordinates check nor answers with a stop's message", async () => {
   const call = client();
-  const add = await call("addExpense", { expense: { id: "exp0000001", day: "2037-12-10", title: "Ramen", amount: 4200, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] } });
+  const add = await call("addExpense", { expense: { id: "exp0000001", day: "2037-12-10", title: "Ramen", amount: 42, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] } });
   assert.equal(add.ok, true, JSON.stringify(add));
   for (const via of ["app", "claude"]) {
     const e = await call("updateExpense", { id: "exp0000001", patch: { lat: "1", lng: "2" } }, { via });

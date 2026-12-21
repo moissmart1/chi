@@ -7,8 +7,9 @@
 // store change; it closes itself when its line is no longer on the receipt.
 // Text from people or the Sheet goes in with textContent only.
 
-import { expenseShares, cadCents, jpyOf } from "../money.js";
-import { dollars, yen, typed, dayHead, pt, localDay, historySentence, allOf } from "../format.js";
+import { expenseShares, cadCents, tripCents } from "../money.js";
+import { HOME_CURRENCY } from "../trip.js";
+import { dollars, tripMoney, typed, dayHead, pt, localDay, historySentence, allOf } from "../format.js";
 import { fillSeal } from "../picture.js";
 
 const NO_HISTORY = "History needs a connection.";
@@ -97,7 +98,7 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
   let shownSig = "";
   let fetchNo = 0;
 
-  // A yen line with no rate (store.state.noRate, #119) opens here too.
+  // A US dollar line with no rate (store.state.noRate, #119) opens here too.
   const current = () => store.state.expenses.find((x) => x.id === lineId && !x.deleted) || (store.state.noRate || []).find((x) => x.id === lineId && !x.deleted) || null;
   const isHeld = (e) => (store.state.noRate || []).includes(e);
 
@@ -109,8 +110,8 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
     title.textContent = e.title;
     amount.replaceChildren(fig("span", "", typed(e)));
     const held = isHeld(e);
-    if (held) amount.append(el("i", "", "No rate yet. Not in the dollar totals"));
-    else amount.append(el("i", "", "about " + (e.currency === "CAD" ? yen(jpyOf(e)) : dollars(cadCents(e)))));
+    if (held) amount.append(el("i", "", "No rate yet. Not in the Canadian dollar totals"));
+    else amount.append(el("i", "", "about " + (e.currency === HOME_CURRENCY ? tripMoney(tripCents(e)) : dollars(cadCents(e)))));
 
     paid.replaceChildren(seal(e.paidBy), el("b", "", e.paidBy + " paid"));
 

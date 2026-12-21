@@ -20,10 +20,10 @@ function client(seed, opts) {
 }
 
 function ramen(over = {}) {
-  return { id: "exp0000001", day: "2037-12-10", title: "Ramen", amount: 4200, currency: "JPY", paidBy: "Mika", split: ALL.slice(), ...over };
+  return { id: "exp0000001", day: "2037-12-10", title: "Ramen", amount: 4200, currency: "USD", paidBy: "Mika", split: ALL.slice(), ...over };
 }
 
-// Aron owes Mika C$1,500 (#164: a payment is never more than is owed now).
+// Aron owes Mika $1,500 (#164: a payment is never more than is owed now).
 const OWES = [{ id: "exp0000d01", day: "2037-12-10", title: "Lodge", amount: 3000, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"] }];
 
 function stampOf(over = {}) {
@@ -52,7 +52,7 @@ test("load returns the trip, three people with Simplify on and no email, no expe
   assert.equal(r.ok, true);
   assert.equal(r.rev, 0);
   const d = r.data;
-  assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", home: "CAD", currency: "JPY", tz: "Asia/Tokyo" });
+  assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", home: "CAD", currency: "USD", tz: "America/Chicago" });
   assert.equal(d.people.length, 3);
   assert.deepEqual(d.people.map((p) => p.name), ALL);
   for (const p of d.people) {
@@ -63,7 +63,7 @@ test("load returns the trip, three people with Simplify on and no email, no expe
   assert.deepEqual(d.payments, []);
   assert.deepEqual(d.stops, []);
   assert.deepEqual(d.stays, []);
-  assert.equal(d.rateToday, 111);
+  assert.equal(d.rateToday, 0.72);
   assert.equal(d.sheetUrl, "", "the shared key is not the owner: no Sheet address (issue 101)");
   assert.equal(d.days.length, 11);
   assert.equal(d.days[0].date, "2037-12-10");
@@ -96,7 +96,7 @@ test("addExpense stamps the rate and the actor, is live, gets a numeric logId an
   const r = await call("addExpense", { expense: ramen() }, { actor: "Aron" });
   assert.equal(r.ok, true);
   const e = r.data.expense;
-  assert.equal(e.rate, 111);
+  assert.equal(e.rate, 0.72);
   assert.equal(e.addedBy, "Aron");
   assert.equal(e.addedAt, "2037-12-10T05:00:00.000Z");
   assert.equal(e.deleted, false);
@@ -142,7 +142,7 @@ test("updateExpense changing the amount keeps the original rate and logs an edit
   assert.equal(typeof r.data.logId, "number");
   const [top] = await historyAll(call);
   assert.equal(top.action, "edit");
-  assert.equal(top.summary, "changed Ramen ¥4,200 → ¥4,500");
+  assert.equal(top.summary, "changed Ramen US$4,200.00 → US$4,500.00");
   assert.equal(top.id, r.data.logId);
 });
 
@@ -188,7 +188,7 @@ test("addPayment, removePayment, restorePayment toggle removed and log stamp, un
   assert.equal(back.data.payment.removed, false);
   const hist = await historyAll(call);
   assert.deepEqual(hist.map((e) => e.action), ["restamp", "unstamp", "stamp", "add"], "after the seeded line");
-  assert.equal(hist[2].summary, "stamped Aron → Mika C$25.00");
+  assert.equal(hist[2].summary, "stamped Aron → Mika $25.00");
   assert.equal((await call("load")).data.payments.length, 1);
   assert.equal((await call("removePayment", { id: "nosuchpay1" })).error, "not_found");
 });
@@ -346,11 +346,12 @@ test("a fake built from the seed fixture has nine expenses, one deleted, and ten
   assert.equal(load.data.expenses.filter((e) => e.deleted).length, 1);
   assert.equal(load.data.expenses.find((e) => e.deleted).id, "seedexp005");
   const live = load.data.expenses.filter((e) => !e.deleted);
-  assert.equal(live.reduce((s, e) => s + e.amount, 0), 438340);
+  // In whole cents: US$2,850.00 (no floating-point sum).
+  assert.equal(live.reduce((s, e) => s + Math.round(e.amount * 100), 0), 285000);
   const lodge = load.data.expenses.find((e) => e.id === "seedexp001");
   assert.equal(lodge.note, "ref NK-4471");
   assert.equal(lodge.kind, "stay");
-  assert.equal(lodge.rate, 111);
+  assert.equal(lodge.rate, 0.72);
   assert.equal(lodge.addedBy, "Mika");
   assert.deepEqual(load.data.expenses.find((e) => e.id === "seedexp008").split, ["Aron", "Tess"]);
   const hist = await historyAll(call);
@@ -373,7 +374,7 @@ test("updateExpense refuses patch keys it does not allow", async () => {
   for (const patch of [null, "x", [1]]) {
     assert.equal((await call("updateExpense", { id: "exp0000001", patch })).error, "bad_input");
   }
-  assert.equal((await call("load")).data.expenses[0].rate, 111);
+  assert.equal((await call("load")).data.expenses[0].rate, 0.72);
   assert.equal((await historyAll(call)).length, 1);
 });
 
@@ -542,7 +543,7 @@ for (const keepsApostrophe of [false, true]) {
     assert.deepEqual(load.map((e) => e.title), titles);
     assert.deepEqual(load.map((e) => e.note), ["-5% off", "+81 3", "@home", "=probe"]);
     const hist = await historyAll(call);
-    assert.deepEqual(hist.map((e) => e.summary).reverse(), titles.map((t) => "rang up " + t + " ¥4,200"));
+    assert.deepEqual(hist.map((e) => e.summary).reverse(), titles.map((t) => "rang up " + t + " US$4,200.00"));
 
     const ed = await call("updateExpense", { id: "fx000000", patch: { title: "-renamed" } });
     assert.equal(ed.data.expense.title, "-renamed");
@@ -555,7 +556,7 @@ for (const keepsApostrophe of [false, true]) {
     assert.equal(ua.data.expense.deleted, true);
     const after = (await call("load")).data.expenses;
     assert.deepEqual(after.map((e) => e.title), titles);
-    assert.equal((await historyAll(call))[0].summary, "undid: rang up @home ¥4,200");
+    assert.equal((await historyAll(call))[0].summary, "undid: rang up @home US$4,200.00");
   });
 }
 
@@ -630,7 +631,7 @@ test("text that looks like a date or a number comes back exactly as typed", asyn
   assert.equal(typeof load[0].amount, "number");
   assert.equal(typeof load[0].rate, "number");
   const hist = await historyAll(call);
-  assert.deepEqual(hist.map((e) => e.summary), ["rang up 0012 ¥4,200", "rang up 1/2 ¥4,200"]);
+  assert.deepEqual(hist.map((e) => e.summary), ["rang up 0012 US$4,200.00", "rang up 1/2 US$4,200.00"]);
   assert.deepEqual(hist.map((e) => e.id), [2, 1]);
   const u = await call("undo", { logId: b.data.logId });
   assert.equal(u.data.expense.title, "0012");
@@ -703,21 +704,20 @@ test("a write that cannot get the lock answers busy, writes nothing and leaves r
 test("load says where today's rate came from: live by default, or what the fake is set to (F7)", async () => {
   const call = client();
   assert.equal((await call("load")).data.rateSource, "live");
-  call.fake.setRate(111, "fallback");
+  call.fake.setRate(0.72, "fallback");
   const r = await call("load");
-  assert.equal(r.data.rateToday, 111);
+  assert.equal(r.data.rateToday, 0.72);
   assert.equal(r.data.rateSource, "fallback");
-  call.fake.setRate(109.5, "last");
-  assert.deepEqual([(await call("load")).data.rateToday, (await call("load")).data.rateSource], [109.5, "last"]);
-  assert.equal((await call("addExpense", { expense: ramen() })).data.expense.rate, 109.5, "an add takes the same rate");
+  call.fake.setRate(0.7312, "last");
+  assert.deepEqual([(await call("load")).data.rateToday, (await call("load")).data.rateSource], [0.7312, "last"]);
+  assert.equal((await call("addExpense", { expense: ramen() })).data.expense.rate, 0.7312, "an add takes the same rate");
 });
 
-test("#144: load gives today's US dollar figure beside the yen rate, or null when none is known", async () => {
+test("load's rate is US dollars per Canadian dollar, and there is no second rate (the trip's currency is the US dollar)", async () => {
   const call = client();
-  assert.equal((await call("load")).data.usdToday, null);
-  call.fake.setRate(109.5, "live", 0.7312);
   const d = (await call("load")).data;
-  assert.deepEqual([d.rateToday, d.usdToday], [109.5, 0.7312]);
+  assert.equal(d.rateToday, 0.72);
+  assert.equal("usdToday" in d, false);
 });
 
 test("changing an e-Transfer address is logged without the address; a Simplify flip alone is not (F9)", async () => {
@@ -1221,10 +1221,10 @@ test("a hand-typed stay link survives a name change", async () => {
 
 test("pinned: addExpense and updateExpense answer, store and log exactly as before", async () => {
   const call = client(undefined, { clock: () => "2037-12-11T02:00:00.000Z" });
-  const added = { id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 980, currency: "JPY", rate: 111, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: "hot", kind: "food", addedBy: "Aron", addedAt: "2037-12-11T02:00:00.000Z", deleted: false };
-  const a = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: " Udon ", amount: 980.4, currency: "JPY", paidBy: "Mika", split: ALL, note: " hot ", kind: "food" } }, { actor: "Aron" });
+  const added = { id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 980.4, currency: "USD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: "hot", kind: "food", addedBy: "Aron", addedAt: "2037-12-11T02:00:00.000Z", deleted: false };
+  const a = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: " Udon ", amount: 980.4, currency: "USD", paidBy: "Mika", split: ALL, note: " hot ", kind: "food" } }, { actor: "Aron" });
   assert.deepEqual(a, { ok: true, rev: 1, data: { expense: added, logId: 1 } });
-  const again = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: "Other", amount: 1, currency: "JPY", paidBy: "Mika", split: ALL } }, { actor: "Aron" });
+  const again = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: "Other", amount: 1, currency: "USD", paidBy: "Mika", split: ALL } }, { actor: "Aron" });
   assert.deepEqual(again, a, "a repeated add answers the first");
   // A hand-typed split cell: the app's own edit writes every editable column, so it is rewritten.
   call.fake.tables.Expenses[0].split = "Mika, Aron, Tess";
@@ -1233,10 +1233,10 @@ test("pinned: addExpense and updateExpense answer, store and log exactly as befo
   assert.deepEqual(u, { ok: true, rev: 2, data: { expense: edited, logId: 2 } });
   assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } }), { ok: true, rev: 2, data: { expense: edited, logId: null } });
   assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: -1 } }), { ok: false, error: "bad_input", message: "The amount has to be more than zero.", rev: 2 });
-  assert.deepEqual(call.fake.tables.Expenses, [{ id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 1200, currency: "JPY", rate: 111, paid_by: "Mika", split: "Mika,Aron,Tess", split_mode: "equal", split_vals: "", note: "hot", kind: "food", receipt: "", added_by: "Aron", added_at: "2037-12-11T02:00:00.000Z", deleted_at: "", planner_id: "" }], "R40 adds the planner_id column; the app's own writes leave it empty");
+  assert.deepEqual(call.fake.tables.Expenses, [{ id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 1200, currency: "USD", rate: 0.72, paid_by: "Mika", split: "Mika,Aron,Tess", split_mode: "equal", split_vals: "", note: "hot", kind: "food", receipt: "", added_by: "Aron", added_at: "2037-12-11T02:00:00.000Z", deleted_at: "", planner_id: "" }], "R40 adds the planner_id column; the app's own writes leave it empty");
   assert.deepEqual(call.fake.tables.Log, [
-    { id: 1, at: "2037-12-11T02:00:00.000Z", who: "Aron", via: "app", action: "add", kind: "expense", ref: "pinexp0001", summary: "rang up Udon ¥980", before: "", after: JSON.stringify(added), undoes: "", undone_by: "" },
-    { id: 2, at: "2037-12-11T02:00:00.000Z", who: "Mika", via: "app", action: "edit", kind: "expense", ref: "pinexp0001", summary: "changed Udon ¥980 → ¥1,200", before: JSON.stringify(added), after: JSON.stringify(edited), undoes: "", undone_by: "" },
+    { id: 1, at: "2037-12-11T02:00:00.000Z", who: "Aron", via: "app", action: "add", kind: "expense", ref: "pinexp0001", summary: "rang up Udon US$980.40", before: "", after: JSON.stringify(added), undoes: "", undone_by: "" },
+    { id: 2, at: "2037-12-11T02:00:00.000Z", who: "Mika", via: "app", action: "edit", kind: "expense", ref: "pinexp0001", summary: "changed Udon US$980.40 → US$1,200.00", before: JSON.stringify(added), after: JSON.stringify(edited), undoes: "", undone_by: "" },
   ]);
 });
 
@@ -1246,13 +1246,13 @@ test("pinned: addExpense and updateExpense answer, store and log exactly as befo
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
 const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
 const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
-const PX7 = { payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 24750, currency: "JPY", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" };
-const PQ3 = { payment_id: "Q3", date_paid: "2037-12-12", payer: "aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: "¥3,600", currency: "JPY", split_between: "Mika, Aron", split_type: "equal", include_in_split: "Yes" };
+const PX7 = { payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 24750, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" };
+const PQ3 = { payment_id: "Q3", date_paid: "2037-12-12", payer: "aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: "US$3,600.00", currency: "USD", split_between: "Mika, Aron", split_type: "equal", include_in_split: "Yes" };
 const PZ1 = { ...PX7, payment_id: "Z1", description: "Later tickets", include_in_split: "no (until charged)" };
 const PP5 = { ...PX7, payment_id: "P5", description: "Own souvenir", split_type: "personal" };
 const PU2 = { ...PX7, payment_id: "U2", payer: "Nadia" };
 const PLANNER = [PHEAD, prow(PX7), [], prow(PQ3), prow(PZ1), prow(PP5), prow(PU2)];
-const NOTE_X7 = "X7 · North Rail · ref AB12 · ¥24,750 charged";
+const NOTE_X7 = "X7 · North Rail · ref AB12 · US$24,750.00 charged";
 
 function linked(over = {}, rows = PLANNER, opts = {}) {
   return client({ ...over, planner: rows, plannerId: PLANNER_ID }, { clock: () => "2037-12-12T03:00:00.000Z", ...opts });
@@ -1278,15 +1278,15 @@ test("a first pull adds each included payment as an expense, as addExpense would
   const exps = (await call("load")).data.expenses;
   const x7 = exps.find((e) => e.note === NOTE_X7);
   assert.match(x7.id, /^[A-Za-z0-9]{20}$/);
-  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2037-12-11", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 111, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mika", addedAt: "2037-12-12T03:00:00.000Z", deleted: false }); // credited to who paid
+  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2037-12-11", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mika", addedAt: "2037-12-12T03:00:00.000Z", deleted: false }); // credited to who paid
   assert.equal(stored(call, x7.id).planner_id, "X7");
   const q3 = exps.find((e) => e.note === "Q3 · Ramen Ya");
   assert.equal(stored(call, q3.id).planner_id, "Q3");
-  assert.deepEqual([q3.title, q3.amount, q3.currency, q3.paidBy, q3.split, q3.day, q3.kind], ["Noodle bar", 3600, "JPY", "Aron", ["Mika", "Aron"], "2037-12-12", "food"]);
+  assert.deepEqual([q3.title, q3.amount, q3.currency, q3.paidBy, q3.split, q3.day, q3.kind], ["Noodle bar", 3600, "USD", "Aron", ["Mika", "Aron"], "2037-12-12", "food"]);
   assert.equal(exps.length, 2, "nothing for the personal, the unknown payer or the not-included rows");
   const log = call.fake.tables.Log;
   assert.deepEqual(log.map((l) => [l.who, l.via, l.action, l.kind]), [["Mika", "planner", "add", "expense"], ["Aron", "planner", "add", "expense"]]);
-  assert.deepEqual(log.map((l) => l.summary), ["rang up Rail pass C$221.52", "rang up Noodle bar ¥3,600"]);
+  assert.deepEqual(log.map((l) => l.summary), ["rang up Rail pass $221.52", "rang up Noodle bar US$3,600.00"]);
   const hist = await historyAll(call);
   assert.deepEqual(hist.map((e) => e.via), ["planner", "planner"]);
   const u = await call("undo", { logId: hist[0].id });
@@ -1342,7 +1342,7 @@ test("a changed amount_cad changes that one expense: one edit, before/after diff
   assert.deepEqual(r.data, reply({ changed: 1, same: 1 }));
   assert.equal(call.fake.tables.Log.length, logs + 1);
   const edit = call.fake.tables.Log.at(-1);
-  assert.deepEqual([edit.who, edit.via, edit.action, edit.ref, edit.summary], ["Mika", "planner", "edit", id, "changed Rail pass C$221.52 → C$230.10"] /* who paid, not the phone that asked */);
+  assert.deepEqual([edit.who, edit.via, edit.action, edit.ref, edit.summary], ["Mika", "planner", "edit", id, "changed Rail pass $221.52 → $230.10"] /* who paid, not the phone that asked */);
   const before = JSON.parse(edit.before);
   const after = JSON.parse(edit.after);
   assert.deepEqual(Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])), ["amount"]);
@@ -1363,7 +1363,7 @@ test("each planner-owned field that differs is changed; day and kind are the app
   const r = await call("syncPayments");
   assert.equal(r.data.changed, 1);
   const e = (await call("load")).data.expenses.find((x) => x.id === id);
-  assert.deepEqual([e.title, e.paidBy, e.split, e.note, e.day, e.kind], ["Rail pass (7 days)", "Aron", ALL, "X7 · North Rail Co · ref AB12 · ¥24,750 charged", "2037-12-13", "activity"]);
+  assert.deepEqual([e.title, e.paidBy, e.split, e.note, e.day, e.kind], ["Rail pass (7 days)", "Aron", ALL, "X7 · North Rail Co · ref AB12 · US$24,750.00 charged", "2037-12-13", "activity"]);
   assert.deepEqual(JSON.parse(call.fake.tables.Log.at(-1).after).split, ALL, "the same people in another order is the same split");
 });
 
@@ -2001,112 +2001,115 @@ test("lines already pulled as pre stay pre once Dec 9 becomes a day (the pull ne
   assert.deepEqual([day("E8"), day("N9")], ["pre", "pre"]);
 });
 
-test("#119: an edit gives a yen line saved with no rate today's rate, once; a line with a rate keeps its own", async () => {
-  const call = client({ expenses: [ramen({ rate: 100 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
+test("#119: an edit gives a US dollar line saved with no rate today's rate, once; a line with a rate keeps its own", async () => {
+  const call = client({ expenses: [ramen({ rate: 0.7 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
   call.fake.tables.Expenses[1].rate = "";
-  call.fake.setRate(120, "live");
+  call.fake.setRate(0.74, "live");
   const kept = await call("updateExpense", { id: "exp0000001", patch: { note: "late" } });
   assert.equal(kept.ok, true);
-  assert.equal(kept.data.expense.rate, 100, "an old line is never re-rated");
+  assert.equal(kept.data.expense.rate, 0.7, "an old line is never re-rated");
   const given = await call("updateExpense", { id: "exp0000002", patch: {} });
   assert.equal(given.ok, true);
-  assert.equal(given.data.expense.rate, 120);
-  assert.equal(call.fake.tables.Expenses[1].rate, 120);
-  call.fake.setRate(130, "live");
+  assert.equal(given.data.expense.rate, 0.74);
+  assert.equal(call.fake.tables.Expenses[1].rate, 0.74);
+  call.fake.setRate(0.76, "live");
   const again = await call("updateExpense", { id: "exp0000002", patch: { note: "x" } });
-  assert.equal(again.data.expense.rate, 120, "given once, then kept");
+  assert.equal(again.data.expense.rate, 0.74, "given once, then kept");
   const h = await historyAll(call, { ref: "exp0000002" });
   assert.deepEqual(h.map((e) => e.summary).slice(0, 2), ["changed Onsen entry: note", "changed Onsen entry: rate"]);
 });
 
-// ---------- #100: a payment handed over in yen ----------
+// ---------- #100: a payment handed over in US dollars ----------
 
-test("#100: a payment with jpy and rate is stored, loaded and logged with its yen; cad is what counts", async () => {
+test("#100: a payment with usd and rate is stored, loaded and logged with its US dollars; cad is what counts", async () => {
   const call = client({ expenses: OWES });
-  const a = await call("addPayment", { payment: stampOf({ cad: 216.22, jpy: 24000, rate: 111 }) }, { actor: "Aron" });
+  // US$170.00 at 0.7234 is 17000 / 0.7234 = 23500.1 cents: $235.00.
+  const a = await call("addPayment", { payment: stampOf({ cad: 235, usd: 170, rate: 0.7234 }) }, { actor: "Aron" });
   assert.equal(a.ok, true, JSON.stringify(a));
-  assert.deepEqual([a.data.payment.cad, a.data.payment.jpy, a.data.payment.rate], [216.22, 24000, 111]);
+  assert.deepEqual([a.data.payment.cad, a.data.payment.usd, a.data.payment.rate], [235, 170, 0.7234]);
   const row = call.fake.tables.Settlements[0];
-  assert.deepEqual([Number(row.cad), Number(row.jpy), Number(row.rate)], [216.22, 24000, 111]);
+  assert.deepEqual([Number(row.cad), Number(row.usd), Number(row.rate)], [235, 170, 0.7234]);
   const load = await call("load");
-  assert.deepEqual([load.data.payments[0].jpy, load.data.payments[0].rate], [24000, 111]);
+  assert.deepEqual([load.data.payments[0].usd, load.data.payments[0].rate], [170, 0.7234]);
   const hist = await historyAll(call);
-  assert.equal(hist[0].summary, "stamped Aron → Mika C$216.22 (¥24,000 at ¥111.00)");
-  // ¥1 at 111 is a cent.
-  const one = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 0.01, jpy: 1, rate: 111 }) });
+  assert.equal(hist[0].summary, "stamped Aron → Mika $235.00 (US$170.00 at US$0.7234)");
+  // US$0.01 at 0.72 is a cent.
+  const one = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 0.01, usd: 0.01, rate: 0.72 }) });
   assert.equal(one.ok, true);
-  // A rate with more figures: shown to two places, checked in full.
-  const odd = await call("addPayment", { payment: stampOf({ id: "pay0000003", cad: 211.53, jpy: 24000, rate: 113.4567 }) });
+  // A rate with more figures: shown to four places, checked in full (17000 / 0.723456 = 23498.3 cents).
+  const odd = await call("addPayment", { payment: stampOf({ id: "pay0000003", cad: 234.98, usd: 170, rate: 0.723456 }) });
   assert.equal(odd.ok, true);
-  assert.match((await historyAll(call))[0].summary, /\(¥24,000 at ¥113\.46\)$/);
+  assert.match((await historyAll(call))[0].summary, /\(US\$170\.00 at US\$0\.7235\)$/);
 });
 
-test("#100: yen that doesn't match its dollars, or one without the other, is refused; nothing is saved", async () => {
+test("#100: US dollars that don't match their Canadian dollars, or one without the other, are refused; nothing is saved", async () => {
   const call = client({ expenses: OWES });
-  const refused = "That yen amount doesn’t match its dollars.";
+  const refused = "That US dollar amount doesn’t match its Canadian dollars.";
   for (const bad of [
-    { cad: 216.24, jpy: 24000, rate: 111 },
-    { cad: 216.22, jpy: 24000 },
-    { cad: 216.22, rate: 111 },
-    { cad: 216.22, jpy: 24000.5, rate: 111 },
-    { cad: 216.22, jpy: "24000", rate: 111 },
-    { cad: 216.22, jpy: 0, rate: 111 },
-    { cad: 216.22, jpy: 24000, rate: 0 },
-    { cad: 216.22, jpy: 24000, rate: -111 },
+    { cad: 235.02, usd: 170, rate: 0.7234 },
+    { cad: 235, usd: 170 },
+    { cad: 235, rate: 0.7234 },
+    { cad: 235, usd: 170.005, rate: 0.7234 },
+    { cad: 235, usd: "170", rate: 0.7234 },
+    { cad: 235, usd: 0, rate: 0.7234 },
+    { cad: 235, usd: 170, rate: 0 },
+    { cad: 235, usd: 170, rate: -0.7234 },
   ]) {
     const r = await call("addPayment", { payment: stampOf(bad) });
     assert.deepEqual([r.ok, r.error, r.message], [false, "bad_input", refused], JSON.stringify(bad));
   }
   // A cent either way of the exact figure is the rounding, and is taken.
-  assert.equal((await call("addPayment", { payment: stampOf({ cad: 216.21, jpy: 24000, rate: 111 }) })).ok, true);
+  assert.equal((await call("addPayment", { payment: stampOf({ cad: 234.99, usd: 170, rate: 0.7234 }) })).ok, true);
   assert.equal(call.fake.tables.Settlements.length, 1);
 });
 
-test("#100: an older Sheet with no jpy or rate on Settlements: a yen payment says migrate, a dollar payment works as before", async () => {
-  const call = client({ expenses: OWES, missingColumns: ["Settlements.jpy", "Settlements.rate"] });
-  const early = await call("addPayment", { payment: stampOf({ cad: 216.22, jpy: 24000, rate: 111 }) });
+test("#100: the Chicago Sheet, with no usd or rate on Settlements: a US dollar payment says migrate, a Canadian dollar payment works as before", async () => {
+  const call = client({ expenses: OWES, missingColumns: ["Settlements.usd", "Settlements.rate"] });
+  const early = await call("addPayment", { payment: stampOf({ cad: 235, usd: 170, rate: 0.7234 }) });
   assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mika to run migrate."]);
   assert.equal(call.fake.tables.Settlements.length, 0);
   assert.equal(call.fake.tables.Log.length, 1, "the seeded line only");
   const plain = await call("addPayment", { payment: stampOf() });
   assert.equal(plain.ok, true);
-  assert.equal("jpy" in plain.data.payment, false);
+  assert.equal("usd" in plain.data.payment, false);
   assert.equal("rate" in plain.data.payment, false);
-  assert.equal((await historyAll(call))[0].summary, "stamped Aron → Mika C$25.00");
-  // migrate adds the two headers at the end of Settlements, then the yen payment saves.
+  assert.equal((await historyAll(call))[0].summary, "stamped Aron → Mika $25.00");
+  // migrate adds the two headers at the end of Settlements (no column that
+  // holds the Sheet's payments is renamed), then the US dollar payment saves.
   const m = await call("migrate", {}, AS(undefined));
-  assert.deepEqual(m.data.added, ["Settlements.jpy", "Settlements.rate"]);
-  assert.deepEqual(TABS.Settlements.slice(-2), ["jpy", "rate"]);
-  const after = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 216.22, jpy: 24000, rate: 111 }) });
+  assert.deepEqual(m.data.added, ["Settlements.usd", "Settlements.rate"]);
+  assert.deepEqual(TABS.Settlements.slice(0, 9), ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at"], "the Chicago Sheet's own columns, as they were");
+  assert.deepEqual(TABS.Settlements.slice(-2), ["usd", "rate"]);
+  const after = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 235, usd: 170, rate: 0.7234 }) });
   assert.equal(after.ok, true, JSON.stringify(after));
-  assert.equal(after.data.payment.jpy, 24000);
-  // The dollar payment from before still reads with no yen.
-  assert.equal("jpy" in (await call("load")).data.payments.find((p) => p.id === "pay0000001"), false);
+  assert.equal(after.data.payment.usd, 170);
+  // The Canadian dollar payment from before still reads with no US dollars.
+  assert.equal("usd" in (await call("load")).data.payments.find((p) => p.id === "pay0000001"), false);
 });
 
 test("#119 fix round 1: undo of the edit that gave a line its rate blanks it; undoing that undo gives it back; other undos never touch a rate", async () => {
-  const call = client({ expenses: [ramen({ rate: 100 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
+  const call = client({ expenses: [ramen({ rate: 0.7 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
   call.fake.tables.Expenses[1].rate = "";
-  call.fake.setRate(120, "live");
+  call.fake.setRate(0.74, "live");
   const given = await call("updateExpense", { id: "exp0000002", patch: { amount: 4000 } });
-  assert.equal(given.data.expense.rate, 120);
+  assert.equal(given.data.expense.rate, 0.74);
   const back = await call("undo", { logId: given.data.logId });
   assert.equal(back.ok, true, JSON.stringify(back));
   assert.deepEqual([back.data.expense.amount, back.data.expense.rate], [3000, 0]);
   assert.equal(call.fake.tables.Expenses[1].rate, "");
   const again = await call("undo", { logId: back.data.logId });
   assert.equal(again.ok, true, JSON.stringify(again));
-  assert.deepEqual([again.data.expense.amount, again.data.expense.rate], [4000, 120]);
+  assert.deepEqual([again.data.expense.amount, again.data.expense.rate], [4000, 0.74]);
   // A line with its own rate: an edit and its undo leave the rate as it is.
-  call.fake.setRate(130, "live");
+  call.fake.setRate(0.76, "live");
   const edit = await call("updateExpense", { id: "exp0000001", patch: { amount: 5000 } });
   const undone = await call("undo", { logId: edit.data.logId });
-  assert.deepEqual([undone.data.expense.amount, undone.data.expense.rate], [4200, 100]);
-  // A held line changed to dollars takes a rate too, so its yen is not ¥0.
+  assert.deepEqual([undone.data.expense.amount, undone.data.expense.rate], [4200, 0.7]);
+  // A held line changed to Canadian dollars takes a rate too, so its US dollars are not US$0.00.
   const cad = client({ expenses: [ramen({ id: "exp0000003", title: "Bus", amount: 500 })] });
   cad.fake.tables.Expenses[0].rate = "";
   const toCad = await cad("updateExpense", { id: "exp0000003", patch: { currency: "CAD", amount: 27 } });
-  assert.deepEqual([toCad.data.expense.currency, toCad.data.expense.rate], ["CAD", 111]);
+  assert.deepEqual([toCad.data.expense.currency, toCad.data.expense.rate], ["CAD", 0.72]);
 });
 
 test("Stops.tz: a stop in its own zone loads with it; an edit from the app leaves the cell as typed; an older Sheet loads with none and migrate adds the column", async () => {

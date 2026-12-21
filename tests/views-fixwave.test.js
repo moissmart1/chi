@@ -26,8 +26,8 @@ test("#6: the lines that send you to the owner name the trip's first person, or 
     assert.ok(setAsideText(list, [{ name: "Riko" }, { name: "Sora" }]).endsWith("Tell Riko."));
     for (const none of [undefined, [], [{}], [{ name: " " }]]) assert.ok(setAsideText(list, none).endsWith("Tell the organiser."));
   }
-  assert.equal(standInRate([{ name: "Riko" }, { name: "Sora" }]), "Yen is being converted at a stand-in rate of 111. Tell Riko.");
-  assert.equal(standInRate([]), "Yen is being converted at a stand-in rate of 111. Tell the organiser.");
+  assert.equal(standInRate([{ name: "Riko" }, { name: "Sora" }]), "US dollars are being converted at a stand-in rate of 0.72. Tell Riko.");
+  assert.equal(standInRate([]), "US dollars are being converted at a stand-in rate of 0.72. Tell the organiser.");
 });
 
 test("#6: changes.html says the owner's name from the trip kept on the phone, else the organiser", () => {
@@ -46,8 +46,8 @@ test("#6: changes.html says the owner's name from the trip kept on the phone, el
 
 test("the register's limit is exactly the backend's, in both currencies (F13)", () => {
   const ok = (amount, currency) => P.validateExpense({ id: "exp0000001", day: "pre", title: "x", amount, currency, paidBy: "Mika", split: ["Mika"] }, ["Mika"]).ok;
-  assert.equal(ok(MAX_UNITS.JPY, "JPY"), true);
-  assert.equal(ok(MAX_UNITS.JPY + 1, "JPY"), false);
+  assert.equal(ok(MAX_UNITS.USD / 100, "USD"), true);
+  assert.equal(ok((MAX_UNITS.USD + 1) / 100, "USD"), false);
   assert.equal(ok(MAX_UNITS.CAD / 100, "CAD"), true);
   assert.equal(ok((MAX_UNITS.CAD + 1) / 100, "CAD"), false);
 });

@@ -100,7 +100,7 @@ module.exports = [
       await expectText(page, ROW + " .s-amt", "C$5.51");
       const paid = '#slip .s-row.is-paid[data-pid="' + pays[0].id + '"]';
       await expectText(page, paid + " .s-amt", "C$216.22");
-      await expectText(page, paid + " .s-yen", "¥24,000 at ¥111.00");
+      await expectText(page, paid + " .s-trip", "¥24,000 at ¥111.00");
       await expectText(page, "#say", "You owe Mika C$5.51.");
       await shot(page, "100-stamped");
 
@@ -169,8 +169,8 @@ module.exports = [
       await page.locator("#stampAmt").pressSequentially("24000");
       backend.failWith = "network";
       await page.click(ROW + " .spot");
-      await until(async () => (await page.locator("#slip .s-row.is-paid .s-yen").count()) === 1, "the stamp is drawn with its yen");
-      await expectText(page, "#slip .s-row.is-paid .s-yen", "¥24,000 at ¥111.00");
+      await until(async () => (await page.locator("#slip .s-row.is-paid .s-trip").count()) === 1, "the stamp is drawn with its yen");
+      await expectText(page, "#slip .s-row.is-paid .s-trip", "¥24,000 at ¥111.00");
       const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]"));
       assert.deepEqual(queued.map((q) => q.payment && [q.payment.cad, q.payment.jpy, q.payment.rate]), [[216.22, 24000, 111]]);
       assert.equal(backend.fake.tables.Settlements.length, 0);

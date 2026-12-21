@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { minutesOf, nowIn, instantOf, openDayIndex, dayState, daysToGo, stopsFor, nextStopId, isPast, nextLine, stayFor, stayShownFor, NEXT_GRACE_MIN, NIGHT_ENDS_MIN, safeHref, mapsUrl, stayMapsUrl, inkFor, header, dayTotalYen, gateDate, issueLine, mainStop, dayMain, tidyLine, ticketStays, newTripDay, KEEP_TICKET_MIN, stubUsed, looksLikeFlight, paidAskId } from "../js/plan.js";
+import { minutesOf, nowIn, instantOf, openDayIndex, dayState, daysToGo, stopsFor, nextStopId, isPast, nextLine, stayFor, stayShownFor, NEXT_GRACE_MIN, NIGHT_ENDS_MIN, safeHref, mapsUrl, stayMapsUrl, inkFor, header, dayTotalTrip, gateDate, issueLine, mainStop, dayMain, tidyLine, ticketStays, newTripDay, KEEP_TICKET_MIN, stubUsed, looksLikeFlight, paidAskId } from "../js/plan.js";
 
 const TZ = "Asia/Tokyo";
 const TRIP = { start: "2037-12-10", end: "2037-12-20", tz: TZ };
@@ -86,8 +86,10 @@ test("the header copes with a sparse or hand-edited day", () => {
   assert.equal(inkFor("#1A1A6E"), "#FFFFFF");
 });
 test("the fare and the small print", () => {
-  const ex = [{ day: "2037-12-11", amount: 3000, currency: "JPY", rate: 111, deleted: false }, { day: "2037-12-11", amount: 10, currency: "CAD", rate: 111, deleted: false }, { day: "2037-12-11", amount: 999, currency: "JPY", rate: 111, deleted: true }];
-  assert.equal(dayTotalYen(ex, "2037-12-11"), 4110);
+  // The day's spending in US cents: US$30.00, plus $10.00 at 0.72 (US$7.20); a deleted line is out.
+  const ex = [{ day: "2037-12-11", amount: 30, currency: "USD", rate: 0.72, deleted: false }, { day: "2037-12-11", amount: 10, currency: "CAD", rate: 0.72, deleted: false }, { day: "2037-12-11", amount: 9.99, currency: "USD", rate: 0.72, deleted: true }];
+  assert.equal(dayTotalTrip(ex, "2037-12-11"), 3720);
+  assert.equal(dayTotalTrip([{ day: "2037-12-11", amount: 0.1, currency: "USD", rate: 0.72 }, { day: "2037-12-11", amount: 0.2, currency: "USD", rate: 0.72 }], "2037-12-11"), 30, "whole cents, no floating-point sum");
   assert.equal(gateDate("2037-12-11"), "12.11");
   assert.equal(issueLine("2037-12-11", 2, "MAT"), "2037.12.11 MAT発行 00002-01");
 });
@@ -348,7 +350,7 @@ test("zoneOf: a day's own zone when it names a real one, else the trip's", () =>
   assert.equal(zoneOf(trip, null), TZ);
   assert.equal(zoneOf(trip, { tz: "Mars/Olympus_Mons" }), TZ, "not a zone");
   assert.equal(zoneOf(trip, { tz: 5 }), TZ);
-  assert.equal(zoneOf({}, { tz: "" }), TZ, "no trip zone: Japan");
+  assert.equal(zoneOf({}, { tz: "" }), "America/Chicago", "no trip zone: the trip's own (js/trip.js)");
   assert.equal(zoneOf({ tz: "Europe/London" }, {}), "Europe/London");
 });
 
@@ -431,7 +433,7 @@ test("tripNow: a bad tz on a row is the trip's zone", () => {
 
 test("tripNow: with no zoned day it equals nowIn(trip.tz) at every instant", () => {
   for (const s of [seedState(), seedState({ eves: [{ date: "2037-12-09", kind: "eve", tz: "" }] }), seedState({ trip: { start: "2037-12-10", end: "2037-12-20" } }), {}, null]) {
-    const tz = (s && s.trip && s.trip.tz) || TZ;
+    const tz = (s && s.trip && s.trip.tz) || "America/Chicago";
     // Two whole days, every 7 minutes, across Japan's midnight and the trip's start.
     for (let ms = at("2037-12-09T00:00:00+09:00"); ms < at("2037-12-11T00:00:00+09:00"); ms += 7 * 60000) {
       const n = tripNow(s, ms);
@@ -699,10 +701,10 @@ test("paidAskId: the last stop that has passed, unless held, a flight, or rung u
   assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { held: (x) => x.id === "b" }), null);
   // A flight.
   assert.equal(paidAskId([st("b", "12:00", { title: "Kumo Air 204" })], 13 * 60, null), null);
-  // Rung up since it began: asked with the instant of 12:00 Tokyo time.
+  // Rung up since it began: asked with the instant of 12:00 on the trip's clock (Chicago).
   let at = null;
   assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { rungSince: (ms) => ((at = ms), true) }), null);
-  assert.equal(at, Date.parse("2037-12-12T12:00:00+09:00"));
+  assert.equal(at, Date.parse("2037-12-12T12:00:00-06:00"));
   assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { rungSince: () => false }), "b");
   // Deleted stops are out.
   assert.equal(paidAskId([st("a", "10:00"), st("b", "12:00", { deleted: true })], 13 * 60, null), "a");

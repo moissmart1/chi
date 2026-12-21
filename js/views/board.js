@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The strip at the top of Days (#98 C, #99 A), between the top line and the
 // rail, on the old departure board's black glass and dot screen: two clocks
-// (here amber, home green; before the trip "Japan is 14 h ahead" beside them),
+// (here amber, home green; before the trip "Chicago is 1 h behind" beside them),
 // with tonight's hotel on a paper key filling the rest (#98 C, the owner's pick C:
 // the compass needle, "1.2 km · Hotel" over 方位 Compass); after the last
 // day, 全日程 終了 and what is left to settle.

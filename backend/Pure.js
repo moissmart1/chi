@@ -1,6 +1,40 @@
 // Pure logic. Plain global functions so Apps Script can run it as-is;
 // the footer lets Node tests load the same file.
 
+// The trip's fixed facts. The phone's copy is js/trip.js; tests/trip.test.js
+// fails when the two differ. The Sheet's Trip tab has tz, home and currency
+// too: they must agree with these (tripMismatch), and editing them never
+// changes the app's zone or currencies.
+var TRIP_TZ_ = "America/Chicago";
+// Chicago is UTC−6 for the whole trip (no clock change from Dec 26 to Jan 1):
+// the stamp windows use this fixed offset, as the phone does.
+var TRIP_UTC_OFFSET_MS_ = -6 * 3600000;
+var TRIP_ZONE_WORD_ = "Chicago time";
+var HOME_CURRENCY_ = "CAD";
+var TRIP_CURRENCY_ = "USD";
+// How each is printed in front of a figure: a trip amount is never a bare $.
+var HOME_SIGN_ = "$";
+var TRIP_SIGN_ = "US$";
+var TRIP_FIRST_DAY_ = "2026-12-26";
+var TRIP_LAST_DAY_ = "2027-01-01";
+// Where the group lives: the roll call's day before the trip, and the Days
+// strip's home clock (js/trip.js HOME_TZ).
+var HOME_TZ_ = "America/Toronto";
+
+// The Trip tab ({ key: value }) against the constants above: null when tz,
+// home and currency agree (an empty cell agrees), else one sentence saying
+// which disagree, for setup's log and load's refusal.
+function tripMismatch(trip) {
+  var want = { tz: TRIP_TZ_, home: HOME_CURRENCY_, currency: TRIP_CURRENCY_ };
+  var wrong = [];
+  Object.keys(want).forEach(function (k) {
+    var v = trip && trip[k] !== undefined && trip[k] !== null ? String(trip[k]).trim() : "";
+    if (v !== "" && v !== want[k]) wrong.push(k + " is " + v + ", not " + want[k]);
+  });
+  if (!wrong.length) return null;
+  return "The Trip tab doesn\u2019t match this app (" + wrong.join("; ") + "). This app\u2019s zone and currencies are fixed in its code: put the Trip tab back as it was.";
+}
+
 var TABS = {
   Trip: ["key", "value"],
   People: ["name", "initials", "order", "etransfer", "simplify", "email", "photo"],
@@ -16,7 +50,10 @@ var TABS = {
   // words, the release check's load or the connector.
   Stays: ["id", "name", "name_jp", "address_jp", "first_night", "last_night", "note", "place", "link", "photo", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_room", "address_en", "phone", "self_checkin", "entry"],
   Expenses: ["id", "day", "title", "amount", "currency", "rate", "paid_by", "split", "split_mode", "split_vals", "note", "kind", "receipt", "added_by", "added_at", "deleted_at", "planner_id"],
-  Settlements: ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at", "jpy", "rate"],
+  // usd, rate (a payment handed over in the trip's currency, #100) came
+  // last, so they sit at the end, where migrate adds them: the dollars handed
+  // over (US$, to the cent) and the rate (US$ per C$) they were turned at.
+  Settlements: ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at", "usd", "rate"],
   Log: ["id", "at", "who", "via", "action", "kind", "ref", "summary", "before", "after", "undoes", "undone_by"],
   Todos: ["id", "item", "book_by", "status", "note", "link", "claimed_by", "ticked_by", "ticked_at", "ticked_item", "planner_written", "planner_was", "gone", "who"],
   StampDefs: ["id", "date", "name_ja", "name_en", "place", "motif", "ink", "shape"],
@@ -49,7 +86,7 @@ var KINDS = ["food", "transport", "stay", "activity", "shopping"];
 
 // Every column is plain text (so Sheets never turns "1/2" into a date or
 // "0012" into 12) except these numbers and booleans.
-var NUMBER_COLUMNS_ = ["amount", "rate", "cad", "seed", "rot", "order", "travel_min", "jpy"];
+var NUMBER_COLUMNS_ = ["amount", "rate", "cad", "seed", "rot", "order", "travel_min", "usd"];
 var LOG_NUMBER_COLUMNS_ = ["id", "undoes", "undone_by"];
 var BOOLEAN_COLUMNS_ = ["simplify", "fixed", "booked"];
 
@@ -123,9 +160,10 @@ function validateExpense(input, peopleNames) {
   if (!title) return fail_("Say what it was for.");
   if (title.length > 80) return fail_("Keep the name under 80 letters.");
   if (typeof amount !== "number" || !isFinite(amount)) return fail_("Put in an amount.");
-  if (input.currency !== "JPY" && input.currency !== "CAD") return fail_("Use yen or Canadian dollars.");
+  if (input.currency !== TRIP_CURRENCY_ && input.currency !== HOME_CURRENCY_) return fail_("Use US or Canadian dollars.");
   var currency = input.currency;
-  amount = currency === "JPY" ? Math.round(amount) : round2_(amount);
+  // Both currencies have cents.
+  amount = round2_(amount);
   if (!(amount > 0)) return fail_("The amount has to be more than zero.");
   if (amount > 10000000) return fail_("That amount is too big.");
   if (typeof input.paidBy !== "string" || peopleNames.indexOf(input.paidBy) === -1) return fail_("Pick who paid.");
@@ -158,12 +196,12 @@ function validateExpense(input, peopleNames) {
     for (var x = 0; x < vals.length; x++) {
       var v = vals[x];
       if (typeof v !== "number" || !isFinite(v) || !(v > 0)) return fail_("Every amount has to be more than zero.");
-      var units = currency === "JPY" ? Math.round(v) : cents_(v);
-      if (units < 1) return fail_("Every amount has to be at least " + (currency === "JPY" ? "one yen." : "one cent."));
+      var units = cents_(v);
+      if (units < 1) return fail_("Every amount has to be at least one cent.");
       sum += units;
-      rounded.push(currency === "JPY" ? units : units / 100);
+      rounded.push(units / 100);
     }
-    var total = currency === "JPY" ? amount : cents_(amount);
+    var total = cents_(amount);
     if (sum !== total) return fail_("The amounts don’t add up to the total.");
     vals = rounded;
   } else {
@@ -188,23 +226,25 @@ function validatePayment(input, peopleNames) {
   if (typeof input.seed !== "number" || input.seed % 1 !== 0 || input.seed < 1) return fail_("That payment is missing its stamp.");
   if (typeof input.rot !== "number" || !isFinite(input.rot)) return fail_("That payment is missing its stamp.");
   var value = { id: input.id, from: input.from, to: input.to, cad: cad, seed: input.seed, rot: input.rot };
-  // A payment handed over in yen (#100): the yen (whole, above zero) and the
-  // rate it was turned into dollars at, both or neither. cad is still what
-  // counts, and must be the yen at that rate to the cent.
-  var hasJpy = input.jpy !== undefined && input.jpy !== null;
+  // A payment handed over in US dollars (#100): the US dollars (to the cent,
+  // above zero) and the rate (US$ per C$) they were turned into Canadian
+  // dollars at, both or neither. cad is still what counts, and must be the US
+  // dollars at that rate to the cent, worked in whole cents.
+  var hasUsd = input.usd !== undefined && input.usd !== null;
   var hasRate = input.rate !== undefined && input.rate !== null;
-  if (hasJpy || hasRate) {
-    var jpy = input.jpy;
+  if (hasUsd || hasRate) {
+    var usd = input.usd;
     var rate = input.rate;
-    if (!hasJpy || !hasRate || typeof jpy !== "number" || typeof rate !== "number" || !isFinite(jpy) || !isFinite(rate) || jpy % 1 !== 0 || !(jpy > 0) || !(rate > 0) || Math.abs(cad - jpy / rate) > 0.01 + 1e-9) {
-      return fail_(PAYMENT_YEN_MISMATCH_);
+    if (!hasUsd || !hasRate || typeof usd !== "number" || typeof rate !== "number" || !isFinite(usd) || !isFinite(rate) || !(usd > 0) || !(rate > 0) || cents_(usd) / 100 !== usd || usd > 100000) {
+      return fail_(PAYMENT_TRIP_MISMATCH_);
     }
-    value.jpy = jpy;
+    if (Math.abs(cents_(cad) - Math.round(cents_(usd) / rate)) > 1) return fail_(PAYMENT_TRIP_MISMATCH_);
+    value.usd = usd;
     value.rate = rate;
   }
   return { ok: true, value: value };
 }
-var PAYMENT_YEN_MISMATCH_ = "That yen amount doesn\u2019t match its dollars.";
+var PAYMENT_TRIP_MISMATCH_ = "That US dollar amount doesn\u2019t match its Canadian dollars.";
 
 // A person's picture (Task 16): a square JPEG the phone has already shrunk,
 // as a data address, or "" for none. Nothing else is ever stored or drawn.
@@ -610,11 +650,11 @@ function paymentFromRow(o) {
     rot: cellNum_(o.rot),
     removed: cellSet_(o.removed_at),
   };
-  // Handed over in yen (#100): only when both cells hold a figure.
-  var jpy = cellNum_(o.jpy);
+  // Handed over in US dollars (#100): only when both cells hold a figure.
+  var usd = cellNum_(o.usd);
   var rate = cellNum_(o.rate);
-  if (jpy > 0 && rate > 0) {
-    p.jpy = jpy;
+  if (usd > 0 && rate > 0) {
+    p.usd = usd;
     p.rate = rate;
   }
   return p;
@@ -943,7 +983,7 @@ function paymentToRow(p) {
   put_(o, "stamped_by", p.stampedBy);
   put_(o, "seed", p.seed);
   put_(o, "rot", p.rot);
-  put_(o, "jpy", p.jpy);
+  put_(o, "usd", p.usd);
   put_(o, "rate", p.rate);
   return o;
 }
@@ -1041,7 +1081,7 @@ function setupSeedRows() {
   return {
     Trip: [
       { key: "name", value: "Japan 2037" }, { key: "start", value: "2037-12-10" }, { key: "end", value: "2037-12-20" },
-      { key: "home", value: "CAD" }, { key: "currency", value: "JPY" }, { key: "tz", value: "Asia/Tokyo" },
+      { key: "home", value: HOME_CURRENCY_ }, { key: "currency", value: TRIP_CURRENCY_ }, { key: "tz", value: TRIP_TZ_ },
     ],
     People: [
       { name: "Mika", initials: "MI", order: 1, etransfer: "", simplify: true, email: "", photo: "" },
@@ -1054,8 +1094,13 @@ function setupSeedRows() {
 
 // ---- exchange rate ----
 
+// A rate as it is stored and stamped on a line: four decimals (0.7234).
+function rateRounded(x) {
+  return Math.round(x * 10000) / 10000;
+}
+
 // Where the rate in use came from: today's stored rate is "live", an earlier
-// day's (RATE_LAST) is "last", none at all means the stand-in 111, "fallback".
+// day's (RATE_LAST) is "last", none at all means the stand-in 0.72, "fallback".
 function rateSource(todayKeyValue, lastValue) {
   if (Number(todayKeyValue) > 0) return "live";
   if (Number(lastValue) > 0) return "last";
@@ -1452,15 +1497,15 @@ function shouldFetchRate(todayKeyValue, failAtIso, nowIso) {
 
 // The money lines the sums can read, as the phones keep them (js/store.js
 // unreadable): live expenses whose names are on the trip, with an amount,
-// and a rate on a yen line; payments not removed, between two people on the
+// and a rate on a US dollar line; payments not removed, between two people on the
 // trip, above zero. d: { expenses, payments } as load gives them. Pure.
 function moneyLines(d, names) {
   var isName = function (n) { return typeof n === "string" && names.indexOf(n) !== -1; };
   var pos = function (n) { return typeof n === "number" && isFinite(n) && n > 0; };
   var expenses = (d.expenses || []).filter(function (x) {
     if (x.deleted || !isName(x.paidBy) || !Array.isArray(x.split) || !x.split.length || !x.split.every(isName)) return false;
-    if (!pos(x.amount) || (x.currency !== "JPY" && x.currency !== "CAD")) return false;
-    if (x.currency === "JPY" && !pos(x.rate)) return false;
+    if (!pos(x.amount) || (x.currency !== TRIP_CURRENCY_ && x.currency !== HOME_CURRENCY_)) return false;
+    if (x.currency === TRIP_CURRENCY_ && !pos(x.rate)) return false;
     if (x.splitMode === "parts" || x.splitMode === "exact") {
       if (!Array.isArray(x.splitVals) || x.splitVals.length !== x.split.length || !x.splitVals.every(pos)) return false;
     }
@@ -1489,7 +1534,7 @@ function payRoom(bal, pairCents, from, to, simplify) {
 }
 
 // Whether a payment of `cad` dollars pays more than `room` cents by more
-// than the slack (a yen payment counts its dollars at the rate it was
+// than the slack (a US dollar payment counts its Canadian dollars at the rate it was
 // stamped at, so today's rate and rounding stay within it). Pure.
 function overpays(cad, room) {
   return Math.round(Number(cad) * 100) - room > OVERPAY_SLACK_CENTS_;
@@ -1543,12 +1588,13 @@ function paidSince(payments, from, removedAt, exceptId, log) {
   });
 }
 
-// "14:30": an instant's hour and minute in Japan (UTC+9, no summer time),
-// for a refusal's sentence; the phone says it on its own clock. Pure.
-function japanClock_(iso) {
+// "14:30": an instant's hour and minute on the trip's clock (its fixed
+// offset, TRIP_UTC_OFFSET_MS_), for a refusal's sentence; the phone says it
+// on its own clock. Pure.
+function tripClock_(iso) {
   var ms = Date.parse(iso);
   if (!isFinite(ms)) return "";
-  var d = new Date(ms + 9 * 3600000);
+  var d = new Date(ms + TRIP_UTC_OFFSET_MS_);
   var two = function (n) { return (n < 10 ? "0" : "") + n; };
   return two(d.getUTCHours()) + ":" + two(d.getUTCMinutes());
 }
@@ -1564,25 +1610,27 @@ function overpayRefusal(p, recent, room) {
   var excess = Math.round(Number(p.cad) * 100) - room;
   if (recent && excess <= Math.round(Number(recent.cad) * 100) + OVERPAY_SLACK_CENTS_) {
     return {
-      message: (recent.stampedBy || recent.from) + " already stamped this at " + japanClock_(recent.stampedAt),
+      message: (recent.stampedBy || recent.from) + " already stamped this at " + tripClock_(recent.stampedAt),
       detail: { by: recent.stampedBy || recent.from, at: recent.stampedAt },
     };
   }
-  return { message: "That is more than " + p.from + " owes now (" + money_(room / 100, "CAD") + ")", detail: { who: p.from, owes: room } };
+  return { message: "That is more than " + p.from + " owes now (" + money_(room / 100, HOME_CURRENCY_) + ")", detail: { who: p.from, owes: room } };
 }
 
-// " (¥24,000 at ¥111.00)" for a payment handed over in yen (#100), else "".
-function paymentYen_(p) {
-  if (!(Number(p.jpy) > 0 && Number(p.rate) > 0)) return "";
-  return " (" + money_(p.jpy, "JPY") + " at \u00a5" + Number(p.rate).toFixed(2) + ")";
+// " (US$170.00 at US$0.7234)" for a payment handed over in US dollars
+// (#100), else "". The rate is US$ per C$, to four decimals, as the slip says it.
+function paymentTrip_(p) {
+  if (!(Number(p.usd) > 0 && Number(p.rate) > 0)) return "";
+  return " (" + money_(p.usd, TRIP_CURRENCY_) + " at " + TRIP_SIGN_ + Number(p.rate).toFixed(4) + ")";
 }
 
+// An amount as History writes it: "$12.50" at home, "US$12.50" for the trip's
+// currency (never a bare $ for US dollars). Both have cents.
 function money_(n, currency) {
   var neg = n < 0;
-  var s = currency === "JPY" ? String(Math.round(Math.abs(n))) : Math.abs(n).toFixed(2);
-  var parts = s.split(".");
+  var parts = Math.abs(n).toFixed(2).split(".");
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return (neg ? "-" : "") + (currency === "JPY" ? "\u00a5" : "C$") + parts.join(".");
+  return (neg ? "-" : "") + (currency === HOME_CURRENCY_ ? HOME_SIGN_ : TRIP_SIGN_) + parts.join(".");
 }
 
 function same_(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -1597,8 +1645,8 @@ function expenseDiff_(before, after) {
   if (!same_(before.split, after.split) || before.splitMode !== after.splitMode || !same_(before.splitVals, after.splitVals)) changed.push("split");
   if (before.day !== after.day) changed.push("day");
   if (before.note !== after.note) changed.push("note");
-  // A yen line saved with no rate that an edit gave today's rate (#119).
-  if (!(Number(before.rate) > 0) && Number(after.rate) > 0 && after.currency === "JPY") changed.push("rate");
+  // A US dollar line saved with no rate that an edit gave today's rate (#119).
+  if (!(Number(before.rate) > 0) && Number(after.rate) > 0 && after.currency === TRIP_CURRENCY_) changed.push("rate");
   return "changed " + after.title + (changed.length ? ": " + changed.join(", ") : "");
 }
 
@@ -1628,7 +1676,7 @@ function summarize(action, kind, before, after) {
   }
   if (kind === "payment") {
     var pay = after || before;
-    var what = pay.from + " \u2192 " + pay.to + " " + money_(pay.cad, "CAD") + paymentYen_(pay);
+    var what = pay.from + " \u2192 " + pay.to + " " + money_(pay.cad, HOME_CURRENCY_) + paymentTrip_(pay);
     if (action === "stamp") return "stamped " + what;
     if (action === "unstamp") return "removed the stamp " + what;
     if (action === "restamp") return "put back the stamp " + what;
@@ -1782,13 +1830,13 @@ var PLANNER_KINDS_ = { lodging: "stay", transport: "transport", flight: "transpo
 
 function plannerText_(v) { return v === undefined || v === null ? "" : String(v).trim(); }
 
-// A number, or text such as "CA$1,234.50" or "¥24,750"; null when blank,
+// A number, or text such as "CA$1,234.50" or "US$247.50"; null when blank,
 // NaN when there but unreadable.
 function plannerNum_(v) {
   if (typeof v === "number") return isFinite(v) ? v : NaN;
   if (plannerText_(v) === "") return null;
   if (typeof v !== "string") return NaN;
-  var s = v.replace(/CA\$/gi, "").replace(/[$¥\s,]/g, "");
+  var s = v.replace(/(CA|US)\$/gi, "").replace(/[$\s,]/g, "");
   if (s === "") return NaN;
   var n = Number(s);
   return isFinite(n) ? n : NaN;
@@ -1899,6 +1947,17 @@ function plannerPerson_(name, people) {
   return null;
 }
 
+// A currency cell as a code: USD for "USD", "US$" or "US"; CAD for "CAD",
+// "CA$", "C$" or "CA"; any other text upper-cased as it is. Any case, spaces
+// and dots ignored. A bare "$" is no code: on a US trip it most likely means
+// US dollars, so it is not guessed (with no amount_cad: "no usable amount").
+function plannerCurrency_(v) {
+  var t = plannerText_(v).toUpperCase().replace(/[\s.]/g, "");
+  if (t === "USD" || t === "US$" || t === "US") return TRIP_CURRENCY_;
+  if (t === "CAD" || t === "CA$" || t === "C$" || t === "CA") return HOME_CURRENCY_;
+  return t;
+}
+
 // An included payment as the expense fields the planner owns, plus the day
 // and kind a new expense starts with. -> { ok, value } | { ok: false, message }
 function expenseFromPayment(p, people, dayDates) {
@@ -1914,15 +1973,16 @@ function expenseFromPayment(p, people, dayDates) {
     split.push(who);
   }
   if (p.amountCad !== null && isNaN(p.amountCad)) return fail_("That payment’s CAD amount can’t be read.");
-  var charged = p.currency.toUpperCase();
+  var charged = plannerCurrency_(p.currency);
   var useCad = p.amountCad > 0;
   var amount, currency;
   if (useCad) {
     amount = round2_(p.amountCad);
-    currency = "CAD";
-  } else if ((charged === "JPY" || charged === "CAD") && p.amount > 0) {
+    currency = HOME_CURRENCY_;
+  } else if ((charged === TRIP_CURRENCY_ || charged === HOME_CURRENCY_) && p.amount > 0) {
+    // Both currencies have cents.
     currency = charged;
-    amount = charged === "JPY" ? Math.round(p.amount) : round2_(p.amount);
+    amount = round2_(p.amount);
   } else {
     return fail_("That payment has no usable amount.");
   }
@@ -1935,8 +1995,8 @@ function expenseFromPayment(p, people, dayDates) {
 
   var parts = [p.id, p.vendor, p.bookingRef ? "ref " + p.bookingRef : ""];
   if (useCad && typeof p.amount === "number" && isFinite(p.amount)) {
-    if (charged === "JPY") parts.push(money_(p.amount, "JPY") + " charged");
-    else if (charged !== "CAD" && charged !== "") parts.push(p.amount + " " + p.currency);
+    if (charged === TRIP_CURRENCY_) parts.push(money_(p.amount, TRIP_CURRENCY_) + " charged");
+    else if (charged !== HOME_CURRENCY_ && charged !== "") parts.push(p.amount + " " + p.currency);
   }
   if (useCad && p.cadExact.toLowerCase().indexOf("yes") !== 0) parts.push("CAD amount is an estimate");
   var note = parts.filter(function (x) { return x !== ""; }).join(" · ");
@@ -2124,9 +2184,9 @@ function todoFromRow(o) {
 
 // ---- the stamp book ----
 
-// Japan time is fixed UTC+9 (no daylight saving). A day stamp is open from
-// 00:00 on its date until 03:00 the next day: 27 hours.
-var JAPAN_OFFSET_MS_ = 9 * 3600000;
+// Judged in the trip's time at its fixed offset (TRIP_UTC_OFFSET_MS_ above;
+// js/stampbook.js does the same). A day stamp is open from 00:00 on its date
+// until 03:00 the next day: 27 hours.
 var STAMP_OPEN_MS_ = 27 * 3600000;
 var STAMP_LATE_MS_ = 48 * 3600000;
 var STAMP_AHEAD_MS_ = 5 * 60000;
@@ -2139,7 +2199,7 @@ function shortDay_(date) {
 }
 
 // When a stamp can be pressed, as epoch ms { opens, closes }. A day stamp
-// (date YYYY-MM-DD): from 00:00 Japan time on that date for 27 hours. The
+// (date YYYY-MM-DD): from 00:00 Chicago time on that date for 27 hours. The
 // issue stamp (date ""): from the beginning until the last day stamp closes
 // (never, when the book has no day stamps). Any other date: never open.
 function stampWindow(def, defs) {
@@ -2150,13 +2210,13 @@ function stampWindow(def, defs) {
     for (var i = 0; i < list.length; i++) {
       var d = cellDate_(list[i] && list[i].date);
       if (d === "" || !validDay_(d)) continue;
-      var c = Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) - JAPAN_OFFSET_MS_ + STAMP_OPEN_MS_;
+      var c = Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) - TRIP_UTC_OFFSET_MS_ + STAMP_OPEN_MS_;
       if (latest === null || c > latest) latest = c;
     }
     return { opens: 0, closes: latest === null ? Infinity : latest };
   }
   if (!validDay_(date)) return { opens: Infinity, closes: -Infinity };
-  var opens = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) - JAPAN_OFFSET_MS_;
+  var opens = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) - TRIP_UTC_OFFSET_MS_;
   return { opens: opens, closes: opens + STAMP_OPEN_MS_ };
 }
 
@@ -3286,5 +3346,5 @@ function photoProbeRows() {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNumbers, flightNoKey, flightAsks, flightRequest, flightTimeOf, flightWord, flightsFromAnswer, flightMatch, flightFactsFrom, flightFactsChanged, flightWindow, flightGapMs, flightLegs, flightNext, FL_HND_URL_, FL_NRT_URL_, FL_LEG_CAP_, FL_DAY_CAP_, FL_FAILS_, FL_REST_MS_, FL_FINAL_, FL_ASKS_MAX_, FL_ARR_MAX_MS_, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows };
+  module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNumbers, flightNoKey, flightAsks, flightRequest, flightTimeOf, flightWord, flightsFromAnswer, flightMatch, flightFactsFrom, flightFactsChanged, flightWindow, flightGapMs, flightLegs, flightNext, FL_HND_URL_, FL_NRT_URL_, FL_LEG_CAP_, FL_DAY_CAP_, FL_FAILS_, FL_REST_MS_, FL_FINAL_, FL_ASKS_MAX_, FL_ARR_MAX_MS_, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows };
 }

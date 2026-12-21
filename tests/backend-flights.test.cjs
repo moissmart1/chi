@@ -46,9 +46,12 @@ function nrtItem({ code = "QQ0300", sched = "12:50", change = "", word = "ON TIM
 
 // Dec 9 is a day on home time (Toronto): the stop IN leaves at 13:00 there, 03:00 on Dec 10 in Japan.
 const DEC9_ROW = { date: "2037-12-09", tz: "America/Toronto", city: "Home", title: "Fly out" };
+// The airports' feeds are Japan's: the seeded days Dec 10 to 20 are each a day
+// in Japan's zone (Days.tz), as a day in its own zone on a Chicago trip.
+const JAPAN_DAYS = Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["2037-12-" + (10 + i), { tz: "Asia/Tokyo" }]));
 function world({ on = true, stops = [IN], start = jst("2037-12-09T22:00:00") } = {}) {
   const at = { ms: start };
-  const fake = createFakeBackend({ ...SEED, stops, daysBefore: [DEC9_ROW], trip: { start: "2037-12-09" } }, { clock: () => new Date(at.ms).toISOString() });
+  const fake = createFakeBackend({ ...SEED, stops, daysBefore: [DEC9_ROW], days: JAPAN_DAYS, trip: { start: "2037-12-09" } }, { clock: () => new Date(at.ms).toISOString() });
   if (on) fake.props.FLIGHT_ON = "1";
   const mika = fake.personKey("Mika");
   const aron = fake.personKey("Aron");

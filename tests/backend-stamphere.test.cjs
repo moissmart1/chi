@@ -13,7 +13,8 @@ const DEFS = [
   { id: "d1", date: "2030-01-05", name_ja: "試験", name_en: "Testville", place: "Test Hall", motif: "lantern", ink: "shu", shape: "round" },
   { id: "d2", date: "2030-01-06", name_ja: "二", name_en: "Second", place: "Second Place", motif: "tower", ink: "ai", shape: "square" },
 ];
-const IN_D1 = "2030-01-05T01:00:00.000Z";
+// Jan 5 in Chicago is 06:00 UTC on Jan 5 to 09:00 UTC on Jan 6.
+const IN_D1 = "2030-01-05T16:00:00.000Z";
 
 function book(seed = {}) {
   const at = { now: IN_D1 };
@@ -65,7 +66,7 @@ test("undo lifts it as before; a press again sets here anew", async () => {
   assert.equal(u.ok, true);
   assert.equal((await call("load")).data.stamps.length, 0);
   assert.deepEqual(Object.keys(JSON.parse(call.fake.tables.Log.at(-1).after)).sort(), ["at", "day", "def", "gone", "seed", "who"]);
-  const again = await call("pressStamp", { def: "d1", at: "2030-01-05T00:30:00.000Z" });
+  const again = await call("pressStamp", { def: "d1", at: "2030-01-05T15:30:00.000Z" });
   assert.equal(again.ok, true);
   assert.equal("here" in again.data.stamp, false, "pressed elsewhere this time");
   assert.equal(call.fake.tables.Stamps[0].here, "");

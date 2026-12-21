@@ -33,7 +33,7 @@
 import { APP_NAME, STORAGE_PREFIX } from "../config.js";
 import { dueStamp, countWord } from "../stamppop.js";
 import { chop, pressDef, RULE, stampSVG, whoNodes } from "./stampbook.js";
-import { countText, dayNumber, departureDay, japanClock, monthDay, tiltOf, weekdayOf } from "../stampbook.js";
+import { countText, dayNumber, departureDay, tripClock, monthDay, tiltOf, weekdayOf } from "../stampbook.js";
 import { shortDay } from "../check.js";
 import { ownerName } from "../format.js";
 import { tripNow } from "../plan.js";
@@ -201,7 +201,7 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
     const mine = cur.defs.filter((x) => list(s.stamps).some((y) => y && y.def === x.id && y.who === s.me && !y.gone)).length;
     if (day) {
       const at = Date.parse(stamp.at);
-      const when = isFinite(at) ? "pressed " + japanClock(at) : "pressed";
+      const when = isFinite(at) ? "pressed " + tripClock(at) : "pressed";
       const first = d.place ? d.place + " · " + when : when[0].toUpperCase() + when.slice(1);
       return [first, (stamp.here === true ? "Pressed in " + (d.place || "the place") + ". " : "") + countText(mine, total) + " in your book."];
     }

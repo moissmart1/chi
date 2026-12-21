@@ -10,10 +10,10 @@ import { bookStampSVG, groupDay, departureDay } from "../js/stampbook.js";
 const day = (n, extra = {}) => ({ id: "d" + n, date: "2030-01-" + String(n).padStart(2, "0"), name_ja: "日" + n, name_en: "Day " + n, place: "Place " + n, motif: "lantern", ink: "ai", shape: "round", ...extra });
 const ISS = { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" };
 const DEFS = [day(5), day(6), day(7), ISS];
-const at = (d, h, m = 0) => Date.parse("2030-01-" + String(d).padStart(2, "0") + "T" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":00+09:00");
+const at = (d, h, m = 0) => Date.parse("2030-01-" + String(d).padStart(2, "0") + "T" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":00-06:00");
 const BEFORE = at(2, 12);
 const S = (extra = {}) => ({
-  status: "ready", me: "Aron", personal: true, trip: { tz: "Asia/Tokyo", start: "2030-01-05", end: "2030-01-07" },
+  status: "ready", me: "Aron", personal: true, trip: { tz: "America/Chicago", start: "2030-01-05", end: "2030-01-07" },
   people: [{ name: "Mika" }, { name: "Aron" }, { name: "Tess" }], days: [], eves: [], stops: [],
   stampDefs: DEFS, stamps: [], ...extra,
 });
@@ -77,7 +77,7 @@ test("a press still queued counts as held; a lifted one does not", () => {
   assert.equal(id(dueStamp(S({ stamps: [press("Aron", "iss", { gone: true })] }), BEFORE)), "zero:iss");
 });
 
-test("01:30 Japan time the next night: yesterday's is still open, today's comes up", () => {
+test("01:30 Chicago time the next night: yesterday's is still open, today's comes up", () => {
   const t = at(6, 1, 30);
   const got = dueStamp(S({ stamps: [press("Aron", "iss")] }), t);
   assert.equal(id(got), "day:d6");
@@ -97,11 +97,11 @@ test("nobody chosen, not loaded: nothing", () => {
 });
 
 test("the day follows tripNow: a day with its own zone", () => {
-  // Jan 6 is in Toronto's zone (Days.tz): it begins at Toronto's midnight (14:00 on Jan 5 in Japan).
-  const days = [{ date: "2030-01-05", tz: "" }, { date: "2030-01-06", tz: "America/Toronto" }, { date: "2030-01-07", tz: "America/Toronto" }];
+  // Jan 6 is in Los Angeles's zone (Days.tz): it ends at Los Angeles's midnight (02:00 on Jan 7 in Chicago).
+  const days = [{ date: "2030-01-05", tz: "" }, { date: "2030-01-06", tz: "America/Los_Angeles" }, { date: "2030-01-07", tz: "America/Los_Angeles" }];
   const st = S({ days, stamps: [press("Aron", "iss")] });
-  const t = Date.parse("2030-01-06T12:00:00-05:00"); // Toronto noon of Jan 6 = Japan 02:00 of Jan 7
-  assert.equal(id(dueStamp(st, t)), "day:d6", "the Days clock says Jan 6, though it is Jan 7 in Japan");
+  const t = Date.parse("2030-01-06T23:00:00-08:00"); // 23:00 of Jan 6 in Los Angeles = 01:00 of Jan 7 in Chicago
+  assert.equal(id(dueStamp(st, t)), "day:d6", "the Days clock says Jan 6, though it is Jan 7 in Chicago");
 });
 
 test("no: the number on the page head, from 1 among the day stamps", () => {
@@ -115,18 +115,19 @@ test("countWord: words up to twelve, then digits", () => {
 });
 
 test("groupDay: Toronto's day until the trip's first day has begun there, the trip zone's day after", () => {
-  const s = { trip: { tz: "Asia/Tokyo", start: "2030-01-05" } };
-  // 2030-01-04 20:00 in Toronto is 2030-01-05 10:00 in Japan: the trip has begun, so Japan's day.
-  assert.equal(groupDay(s, Date.parse("2030-01-04T20:00:00-05:00")), "2030-01-05");
-  // 2030-01-04 08:00 in Toronto is 2030-01-04 22:00 in Japan: not begun, so Toronto's day.
-  assert.equal(groupDay(s, Date.parse("2030-01-04T08:00:00-05:00")), "2030-01-04");
-  // Just before Japan's first midnight (Jan 4 23:59 Japan = Jan 4 09:59 Toronto).
-  assert.equal(groupDay(s, Date.parse("2030-01-04T23:59:00+09:00")), "2030-01-04");
-  assert.equal(groupDay(s, Date.parse("2030-01-05T00:00:00+09:00")), "2030-01-05");
-  assert.equal(groupDay(s, "2030-01-04T15:00:00.000Z"), "2030-01-05");
-  assert.equal(groupDay({ trip: { tz: "Asia/Tokyo" } }, Date.parse("2030-01-05T00:30:00+09:00")), "2030-01-04", "a trip with no start: Toronto's day");
+  const s = { trip: { tz: "America/Chicago", start: "2030-01-05" } };
+  // 2030-01-06 00:30 in Toronto is 2030-01-05 23:30 in Chicago: the trip has begun, so Chicago's day.
+  assert.equal(groupDay(s, Date.parse("2030-01-06T00:30:00-05:00")), "2030-01-05");
+  // 2030-01-04 20:00 in Toronto is 2030-01-04 19:00 in Chicago: not begun, so Toronto's day.
+  assert.equal(groupDay(s, Date.parse("2030-01-04T20:00:00-05:00")), "2030-01-04");
+  // Just before Chicago's first midnight (Jan 4 23:59 Chicago = Jan 5 00:59 Toronto): not begun, so Toronto's Jan 5.
+  assert.equal(groupDay(s, Date.parse("2030-01-04T23:59:00-06:00")), "2030-01-05");
+  assert.equal(groupDay(s, Date.parse("2030-01-05T00:00:00-06:00")), "2030-01-05");
+  assert.equal(groupDay(s, "2030-01-05T06:00:00.000Z"), "2030-01-05");
+  assert.equal(groupDay(s, "2030-01-06T05:30:00.000Z"), "2030-01-05", "Toronto's Jan 6, Chicago's Jan 5");
+  assert.equal(groupDay({ trip: { tz: "America/Chicago" } }, Date.parse("2030-01-04T23:30:00-06:00")), "2030-01-05", "a trip with no start: Toronto's day");
   assert.equal(groupDay(s, "not a time"), "");
-  assert.equal(groupDay(null, Date.parse("2030-01-05T00:30:00+09:00")), "2030-01-04");
+  assert.equal(groupDay(null, Date.parse("2030-01-04T23:30:00-06:00")), "2030-01-05");
 });
 
 test("the departure stamp: the issue stamp of a person who pressed it carries their name and the day, escaped", () => {
@@ -152,11 +153,12 @@ test("the departure stamp: the issue stamp of a person who pressed it carries th
   assert.doesNotMatch(bare, /→/);
 });
 
-test("departureDay: the phone's own date at the press (#175), never Japan's day ahead", () => {
+test("departureDay: the phone's own date at the press (#175), never Chicago's day behind", () => {
   const was = process.env.TZ;
   process.env.TZ = "America/Toronto";
   try {
-    // Jan 4 15:00 in Toronto is Jan 5 05:00 in Japan: the phone says Jan 4.
+    // Jan 5 00:30 in Toronto is Jan 4 23:30 in Chicago: the phone says Jan 5.
+    assert.equal(departureDay(Date.parse("2030-01-05T00:30:00-05:00")), "2030-01-05");
     assert.equal(departureDay(Date.parse("2030-01-04T15:00:00-05:00")), "2030-01-04");
     assert.equal(departureDay("2030-01-04T20:00:00.000Z"), "2030-01-04");
     assert.equal(departureDay("2030-01-05T05:00:00.000Z"), "2030-01-05");
@@ -239,9 +241,9 @@ test("#183 popQuiet: not loaded, never quiet; a broken plan never throws", () =>
   assert.equal(popQuiet(Q({ stays: "nope", stops: null, days: null }), at(6, 20), have), false);
 });
 
-test("#183 fix round 1 (I2): the hour after a ticket on the own-clock eve holds across the hand-over to Japan time", () => {
-  // Jan 4 is the eve on Toronto's clock; its last stop (a pictured ticket at 15:00 Toronto) ends the eve at 15:30,
-  // when the Days clock moves to Japan: Jan 5 05:30, past 04:00, so the ticket is already "used" there.
+test("#183 fix round 1 (I2): the hour after a ticket on the own-clock eve holds after the eve's last stop", () => {
+  // Jan 4 is the eve on Toronto's clock; its last stop (a pictured ticket at 15:00 Toronto) ends the eve at 15:30.
+  // (Written for Japan, whose Jan 5 had begun by then; Chicago's Jan 5 has not, so the Days clock stays on the eve.)
   const eve = Q({
     eves: [{ date: "2030-01-04", tz: "America/Toronto" }],
     stays: [],
@@ -250,7 +252,7 @@ test("#183 fix round 1 (I2): the hour after a ticket on the own-clock eve holds 
   });
   const toronto = (h, m) => Date.parse("2030-01-04T" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":00-05:00");
   assert.equal(popQuiet(eve, toronto(15, 10), have), true, "still the eve");
-  assert.equal(popQuiet(eve, toronto(15, 40), have), true, "Japan's Jan 5 by the Days clock, 40 minutes after the ticket");
+  assert.equal(popQuiet(eve, toronto(15, 40), have), true, "40 minutes after the ticket");
   assert.equal(popQuiet(eve, toronto(15, 59), have), true);
   assert.equal(popQuiet(eve, toronto(16, 1), have), false, "61 minutes after");
 });
@@ -293,13 +295,13 @@ test("#183 fix round 1: on the eve the roll call keeps today's rules: down withi
 });
 
 test("#183 fix round 1: with no trip.start the first trip day's date is used", () => {
-  const noStart = (extra = {}) => S({ trip: { tz: "Asia/Tokyo", end: "2030-01-07" }, days: DAYROWS, ...extra });
+  const noStart = (extra = {}) => S({ trip: { tz: "America/Chicago", end: "2030-01-07" }, days: DAYROWS, ...extra });
   assert.equal(id(dueStamp(noStart(), BEFORE)), "zero:iss");
   assert.equal(id(dueStamp(noStart(), at(6, 9))), "day:d6", "on the trip: the day's, never stamp zero");
   // The days arrive in any order: the earliest date is the first day.
   assert.equal(id(dueStamp(noStart({ days: [...DAYROWS].reverse() }), at(5, 0))), "day:d5");
   // An eve with a first stay and no trip.start: still not the trip, so no quiet; Jan 5 is.
-  const eve = EVE({ trip: { tz: "Asia/Tokyo", end: "2030-01-07" } });
+  const eve = EVE({ trip: { tz: "America/Chicago", end: "2030-01-07" } });
   assert.equal(popQuiet(eve, tor(4, 20), have, "day"), false);
-  assert.equal(popQuiet(S({ trip: { tz: "Asia/Tokyo" }, days: DAYROWS, eves: [{ date: "2030-01-04" }], stays: EVE_STAYS }), at(5, 13), have, "day"), true);
+  assert.equal(popQuiet(S({ trip: { tz: "America/Chicago" }, days: DAYROWS, eves: [{ date: "2030-01-04" }], stays: EVE_STAYS }), at(5, 13), have, "day"), true);
 });
