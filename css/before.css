@@ -3,17 +3,17 @@
    css/days.css, whose .bw-* rules it restyles: the same nodes, a new look. A
    bound pad; each booking a slip with its counterfoil (控) on the left, the
    number and who is on it, behind a dotted tear line; the done ones are the
-   slips already torn off, under a dashed tear. Printed in the voucher's
-   indigo (--ai) on cream paper. Every control keeps its 44 px. */
-.bw-card{border-radius:2px;background:var(--grain), var(--paper);box-shadow:var(--lift)}
+   slips already torn off, under a dashed tear. Printed in the transfer's
+   green (--ai) on buff paper. Every control keeps its 44 px. */
+.bw-card{border-radius:0;background:var(--grain), var(--paper);box-shadow:var(--lift)}
 /* The binding stands 3 px proud of the paper on each side: drawn with shadows, so it never widens the list. */
-.rv-bind{height:16px;margin:-7px 0 0;border-radius:3px;background:linear-gradient(#3a2a26,#241a17);box-shadow:-3px 0 0 #30231f, 3px 0 0 #30231f, inset 0 1px 0 rgba(255,255,255,.12), 0 2px 3px rgba(0,0,0,.5);
+.rv-bind{height:16px;margin:-7px 0 0;border-radius:0;background:var(--key);box-shadow:-3px 0 0 var(--key), 3px 0 0 var(--key), 0 2px 3px rgba(0,0,0,.5);
   display:flex;justify-content:space-around;align-items:center}
-.rv-bind i{width:5px;height:5px;border-radius:50%;background:#0d0a09;box-shadow:inset 0 1px 1px #000, 0 1px 0 rgba(255,255,255,.12)}
+.rv-bind i{width:5px;height:5px;border-radius:50%;background:var(--stage);box-shadow:inset 0 1px 1px #000}
 /* The head: the title in indigo under a double rule, the count boxed. */
 .bw-band{min-height:0;padding:10px 12px 8px;border-radius:0;background:none;color:var(--ai);border-bottom:3px double var(--ai)}
 .bw-title{display:block;line-height:1.1}
-.bw-title span{display:block;font-size:20px;font-weight:800;letter-spacing:.4em}
+.bw-title span{display:block;font-family:var(--narrow);font-size:21px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
 .bw-title i{display:block;margin:3px 0 0;font-size:12px;font-weight:600;letter-spacing:0;color:var(--print)}
 .bw-band .num{background:none;border:1.5px solid var(--ai);color:var(--print)}
 /* The slips: counterfoil | slip, edge to edge, a thin indigo line between them. */

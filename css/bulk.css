@@ -6,7 +6,7 @@
 
 /* While it is open the undo bar sits at the top, clear of the sheet (as for You). */
 .phone.bulk-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
-#bulk{background:var(--lamp), var(--ground)}
+#bulk{background:var(--ground)}
 #bulk.is-drop{box-shadow:inset 0 0 0 2px var(--stock), 0 -24px 40px -10px #000}
 #bulk .sheet-top i{white-space:nowrap}
 #bulk .sheet-top>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -17,57 +17,57 @@
 
 /* The You row: 一括 before the words. */
 .set-bulk-l{white-space:nowrap}
-.set-bulk-l .ikk{display:inline-block;margin-right:7px;padding:0 5px 1px;border:1.5px solid currentColor;border-radius:2px;font-size:12px;font-weight:800;line-height:1.3;vertical-align:1px}
+.set-bulk-l .ikk{display:inline-block;margin-right:7px;padding:0 5px 1px;border:1.5px solid currentColor;border-radius:0;font-size:12px;font-weight:800;line-height:1.3;vertical-align:1px}
 
 /* ---------- empty: the drop zone ---------- */
-.ba-empty{border-radius:4px;padding:16px 14px;border:2px dashed rgba(230,215,179,.5);background:repeating-linear-gradient(135deg, rgba(230,215,179,.05) 0 6px, transparent 6px 12px);text-align:center;color:var(--stock)}
+.ba-empty{border-radius:0;padding:16px 14px;border:2px dashed rgba(230,215,179,.5);background:none;text-align:center;color:var(--stock)}
 #bulk.is-drop .ba-empty{border-color:var(--stock);background:rgba(230,215,179,.1)}
 .ba-empty>b{display:block;font-size:18px;font-weight:800;line-height:1.25}
 .ba-empty>span{display:block;font-size:13px;font-weight:600;margin-top:4px;color:var(--dim)}
 .ba-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.ba-two button{min-height:52px;border:0;border-radius:8px;background:var(--key);color:var(--text);font-size:14.5px;font-weight:800;box-shadow:var(--key-edge);line-height:1.15;transition:transform .15s ease-out,box-shadow .15s}
+.ba-two button{min-height:52px;border:0;border-radius:0;background:var(--key);color:var(--text);font-size:14.5px;font-weight:800;box-shadow:var(--key-edge);line-height:1.15;transition:transform .15s ease-out,box-shadow .15s}
 .ba-two button:active{transform:translateY(1.5px);box-shadow:var(--key-down)}
 .ba-two button small{display:block;font-size:12px;font-weight:600;color:var(--dim)}
 .ba-two button.is-p{background:var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
 .ba-two button.is-p:active{box-shadow:var(--paper-down)}
-.ba-two button.is-p small{color:#5a524a}
+.ba-two button.is-p small{color:var(--print)}
 .ba-say{margin:10px 2px 0;color:var(--dim);font-size:13.5px;font-weight:600}
 .ba-say b{color:var(--text);font-weight:800}
 
 /* ---------- progress (reading, adding) ---------- */
-.ba-prog{margin:0 0 10px;padding:9px 12px;border-radius:6px;background:var(--key);font-size:13.5px;font-weight:800;box-shadow:var(--key-edge)}
+.ba-prog{margin:0 0 10px;padding:9px 12px;border-radius:0;background:var(--key);font-size:13.5px;font-weight:800;box-shadow:var(--key-edge)}
 .ba-prog small{display:block;font-size:12px;font-weight:600;color:var(--dim)}
-.ba-prog .ba-bar{height:6px;margin-top:7px;border-radius:3px;background:#120c08;overflow:hidden}
+.ba-prog .ba-bar{height:6px;margin-top:7px;border-radius:0;background:var(--stage);overflow:hidden}
 .ba-prog .ba-bar i{display:block;height:100%;width:0;background:var(--stock);transition:width .3s ease-out}
 
 /* ---------- 帯封: the banded bundle of the sure ones ---------- */
 .ba-bundle{position:relative;margin:4px 6px 0;height:160px}
-.ba-bundle .ba-tk{position:absolute;left:0;right:0;height:122px;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.ba-bundle .ba-tk{position:absolute;left:0;right:0;height:122px;border-radius:0;box-shadow:0 1px 2px rgba(0,0,0,.5)}
 .ba-bundle .ba-tk{background:var(--grain), var(--stock);color:var(--print)}
 .ba-bundle .ba-tk:nth-child(1){top:0;transform:rotate(-2.4deg);filter:brightness(.62)}
 .ba-bundle .ba-tk:nth-child(2){top:6px;transform:rotate(1.6deg);filter:brightness(.78)}
-.ba-bundle .ba-tk.is-top{top:14px;padding:9px 12px;display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:10px;box-shadow:inset 6px 0 0 #B0182F, 0 4px 10px rgba(0,0,0,.6)}
+.ba-bundle .ba-tk.is-top{top:14px;padding:9px 12px;display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:10px;box-shadow:inset 6px 0 0 var(--print), 0 4px 10px rgba(0,0,0,.6)}
 .ba-bundle .ba-tk.is-top>div{min-width:0}
 .ba-bundle .ba-k{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ba-bundle .ba-n{font-size:15px;font-weight:800;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ba-bundle .ba-s{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12.5px;font-weight:600;margin-top:3px;max-height:44px;overflow:hidden}
-.ba-bundle .ba-pv{align-self:start;padding:3px;background:#fff;border-radius:2px;min-height:56px}
+.ba-bundle .ba-pv{align-self:start;padding:3px;background:#fff;border-radius:0;min-height:56px}
 .ba-bundle .ba-pv img{display:block;width:100%;height:auto;max-height:76px;object-fit:contain}
 .ba-id{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
-.ba-seal{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--shu);color:#fff;font-size:11px;font-weight:800;line-height:1}
+.ba-seal{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--print);color:var(--paper);font-size:11px;font-weight:800;line-height:1}
 .ba-band{position:absolute;z-index:2;left:-6px;right:-6px;top:104px;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;
   background:var(--grain),var(--paper);color:var(--print);border-top:2px solid var(--ai);border-bottom:2px solid var(--ai);box-shadow:0 3px 6px rgba(0,0,0,.45);transform:rotate(-1deg)}
 .ba-band>b{min-width:0;font-size:16px;font-weight:800;line-height:1.15}
 .ba-band>b small{display:block;font-size:12px;font-weight:600}
 .ba-band .ba-ai{font-family:var(--narrow);font-weight:700;color:var(--ai);font-size:22px;margin-right:2px}
-.ba-band .ba-ai.is-shu{color:var(--shu)}
+.ba-band .ba-ai.is-shu{color:var(--print-deep)}
 .ba-untie{flex:none;min-height:44px;padding:0 2px;border:0;background:none;color:var(--print);font-size:13.5px;font-weight:800;white-space:nowrap;text-decoration:underline dotted 1.5px;text-underline-offset:4px}
 .ba-untie:focus-visible{outline-color:var(--print)}
 /* Punched: the clipper's cut in the top ticket's edge. */
 .ba-bundle.is-punched .ba-tk.is-top::after{content:"";position:absolute;right:-1px;top:62px;width:14px;height:18px;background:var(--ground);border-radius:8px 2px 2px 8px;box-shadow:inset 0 2px 3px #000}
 
 /* The bundle untied: a list by day; a line opens to change it. */
-.ba-list{display:grid;gap:4px;margin:6px 0 0;padding:4px 10px 8px;border-radius:4px;background:var(--grain),var(--paper);color:var(--print);box-shadow:var(--lift)}
+.ba-list{display:grid;gap:4px;margin:6px 0 0;padding:4px 10px 8px;border-radius:0;background:var(--grain),var(--paper);color:var(--print);box-shadow:var(--lift)}
 .ba-lh{padding:8px 2px 2px;font-size:12.5px;font-weight:800;border-bottom:1.5px solid var(--print)}
 .ba-line{border-bottom:1px solid rgba(47,74,30,.17)}
 .ba-line:last-child{border-bottom:0}
@@ -85,15 +85,15 @@
 /* ---------- 検札: the odd ones, one card at a time ---------- */
 .ba-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 2px 7px;font-size:13.5px;font-weight:800}
 .ba-dots{display:flex;gap:5px;flex:none}
-.ba-dots span{width:22px;height:6px;border-radius:3px;background:var(--lamp-off)}
+.ba-dots span{width:22px;height:6px;border-radius:0;background:var(--lamp-off)}
 .ba-dots span.is-on{background:var(--text)}
 .ba-dots span.is-done{background:var(--stock)}
-.ba-card{position:relative;border-radius:4px;padding:12px 12px 14px;background:var(--grain),var(--paper);color:var(--print);box-shadow:var(--lift)}
+.ba-card{position:relative;border-radius:0;padding:12px 12px 14px;background:var(--grain),var(--paper);color:var(--print);box-shadow:var(--lift)}
 .ba-card .ba-q{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800;color:var(--shu);letter-spacing:.04em}
 .ba-card .ba-q i{min-width:0;color:var(--print);font-weight:600;letter-spacing:0;text-align:right;overflow-wrap:anywhere}
 .ba-card .ba-big{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;margin-top:9px}
 .ba-card .ba-big>div{min-width:0}
-.ba-card .ba-pv{padding:6px;background:#fff;border-radius:2px;box-shadow:0 0 0 1px rgba(47,74,30,.25)}
+.ba-card .ba-pv{padding:6px;background:#fff;border-radius:0;box-shadow:0 0 0 1px rgba(47,74,30,.25)}
 .ba-card .ba-pv img{display:block;width:100%;height:auto;max-height:160px;object-fit:contain}
 .ba-card .ba-cap{font-size:10.5px;font-weight:600;text-align:center;margin-top:3px;overflow-wrap:anywhere}
 .ba-card .ba-fn{font-size:13px;font-weight:600;overflow-wrap:anywhere}
@@ -101,7 +101,7 @@
 .ba-card .ba-hint{font-size:12.5px;font-weight:600;margin-top:4px}
 @media (max-width:350px){ .ba-card .ba-big{grid-template-columns:92px minmax(0,1fr);gap:10px} .ba-card .ba-ask{font-size:16.5px} }
 .ba-opts{display:grid;gap:6px;margin-top:11px}
-.ba-opts>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border:1.5px solid var(--print);border-radius:6px;background:none;color:var(--print);text-align:left;transition:transform .12s ease-out,background .12s}
+.ba-opts>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);text-align:left;transition:transform .12s ease-out,background .12s}
 .ba-opts>button:active{transform:scale(.99);background:rgba(47,74,30,.06)}
 .ba-opts>button b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .ba-opts>button span{min-width:0;font-size:14px;font-weight:800;line-height:1.2}
@@ -111,20 +111,20 @@
 .ba-opts>button.is-fit b{display:none}
 .ba-opts>button.is-soft{border-style:dashed;grid-template-columns:minmax(0,1fr) auto}
 .ba-opts>button.is-soft span{font-weight:600}
-.ba-other{display:grid;gap:6px;padding:8px;border:1.5px dashed var(--print);border-radius:6px}
-.ba-pick{width:100%;min-width:0;min-height:46px;padding:0 10px;border:1.5px solid var(--print);border-radius:6px;background:#fff;color:var(--print);font:inherit;font-size:15px;font-weight:600}
-.ba-put,.ba-out{min-height:46px;border-radius:6px;font-size:14.5px;font-weight:800}
+.ba-other{display:grid;gap:6px;padding:8px;border:1.5px dashed var(--print);border-radius:0}
+.ba-pick{width:100%;min-width:0;min-height:46px;padding:0 10px;border:1.5px solid var(--print);border-radius:0;background:var(--paper);color:var(--print);font:inherit;font-size:15px;font-weight:600}
+.ba-put,.ba-out{min-height:46px;border-radius:0;font-size:14.5px;font-weight:800}
 .ba-put{border:0;background:var(--print);color:var(--paper)}
 .ba-out{border:1.5px solid var(--print);background:none;color:var(--print)}
 /* The cards still to come, their edges under this one; also the Not added list. */
 .ba-next{margin:0 8px;display:grid}
 .ba-next>div{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:40px;padding:4px 12px;border-radius:0 0 4px 4px;background:var(--grain),var(--stock-mark);color:var(--print);font-size:13px;font-weight:800;box-shadow:0 2px 3px rgba(0,0,0,.45)}
-.ba-next>div:nth-child(2){margin:0 8px;background:var(--grain),#CFCAC0}
+.ba-next>div:nth-child(2){margin:0 8px;background:var(--grain),#C9B88E}
 .ba-next>div span{min-width:0;overflow-wrap:anywhere}
-.ba-next>div i{flex:none;max-width:55%;text-align:right;font-weight:600;font-size:12px;color:#b2321a}
-.ba-next>div i.is-g{color:#5a524a}
+.ba-next>div i{flex:none;max-width:55%;text-align:right;font-weight:600;font-size:12px;color:var(--warn)}
+.ba-next>div i.is-g{color:var(--print)}
 .ba-next.is-flat{margin:0;gap:4px}
-.ba-next.is-flat>div,.ba-next.is-flat>div:nth-child(2){margin:0;border-radius:4px;background:var(--grain),var(--stock-mark)}
+.ba-next.is-flat>div,.ba-next.is-flat>div:nth-child(2){margin:0;border-radius:0;background:var(--grain),var(--stock-mark)}
 /* Quiet lines: already there, not ticket files, the list, the picture count. */
 .ba-aside{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:13px;font-weight:600;color:var(--dim)}
 .ba-aside>span:last-child{min-width:0;overflow-wrap:anywhere}
@@ -132,18 +132,18 @@
 .ba-ring{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;border:1.6px solid var(--dim);color:var(--dim);font-weight:800;font-size:12.5px;line-height:1}
 .ba-aside.is-count .ba-ring{font-size:9.5px;letter-spacing:-.03em}
 .ba-aside.is-warn{color:var(--text)}
-.ba-aside.is-warn .ba-ring{border-color:var(--shu);color:var(--shu)}
+.ba-aside.is-warn .ba-ring{border-color:var(--warn-lt);color:var(--warn-lt)}
 .ba-link{min-height:32px;padding:0;border:0;background:none;color:var(--text);font-weight:800;text-decoration:underline;text-underline-offset:3px}
 
-/* ---------- 入鋏: the clipper's key, cut like Show ticket ---------- */
-.ba-punch{position:relative;display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;min-height:68px;padding:0 16px 0 18px;border:0;border-radius:4px;background:var(--shu);color:#fff;text-align:left;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.3), 0 3px 6px rgba(0,0,0,.6);
+/* ---------- 入鋏: the clipper's key, cut like Show ticket: the active green on the table, dark print ---------- */
+.ba-punch{position:relative;display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;min-height:68px;padding:0 16px 0 18px;border:0;border-radius:0;background:var(--go);color:var(--go-ink);text-align:left;
+  box-shadow:0 3px 6px rgba(0,0,0,.6);
   -webkit-mask:radial-gradient(circle at 0 50%,transparent 8px,#000 8.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 8px,#000 8.5px) right/51% 100% no-repeat;
           mask:radial-gradient(circle at 0 50%,transparent 8px,#000 8.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 8px,#000 8.5px) right/51% 100% no-repeat;
   transition:transform .12s ease-out}
 .ba-punch:active{transform:scale(.98)}
 .ba-punch:disabled{background:var(--key);color:var(--dim);transform:none}
-.ba-punch .ba-hole{flex:none;width:18px;height:22px;background:var(--ground);border-radius:3px 10px 10px 3px;box-shadow:inset 0 2px 3px #000}
+.ba-punch .ba-hole{flex:none;width:18px;height:22px;background:var(--hole);border-radius:3px 10px 10px 3px;box-shadow:var(--hole-in)}
 .ba-punch>span:nth-child(2){min-width:0;font-size:19px;font-weight:800;line-height:1.15}
 .ba-punch>span b{margin-right:8px;letter-spacing:.06em}
 .ba-punch>span small{display:block;font-size:12.5px;font-weight:600;opacity:.92}
@@ -154,35 +154,35 @@
 .ba-done-h{font-size:22px;font-weight:800;line-height:1.2;margin:4px 2px 2px}
 .ba-done-s{margin:0 2px 10px;font-size:13.5px;font-weight:600;color:var(--dim)}
 .ba-done-s b{color:var(--text)}
-.ba-plain{display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;margin-top:12px;border:0;border-radius:8px;background:var(--key);color:var(--text);font-weight:800;font-size:15px;box-shadow:var(--key-edge);transition:transform .15s ease-out,box-shadow .15s}
+.ba-plain{display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;margin-top:12px;border:0;border-radius:0;background:var(--key);color:var(--text);font-weight:800;font-size:15px;box-shadow:var(--key-edge);transition:transform .15s ease-out,box-shadow .15s}
 .ba-plain:active{transform:translateY(1.5px);box-shadow:var(--key-down)}
 
 @media (prefers-reduced-motion: reduce){ .ba-punch,.ba-opts>button,.ba-prog .ba-bar i{transition:none} }
 
 /* ---------- tickets from the list (auto-add): the notice in You ---------- */
 /* The mock-up's notice inset (option C, "Later · tickets that came by themselves"). */
-#setListNt{display:flex;align-items:center;gap:10px;width:calc(100% - 4px);min-height:46px;margin:2px 2px 8px;padding:6px 12px;border:0;border-radius:6px;background:var(--paper);color:var(--print);font:inherit;font-size:14px;font-weight:800;text-align:left;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
+#setListNt{display:flex;align-items:center;gap:10px;width:calc(100% - 4px);min-height:46px;margin:2px 2px 8px;padding:6px 12px;border:0;border-radius:0;background:var(--paper);color:var(--print);font:inherit;font-size:14px;font-weight:800;text-align:left;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 #setListNt[hidden]{display:none}
 #setListNt:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
-#setListNt .nt-k{flex:none;padding:1px 6px 2px;border:1.5px solid var(--shu);border-radius:2px;color:var(--shu);font-size:12px}
+#setListNt .nt-k{flex:none;padding:1px 6px 2px;border:1.5px solid var(--print);border-radius:0;color:var(--print);font-size:12px}
 #setListNt .nt-t{min-width:0;overflow-wrap:anywhere}
 #setListNt u{margin-left:auto;flex:none;text-decoration:none;border-bottom:1.5px dotted var(--print);white-space:nowrap}
 #setListNt.is-warn .nt-k{border-color:var(--print);color:var(--print)}
 
 /* A stay's booking (S2 鍵札): the 宿 mark in the untied list, and 宿 on the card's choice. */
-.ba-seal.yado{width:24px;height:24px;background:none;border:1.7px solid var(--print);color:var(--print);border-radius:3px;font-family:var(--narrow);font-weight:700;font-size:14px}
+.ba-seal.yado{width:24px;height:24px;background:none;border:1.7px solid var(--print);color:var(--print);border-radius:0;font-family:var(--narrow);font-weight:700;font-size:14px}
 .ba-opts>button.is-yado b{font-family:var(--narrow);font-weight:700;font-size:18px}
 
 /* ---------- the slip (bulk C, 2026-11-20): the list's tickets on one paper slip ----------
    the owner picked C with plain labels: paper and type only, no hole, no notch, no
    stamp, nothing that moves. A dot is ink (will happen) or a ring (won't);
    the slip says so itself. The ink on the paper is var(--print) only; the one
-   red thing is the key. */
+   green-filled thing is the key. */
 :root{
-  --slip:#F3ECD2;
+  --slip:var(--paper);
   --slip-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22'%3E%3Cg fill='none' stroke='%23DCCF9E' stroke-width='1'%3E%3Cpath d='M0 11 Q11 0 22 11 T44 11'/%3E%3Cpath d='M0 22 Q11 11 22 22 T44 22'/%3E%3C/g%3E%3C/svg%3E");
 }
-.sl{position:relative;min-width:0;margin:0 2px;padding:9px 11px 10px;background:var(--grain), var(--slip) var(--slip-pattern);color:var(--print);border-radius:2px;box-shadow:var(--lift)}
+.sl{position:relative;min-width:0;margin:0 2px;padding:9px 11px 10px;background:var(--grain), var(--slip);color:var(--print);border-radius:0;box-shadow:var(--lift)}
 .sl-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:6px;border-bottom:2.5px double var(--print)}
 .sl-hd b{font-size:17px;font-weight:800;line-height:1.1}
 .sl-hd span{flex:none;font-size:12px;font-weight:600}
@@ -214,7 +214,7 @@
 .sl-o>span:last-child{min-width:0;overflow-wrap:anywhere}
 .sl-o small{display:block;font-size:11.5px;font-weight:600}
 .sl-o.is-on{background:rgba(47,74,30,.08)}
-.sl-pick .ba-pick{width:auto;max-width:100%;min-height:36px;padding:0 8px;border:1.5px solid rgba(47,74,30,.55);border-radius:4px;background:transparent;font-size:13px;font-weight:800}
+.sl-pick .ba-pick{width:auto;max-width:100%;min-height:36px;padding:0 8px;border:1.5px solid rgba(47,74,30,.55);border-radius:0;background:transparent;font-size:13px;font-weight:800}
 .sl-ft{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:11.5px;font-weight:600}
 .sl-notes{display:grid;gap:2px;min-width:0}
 .sl-notes span{overflow-wrap:anywhere}
@@ -224,7 +224,7 @@
 .sl-none{margin:10px 0 2px;font-size:15px;font-weight:800}
 .sl .ba-pick:focus-visible,.sl button:focus-visible{outline:2px solid var(--print);outline-offset:-3px}
 /* The key, stuck to the bottom of the sheet while the slip scrolls. */
-.sl-add{position:sticky;bottom:0;z-index:2;display:block;width:100%;margin-top:10px;min-height:58px;padding:7px 16px 8px;border:0;border-radius:4px;background:var(--shu);color:#fff;text-align:center;font:inherit;font-size:20px;font-weight:800;line-height:1.15;box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.5)}
+.sl-add{position:sticky;bottom:0;z-index:2;display:block;width:100%;margin-top:10px;min-height:58px;padding:7px 16px 8px;border:0;border-radius:0;background:var(--go);color:var(--go-ink);text-align:center;font:inherit;font-size:20px;font-weight:800;line-height:1.15;box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.5)}
 .sl-add small{display:block;font-size:12.5px;font-weight:600;opacity:.92}
 .sl-add:disabled{background:var(--key);color:var(--dim)}
 .sl-add:focus-visible{outline-offset:3px}
@@ -232,7 +232,7 @@
 .sl-by .ba-link{text-decoration:underline dotted 1.5px;text-underline-offset:4px}
 /* Added: the batch's row on the History tape's paper. */
 .sl.is-done{margin-top:4px}
-.sl-batch{margin:10px 2px 0;padding:2px 12px;background:var(--grain), var(--paper);color:var(--print);border-radius:2px;box-shadow:var(--lift)}
+.sl-batch{margin:10px 2px 0;padding:2px 12px;background:var(--grain), var(--paper);color:var(--print);border-radius:0;box-shadow:var(--lift)}
 .sl-batch .tp-row{border-bottom:0}
 .tp-s small{display:block;font-size:12px;font-weight:600;opacity:.7;text-decoration:none}
 /* Taken back: greyed, the title struck through, never the "taken back at" line (fix round 1). */

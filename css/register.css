@@ -11,13 +11,15 @@
 .reg.is-open{transform:none;box-shadow:0 -24px 40px -10px #000}
 .reg button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .reg input{-webkit-user-select:text;user-select:text}
-.reg-top{display:flex;justify-content:space-between;align-items:center;height:30px;font-weight:800}
+.reg-top{display:flex;justify-content:space-between;align-items:center;height:30px;font-family:var(--narrow);font-weight:700;font-size:17px;letter-spacing:.02em}
+.reg-top button{font-family:var(--f)}
 .reg-top button{border:0;background:none;color:var(--dim);font-weight:800;height:30px;padding:0 4px}
-.lcd{margin-top:4px;padding:7px 12px 8px;border-radius:6px;background:linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 34%), var(--lcd);color:var(--lcd-ink);font-weight:600;box-shadow:var(--glass)}
+/* The read-out: a buff slip on the table, its figures printed in the darkest green (no glass, no glow). */
+.lcd{margin-top:4px;padding:7px 12px 8px;border-radius:0;background:var(--grain), var(--lcd);color:var(--lcd-ink);font-weight:600;box-shadow:var(--glass)}
 .lcd-1{display:flex;align-items:baseline;gap:10px}
 #xWhat{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--lcd-ink);font-weight:600;font-size:18px;padding:0}
-#xWhat::placeholder{color:rgba(31,38,27,.55);font-weight:500}
-#xAmt{text-shadow:1.5px 1.5px 0 rgba(31,38,27,.16);font-size:35px;font-weight:800;line-height:1.1;white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#xWhat::placeholder{color:rgba(30,47,18,.55);font-weight:500}
+#xAmt{font-family:var(--narrow);font-size:36px;font-weight:700;line-height:1.1;white-space:nowrap;letter-spacing:0;font-variant-numeric:tabular-nums}
 .lcd-2{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-top:2px}
 #xConv{font-variant-numeric:tabular-nums;min-width:0;margin-left:8px;text-align:right;overflow-wrap:anywhere} /* #143: two lines on a narrow phone rather than cut off */
 .lcd-2 .step{flex:none}
@@ -27,7 +29,7 @@
 #xDay{min-width:52px;text-align:center}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:9px calc(var(--gr) * -1) 0 calc(var(--gl) * -1);padding:0 var(--gr) 0 var(--gl)}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;height:34px;padding:0 12px;border:0;border-radius:6px;background:var(--key);font-weight:600;font-size:13.5px;white-space:nowrap;box-shadow:var(--key-edge);
+.chip{flex:none;height:34px;padding:0 12px;border:0;border-radius:0;background:var(--key);font-weight:600;font-size:13.5px;white-space:nowrap;box-shadow:var(--key-edge);
   transition:background .12s,transform .12s ease-out,box-shadow .12s}
 .chip:active{transform:translateY(1.5px);box-shadow:var(--key-down)}
 .chip.is-on{background:var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
@@ -40,11 +42,11 @@
 /* On: the filled seal gets a second ring, as a registered seal is printed. Off: smaller, dashed, empty.
    The words are the display's third line (#149 B). */
 .who-b .seal{transition:transform .12s ease-out, box-shadow .12s}
-.who-b .seal.is-on{box-shadow:0 0 0 2px var(--ground), 0 0 0 3.5px var(--shu)}
+.who-b .seal.is-on{box-shadow:0 0 0 2px var(--ground), 0 0 0 3.5px var(--go)}
 .who-b .seal:not(.is-on){transform:scale(.8);border-style:dashed;border-color:var(--lamp-off);color:var(--dim)}
 .who-b .seals{gap:9px}
 .who-b .who-l{margin-right:4px}
-.lcd-3{margin-top:5px;padding-top:5px;border-top:1px dashed rgba(31,38,27,.45);font-size:13.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.lcd-3{margin-top:5px;padding-top:5px;border-top:1px dashed rgba(30,47,18,.45);font-size:13.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .lcd-3 b{font-weight:800}
 .lcd-3 .is-out{font-weight:800;padding:0 5px 1px;border:1.5px solid var(--lcd-ink);border-radius:2px;white-space:nowrap}
 @media (max-width:370px){ .who-b .seals{gap:8px} }
@@ -66,12 +68,12 @@
 /* "split" with the Uneven button under it, so both seal rows fit a 390 px phone. */
 .who-split{display:grid;justify-items:start;line-height:1.1}
 #xUneven{border:0;background:none;color:var(--text);padding:3px 0 0;font-weight:600;font-size:12.5px;text-decoration:underline dotted;text-underline-offset:3px;min-height:22px}
-#xUneven.is-on{color:var(--shu);text-decoration-style:solid}
+#xUneven.is-on{color:var(--go-lt);text-decoration-style:solid}
 .pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
-.key{height:46px;border:0;border-radius:8px;background:var(--key);font-weight:800;font-size:19px;box-shadow:var(--key-edge);transition:background .08s,transform .08s,box-shadow .08s}
+.key{height:46px;border:0;border-radius:0;background:var(--key);font-family:var(--narrow);font-weight:700;font-size:21px;box-shadow:var(--key-edge);transition:background .08s,transform .08s,box-shadow .08s}
 .key:active{background:var(--key-hi);transform:translateY(1.5px);box-shadow:var(--key-down)}
-.key[data-k="cur"]{font-size:15px}
-.key.go{grid-column:4;grid-row:3 / span 2;height:auto;background:var(--paper);color:var(--print);font-size:15px;line-height:1.2;box-shadow:var(--paper-edge)}
+.key[data-k="cur"]{font-size:16px}
+.key.go{grid-column:4;grid-row:3 / span 2;height:auto;background:var(--grain), var(--paper);color:var(--print);font-family:var(--f);font-weight:800;font-size:15px;line-height:1.2;box-shadow:var(--paper-edge)}
 .key.go:active{box-shadow:var(--paper-down)}
 .key.go:disabled{opacity:.3}
 .key.go:disabled:active{transform:none;box-shadow:var(--paper-edge)}
@@ -85,18 +87,18 @@
 .reg.is-ask .chips,.reg.is-ask .turn,.reg.is-ask .who{opacity:.3;pointer-events:none}
 .reg.is-ask .lcd-1 input,.reg.is-ask .step{pointer-events:none}
 .ask{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
-.ask button{border:0;border-radius:8px;font-family:var(--f);text-align:left}
+.ask button{border:0;border-radius:0;font-family:var(--f);text-align:left}
 .ask-y{grid-column:1 / -1;height:98px;padding:0 16px;background:var(--paper);color:var(--print);box-shadow:var(--paper-edge);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ask-d{grid-column:1 / span 3;height:46px;padding:0 16px;background:var(--key);color:var(--text);box-shadow:var(--key-edge);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ask-b{grid-column:1 / span 3;height:46px;padding:0 16px;background:none;color:var(--dim);font-weight:800;font-size:15px;box-shadow:inset 0 0 0 1.5px var(--key)}
-.ask .go-off{grid-column:4;grid-row:2 / span 2;display:grid;place-items:center;border-radius:8px;background:var(--paper);color:var(--print);opacity:.18;font-weight:800;font-size:15px;line-height:1.2;text-align:center}
-.ask-y b{font-size:35px;font-weight:800;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.ask-d b{font-size:21px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.ask .go-off{grid-column:4;grid-row:2 / span 2;display:grid;place-items:center;border-radius:0;background:var(--paper);color:var(--print);opacity:.18;font-weight:800;font-size:15px;line-height:1.2;text-align:center}
+.ask-y b{font-family:var(--narrow);font-size:36px;font-weight:700;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}
+.ask-d b{font-family:var(--narrow);font-size:22px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .ask-y span,.ask-d span{font-size:13.5px;font-weight:600;line-height:1.3;text-align:right}
 .ask-y span i,.ask-d span i{display:block;font-weight:500;opacity:.8;font-variant-numeric:tabular-nums}
 .ask-d span i{display:inline;margin-left:6px}
 @media (max-width:350px){ .ask-y{padding:0 12px} .ask-y b{font-size:30px} .ask-d{padding:0 12px} .ask-d b{font-size:19px} .ask-y span,.ask-d span{font-size:12.5px} }
-.dup p{grid-column:1 / -1;margin:0;padding:12px 16px;border-radius:8px;background:var(--paper);color:var(--print);box-shadow:var(--paper-edge);font-weight:600;font-size:15px;line-height:1.35}
+.dup p{grid-column:1 / -1;margin:0;padding:12px 16px;border-radius:0;background:var(--paper);color:var(--print);box-shadow:var(--paper-edge);font-weight:600;font-size:15px;line-height:1.35}
 .dup .ask-d,.dup .ask-b{grid-column:span 2;justify-content:center;text-align:center;font-weight:800;font-size:15px}
 .ask[hidden]{display:none}
 .ask:focus{outline:none}
@@ -110,9 +112,9 @@
 .turn{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-top:8px;padding:0;border:0;background:none;color:var(--dim);text-align:left;font-size:13.5px;font-weight:600}
 .turn[hidden]{display:none}
 .turn b{color:var(--text);font-weight:800}
-.turn u{text-decoration:underline dotted rgba(161,150,142,.8) 1.5px;text-underline-offset:4px}
+.turn u{text-decoration:underline dotted rgba(184,174,152,.8) 1.5px;text-underline-offset:4px}
 .turn::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px dashed var(--dim)}
-.why-slip{margin:8px 0 0;padding:10px 12px 10px;border-radius:8px;background:var(--grain), var(--paper);color:var(--print);box-shadow:0 14px 28px -8px #000;animation:roll .22s ease-out}
+.why-slip{margin:8px 0 0;padding:10px 12px 10px;border-radius:0;background:var(--grain), var(--paper);color:var(--print);box-shadow:0 14px 28px -8px #000;animation:roll .22s ease-out}
 .why-slip{max-height:calc(var(--why-room, 100vh) - env(safe-area-inset-top, 0px));overflow-y:auto;overscroll-behavior:contain}
 .why-slip[hidden]{display:none}
 /* Little room above the register: the slip lies over the seals and keys, under the line. */
@@ -138,7 +140,7 @@
    title, Set split and the mode chips always fit inside it; with less room
    than that it comes down over the top of the register by the shortfall, its
    top 8 px under the notch. */
-.un{position:absolute;left:var(--gl);right:var(--gr);padding:8px 12px 10px;border-radius:8px;
+.un{position:absolute;left:var(--gl);right:var(--gr);padding:8px 12px 10px;border-radius:0;
   bottom:calc(100% + 8px - max(0px, 120px + env(safe-area-inset-top, 0px) - var(--un-room, 100vh)));
   background:var(--paper);color:var(--print);box-shadow:0 14px 28px -8px #000;animation:roll .22s ease-out;
   display:flex;flex-direction:column;max-height:max(120px, calc(var(--un-room, 100vh) - env(safe-area-inset-top, 0px)))}
@@ -173,28 +175,28 @@
   .un-amt{min-width:74px;font-size:14px}
 }
 .un-who{min-width:0;font-weight:600;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.un-minus,.un-plus{width:40px;height:40px;border:1.5px solid var(--print);border-radius:8px;background:none;color:var(--print);font-weight:800;font-size:20px;padding:0;
+.un-minus,.un-plus{width:40px;height:40px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);font-weight:800;font-size:20px;padding:0;
   transition:background .08s,transform .08s}
 .un-minus:active,.un-plus:active{background:rgba(47,74,30,.1);transform:scale(.97)}
 .un-minus:disabled,.un-plus:disabled{opacity:.25;transform:none}
-.un-val{text-align:center;font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
-.un-amt{text-align:right;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.un-val{text-align:center;font-family:var(--narrow);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.un-amt{text-align:right;font-family:var(--narrow);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Exact amounts: the field spans the minus, value and plus columns, in LCD green like the display. */
-input.un-val{grid-column:2 / span 3;width:100%;height:40px;border:0;border-radius:6px;padding:0 10px;background:var(--lcd);color:var(--lcd-ink);
+input.un-val{grid-column:2 / span 3;width:100%;height:40px;border:0;border-radius:0;padding:0 10px;background:var(--lcd);color:var(--lcd-ink);
   font-size:18px;text-align:right;outline:none;box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}
-input.un-val::placeholder{color:rgba(31,38,27,.45)}
+input.un-val::placeholder{color:rgba(30,47,18,.45)}
 input.un-val:focus{box-shadow:inset 0 2px 5px rgba(0,0,0,.3),0 0 0 2px var(--print)}
-.un-left{margin-top:4px;padding-top:8px;border-top:3px double var(--print);color:var(--shu);font-weight:800;font-size:15.5px;font-variant-numeric:tabular-nums}
+.un-left{margin-top:4px;padding-top:8px;border-top:3px double var(--print);color:var(--print-deep);font-weight:800;font-size:15.5px;font-variant-numeric:tabular-nums}
 
 /* ---------- pending lines ---------- */
 .rc-row small.rc-wait{opacity:1;font-weight:600}
 
 /* ---------- undo bar ---------- */
 .ubar{position:absolute;left:var(--gl);right:var(--gr);bottom:calc(86px + env(safe-area-inset-bottom, 0px));z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;
-  min-height:52px;padding:8px 6px 8px 16px;border-radius:8px;background:var(--paper);color:var(--print);font-weight:600;font-size:14.5px;
+  min-height:52px;padding:8px 6px 8px 16px;border-radius:0;background:var(--paper);color:var(--print);font-weight:600;font-size:14.5px;
   box-shadow:0 14px 28px -8px #000;animation:roll .22s ease-out}
 .ubar span{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.ubar button{flex:none;border:0;background:none;color:var(--shu);font-weight:800;font-size:15.5px;height:40px;padding:0 12px;touch-action:manipulation}
+.ubar button{flex:none;border:0;background:none;color:var(--print-deep);font-weight:800;font-size:15.5px;height:44px;text-decoration:underline 2px;text-underline-offset:4px;padding:0 12px;touch-action:manipulation}
 .ubar button:active{transform:scale(.97)}
 /* While the register is open the bar sits at the top, clear of the keys and the new line. */
 .phone.reg-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
