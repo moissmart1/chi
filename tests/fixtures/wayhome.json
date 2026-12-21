@@ -1,0 +1,15 @@
+{
+  "days": {
+    "2037-12-19": { "city": "Chicago", "title": "Last full day" },
+    "2037-12-20": { "city": "Chicago", "title": "Chicago → ✈ Lakeport" }
+  },
+  "stops": [
+    { "id": "wayhstop1901", "date": "2037-12-19", "time": "10:00", "title": "Made-up museum", "detail": "Timed entry" },
+    { "id": "wayhstop2001", "date": "2037-12-20", "time": "12:10", "title": "Leave for the airport", "detail": "Train from the hotel" },
+    { "id": "wayhstop2002", "date": "2037-12-20", "time": "13:05", "title": "Check in for the flight", "detail": "Terminal 3" },
+    { "id": "wayhstop2003", "date": "2037-12-20", "time": "15:20", "title": "ZZ612 HTA → RVT", "detail": "West, four zones over", "signJp": "HTA" },
+    { "id": "wayhstop2004", "date": "2037-12-20", "time": "19:05", "tz": "Pacific/Honolulu", "title": "Land in Riverton (same day)", "detail": "Then the connection" },
+    { "id": "wayhstop2005", "date": "2037-12-20", "time": "21:45", "tz": "Pacific/Honolulu", "title": "ZZ2871 RVT → LKP", "detail": "The short hop on", "signJp": "RVT" },
+    { "id": "wayhstop2006", "date": "2037-12-20", "time": "23:30", "tz": "Pacific/Honolulu", "title": "Land in Lakeport", "detail": "The end of the line" }
+  ]
+}

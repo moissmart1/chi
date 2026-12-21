@@ -1,44 +1,68 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-/* The shell: Wendy’s, a diner guest check on a buff pad on a linen counter. One look on
-   purpose (paper has no dark mode). Tokens from the chosen mock-up, look C,
-   "The guest check": green-ruled check paper, ink, a red for the rarest act,
-   cream machine keys, a purple time-clock print for PAID. */
+/* The shell: a 1990s Chicago CTA paper transfer on MAT's dark table (Mo's picks,
+   2026-12-21: 1 buff paper, 2 MAT's own table, 3 a day is one transfer slip with only
+   the next stop punched, 4 settling up is a punch hole beside PAID). One look on
+   purpose: paper does not have a dark mode, and the table is already dark. */
 :root{
-  color-scheme:light;
-  --stage:#D9CFB9; --ground:#E9E1CE; --key:#F5F0E2; --key-hi:#FFFBEF; --key-ink:#5A5145;
-  --stock:#FBF5E3; --stock-mark:#EADFC4; --print:#1F1A14; --print2:#7A5530; --rule:rgba(122,85,48,.42);
-  --tint:rgba(122,85,48,.08); --tint2:rgba(122,85,48,.28);
-  --paper:#FBF5E3; --red:#C2362B; --purple:#6B2A8C; --blue:#2F5FA8; --mat:#FFFDF5;
-  --text:#1F1A14; --dim:#5A4F40;
-  --bar-top:#E4E7E2; --bar-foot:#C9CEC8; --lamp-off:#c9c3b2;
-  --lcd:#E6DDC2; --lcd-ink:#1F1A14;
-  --f:"Libre Franklin","Helvetica Neue",Arial,system-ui,sans-serif;
-  --reg:"VT323",ui-monospace,"Courier New",monospace;
-  --slab:"Zilla Slab",Rockwell,Georgia,serif;
-  /* The plan from the planner (chi#16, look A): what is only in the app is pencilled in. */
-  --pencil:#55504A;
-  --pen:"Caveat","Bradley Hand","Segoe Print",cursive;
+  color-scheme:dark;
+  /* The table under the paper: MAT's own near-black, so the two trip apps feel like one wallet. */
+  --stage:#0D0B0A; --ground:#1A1614; --key:#2C2723; --key-hi:#4A443A;
+  /* The paper: buff transfer stock, one stock for every slip, receipt and key. */
+  --stock:#E6D7B3; --stock-mark:#D6C59C; --paper:#E6D7B3;
+  /* The print on it: transfer green, and its darkest for names (10:1 on buff). */
+  --print:#2F4A1E; --print-deep:#1E2F12;
+  /* The old seal (--shu) and the form ink (--ai) are both the transfer's own green now:
+     on paper nothing is printed in another colour. --warn is the one exception, for an
+     error or a late time (6.1:1 on buff); --warn-lt is the same on the table (8.7:1). */
+  --shu:#2F4A1E; --shu-deep:#1E2F12; --ai:#2F4A1E;
+  --warn:#8A2A14; --warn-lt:#EBA38D;
+  /* Light print on the table (14.2:1), muted (8.2:1). */
+  --text:#EDE4CF; --dim:#B8AE98;
+  /* Today and the active state, on the table: the green fill with dark print (5.9:1), or the light green as print (12.9:1). */
+  --go:#7FA35E; --go-ink:#14200C; --go-lt:#CFE0BC;
+  --bar-top:#110E0C; --lamp-off:#4A443A;
+  /* The lights (MAT's, in Chicago's colours: Mo, 2026-12-21 "i like the lights effect from mat").
+     --lamp-lit is a lit bulb, warm white-amber like a bus's interior lamp at night; --glow its
+     light around it. --led is the warm lit print on a display's black glass (--led-glass), and
+     --glow-go the transfer green's light where MAT's lamp was coloured. --bar-lit is the lamp
+     caught on the top of the bottom bar (MAT's bar-top). */
+  --lamp-lit:#FFD89A; --glow:rgba(255,178,92,.8);
+  --led-glass:#090807; --led:rgba(255,170,80,.6); --glow-go:rgba(143,190,104,.55);
+  --bar-lit:#241D19;
+  /* The register's read-out is a backlit display: a warm buff glass, its figures in the darkest green. */
+  --lcd:#F0E0B6; --lcd-ink:#1E2F12;
+  /* Type: Archivo for text, Archivo Narrow for numbers, times, dates, labels and headings
+     (--dot and --seal, the old dot-matrix and seal faces, are its two names now). */
+  --f:"Archivo","Helvetica Neue",Arial,system-ui,sans-serif;
+  --narrow:"Archivo Narrow","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --dot:var(--narrow);
+  --seal:var(--narrow);
   --sheet:cubic-bezier(.32,.72,0,1);
   --gl:max(16px, env(safe-area-inset-left, 0px)); --gr:max(16px, env(safe-area-inset-right, 0px));
   /* The insets, read once here (the sideways block and the sheets' cap use them; a test can stand in for a notch). */
   --inset-l:env(safe-area-inset-left, 0px); --inset-r:env(safe-area-inset-right, 0px);
   --inset-t:env(safe-area-inset-top, 0px);
-  /* The counter: a linen ground with a faint dot grid (the mock-up's .dC). */
-  --dots:radial-gradient(rgba(60,40,15,.07) 1px, transparent 1.5px) 0 0/14px 14px;
-  /* Paper lies flat on the counter: a thin edge and a soft shadow under it. */
-  --grain:none;
-  --lift:0 1px 1px rgba(0,0,0,.15), 0 16px 22px -16px rgba(0,0,0,.55);
-  --glass:inset 0 2px 5px rgba(19,38,31,.28), inset 0 0 0 1px rgba(19,38,31,.18);
-  /* Cream machine keys (the mock-up's bar), and the red key. */
-  --key-edge:inset 0 1px 0 #fff, inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 3px rgba(0,0,0,.28);
-  --paper-edge:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.3);
+  /* The paper's fine dot grain (a layer: background:var(--grain), var(--stock)). */
+  --grain:radial-gradient(rgba(90,70,30,.10) 1px, transparent 1px) 0 0/5px 5px;
+  /* A slip lying on the table: matte paper, no sheen, three soft shadows. */
+  --lift:0 1px 1px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.45), 0 18px 30px rgba(0,0,0,.3);
+  /* The lamp on the table (task 24): a warm pool of light at the top left, behind every screen. */
+  --lamp:radial-gradient(120% 70% at 30% 0%, rgba(255,196,120,.11), transparent 62%);
+  /* The display's glass: sunk into the key's face, lit from behind, its light spilling a little onto the table. */
+  --glass:inset 0 2px 7px rgba(0,0,0,.42), inset 0 0 24px rgba(255,246,222,.4), 0 0 20px -3px rgba(240,214,160,.38), 0 1px 0 rgba(255,255,255,.07);
+  --key-edge:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -2px 0 rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.5);
+  --paper-edge:inset 0 -2px 0 rgba(47,74,30,.22), 0 2px 3px rgba(0,0,0,.5);
   /* The same two edges while pressed: the key is down, its outer shadow is gone (as the bottom bar's keys already do). */
-  --key-down:inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.18);
-  --paper-down:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(0,0,0,.25);
+  --key-down:inset 0 1px 0 rgba(255,255,255,.04), inset 0 -1px 0 rgba(0,0,0,.4);
+  --paper-down:inset 0 -1px 0 rgba(47,74,30,.22);
+  /* A punch hole: the table showing through the paper. */
+  --hole:var(--ground); --hole-in:inset 0 1px 3px rgba(0,0,0,.8);
+  /* A perforation: the dashed tear line printed on a slip. */
+  --perf:2px dashed rgba(47,74,30,.55);
 }
 html,body{height:100%;margin:0}
 /* A Home Screen app on an iPhone: "100%" of the page comes out short by the
-   top inset (793 of 852 on Mo's phone, measured 2026-11-17), so the app ended
+   top inset (793 of 852 on the owner's phone, measured 2026-11-17), so the app ended
    early and the bottom bar floated above a dead band. The large viewport
    height is the whole screen there. max(): on a phone without the fault the
    two are equal, so nothing can overshoot. The first line is for a phone that
@@ -56,103 +80,150 @@ i{font-style:normal}
 :focus-visible{outline:2px solid var(--text);outline-offset:2px}
 
 /* clip, not hidden: a closed sheet waiting below must never make the phone scrollable. */
-/* The counter's dot grid (--dots) sits on the phone itself, behind every screen: the views scroll over it, a sheet or the nav covers it. */
-.phone{position:relative;width:min(100%,400px);height:min(100%,860px);background:var(--dots), var(--ground);overflow:hidden;overflow:clip;
-  border-radius:38px;box-shadow:0 0 0 1px rgba(19,38,31,.25),0 40px 90px -30px rgba(19,38,31,.6);isolation:isolate}
-/* The status bar's strip, in the check's ink: a Home Screen app's clock and
-   battery are drawn in white over the top inset, and white on the mint
-   ground would not read. Above every sheet and panel; nothing is drawn there. */
-.phone::after{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top, 0px);z-index:60;background:var(--print);pointer-events:none}
+/* The lamp (--lamp) sits on the phone itself, behind every screen: the views scroll over it, a sheet or the nav covers it. */
+.phone{position:relative;width:min(100%,400px);height:min(100%,860px);background:var(--lamp), var(--ground);overflow:hidden;overflow:clip;
+  border-radius:38px;box-shadow:0 0 0 1px #2a2421,0 40px 90px -30px #000;isolation:isolate}
 @media (max-width:480px){ .phone{width:100%;height:100%;border-radius:0;box-shadow:none} }
 /* On a phone the app fills the screen, so the page behind it is the app's own
    ground, not the darker table: iPhone Safari colours the strip behind its
    toolbar from this, and a darker strip made the bottom bar look swallowed. */
 @media (max-width:480px), (orientation:landscape) and (max-height:520px){ html,body{background:var(--ground)} }
-::selection{background:var(--tint2)}
 .views{position:absolute;inset:0}
-.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:96px;
+.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  /* The end of a screen stands clear above the back-to-top circle (css/totop.css: its top is 138 px
+     plus the inset), so every row and key can be scrolled out from under it (iPhone audit, Dec 12). */
+  padding-bottom:calc(150px + env(safe-area-inset-bottom, 0px));
   padding-top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px));
   opacity:0;pointer-events:none;transition:opacity .16s ease-out;scrollbar-width:none}
+/* The status bar's strip: a Home Screen app (viewport-fit=cover, translucent bar) lets the screens scroll under the clock, so the top inset is
+   filled with the ground, over the screens and under the no-signal strip (7), the nav (6 is its own, at the foot) and every sheet and scrim (23 up). */
+.phone::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--inset-t, 0px);z-index:6;background:var(--ground);pointer-events:none}
 .view::-webkit-scrollbar{display:none}
 .view.is-active{opacity:1;pointer-events:auto}
 .note{padding:0 var(--gr) 0 var(--gl);color:var(--dim);font-size:12px}
 
 /* ---------- no signal (#net) ---------- */
-/* A strip of the check's ink across the top, under the status bar: the
+/* A strip of the dark ground across the top, under the status bar: the
    screens move down by its height (--net-h, set by js/views/net.js), so it
    never covers the sentence; every sheet and the undo bar pass over it. */
 .net{position:absolute;left:0;right:0;top:0;z-index:7;display:flex;align-items:center;gap:9px;min-height:40px;
-  padding:calc(8px + env(safe-area-inset-top, 0px)) var(--gr) 8px var(--gl);background:var(--print);border-bottom:2px dashed rgba(251,245,227,.45);
-  color:var(--stock);font-weight:700;font-size:13.5px;line-height:1.35}
-.net::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px solid var(--red)}
+  padding:calc(8px + env(safe-area-inset-top, 0px)) var(--gr) 8px var(--gl);background:var(--key);border-bottom:1.5px dashed var(--key-hi);
+  color:var(--text);font-weight:600;font-size:13.5px;line-height:1.35}
+.net::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1.7px solid var(--warn-lt)}
 .net span:empty{display:none}
-.net b{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.net b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* ---------- sheets ---------- */
 /* A notice raised while a sheet is open shows at the top of the phone, over
    the sheet (.ubar, z-index 30): a sheet stops short of it, so the notice
    never covers the sheet's Done, also under a notch. */
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:24;max-height:min(90%, calc(100% - 76px - var(--inset-t)));overflow-y:auto;overscroll-behavior:contain;
-  padding:12px var(--gr) calc(18px + env(safe-area-inset-bottom, 0px)) var(--gl);background:var(--dots), var(--ground);border-top:1px solid rgba(19,38,31,.25);
-  border-radius:18px 18px 0 0;transform:translateY(104%);transition:transform .5s var(--sheet),box-shadow .5s var(--sheet);scrollbar-width:none}
+  padding:12px var(--gr) calc(18px + env(safe-area-inset-bottom, 0px)) var(--gl);background:var(--ground);border-top:1px solid #000;
+  border-radius:0;transform:translateY(104%);transition:transform .5s var(--sheet),box-shadow .5s var(--sheet);scrollbar-width:none}
 .sheet::-webkit-scrollbar{display:none}
 /* The shadow belongs to an open panel only: parked below the screen it leaked a dark fade over the bottom bar. */
-.sheet.is-open{transform:none;box-shadow:0 -24px 40px -10px rgba(19,38,31,.5)}
-.sheet-top{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:20px;margin-bottom:8px}
-.sheet-top i{color:var(--text);opacity:.75;font-weight:700;font-size:14px;margin-left:6px}
-/* Done: the dark pill (as Placemat on Days), 44 px tall to the finger, 34 px drawn. */
-.sheet-top button,.hist-top button,.reg-top button,.un-top button{border:0;color:var(--stock);font-weight:800;font-size:13.5px;height:44px;padding:0 13px;border-radius:17px;
-  background:linear-gradient(var(--print),var(--print)) center/100% 34px no-repeat}
+.sheet.is-open{transform:none;box-shadow:0 -24px 40px -10px #000}
+.sheet-top{display:flex;justify-content:space-between;align-items:center;font-family:var(--narrow);font-weight:700;font-size:21px;letter-spacing:.01em;margin-bottom:8px}
+.sheet-top button{font-family:var(--f)}
+.sheet-top i{color:var(--dim);font-weight:600;font-size:14px;margin-left:6px}
+.sheet-top button{border:0;background:none;color:var(--dim);font-weight:800;font-size:15px;height:36px;padding:0 4px}
+
+/* ---------- 現在地: the red "you are here" box from the maps outside every station ----------
+   Printed wherever the phone's position was used; no box, no position. */
+.here{display:inline-flex;align-items:center;height:18px;padding:0 5px 1px;border-radius:2px;background:var(--print);color:var(--paper);font-family:var(--narrow);font-size:11.5px;font-weight:700;
+  letter-spacing:.08em;line-height:1;white-space:nowrap;position:relative;flex:none}
+.here::after{content:"";position:absolute;left:7px;bottom:-4px;border:4px solid transparent;border-top-color:var(--print);border-bottom:0}
+/* The Japanese word on a key (Q3 B, js/keyjp.js): about three quarters of the English, light, about 60% ink.
+   Headings, labels, tags and stamps keep their own size. Doubled so it outranks each key's own rules. */
+.kj.kj{font-size:.72em;font-weight:500;letter-spacing:.02em;opacity:.62;margin-right:.45em;vertical-align:.08em}
+.kj.kj.kj-sp{margin-right:.1em}
+.dist{font-family:var(--narrow);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* ---------- payer seals (also the register's) ---------- */
-.seal{width:38px;height:38px;border-radius:50%;border:1.6px solid var(--print2);background:none;color:var(--print2);font-weight:900;font-size:12px;padding:0;
+.seal{width:38px;height:38px;border-radius:50%;border:1.6px solid var(--dim);background:none;color:var(--dim);font-weight:800;font-size:12px;padding:0;
   transition:background .12s,color .12s,border-color .12s,transform .12s ease-out}
 .seal:active{transform:scale(.97)}
-.seal.is-on{background:var(--red);border-color:var(--red);color:#fff}
+.seal.is-on{background:var(--go);border-color:var(--go);color:var(--go-ink)}
 /* A person's picture in place of the initials (js/picture.js fillSeal). On:
-   full colour in a red ring. Off: grey and faint in the dim ring, so
+   full colour in a green ring. Off: grey and faint in the dim ring, so
    the two can never be mistaken for each other. */
 .seal.has-pic,.mini.has-pic{overflow:hidden;background:none}
 /* A picture is mounted: a thin ring set over its edge, over the photo and under the border. */
 .seal.has-pic{position:relative}
-.seal.has-pic::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(19,38,31,.35)}
+.seal.has-pic::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(47,74,30,.35)}
 .seal img,.mini img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
 .seal.has-pic{border:2px solid var(--dim)}
 .seal.has-pic img{filter:grayscale(1);opacity:.4;transition:filter .12s,opacity .12s}
-.seal.has-pic.is-on{border:2.5px solid var(--red);background:none}
+.seal.has-pic.is-on{border:2.5px solid var(--go);background:none}
 .seal.has-pic.is-on img{filter:none;opacity:1}
 .mini.has-pic{border-width:2px}
 
+/* ---------- Settings in the corner (look C, Mo 2026-12-11; js/views/seal.js) ---------- */
+/* The person's seal (picture, else initials, on paper in a green ring) with the word Settings
+   under it, at the top right of each screen's head: Days, To-do, Tickets and Money (not yet the
+   Photos panel). It is in each head's own flow (under the top inset and the no-signal strip, scrolling away
+   with the head), so it never floats over a ticket. Shown only with a trip loaded and not on a
+   view-only link (.phone.has-seal), and only where the bar is at the foot: in the rail (held
+   sideways, a computer) the Settings key stands in the rail, so no seal shows and no room is kept. */
+.set-seal{display:none;flex-direction:column;align-items:center;gap:3px;flex:none;box-sizing:border-box;min-width:44px;min-height:44px;padding:0;border:0;background:none;
+  color:var(--text);font:inherit;font-weight:800;font-size:11.5px;line-height:1.15;white-space:nowrap}
+.set-seal .seal-r{display:grid;place-items:center;box-sizing:border-box;width:30px;height:30px;border-radius:50%;border:2px solid var(--go);background:none;
+  color:var(--go-lt);font-size:11px;font-weight:800;letter-spacing:.02em;overflow:hidden;transition:transform .12s ease-out}
+.set-seal .seal-r.has-pic{background:none}
+.set-seal .seal-r img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
+.set-seal .seal-r.is-none{border:1.7px dashed var(--dim);background:none}
+.set-seal:active .seal-r{transform:scale(.94)}
+.set-head{display:none}
+@media (orientation:portrait) and (max-width:999px), (orientation:portrait) and (max-height:520px), (min-height:521px) and (max-width:999px){
+  .phone.has-seal .set-seal{display:flex}
+  /* Days: over the counter's line and the squares' line; the stamp button and the squares keep to its left.
+     The counter keeps its line to itself, so 全日程 All days stays beside the number (#190 B) with the
+     seal there: the stamp button goes to the end of the squares' line (the ::after is the line break). */
+  .phone.has-seal #vDays .bar{position:relative;padding-right:calc(var(--gr) + 62px)}
+  .phone.has-seal #vDays .bar-l{display:contents}
+  .phone.has-seal #vDays .bar::after{content:"";order:1;flex-basis:100%}
+  .phone.has-seal #vDays .bar .pager{order:2}
+  .phone.has-seal #vDays .bar .bar-stamp{order:3;margin-left:auto}
+  #vDays .bar > .set-seal{position:absolute;top:12px;right:var(--gr)}
+  /* Money: floated at the top of the sentence, which wraps beside it. */
+  .phone.has-seal #vMoney .say{display:flow-root}
+  #vMoney .say > .set-seal{float:right;margin:-4px 0 6px 12px}
+  /* Tickets: the pass case draws its own head, so the seal stands beside it, at the head line's right. */
+  /* Its top is the view's own (css/base.css .view padding-top); the head line is made tall enough that the case starts under the word. */
+  .phone.has-seal #vTickets .pc-bar{box-sizing:border-box;min-height:66px;padding-right:calc(var(--gr) + 62px)}
+  #vTickets > .set-seal{position:absolute;top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px) + 12px);right:var(--gr);z-index:1}
+  /* To-do: a head of its own above the pad, the seal at its right (not while the pad is a sheet over Tickets). */
+  .phone.has-seal #vBefore .set-head{display:flex;justify-content:flex-end;padding:10px var(--gr) 2px var(--gl)}
+  .phone.has-seal #vBefore.as-sheet .set-head{display:none}
+}
+
 /* ---------- first open: the gate, which one are you, how this works ---------- */
 /* A dimmed table under the sheet: nothing behind can be tapped until you choose. */
-.veil{position:absolute;inset:0;z-index:40;background:rgba(19,38,31,.55)}
+.veil{position:absolute;inset:0;z-index:40;background:rgba(13,11,10,.72)}
 .veil .sheet{z-index:auto}
-/* Keys a third of the row wide, whatever the count: two sit centred, three fill it. */
-.who-pick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:4px 0 2px}
-.who-pick>button{flex:0 0 calc((100% - 12px) / 3);min-width:0}
+.who-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 2px}
 .who-pick button{height:96px;border:0;border-radius:8px;background:var(--key);display:grid;justify-items:center;align-content:center;gap:8px;
-  font-weight:900;font-size:15.5px;box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
+  font-weight:800;font-size:15.5px;box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
 .who-pick button:active{transform:translateY(1.5px);background:var(--key-hi);box-shadow:var(--key-down)}
-.who-pick .seal{display:grid;place-items:center;pointer-events:none;width:44px;height:44px;border-color:var(--red);color:var(--red);font-size:13px}
+.who-pick .seal{display:grid;place-items:center;pointer-events:none;width:44px;height:44px;border-color:var(--go);color:var(--go-lt);font-size:13px}
 /* Choosing who you are: every picture is a choice, so all are in colour. */
-.who-pick .seal.has-pic{border:2.5px solid var(--red)}
+.who-pick .seal.has-pic{border:2.5px solid var(--go)}
 .who-pick .seal.has-pic img{filter:none;opacity:1}
-.how{background:var(--stock);color:var(--print);padding:6px 14px;border-radius:2px;box-shadow:var(--lift);counter-reset:how}
+.how{background:var(--grain), var(--paper);color:var(--print);padding:6px 14px;border-radius:0;counter-reset:how}
 .how-l{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:11px;align-items:center;min-height:56px;
-  font-weight:700;font-size:16px;line-height:1.3;border-bottom:1px solid var(--rule);counter-increment:how}
+  font-weight:600;font-size:16px;line-height:1.3;border-bottom:1.5px dashed rgba(47,74,30,.6);counter-increment:how}
 .how-l:last-of-type{border-bottom:0}
 /* Under the three lines, in Safari only: the same words, dimmer, unnumbered. */
-.how-x{margin:0;padding:10px 0 9px 41px;border-top:2px dashed rgba(19,38,31,.45);font-weight:700;font-size:14.5px;line-height:1.35;opacity:.62}
-.how-l::before{content:counter(how);width:28px;height:28px;border-radius:50%;background:var(--print2);color:#fff;
-  display:grid;place-items:center;font-weight:900;font-size:13px}
-.go-btn{display:block;width:100%;height:52px;margin-top:10px;border:0;border-radius:8px;background:var(--red);color:#fff;
-  font-weight:900;font-size:16px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
+.how-x{margin:0;padding:10px 0 9px 41px;border-top:1.5px dashed rgba(47,74,30,.6);font-weight:600;font-size:14.5px;line-height:1.35;opacity:.62}
+.how-l::before{content:counter(how);width:30px;height:30px;border-radius:50%;border:1.7px solid var(--shu);color:var(--shu);
+  display:grid;place-items:center;font-family:var(--narrow);font-weight:700;font-size:14px}
+.go-btn{display:block;width:100%;height:52px;margin-top:10px;border:0;border-radius:8px;background:var(--paper);color:var(--print);
+  font-weight:800;font-size:16px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 .go-btn:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
 
-.gate{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px var(--gr) 24px var(--gl);background:var(--dots), var(--ground)}
-/* The gate's sentence on a guest check: the app's name over it, in the check's slab. */
-.gate p{margin:0;max-width:300px;padding:18px 16px;background:var(--stock);color:var(--print);border-radius:2px;box-shadow:var(--lift);border-top:3px double var(--print2);
-  font-weight:700;font-size:17px;line-height:1.4;text-align:center}
+.gate{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px var(--gr) 24px var(--gl);background:var(--ground)}
+.gate p{margin:0;max-width:300px;padding:18px 16px;background:var(--grain), var(--paper);color:var(--print);border-radius:0;box-shadow:var(--lift);
+  font-weight:600;font-size:17px;line-height:1.4;text-align:center}
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
@@ -162,14 +233,15 @@ i{font-style:normal}
 .gate{align-content:center;gap:14px}
 .gate-key{width:100%;max-width:300px;display:grid;gap:8px}
 .gate-key-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.gate-key input{width:100%;height:48px;padding:0 12px;border:1.5px solid var(--print2);border-radius:4px;background:var(--mat);color:var(--text);
-  font-size:16px;font-weight:700;outline:none}
+.gate-key input{width:100%;height:48px;padding:0 12px;border:1.5px solid var(--key-hi);border-radius:6px;background:var(--key);color:var(--text);
+  font-size:16px;font-weight:600;outline:none}
 .gate-key input::placeholder{color:var(--dim);font-weight:500}
 .gate-key input:focus{border-color:var(--text)}
-.gate-key button{height:48px;padding:0 18px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:900;font-size:15.5px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
+.gate-key button{height:48px;padding:0 18px;border:0;border-radius:6px;background:var(--paper);color:var(--print);font-weight:800;font-size:15.5px;box-shadow:var(--paper-edge);transition:transform .15s ease-out,box-shadow .15s}
 .gate-key button:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
-.gate-key-m{min-height:1.35em;color:var(--text);font-weight:700;font-size:14px}
+.gate-key-m{min-height:1.35em;color:var(--text);font-weight:600;font-size:14px}
 .gate-key-m:empty{min-height:0}
+.gate-other{min-height:44px;padding:8px 12px;border:0;background:none;color:var(--text);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- held sideways (a phone in landscape) ----------
    No phone drawn on the table: the app fills the screen's height as one
@@ -184,14 +256,14 @@ i{font-style:normal}
   .phone{width:min(calc(100% - 2 * max(var(--inset-l), var(--inset-r))), calc(560px + var(--rail)));height:100%;
     border-radius:0;box-shadow:none;--gl:16px;--gr:16px}
   /* The lamp belongs to the whole screen here, not to the column: on the page (a column of its own would show its edge). */
-  html{background:var(--dots), var(--ground)}
+  html{background:var(--lamp), var(--ground)}
   body,.phone{background:none}
   .views{right:var(--rail)}
-  .view{padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px))}
+  .view{padding-bottom:calc(70px + env(safe-area-inset-bottom, 0px))} /* above the circle, 56 px up */
   .net{right:var(--rail)}
   .sheet{max-height:calc(100% - 16px)}
   /* Done stays in reach while a sheet's contents scroll under it: the bar
-     spans the sheet's padding box, so its check paper lines up. */
+     spans the sheet's padding box, so its paper or ticket stock lines up. */
   .sheet-top{position:sticky;top:-12px;z-index:1;margin:-12px calc(var(--gr) * -1) 8px calc(var(--gl) * -1);padding:12px var(--gr) 0 var(--gl);background:inherit}
   /* A sheet waiting below the screen casts no shadow up into it: sideways
      there is no bar along the bottom to hide it. */
@@ -207,35 +279,46 @@ i{font-style:normal}
 @media (min-width:481px) and (min-height:521px), (min-width:481px) and (orientation:portrait){
   /* BETWEEN: one square column of at most 560 px, the window's height, the bar across its foot as on a phone. */
   .phone{width:min(100%,560px);height:100%;border-radius:0;box-shadow:none}
-  /* A ring in the app's ink, on the paper as on the counter. */
-  :is(.tk,.slip,.rc,.ln,.ubar,.un,.how,.tape,.lcd,.sheet.stay,.sheet.stop,.bk-leg) :focus-visible{outline-color:var(--print)}
+  /* A ring in the app's ink: the print colour on paper and ticket stock, the light ink on the dark ground. */
+  :is(.tk,.slip,.rc,.ln,.ubar,.un,.how,.bw-card,.tape,.lcd,.sheet.stay,.sheet.stop,.sheet.ck,.ntk) :focus-visible{outline-color:var(--print)}
 }
 
-/* WIDE: the diner's counter. One block, centred, the window's height, at
-   most 1120 px: the day's guest check (Days) on the left, the week's tab on
-   the right, both in use at once, and the bar as a rail on the right edge
-   (css/money.css) holding what is not a pane. Each pane is half of what the
-   rail leaves, at most 500 px, with a tear line between them. Every sheet
-   opens inside its own pane: the Days sheets over the check, the Money ones
-   (the register, a line, History, You) over the tab. Notices span both panes, never the rail. */
+/* WIDE: a ticket counter. One block, centred, the window's height, at most
+   1120 px: the day's ticket (Days, or Before in its place) on the left, the
+   money receipt on the right, both in use at once, and the bar as a rail on
+   the right edge (css/money.css) holding what is not a pane. Each pane is
+   half of what the rail leaves, at most 500 px, with a perforation between
+   them. Every sheet opens inside its own pane: the Days sheets over the
+   ticket, the Money ones (the register, a line, History, You) over the
+   receipt. Notices span both panes, never the rail. */
 @media (min-width:1000px) and (min-height:521px){
   :root{--rail:104px}
   .phone{width:min(100%, calc(1000px + var(--rail)))}
   .views{right:var(--rail)}
   .view{padding-bottom:28px}
-  #vDays,#vTickets{right:50%}
+  #vDays,#vBefore,#vTickets{right:50%}
   #vMoney{left:50%}
-  /* A tear line between the two panes, as the check's stub. */
-  .views::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:2px dashed rgba(19,38,31,.3);pointer-events:none}
+  /* The perforation between the two panes, like the rail's edge. */
+  .views::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1.5px dashed var(--key-hi);pointer-events:none}
   /* The panes, for what stands on the block itself (the sheets and their scrims). */
-  #stay,#stayScrim,#allDays,#allDaysScrim,#stop,#stopScrim,#book,#bookScrim{left:0;right:calc(50% + var(--rail) / 2)}
-  #reg,#line,#lineScrim,#hist,#histScrim,#you,#youScrim{left:calc(50% - var(--rail) / 2);right:var(--rail)}
+  #stay,#stayScrim,#allDays,#allDaysScrim,#stop,#stopScrim,#staySheet,#staySheetScrim,#book,#bookScrim,#beforeScrim{left:0;right:calc(50% + var(--rail) / 2)}
+  #reg,#line,#lineScrim,#hist,#histScrim,#you,#youScrim,#bulk,#bulkScrim{left:calc(50% - var(--rail) / 2);right:var(--rail)}
   /* Done stays in reach while a long sheet scrolls under it (as held sideways). */
   .sheet-top{position:sticky;top:-12px;z-index:1;margin:-12px calc(var(--gr) * -1) 8px calc(var(--gl) * -1);padding:12px var(--gr) 0 var(--gl);background:inherit}
-  .sheet.stop .sheet-top,.sheet.stay .sheet-top{top:-14px;margin-top:-14px;padding-top:14px}
+  .sheet.stop .sheet-top,.sheet.stay .sheet-top,.sheet.ck .sheet-top{top:-14px;margin-top:-14px;padding-top:14px}
   /* Which one are you: a sheet of a phone's width in the middle of the block, over everything (it waits for an answer). */
   .veil .sheet{right:0;left:0;margin:0 auto;width:min(100%,560px)}
   /* Notices and the no-signal strip span the two panes. */
   .net{right:var(--rail)}
   .ubar{right:calc(var(--rail) + var(--gr));bottom:16px}
 }
+
+/* The paper tags that teach what nobody would find alone (#97, look B): paper, a notch at the thing, headed ご案内 as a station notice is. Nothing is dimmed. Above the sheets (24) and the undo bar (30), below the veil (40) and the gate (50). */
+.tip{position:absolute;z-index:36;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 8px 9px 13px;border-radius:0;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge), 0 10px 20px -8px #000;transform:rotate(-.6deg);animation:tip-in .22s ease-out}
+.tip::before{content:"";position:absolute;left:var(--px,50%);width:14px;height:14px;background:var(--paper);transform:translateX(-50%) rotate(45deg)}
+.tip.is-up::before{top:-6px}
+.tip.is-down::before{bottom:-6px}
+.tip p{margin:0;font-size:14.5px;font-weight:600;line-height:1.3}
+.tip p b{display:block;font-family:var(--narrow);font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--shu);margin-bottom:2px}
+.tip button{align-self:stretch;min-width:58px;min-height:44px;border:0;border-left:1.5px dashed rgba(47,74,30,.5);background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:800;padding:0 4px 0 12px}
+@keyframes tip-in{from{opacity:0;transform:translateY(-4px) rotate(-.6deg)}to{opacity:1;transform:rotate(-.6deg)}}

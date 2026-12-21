@@ -5,11 +5,11 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { WITH_PLAN, NOON28, makeBackend, open, until } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, until, atRest } = require("./helpers.cjs");
 
 const HOUR = 3600000;
-const FIRST = Date.parse("2026-12-26T00:00:00-06:00");
-const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain"];
+const FIRST = Date.parse("2037-12-10T00:00:00-06:00");
+const MOTIF = ["record", "sake", "tower", "lamp", "books", "snow", "mountain", "lantern", "onsen", "temple", "plane"];
 const DEFS = [
   ...MOTIF.map((motif, i) => ({
     id: "s" + String(i + 1).padStart(2, "0"),
@@ -19,12 +19,12 @@ const DEFS = [
   })),
   { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-const SHOTS = "/private/tmp/claude-501/mat-shots/chi/stamp-book";
+const SHOTS = require("./shots.cjs")("stamp-book");
 
 async function ready(page) {
-  const backend = makeBackend(WITH_PLAN, { now: NOON28 });
+  const backend = makeBackend(WITH_PLAN, { now: NOON12 });
   for (const d of DEFS) backend.fake.tables.StampDefs.push({ ...d });
-  await open(page, { backend, nowMs: NOON28, tab: "days" });
+  await open(page, { backend, nowMs: NOON12, tab: "days" });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
 }
 const box = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
@@ -45,21 +45,21 @@ module.exports = [
       fs.mkdirSync(SHOTS, { recursive: true });
       await page.screenshot({ path: SHOTS + "/8-wide-days.png" });
       await page.click("#stampBtn");
-      await until(() => page.evaluate(() => document.getElementById("book").classList.contains("is-open")), "the book opens");
+      await atRest(page, "#book", { message: "the book opens" });
       await page.waitForTimeout(700);
       const book = await box(page, "#book");
       assert.ok(book.x >= days.x - 1 && book.r <= days.r + 1 && book.b <= phone.b + 1 && book.y >= phone.y - 1, "the book stays inside the Days pane: " + JSON.stringify({ book, days }));
       const money = await box(page, "#vMoney");
       assert.ok(book.r <= money.x + 1, "Money stays in view beside the open book");
-      const ring = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#book .bk-cell")].map((e) => e.getBoundingClientRect().width)));
-      assert.ok(ring <= 180, "a spot is no bigger than on a phone held sideways: " + ring);
+      const ring = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#book svg")].map((e) => e.getBoundingClientRect().width)));
+      assert.ok(ring <= 180, "a ring is no bigger than on a phone held sideways: " + ring);
       const rings = await page.evaluate(() => [...document.querySelectorAll("#book .sb-ring, #book [data-def]")].filter((e) => e.getBoundingClientRect().width > 0).length);
-      assert.ok(rings >= 8, "eight rings are drawn: " + rings);
+      assert.ok(rings >= 12, "twelve rings are drawn: " + rings);
       const done = await page.evaluate(() => { const d = [...document.querySelectorAll("#book button")].find((b) => b.textContent.trim() === "Done"); if (!d) return null; const r = d.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { seen: r.width > 0 && r.y >= 0 && r.bottom <= innerHeight, onTop: top === d || d.contains(top) }; });
       assert.deepEqual(done, { seen: true, onTop: true }, "Done is in reach");
       await page.screenshot({ path: SHOTS + "/9-wide-book.png" });
       await page.keyboard.press("Escape");
-      await until(() => page.evaluate(() => !document.getElementById("book").classList.contains("is-open")), "Escape closes the book");
+      await atRest(page, "#book", { open: false, message: "Escape closes the book" });
     },
   },
 ];

@@ -5,17 +5,15 @@
 // amt, cur, rate and split. It changes those and calls onChange(); the
 // register redraws everything, this panel included, through render().
 //
-// Amounts are handled in cents of the entered currency (Canadian or US
-// dollars: both have cents).
+// Amounts are handled in whole cents of the entered currency: Canadian (home)
+// or US (the trip's) dollars, both with two decimals.
 
-import { expenseShares } from "../money.js";
-import { tripMoney, dollars } from "../format.js";
-import { HOME_CURRENCY } from "../trip.js";
+import { expenseShares, cadCents } from "../money.js";
+import { dollars, tripMoney } from "../format.js";
+import { HOME_CURRENCY, HOME_SIGN, TRIP_SIGN } from "../trip.js";
 
 export const MAX_PARTS = 99;
 const MAX_DIGITS = 8;
-// The least height the panel is ever given, in px.
-const UN_MIN_ROOM = 120;
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -24,16 +22,23 @@ function el(tag, cls, text) {
   return n;
 }
 
-// A typed amount ("12.5", "1450") in cents. Both currencies have cents, so
-// cur only says which sign to print (showUnits).
+// A typed amount ("12.5", "14500") in whole cents (both currencies have cents).
 export function toUnits(str) {
   const [whole = "", dec = ""] = String(str || "").split(".");
   return Number(whole || 0) * 100 + Number((dec + "00").slice(0, 2));
 }
 
-// Cents back to the number the backend takes (12.5 for 1250 cents).
+// Whole cents back to the number the backend takes (12.5 for 1250 cents).
 export const fromUnits = (units) => units / 100;
 export const showUnits = (units, cur) => (cur === HOME_CURRENCY ? dollars(units) : tripMoney(units));
+
+// Cents of the entered currency in Canadian cents, or null for a US dollar
+// figure with no rate (US$ per C$) to turn it by: rounded exactly as the
+// money page rounds the saved line (cadCents in js/money.js).
+export function inCadCents(units, cur, rate) {
+  if (cur === HOME_CURRENCY) return units;
+  return rate > 0 ? cadCents({ amount: fromUnits(units), currency: cur, rate }) : null;
+}
 
 // What a typed amount can hold: digits, one point and two decimals.
 export function cleanAmount(str) {
@@ -69,7 +74,7 @@ export function mountUneven(host, { onChange }) {
   un.setAttribute("role", "group");
   un.setAttribute("aria-label", "Uneven split");
   const top = el("div", "un-top");
-  const done = el("button", "", "Set split");
+  const done = el("button", "", "Done");
   done.type = "button";
   done.id = "unDone";
   top.append(el("span", "", "Uneven split"), done);
@@ -164,6 +169,7 @@ export function mountUneven(host, { onChange }) {
     const total = toUnits(d.amt);
     const split = splitOf(d);
     let cents = null;
+    // Each part in Canadian cents, as the money page will split the saved line.
     if (d.mode === "parts" && total > 0 && (d.cur === HOME_CURRENCY || d.rate > 0)) {
       cents = expenseShares({ amount: fromUnits(total), currency: d.cur, rate: d.rate, split: d.split, splitMode: "parts", splitVals: d.split.map((n) => d.parts[n] || 1) });
     }
@@ -173,7 +179,7 @@ export function mountUneven(host, { onChange }) {
       const amt = row.querySelector(".un-amt");
       if (d.mode === "exact") {
         val.inputMode = "decimal";
-        val.placeholder = showUnits(0, d.cur);
+        val.placeholder = (d.cur === HOME_CURRENCY ? HOME_SIGN : TRIP_SIGN) + "0.00";
         const v = d.exact[name] || "";
         if (val.value !== v) val.value = v;
         const u = toUnits(v);
@@ -201,18 +207,15 @@ export function mountUneven(host, { onChange }) {
   // The panel stands above the register: it may be no taller than the room
   // there (a Safari tab on a small phone has little), and its rows scroll
   // inside it while the title, Set split and the mode chips stay in view.
+  // Never so small that its title and Done are squeezed away (a keyboard can
+  // shrink the layout viewport to almost nothing, the reasoning slip can make
+  // the register tall): css/register.css keeps it 120 px tall below the notch
+  // and brings it down over the top of the register by any shortfall.
   function fit() {
     const phone = host.parentElement;
     if (!phone) return;
     const room = phone.clientHeight - host.offsetHeight - 16; // 8 px gap below, 8 above
-    // Never so small that its title and Done are squeezed away (a keyboard
-    // can shrink the layout viewport to almost nothing). With less room than
-    // that it comes down over the top of the register by the shortfall, so
-    // its top stays 8 px inside the screen instead of leaving it.
-    un.style.setProperty("--un-room", Math.max(UN_MIN_ROOM, room) + "px");
-    const short = UN_MIN_ROOM - room;
-    if (short > 0) un.style.bottom = "calc(100% + 8px - " + short + "px)";
-    else un.style.removeProperty("bottom");
+    un.style.setProperty("--un-room", room + "px");
   }
 
   function open() {

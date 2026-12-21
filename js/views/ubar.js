@@ -3,10 +3,9 @@
 // mountUndoBar(root, store) adds #ubar to root. Each new change shows its
 // line (changeText) for 6 seconds, with Undo only while the change can be
 // undone; a newer change replaces it and starts the 6 seconds again. A
-// notice from the store shows the same way, without Undo, and is cleared. A
-// quiet notice (store.state.noticeQuiet: the plan changed in the planner,
-// chi#16) never replaces anything still showing (a notice, or a change line
-// and its Undo); it is dropped.
+// notice from the store shows the same way, without Undo, and is cleared.
+// What it says of lines held on this phone (state.heldText) is put right, or
+// goes, while it shows, once they are sent: nobody types them in again (#92).
 
 import { changeText } from "../format.js";
 
@@ -30,16 +29,19 @@ export function mountUndoBar(root, store) {
   let seen = store.state.lastChange ? store.state.lastChange.token : null; // the change last shown
   let undoToken = null; // what Undo undoes, while it shows
   let timer = null;
+  let held = null; // the sentence about held lines, while it shows
 
   function hide() {
     clearTimeout(timer);
     timer = null;
+    held = null;
     bar.hidden = true;
     undoToken = null;
   }
 
   function show(text, token) {
     clearTimeout(timer);
+    held = null;
     words.textContent = text;
     undoToken = token;
     undo.hidden = !token;
@@ -58,25 +60,31 @@ export function mountUndoBar(root, store) {
     store.undo(token); // its "Undone." replaces this line
   });
 
+  // The ring-up note's words (#163): this phone's person and the trip's people.
+  const who = (s) => {
+    const names = (s.people || []).map((p) => p.name);
+    return { me: s.me || names[0] || "", names };
+  };
+
   function render(s) {
     const c = s.lastChange;
+    if (held !== null && s.heldText !== held) {
+      if (s.heldText) words.textContent = held = s.heldText;
+      else hide();
+    }
     if (s.notice) {
       const text = s.notice;
-      const quiet = s.noticeQuiet === true;
-      if (quiet && !bar.hidden) {
-        store.clearNotice();
-        return;
-      }
       seen = c ? c.token : seen; // the notice is newer than the change
       show(text, null);
+      if (text === s.heldText) held = text;
       store.clearNotice();
       return;
     }
     if (c && c.token !== seen) {
       seen = c.token;
-      show(changeText(c), c.canUndo ? c.token : null);
+      show(changeText(c, who(s)), c.canUndo ? c.token : null);
     } else if (c && c.token === seen && undoToken === c.token) {
-      words.textContent = changeText(c); // the saved version of the same change
+      words.textContent = changeText(c, who(s)); // the saved version of the same change
     }
   }
 

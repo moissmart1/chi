@@ -3,23 +3,22 @@
 
 const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
-const { SEED, NOON28, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
-const NAMES = ["Mo", "Izzah"];
+const NAMES = ["Mika", "Aron", "Tess"];
 const classOf = (page, id) => page.evaluate((i) => document.getElementById(i).className, id);
 const isOpen = (page, id) => page.evaluate((i) => document.getElementById(i).classList.contains("is-open"), id);
 // Open, and risen all the way (the sheet slides up over 500 ms).
-const waitHist = (page) =>
-  until(
-    () => page.evaluate(() => {
-      const s = document.getElementById("hist");
-      return s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the history sheet opens",
-  );
-const waitHistClosed = (page) => until(async () => !(await isOpen(page, "hist")), "the history sheet closes");
+// Risen and done sliding: measured mid-slide, a 40 px key reads 39.99998 px.
+const waitHist = (page) => atRest(page, "#hist", { message: "the history sheet opens" });
+const waitHistClosed = (page) => atRest(page, "#hist", { open: false, message: "the history sheet closes" });
+const waitCachedHistory = (page) =>
+  until(() => page.evaluate(() => {
+    const { entries, loading } = globalThis.__matTest.store.state.history;
+    return entries.length > 0 && !loading;
+  }), "History is cached");
 const histRequests = (backend) => backend.requests.filter((r) => r.action === "history").length;
 const undoRequests = (backend) => backend.requests.filter((r) => r.action === "undo").length;
 const idle = (page) => page.evaluate(() => globalThis.__matTest.store.idle());
@@ -42,7 +41,7 @@ const waitTape = (page, check, what) =>
   }, what);
 const waitRowsN = (page, n) => waitTape(page, (r) => r.length === n, "the tape shows " + n + " rows");
 const rowFor = (rows, sentence) => rows.find((r) => r.sentence === sentence);
-// Each heading, in English only.
+// Each heading's words (the day on the phone's own calendar).
 const days = (page) => page.$$eval("#tape .tp-day", (els) => els.map((e) => e.textContent));
 const undoBtn = (id) => '#tape .tp-row[data-id="' + id + '"] button.tp-undo';
 
@@ -51,7 +50,7 @@ const waitReceiptHas = (page, title, yes = true) =>
   until(async () => (await receiptTitles(page)).includes(title) === yes, "receipt " + (yes ? "has " : "no longer has ") + title);
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   // The app fetches History once, quietly, after it starts: wait until that has landed.
   if (opts.bootHistory !== false) {
@@ -83,19 +82,19 @@ function hold(backend, action) {
   };
 }
 
-const otherPhone = (backend, action, args, { actor = "Izzah", via = "app" } = {}) => backend.handle({ key: "test-key", actor, via, action, args });
+const otherPhone = (backend, action, args, { actor = "Aron", via = "app" } = {}) => backend.handle({ key: "test-key", actor, via, action, args });
 const idOfSeed = (title) => SEED.expenses.find((e) => e.title === title).id;
 const tables = (backend) => JSON.stringify(["Expenses", "Settlements", "Log"].map((t) => backend.fake.primitives.readTable_(t)));
 const savedExpense = (backend, id) => backend.fake.primitives.readTable_("Expenses").map(P.expenseFromRow).find((e) => e.id === id);
 
-const SHARED = (n) => ({ id: "bulk" + String(n).padStart(6, "0"), day: "pre", title: "Line " + n, amount: 100 + n, currency: "USD", paidBy: "Mo", split: NAMES.slice() });
+const SHARED = (n) => ({ id: "bulk" + String(n).padStart(6, "0"), day: "pre", title: "Line " + n, amount: 100 + n, currency: "USD", paidBy: "Mika", split: NAMES.slice() });
 
 module.exports = [
   {
     name: "History opens from its button, titled History, with … until the ten entries arrive, newest first under day headings",
     async run({ page }) {
       // Held from before the app starts, so nothing is on the phone yet when History opens.
-      const backend = makeBackend(SEED, { now: NOON28 });
+      const backend = makeBackend(SEED, { now: NOON12 });
       const release = hold(backend, "history");
       await ready(page, { backend, bootHistory: false });
       assert.equal(await isOpen(page, "hist"), false);
@@ -114,54 +113,54 @@ module.exports = [
       assert.equal(histRequests(backend), 2, "the one after starting and the one for this opening");
       const ids = rows.map((r) => Number(r.id));
       assert.deepEqual(ids, ids.slice().sort((a, b) => b - a), "newest first");
-      // Every seeded change was made on 2026-12-06 in Chicago: one heading, in English beside the Japanese date.
-      assert.deepEqual(await days(page), ["Sun Dec 6"]);
-      assert.equal(rows[0].time, "09:00");
+      // Every seeded change was made at 2037-11-20 00:00 UTC, 18:00 on Nov 19 on this phone in Chicago: one heading.
+      assert.deepEqual(await days(page), ["Thu Nov 19"]);
+      assert.equal(rows[0].time, "18:00");
 
-      assert.ok(rowFor(rows, "Izzah deleted Konbini snacks US$7.80"), "the delete reads as a sentence");
-      assert.ok(rowFor(rows, "Mo rang up Niseko lodge US$1,870.00"), "so does the first add");
+      assert.ok(rowFor(rows, "Aron deleted Konbini snacks US$7.80"), "the delete reads as a sentence");
+      assert.ok(rowFor(rows, "Mika rang up Niseko lodge US$1,870.00"), "so does the first add");
       assert.equal(await page.locator("#histMore").count(), 0, "ten entries: no Show older");
     },
   },
   {
-    name: "an entry made through Claude ends with (through Claude); days are the day in Chicago, newest day first",
+    name: "an entry made through Claude ends with (through Claude); days are the day on the phone (Chicago), newest day first",
     async run({ page }) {
       const backend = await ready(page);
-      // 01:00 on Dec 29 in Chicago.
-      backend.now = Date.parse("2026-12-29T07:00:00Z");
-      // Through the connector's own path (a phone saying via claude is ignored since the security release); it writes as the owner.
-      await backend.fake.claude("addExpense", { expense: { ...SHARED(1), id: "claudeline01", title: "Late ramen", day: "2026-12-29", paidBy: "Mo", splitMode: "equal", splitVals: [], note: "", kind: "" } });
+      // 21:00 on Dec 12 in Chicago, already Dec 13 in UTC.
+      backend.now = Date.parse("2037-12-13T03:00:00Z");
+      // Through the connector's own path (a phone saying via claude is ignored since the security fix round); it writes as the owner.
+      await backend.fake.claude("addExpense", { expense: { ...SHARED(1), id: "claudeline01", title: "Late ramen", day: "2037-12-12", paidBy: "Mika", splitMode: "equal", splitVals: [], note: "", kind: "" } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await openTape(page, 11);
       const rows = await tape(page);
-      assert.equal(rows[0].sentence, "Mo rang up Late ramen US$101.00 (through Claude)");
-      assert.equal(rows[0].time, "01:00");
+      assert.equal(rows[0].sentence, "Mika rang up Late ramen US$101.00 (through Claude)");
+      assert.equal(rows[0].time, "21:00");
       assert.ok(!rows[1].sentence.includes("through Claude"));
-      assert.deepEqual(await days(page), ["Tue Dec 29", "Sun Dec 6"]);
+      assert.deepEqual(await days(page), ["Sat Dec 12", "Thu Nov 19"]);
     },
   },
   {
-    name: "on a phone in Toronto a change made at 23:20 Chicago time (00:20 Saturday in Toronto) reads 23:20 under Sun Dec 27, here and in the line sheet",
+    name: "on a phone in Toronto a change made at 23:20 Chicago time on Fri Dec 11 reads 00:20 under Sat Dec 12, here and in the line sheet",
     timezoneId: "America/Toronto",
     async run({ page }) {
       const backend = await ready(page);
-      // History and the line sheet go by the trip's clock, not the phone's.
-      backend.now = Date.parse("2026-12-27T23:20:00-06:00");
-      await otherPhone(backend, "addExpense", { expense: { ...SHARED(1), id: "torontoline1", title: "Tempura", day: "2026-12-27", paidBy: "Izzah", splitMode: "equal", splitVals: [], note: "", kind: "" } });
+      // 23:20 on Fri Dec 11 in Chicago is 00:20 on Sat Dec 12 in Toronto.
+      backend.now = Date.parse("2037-12-11T23:20:00-06:00");
+      await otherPhone(backend, "addExpense", { expense: { ...SHARED(1), id: "torontoline1", title: "Tempura", day: "2037-12-11", paidBy: "Aron", splitMode: "equal", splitVals: [], note: "", kind: "" } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await openTape(page, 11);
       const rows = await tape(page);
-      assert.equal(rows[0].sentence, "Izzah rang up Tempura US$101.00");
-      assert.equal(rows[0].time, "23:20");
-      assert.deepEqual(await days(page), ["Sun Dec 27", "Sun Dec 6"]);
+      assert.equal(rows[0].sentence, "Aron rang up Tempura US$101.00");
+      assert.equal(rows[0].time, "00:20");
+      assert.deepEqual(await days(page), ["Sat Dec 12", "Thu Nov 19"]);
       await page.click("#histDone");
       await waitHistClosed(page);
 
       const id = await page.evaluate(() => [...document.querySelectorAll("#rc .rc-row")].find((r) => r.querySelector(".rc-t").firstChild.textContent === "Tempura").dataset.id);
       await page.click('#rc .rc-row[data-id="' + id + '"]');
-      await until(() => isOpen(page, "line"), "the line sheet opens");
-      await expectText(page, "#lnBy", "Rung up by Izzah, Sun Dec 27");
-      await until(() => page.evaluate(() => /Sun Dec 27/.test(document.getElementById("lnLog").textContent)), "its history date");
+      await atRest(page, "#line", { message: "the line sheet opens" });
+      await expectText(page, "#lnBy", "Added by Aron, Sat Dec 12");
+      await until(() => page.evaluate(() => /Sat Dec 12/.test(document.getElementById("lnLog").textContent)), "its history date");
     },
   },
   {
@@ -170,9 +169,9 @@ module.exports = [
       await ready(page);
       await openTape(page, 10);
       const rows = await tape(page);
-      assert.equal(rowFor(rows, "Izzah deleted Konbini snacks US$7.80").undo, true);
-      assert.equal(rowFor(rows, "Izzah rang up Konbini snacks US$7.80").undo, false, "older than the delete");
-      assert.equal(rowFor(rows, "Mo rang up Niseko lodge US$1,870.00").undo, true, "its only change");
+      assert.equal(rowFor(rows, "Aron deleted Konbini snacks US$7.80").undo, true);
+      assert.equal(rowFor(rows, "Aron rang up Konbini snacks US$7.80").undo, false, "older than the delete");
+      assert.equal(rowFor(rows, "Mika rang up Niseko lodge US$1,870.00").undo, true, "its only change");
       assert.equal(await text(page, "#tape .tp-row button.tp-undo"), "Undo");
       const box = await page.locator("#tape button.tp-undo").first().boundingBox();
       assert.ok(box.height >= 40 && box.width >= 40, "a thumb can hit it: " + JSON.stringify(box));
@@ -184,11 +183,11 @@ module.exports = [
       const backend = await ready(page);
       await openTape(page, 10);
       const sayBefore = await text(page, "#say");
-      const del = rowFor(await tape(page), "Izzah deleted Konbini snacks US$7.80");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       await page.click(undoBtn(del.id));
 
       const rows = await waitRowsN(page, 11);
-      assert.equal(rows[0].sentence, "Mo undid: deleted Konbini snacks US$7.80");
+      assert.equal(rows[0].sentence, "Mika undid: deleted Konbini snacks US$7.80");
       assert.equal(rows[0].undo, true, "the undo can itself be undone");
       const struck = rows.find((r) => r.id === del.id);
       assert.equal(struck.undone, true);
@@ -209,16 +208,16 @@ module.exports = [
   {
     name: "Undo on a stamp entry takes the stamp off the slip",
     async run({ page }) {
-      const pay = { id: "seedpay1aaaa", from: "Izzah", to: "Mo", cad: 224.72, seed: 777, rot: 4, stampedBy: "Izzah", removed: false };
+      const pay = { id: "seedpay1aaaa", from: "Aron", to: "Mika", cad: 221.73, seed: 777, rot: 4, stampedBy: "Aron", removed: false };
       const backend = await ready(page, { seed: { ...SEED, payments: [pay] } });
       const stamps = () => page.locator("#slip .s-row.is-paid").count();
       await until(async () => (await stamps()) === 1, "the seeded stamp");
       await openTape(page, 11);
-      const row = (await tape(page)).find((r) => r.sentence.startsWith("Izzah stamped"));
+      const row = (await tape(page)).find((r) => r.sentence.startsWith("Aron stamped"));
       assert.ok(row && row.undo, "the stamp entry has Undo");
       await page.click(undoBtn(row.id));
       await until(async () => (await stamps()) === 0, "the stamp comes off");
-      await waitTape(page, (r) => r[0].sentence.startsWith("Mo undid"), "the undo is on the tape");
+      await waitTape(page, (r) => r[0].sentence.startsWith("Mika undid"), "the undo is on the tape");
       await idle(page);
       assert.equal(backend.fake.primitives.readTable_("Settlements").map(P.paymentFromRow)[0].removed, true);
     },
@@ -228,12 +227,12 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       const id = idOfSeed("Shibuya dinner");
-      await otherPhone(backend, "updateExpense", { id, patch: { amount: 14600 } }); // Izzah, first edit
+      await otherPhone(backend, "updateExpense", { id, patch: { amount: 14600 } }); // Aron, first edit
       await openTape(page, 11);
-      const first = (await tape(page)).find((r) => r.sentence.startsWith("Izzah changed Shibuya dinner"));
+      const first = (await tape(page)).find((r) => r.sentence.startsWith("Aron changed Shibuya dinner"));
       assert.equal(first.undo, true, "newest change to it when the tape loaded");
 
-      await otherPhone(backend, "updateExpense", { id, patch: { amount: 15000 } }, { actor: "Mo" }); // from Mo's other phone, after the tape loaded
+      await otherPhone(backend, "updateExpense", { id, patch: { amount: 15000 } }, { actor: "Tess" }); // after the tape loaded
       const before = tables(backend);
       await page.click(undoBtn(first.id));
       await expectText(page, "#ubarT", "That was changed again since. Undo the newer change first.");
@@ -242,7 +241,7 @@ module.exports = [
       assert.equal(savedExpense(backend, id).amount, 15000);
 
       const rows = await waitRowsN(page, 12);
-      assert.match(rows[0].sentence, /^Mo changed Shibuya dinner/);
+      assert.match(rows[0].sentence, /^Tess changed Shibuya dinner/);
       assert.equal(rows[0].undo, true);
       assert.equal(rows.find((r) => r.id === first.id).undo, false, "the outdated one lost its Undo");
       assert.equal(rows.find((r) => r.id === first.id).undone, false);
@@ -253,7 +252,7 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await openTape(page, 10);
-      const del = rowFor(await tape(page), "Izzah deleted Konbini snacks US$7.80");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       const release = hold(backend, "undo");
       await page.dblclick(undoBtn(del.id));
       assert.equal(await page.evaluate((s) => document.querySelector(s).disabled, undoBtn(del.id)), true, "disabled while it is sent");
@@ -269,7 +268,7 @@ module.exports = [
     async run({ page }) {
       const expenses = [];
       for (let i = 0; i < 230; i++) expenses.push(SHARED(i));
-      await open(page, { seed: { expenses, payments: [] }, nowMs: NOON28 });
+      await open(page, { seed: { expenses, payments: [] }, nowMs: NOON12 });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
       await openTape(page, 200);
       assert.equal(await text(page, "#histMore"), "Show older");
@@ -277,47 +276,112 @@ module.exports = [
       await waitRowsN(page, 230);
       await until(async () => !(await visible(page, "#histMore")), "Show older goes");
       assert.equal(await page.locator("#histMore").count(), 0);
+      assert.equal(await page.locator("#tape .tp-msg").count(), 0, "nothing stale, no notice");
+    },
+  },
+  {
+    name: "Show older adds the rest of a cached tape and stays stale until the first page refreshes",
+    async run({ page }) {
+      const expenses = [];
+      for (let i = 0; i < 230; i++) expenses.push(SHARED(i));
+      const backend = await open(page, { seed: { expenses, payments: [] }, nowMs: NOON12 });
+      await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
+      await waitCachedHistory(page);
+      backend.failWith = "network";
+      await openTape(page, 200);
+      const stale = "Showing the last loaded history. History needs a connection.";
+      await expectText(page, "#tape .tp-msg", stale);
+      backend.failWith = null;
+      assert.equal(await text(page, "#histMore"), "Show older");
+      await page.click("#histMore");
+      await waitRowsN(page, 230);
+      await until(async () => !(await visible(page, "#histMore")), "Show older goes");
+      assert.equal(await page.locator("#histMore").count(), 0);
+      await expectText(page, "#tape .tp-msg", stale);
+      assert.equal(await page.locator("#tape .tp-undo").count(), 0);
+      await page.click("#histDone");
+      await waitHistClosed(page);
+      await openTape(page, 200);
+      await until(async () => (await page.locator("#tape .tp-undo").count()) > 0, "Undo returns after a fresh first page");
+      assert.equal(await page.locator("#tape .tp-msg").count(), 0);
     },
   },
   {
     name: "opening History clears the new count and remembers when it was seen",
     async run({ page }) {
-      const seen = Date.parse("2026-12-17T00:00:00Z");
+      const seen = Date.parse("2037-12-01T00:00:00Z");
       const backend = await ready(page, { storage: { "chi.seen": String(seen) } });
-      await otherPhone(backend, "addExpense", { expense: { ...SHARED(1), id: "freshline001", title: "Tempura", paidBy: "Izzah", splitMode: "equal", splitVals: [], note: "", kind: "" } });
+      await otherPhone(backend, "addExpense", { expense: { ...SHARED(1), id: "freshline001", title: "Tempura", paidBy: "Aron", splitMode: "equal", splitVals: [], note: "", kind: "" } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await expectText(page, "#histN", "1");
       assert.equal(await visible(page, "#histN"), true);
       await openTape(page);
       await until(async () => !(await visible(page, "#histN")), "the count clears");
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.seen")), String(NOON28));
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.seen")), String(NOON12));
     },
   },
   {
-    name: "with no signal the tape says it needs a connection; opening again with signal loads it",
+    name: "with no signal the tape keeps its last loaded entries; opening again refreshes them",
     async run({ page }) {
       const backend = await ready(page);
+      await waitCachedHistory(page);
       backend.failWith = "network";
       await page.click("#histBtn");
       await waitHist(page);
-      await expectText(page, "#tape", "History needs a connection.");
-      assert.equal(await page.locator("#tape .tp-row").count(), 0);
+      await expectText(page, "#tape .tp-msg", "Showing the last loaded history. History needs a connection.");
+      assert.equal(await page.locator("#tape .tp-row").count(), 10);
+      assert.equal(await page.locator("#tape .tp-undo").count(), 0);
       await page.click("#histDone");
       await waitHistClosed(page);
 
       backend.failWith = null;
       await openTape(page, 10);
+      await until(async () => (await page.locator("#tape .tp-msg").count()) === 0, "the stale notice clears");
       assert.equal(histRequests(backend), 2, "the one after starting and this one: the failed one never reached the backend");
+    },
+  },
+  {
+    name: "History never loaded and no signal: the tape says it needs a connection, with no entries",
+    async run({ page }) {
+      // Every History fetch fails from before the app starts, so nothing was ever loaded.
+      const backend = makeBackend(SEED, { now: NOON12 });
+      const orig = backend.handle;
+      let tries = 0;
+      backend.handle = async function (body) {
+        if (body.action === "history") {
+          tries++;
+          throw new Error("network");
+        }
+        return orig.call(backend, body);
+      };
+      await ready(page, { backend, bootHistory: false });
+      await until(() => page.evaluate(() => { const h = globalThis.__matTest.store.state.history; return !!h.error && !h.loading; }), "the quiet History fetch after starting fails");
+      assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.history.entries.length), 0);
+      const before = tries;
+      await page.click("#histBtn");
+      await waitHist(page);
+      await until(() => tries > before, "opening History tries again");
+      await expectText(page, "#tape", "History needs a connection.");
+      assert.equal(await page.locator("#tape .tp-row").count(), 0);
+      assert.equal(await page.locator("#tape .tp-undo").count(), 0);
+      assert.equal((await text(page, "#tape")).includes("Showing the last loaded history."), false, "nothing was loaded, so nothing is called stale");
+      await page.click("#histDone");
+      await waitHistClosed(page);
+
+      backend.handle = orig;
+      await openTape(page, 10);
+      assert.equal(await page.locator("#tape .tp-msg").count(), 0, "a good load clears the message");
     },
   },
   {
     name: "any other trouble loading says so, not that there is no connection",
     async run({ page }) {
       const backend = await ready(page);
+      await waitCachedHistory(page);
       backend.failWith = "server";
       await page.click("#histBtn");
       await waitHist(page);
-      await expectText(page, "#tape", "Couldn’t load the history.");
+      await expectText(page, "#tape .tp-msg", "Showing the last loaded history. Couldn’t load the history.");
     },
   },
   {
@@ -356,14 +420,14 @@ module.exports = [
       await ready(page);
       const row = await page.evaluate(() => document.querySelector("#rc .rc-row").dataset.id);
       await page.click('#rc .rc-row[data-id="' + row + '"]');
-      await until(() => isOpen(page, "line"), "the line sheet opens");
+      await atRest(page, "#line", { message: "the line sheet opens" });
       await page.evaluate(() => document.getElementById("histBtn").click());
       await waitHist(page);
       assert.equal(await isOpen(page, "line"), false, "the line sheet closed");
 
       await page.evaluate(() => document.getElementById("ring").click()); // the register (the sheet covers the real button)
-      await until(() => isOpen(page, "reg"), "the register opens");
-      await until(async () => !(await isOpen(page, "hist")), "History closed");
+      await atRest(page, "#reg", { message: "the register opens" });
+      await atRest(page, "#hist", { open: false, message: "History closed" });
 
       await page.evaluate(() => document.getElementById("histBtn").click());
       await waitHist(page);
@@ -372,15 +436,15 @@ module.exports = [
     },
   },
   {
-    name: "no text on the tape uses the dot-matrix face, and the sentences are the Libre Franklin face",
+    name: "no text on the tape uses the dot-matrix face, and the sentences are the Archivo face",
     async run({ page }) {
       await ready(page);
       await openTape(page, 10);
       const faces = await page.$$eval("#hist, #hist *", (els) => els.map((e) => getComputedStyle(e).fontFamily));
       assert.ok(faces.length > 30);
-      assert.deepEqual(faces.filter((f) => /DotGothic|VT323|Zen /i.test(f)), []);
+      assert.deepEqual(faces.filter((f) => /DotGothic/i.test(f)), []);
       const row = await page.evaluate(() => getComputedStyle(document.querySelector("#tape .tp-row")).fontFamily);
-      assert.match(row, /^"?Libre Franklin"?/);
+      assert.match(row, /^"?Archivo"?/);
     },
   },
   {
@@ -390,7 +454,7 @@ module.exports = [
       await openTape(page, 10);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.getElementById("tape").scrollWidth > document.getElementById("tape").clientWidth);
       assert.equal(wide, false);
-      const del = rowFor(await tape(page), "Izzah deleted Konbini snacks US$7.80");
+      const del = rowFor(await tape(page), "Aron deleted Konbini snacks US$7.80");
       await page.click(undoBtn(del.id));
       await expectText(page, "#ubarT", "Undone.");
       const top = await page.evaluate(() => document.getElementById("ubar").getBoundingClientRect().top);
@@ -405,18 +469,18 @@ module.exports = [
 module.exports.push({
   name: "a changed e-Transfer address shows on the tape as a sentence, without the address and with no Undo",
   async run({ page }) {
-    const backend = await ready(page, { own: "Mo" });
+    const backend = await ready(page, { own: "Mika" });
     await page.click("#youBtn");
-    await until(() => page.evaluate(() => document.getElementById("you").classList.contains("is-open")), "settings open");
-    await page.fill("#setMail", "mo@example.test");
+    await atRest(page, "#you", { message: "settings open" });
+    await page.fill("#setMail", "mika@example.test");
     await page.click("#setMailSave");
     await until(() => backend.fake.tables.Log.some((r) => r.kind === "person"), "logged");
     await page.click("#setHist");
     await waitHist(page);
     const rows = await waitTape(page, (r) => r.some((x) => x.sentence.includes("e-Transfer")), "the change on the tape");
     const row = rows.find((x) => x.sentence.includes("e-Transfer"));
-    assert.equal(row.sentence, "Mo changed Mo’s e-Transfer address");
+    assert.equal(row.sentence, "Mika changed Mika’s e-Transfer address");
     assert.equal(row.undo, false, "no Undo button");
-    assert.equal(await page.evaluate(() => document.getElementById("tape").textContent.includes("mo@example.test")), false);
+    assert.equal(await page.evaluate(() => document.getElementById("tape").textContent.includes("mika@example.test")), false);
   },
 });

@@ -1,182 +1,152 @@
-// The stamp pressed in the place: pressed with a usable position within a
-// mile (straight line) of that day's place or of one of that day's stops on
-// the map, the press carries here: true and nothing else about where; the
-// stamp's caption becomes a small green sign and, held up, it reads "pressed
-// in <place>". Elsewhere, or with no usable position: no mark, nothing said,
-// and the request has no here. The made-up day of tests/e2e/where-fixture.cjs
-// (the day itself at the stood-in phone) with made-up stamps. Every name and
-// place here is made up.
+// The stamp in the place (location build, item 8): pressed with a usable
+// position within a mile of that day's coordinates, the press carries
+// here: true and the stamp gets the small square HERE chop; held up it reads
+// "pressed in <place>". No position or elsewhere: no mark, no comment. It
+// never blocks a press. 13:20 on Dec 12 in Chicago; the day is given
+// coordinates; the phone's position is stood in.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { open, until, text, advance } = require("./helpers.cjs");
-const { geoStub, leaks } = require("./geostub.cjs");
-const { whereBackend, clock, D28, P, off } = require("./where-fixture.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, text } = require("./helpers.cjs");
+const { geoStub, leaks, HERE } = require("./geostub.cjs");
 
-const SHOTS = "/private/tmp/claude-501/chi-shots/where";
+const SHOTS = require("./shots.cjs")("loc");
 const shot = async (page, name) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
 };
+const HOUR = 3600000;
 const KEY = "test-key";
-const DAY = "pl28";
 const DEFS = [
-  { id: "pl27", date: "2026-12-27", name_ja: "", name_en: "Yesterday stamp", place: "Old quarter", motif: "lamp", ink: "ai", shape: "round" },
-  { id: DAY, date: D28, name_ja: "", name_en: "Test stamp", place: "Test quarter", motif: "tower", ink: "shu", shape: "round" },
-  { id: "iss", date: "", name_ja: "", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
+  { id: "s02", date: "2037-12-11", name_ja: "東京", name_en: "Tokyo", place: "Asakusa", motif: "lantern", ink: "shu", shape: "round" },
+  { id: "s03", date: "2037-12-12", name_ja: "渋谷", name_en: "Shibuya", place: "Shibuya", motif: "tower", ink: "ai", shape: "round" },
+  { id: "iss", date: "", name_ja: "発行", name_en: "Issued", place: "", motif: "crest", ink: "shu", shape: "round" },
 ];
-const NOW = clock("13:52");
+// The day's place: 800 m south of the phone and a little west (about 900 m, inside a mile), on a different longitude.
+const DAY_AT = { lat: String(HERE.lat - 800 / 111195), lng: "135.7740" };
 
-async function ready(page, { storage = { "chi.where": "on" }, dayAt = P, backend = null } = {}) {
-  const be = backend || whereBackend({ nowMs: NOW });
+function backendWith({ dayAt = DAY_AT } = {}) {
+  const seed = JSON.parse(JSON.stringify(WITH_PLAN));
+  if (dayAt) Object.assign(seed.days["2037-12-12"], { lat: dayAt.lat, lng: dayAt.lng });
+  const be = makeBackend(seed, { now: NOON12 });
   for (const d of DEFS) be.fake.tables.StampDefs.push({ ...d });
-  for (const r of be.fake.tables.Days) if (r.date === D28) Object.assign(r, { lat: String(dayAt.lat), lng: String(dayAt.lng) });
-  await open(page, { backend: be, nowMs: NOW, tab: "days", storage });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the checks draw");
   return be;
 }
-const asked = (page) => until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
-async function openBook(page) {
+async function ready(page, { where = "on", geo = {}, backend } = {}) {
+  await geoStub(page, geo);
+  const be = backend || backendWith();
+  await open(page, { backend: be, nowMs: NOON12, tab: "days", storage: where ? { "chi.where": where } : {} });
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
+  return be;
+}
+const openBook = async (page) => {
   await page.click("#stampBtn");
-  await until(() => page.evaluate(() => {
-    const b = document.getElementById("book");
-    return b.classList.contains("is-open") && Math.abs(b.getBoundingClientRect().bottom - innerHeight) < 1;
-  }), "the placemat opens");
-}
+  await atRest(page, "#book", { message: "the book opens" });
+};
 const cell = (id) => '#bookGrid .bk-cell[data-def="' + id + '"]';
+const presses = (be) => be.requests.filter((r) => r.action === "pressStamp");
 const idle = (page) => page.evaluate(() => globalThis.__matTest.store.idle());
-const presses = (be) => be.requests.filter((r) => r.action === "pressStamp").map((r) => r.args);
-async function pressAndHold(page, id) {
-  await page.click(cell(id));
-  await until(() => page.evaluate((s) => !!document.querySelector(s + " .bk-st"), cell(id)), "the stamp is drawn");
-  await idle(page);
-}
-// The caption, the ring's name for a screen reader, and the held-up words.
-const caption = (page, id) => page.evaluate((s) => {
-  const c = document.querySelector(s + " .bk-cap");
-  return { cls: c.className, html: c.innerHTML, label: document.querySelector(s).getAttribute("aria-label") };
-}, cell(id));
-async function heldUp(page, id, be = null) {
-  // A tap just after a press is not a hold (two quick taps press once).
-  if (be) await advance(page, be, 3000);
-  await page.click(cell(id));
-  await until(() => page.locator("#book .bk-look").count().then((n) => n === 1), "held up");
-  const inLine = await page.evaluate(() => {
-    const i = document.querySelector("#book .bk-lt i.bk-in");
-    return i ? i.outerHTML : null;
-  });
-  return inLine;
-}
-async function clean(page, backend, pos) {
-  assert.deepEqual(await leaks(page, backend, pos, { latOnly: !!pos }), [], "the phone's position is in no request and no storage");
-  assert.equal(await page.evaluate(() => window.__geoWatch), 0, "never watchPosition");
-}
+const chops = (page) => page.evaluate(() => document.querySelectorAll("#bookGrid .chop").length);
+const asked = (page) => until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
 
-const MARKED = '<span class="g-bl pl g-cap" aria-hidden="true">';
-const IN_LINE = '<i class="bk-in"><span class="g-bl pl" aria-hidden="true">Test quarter</span>pressed in Test quarter</i>';
+const SIZES = [
+  { tag: "393", viewport: { width: 393, height: 852 } },
+  { tag: "320", viewport: { width: 320, height: 568 } },
+  { tag: "844-sideways", viewport: { width: 844, height: 390 } },
+  { tag: "1440-wide", viewport: { width: 1440, height: 900 }, mobile: false },
+];
 
 module.exports = [
-  {
-    name: "pressed within a mile of the day's place: here: true and nothing else; the sign caption and the held-up line",
+  ...SIZES.map(({ tag, viewport, mobile }) => ({
+    name: "pressed in the place: the HERE chop, and held up it says so, at " + tag,
+    viewport,
+    mobile,
     async run({ page }) {
-      await geoStub(page);
       const be = await ready(page);
       await asked(page);
-      await page.waitForTimeout(200);
       await openBook(page);
-      const plain = await caption(page, DAY);
-      await pressAndHold(page, DAY);
-      assert.deepEqual(presses(be).map((a) => Object.keys(a).sort()), [["at", "def", "here", "seed"]]);
-      assert.equal(presses(be)[0].here, true);
-      const got = await caption(page, DAY);
-      assert.equal(got.cls, "bk-cap is-here");
-      assert.equal(got.html, MARKED + plain.html + "</span>", "the same words as before, on a sign");
-      assert.equal(got.label, "Dec 28, Test stamp, stamped, pressed in the place. Hold it up.");
-      assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .g-cap")).textTransform, cell(DAY)), "uppercase");
-      await shot(page, "stamp-marked");
-      assert.equal(await heldUp(page, DAY, be), IN_LINE);
-      await shot(page, "stamp-marked-held");
-      await clean(page, be);
+      await page.click(cell("s03"));
+      await until(async () => (await chops(page)) === 1, "the chop is on the stamp");
+      await idle(page);
+      const req = presses(be).at(-1);
+      assert.deepEqual(Object.keys(req.args).sort(), ["at", "def", "here", "seed"]);
+      assert.equal(req.args.here, true);
+      assert.equal(be.fake.tables.Stamps[0].here, "yes");
+      const c = await page.evaluate((sel) => {
+        const ch = document.querySelector(sel + " .chop");
+        const w = document.querySelector(sel + " .bk-well").getBoundingClientRect();
+        const r = ch.getBoundingClientRect();
+        const sp = ch.querySelector("span").getBoundingClientRect();
+        return { text: ch.textContent, color: getComputedStyle(ch).color, w: [w.right, w.bottom], r: [r.right, r.bottom, r.width], fits: sp.height <= r.height + 0.5 && sp.width <= r.width + 0.5, sw: document.documentElement.scrollWidth, vw: innerWidth };
+      }, cell("s03"));
+      assert.equal(c.text, "HERE");
+      assert.equal(c.color, "rgb(47, 74, 30)");
+      assert.ok(c.r[2] > 12 && c.fits && c.sw <= c.vw, "the chop and its word fit: " + JSON.stringify(c));
+      // Held up (wait for the landing to settle, as a second tap at once is the same tap).
+      await page.clock.fastForward(1000);
+      await page.waitForTimeout(400); // the landing's own animation runs on real time
+      await shot(page, "2-stamp-chop-" + tag);
+      await page.click(cell("s03"));
+      await until(() => page.locator("#book .bk-look").count().then((n) => n === 1), "held up");
+      const lines = await page.evaluate(() => [...document.querySelectorAll(".bk-lt i")].map((i) => [i.textContent, i.className]));
+      assert.deepEqual(lines.at(-1), ["pressed in Shibuya", "in"]);
+      assert.equal(await page.evaluate(() => document.querySelectorAll(".bk-card .chop").length), 1);
+      await shot(page, "2-stamp-held-" + tag);
+      assert.deepEqual(await leaks(page, be), []);
     },
-  },
-  {
-    name: "within a mile of one of the day's stops but not of the day's place: the same mark",
-    async run({ page }) {
-      await geoStub(page);
-      const be = await ready(page, { dayAt: off(P, 9000, 0) });
-      await asked(page);
-      await page.waitForTimeout(200);
-      await openBook(page);
-      await pressAndHold(page, DAY);
-      assert.equal(presses(be)[0].here, true);
-      assert.equal((await caption(page, DAY)).cls, "bk-cap is-here");
-      await clean(page, be);
-    },
-  },
+  })),
   ...[
-    ["elsewhere (10 km away)", { lat: 41.990061, lng: -87.580021 }, { "chi.where": "on" }],
-    ["off", {}, { "chi.where": "off" }],
-    ["stale", { ageMs: 200000 }, { "chi.where": "on" }],
-    ["rough", { accuracy: 400 }, { "chi.where": "on" }],
-  ].map(([tag, stub, storage], i) => ({
-    name: "pressed " + tag + ": no mark, and the request has no here",
+    ["far (about 12 km away)", { geo: { lat: HERE.lat + 11000 / 111195 } }],
+    ["off", { where: "off" }],
+    ["refused", { geo: { mode: "refused" } }],
+    ["stale", { geo: { ageMs: 4 * 60000 } }],
+    ["rough", { geo: { accuracy: 600 } }],
+    ["the day has no coordinates", { dayAt: null }],
+  ].map(([what, { dayAt, ...opts }]) => ({
+    name: "pressed elsewhere, no mark and no comment: " + what,
     async run({ page }) {
-      await geoStub(page, stub);
-      const be = await ready(page, { storage });
-      if (storage["chi.where"] === "on") await asked(page);
-      await page.waitForTimeout(200);
+      const be = await ready(page, { ...opts, backend: dayAt === null ? backendWith({ dayAt: null }) : undefined });
+      await page.waitForTimeout(100);
       await openBook(page);
-      const plain = await caption(page, DAY);
-      await pressAndHold(page, DAY);
-      assert.equal(presses(be).length, 1, "the press is never held up");
-      assert.equal("here" in presses(be)[0], false);
-      const got = await caption(page, DAY);
-      assert.equal(got.cls, "bk-cap");
-      assert.equal(got.html, plain.html);
-      assert.equal(got.label, "Dec 28, Test stamp, stamped. Hold it up.");
-      if (i === 1) await shot(page, "stamp-unmarked");
-      assert.equal(await heldUp(page, DAY, be), null);
-      if (i === 1) await shot(page, "stamp-unmarked-held");
-      await clean(page, be, stub.lat ? stub : undefined);
+      await page.click(cell("s03"));
+      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .bk-st"), cell("s03")), "the stamp lands");
+      await idle(page);
+      assert.equal(await chops(page), 0);
+      const req = presses(be).at(-1);
+      assert.equal("here" in req.args, false, "nothing about where is sent");
+      assert.equal(be.fake.tables.Stamps[0].here, "");
+      await page.clock.fastForward(1000);
+      await page.click(cell("s03"));
+      await until(() => page.locator("#book .bk-look").count().then((n) => n === 1), "held up");
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll(".bk-lt i")].some((i) => i.textContent.startsWith("pressed in"))), false);
+      if (what.startsWith("far")) await shot(page, "2-stamp-elsewhere");
     },
   })),
   {
-    name: "the placemat's own stamp never carries the mark",
-    async run({ page }) {
-      await geoStub(page);
+    name: "the issue stamp never has the mark; another phone sees the chop; undo lifts it as before",
+    async run({ page, newPhone }) {
       const be = await ready(page);
       await asked(page);
-      await page.waitForTimeout(200);
       await openBook(page);
-      await pressAndHold(page, "iss");
-      assert.equal("here" in presses(be)[0], false);
-      assert.equal(await heldUp(page, "iss", be), null);
-      await clean(page, be);
-    },
-  },
-  {
-    name: "another phone shows the mark after its load; undo in History lifts the stamp as before",
-    async run({ page }) {
-      const be = whereBackend({ nowMs: NOW });
-      for (const d of DEFS) be.fake.tables.StampDefs.push({ ...d });
-      assert.equal((await be.fake({ key: KEY, actor: "Mo", action: "pressStamp", args: { def: DAY, at: new Date(NOW - 600000).toISOString(), seed: 4242, here: true } })).ok, true);
-      be.fake.tables.StampDefs.length = 0;
-      await geoStub(page, { mode: "none" });
-      await ready(page, { backend: be });
-      await openBook(page);
-      assert.equal((await caption(page, DAY)).cls, "bk-cap is-here", "marked, from the Sheet");
-      await page.click("#bookDone");
-      await page.click("#youBtn");
-      await page.click("#setHist");
-      await until(() => page.locator("#tape .tp-row button.tp-undo").count().then((n) => n >= 1), "the tape shows");
-      await page.click("#tape .tp-row button.tp-undo");
-      await until(() => page.locator("#tape .tp-row.is-undone").count().then((n) => n === 1), "undone");
-      await page.click("#histDone");
-      await openBook(page);
-      assert.equal(await page.locator(cell(DAY) + " .bk-ghost").count(), 1, "the ring is empty");
-      assert.ok((await text(page, cell(DAY) + " .bk-cap")).endsWith("Test quarter"));
-      assert.equal(await page.evaluate((s) => document.querySelector(s + " .bk-cap").className, cell(DAY)), "bk-cap");
-      assert.deepEqual(await leaks(page, be), []);
+      await page.click(cell("iss"));
+      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .bk-st"), cell("iss")), "the book stamp lands");
+      await idle(page);
+      assert.equal("here" in presses(be).at(-1).args, false);
+      await page.click(cell("s03"));
+      await until(async () => (await chops(page)) === 1, "the day's chop");
+      await idle(page);
+      // Mika's stamp, seen from Aron's phone (Aron has no position at all).
+      const other = await newPhone();
+      await geoStub(other, { mode: "none" });
+      await open(other, { backend: be, nowMs: NOON12, tab: "days", me: "Aron" });
+      await until(() => other.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "Aron's tickets");
+      const stamps = await other.evaluate(() => globalThis.__matTest.store.state.stamps.map((s) => [s.def, s.who, s.here === true]));
+      assert.deepEqual(stamps.sort(), [["iss", "Mika", false], ["s03", "Mika", true]]);
+      // Undo from History lifts it as always.
+      const log = be.fake.tables.Log.filter((r) => r.kind === "stamp").at(-1);
+      const u = await be.fake({ key: KEY, actor: "Mika", action: "undo", args: { logId: Number(log.id) } });
+      assert.equal(u.ok, true);
+      assert.equal(log.summary, "stamped Dec 12");
     },
   },
 ];

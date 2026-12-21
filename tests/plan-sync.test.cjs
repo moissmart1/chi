@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The plan, led by the planner's Plan tab (chi#16). Pure helpers from
 // Pure.js; the pull, its guards and the dry run through the fake backend (the
 // real Actions.js and Mcp.js) and its fake planner, which records every read
@@ -279,6 +280,13 @@ test("canUndo: a stop change from the planner can't be undone; the app's own can
 const { createFakeBackend, CHECK_KEY } = require("./fake-backend.cjs");
 const KEY = "test-key";
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
+// The Chicago trip's own Trip, People and Days rows (the Chicago app's setup
+// seed), in place of the base's made-up trip: the plan's days are the trip's.
+const CHI_ROWS = {
+  Trip: [["name", "Chicago 2026"], ["start", "2026-12-26"], ["end", "2027-01-01"], ["home", "CAD"], ["currency", "USD"], ["tz", "America/Chicago"]].map(([key, value]) => ({ key, value })),
+  People: [{ name: "Mo", initials: "MO", order: 1, etransfer: "", simplify: true, email: "", photo: "" }, { name: "Izzah", initials: "IZ", order: 2, etransfer: "", simplify: true, email: "", photo: "" }],
+  Days: DAYS.map((date) => ({ date, city: "Chicago", title: "" })),
+};
 // A stop with every column the app owns filled in.
 const FULL = { id: "teststop0001", date: "2026-12-28", time: "10:00", title: "Corner museum", detail: "Our own line", gettingThere: "Walk two blocks west", travelMin: 9, fixed: false, place: "https://maps.example.test/place/x", signJp: "Made-up sign", booked: true, link: "https://book.example.test/a", photo: "https://img.example.test/a.jpg", note: "Our note", lat: "41.88", lng: "-87.63", tkRef: "ZZ00001", tkName: "Sam Example", tkPeople: "Mo, Izzah", tkSeat: "Row C" };
 const APP_PIER = { id: "teststop0002", date: "2026-12-29", time: "", title: "Pier stop", booked: false };
@@ -289,7 +297,7 @@ function linked({ stops = [FULL, APP_PIER, APP_SHOW], plan = [HEAD, prow(MUSEUM)
   const at = { now: "2026-12-20T15:00:00.000Z" };
   const plannerTabs = { Plan: plan };
   if (tickets) plannerTabs.Tickets = tickets;
-  const fake = createFakeBackend({ plannerId: PLANNER_ID, plannerTabs, stops, props: follow ? { PLAN_FOLLOW: "on" } : {}, ...over }, { clock: () => at.now });
+  const fake = createFakeBackend({ seedRows: CHI_ROWS, plannerId: PLANNER_ID, plannerTabs, stops, props: follow ? { PLAN_FOLLOW: "on" } : {}, ...over }, { clock: () => at.now });
   const call = (action, args = {}, actor = "Mo") => fake({ key: KEY, actor, action, args });
   call.fake = fake;
   call.at = at;

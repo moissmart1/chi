@@ -15,6 +15,12 @@ export const TRIP_TZ = "America/Chicago";
 export const TRIP_UTC_OFFSET_MS = -6 * 3600000;
 // How the zone is named on screen: "Chicago time".
 export const TRIP_ZONE_WORD = "Chicago time";
+// The place the trip's clock is named for on a clock face: "Chicago".
+export const TRIP_PLACE = "Chicago";
+// Where the group lives: the Days strip's home clock, the roll call's day
+// before the trip and the Before list's due days are on this calendar.
+export const HOME_TZ = "America/Toronto";
+export const HOME_PLACE = "Toronto";
 
 // Money: what people are paid back in (home) and what is spent on the trip.
 export const HOME_CURRENCY = "CAD";

@@ -1,182 +1,602 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-/* Days: the day's date and count, the squares and a rail of guest checks
-   (look C, "The guest check"). From the mock-up: the top line (.bar), the
-   check (.tk: .gc-box, .gc-t, the check lines .r, the total .tk-kind and
-   the stub .tk-foot). Drawn here in the same print: the line or route
-   under the heading (.tk-route), the empty day (.r-none), the fixed-time
+/* Days: the day counter, the squares and a rail of day tickets.
+   Ported from the mockup; the day title (.tk-title), the neutral band, the
+   one-name route (.tk-route.is-one), the empty day (.r-none), the fixed-time
    mark (.r-fx), the leave-by line (.r-lv), Edit (.r-edit), ＋ Add a stop
-   (.tk-add), the stay row (.tk-stay), a used day's SERVED print and spindle
-   hole, the squares, the hotel card (#stay) and the all-days list (#allDays). */
+   (.tk-add), the stay row (.tk-stay), the
+   hotel card (#stay) and the day stubs of the all-days list (#allDays) are
+   drawn here in the ticket's own print. */
 
-/* The top line: today's date large, "Day 3 of 7" beside it, Placemat on the right (css/stampbook.css). */
-/* The squares stand on a line of their own under it. */
-.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:10px;padding:16px var(--gr) 0 var(--gl)}
-.bar-l{flex:1 1 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-.bar-h{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0}
-.bar>.pager{flex:1 0 100%;margin-left:-3px}
-.bar-d{font-weight:900;font-size:20px;white-space:nowrap;cursor:pointer}
-.bar-t{font-weight:700;font-size:14px}
-.bar-t i{font-weight:700;font-size:14px;opacity:.75}
-/* The counter is a button (it lists the days); it reads as part of the heading. */
-/* "Day 1 of 7" never breaks; the word after it may go under it on a narrow phone. */
-button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;color:var(--text);text-align:left;opacity:.82}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px var(--gr) 6px var(--gl)}
+.bar-t{font-family:var(--narrow);font-weight:700;font-size:24px;line-height:1.05;letter-spacing:.01em}
+.bar-t i{font-family:var(--f);color:var(--dim);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+/* The counter is a button (it lists the days); it still reads as the heading. */
+/* "Day 1 of 11" never breaks; the word after it may go under it on a narrow phone. */
+button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;color:var(--text);text-align:left}
 .bar-t span,.bar-t i{white-space:nowrap}
-/* One small ruled box per day, as the check's boxes: filled in green for a used day, in ink for the day in view. */
+/* The number, its word and the boxed "全日程 All days ▼" mark (#190 B, A): the mark follows the number and its word; the mark goes under them when there is no room.
+   The mark's words are drawn here, not in the markup: the counter's own text stays "Day 3 of 11". It is the app's boxed tag (支払, 指定). */
+.bar-all{display:inline-flex;vertical-align:middle;align-items:center;gap:4px;margin-left:8px;height:22px;padding:0 6px 1px;border:1.5px solid var(--dim);border-radius:0;color:var(--text);
+  font-family:var(--narrow);font-style:normal;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.bar-all::before{content:"All days"}
+.bar-all::after{content:"▾";font-size:9px;color:var(--dim)}
+/* On a 320 px phone there is no room for the English: the Japanese alone. */
+@media (max-width:350px){ .bar-all::before{content:"All"} }
+/* The Today key (Mo, 2026-12-12; look A): after the All days mark, only while another day is in view. The mark's own box, lit. */
+.bar-today{flex:none;display:inline-flex;align-items:center;min-width:44px;min-height:44px;margin:-4px auto -4px -2px;padding:0;border:0;background:none;color:var(--text);font:inherit;touch-action:manipulation}
+.bar-today[hidden]{display:none}
+/* Lit, not filled: the mark's own box drawn in the transfer green's light (a lit sign, its words glowing), never a solid block. */
+.bar-today span{position:relative;top:2.5px;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:22px;padding:0 6.5px 1px;border:1.5px solid var(--go-lt);border-radius:0;background:rgba(127,163,94,.14);color:var(--go-lt);font-size:13px;font-weight:800;white-space:nowrap;
+  text-shadow:0 0 5px var(--glow-go);box-shadow:0 0 8px var(--glow-go), inset 0 0 6px rgba(143,190,104,.3)}
+.bar-today[data-dir="back"] span::before{content:"←"}
+.bar-today[data-dir="on"] span::after{content:"→"}
+.bar-today:active span{transform:translateY(1px)}
+.bar-today:focus-visible{outline:none}
+.bar-today:focus-visible span{outline:2px solid var(--go-lt);outline-offset:2px}
+/* Room for the key: with a word ("used") the mark is the Japanese alone; at 320 the word is not drawn (it stays in the text). */
+.bar-t.with-key.has-word .bar-all::before{content:"All"}
+@media (max-width:350px){
+  .bar-today{margin-left:-5px}
+  .bar-today span{padding:0 4.5px 1px}
+  .bar-t.with-key i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 .pager{display:flex;flex:none}
 .sq{width:17px;height:30px;border:0;background:none;padding:0;display:grid;place-items:center}
-.sq::before{content:"";width:10px;height:10px;border:1.5px solid var(--print2);border-radius:1px;background:var(--stock);transition:transform .2s ease-out,background .2s,border-color .2s}
-.sq.is-done::before{background:var(--print2)}
-.sq.is-cur::before{background:var(--print);border-color:var(--print);transform:scale(1.3)}
-@media (max-width:350px){ .sq{width:12.5px} .sq::before{width:9px;height:9px} .bar-d{font-size:17px} }
+.sq::before{content:"";width:10px;height:10px;border:1.5px solid var(--dim);border-radius:1px;transition:transform .2s ease-out,background .2s,border-color .2s,box-shadow .2s}
+.sq.is-done::before{background:var(--key-hi);border-color:var(--key-hi)}
+/* The day in view is lit (MAT's lamp): a warm bulb a size up, its light round it. */
+.sq.is-cur::before{background:var(--lamp-lit);border-color:var(--lamp-lit);transform:scale(1.35);box-shadow:0 0 0 3px rgba(255,216,154,.1), 0 0 10px rgba(255,178,92,.6)}
+@media (max-width:350px){ .sq{width:12.5px} .sq::before{width:9px;height:9px} }
 
 .rail{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
-  padding:14px 22px 30px;scrollbar-width:none}
+  padding:8px 22px 30px;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
 .pg{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
+@media (any-pointer:fine){.pg.is-neighbor .tk{cursor:pointer}}
+/* The fan below swings a tall ticket's edges sideways by over 100 px; a later neighbour would paint over the current ticket's right edge. The current ticket stays above its neighbours. */
+.tk{z-index:1}
+.pg.is-neighbor .tk{z-index:0}
 
-/* ---------- the guest check ---------- */
-.tk{position:relative;border-radius:2px;color:var(--print);font-weight:700;background:var(--stock);box-shadow:var(--lift)}
+/* One day is one transfer slip (Mo's pick 3): buff stock with its dot grain, square
+   corners, green print, a left column with the date large and vertical (.tk-vd, drawn
+   by js/views/ticket.js), the rest to its right. A day with no valid line colour has a
+   route square in the key colour. */
+.tk{--line:var(--key-hi);--line-ink:var(--text);--vd:44px;position:relative;border-radius:0;color:var(--print);font-weight:600;
+  background:var(--grain), var(--stock);
+  box-shadow:var(--lift)}
+.tk.has-vd{padding-left:var(--vd)}
+.tk-vd{position:absolute;left:0;top:0;bottom:0;width:var(--vd);border-right:2px solid var(--print);display:flex;justify-content:center;pointer-events:none}
+/* Read bottom to top, as the transfer prints it; from the slip's top, so a long day still opens on it. */
+.tk-vd span{margin-top:12px;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-family:var(--narrow);font-weight:700;font-size:30px;line-height:1;letter-spacing:.04em;color:var(--print)}
+@media (max-width:350px){ .tk{--vd:38px} .tk-vd span{font-size:25px} }
 @supports (animation-timeline: view()){
   @media (prefers-reduced-motion: no-preference){
     .tk{animation:fan linear both;animation-timeline:view(inline)}
     @keyframes fan{0%{transform:rotate(5deg) translateY(18px) scale(.95)}50%{transform:none}100%{transform:rotate(-5deg) translateY(18px) scale(.95)}}
   }
 }
-/* The boxes across the top: Date, Table, Guests, Server, No. */
-.gc-box{display:grid;grid-template-columns:1.25fr .8fr .8fr 1fr 1fr;border-bottom:2px solid var(--print2)}
-.gc-box>div{padding:5px 6px 4px;border-right:1px solid var(--print2);min-width:0}
-.gc-box>div:last-child{border-right:0}
-.gc-box small{display:block;font-family:var(--slab);font-weight:600;font-size:11px;color:var(--print2);line-height:1.1}
-.gc-box b{display:block;font-size:14.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-/* "Guest Check" in the slab, green; the day's date and name under it in ink. */
-.tk-head{position:relative;padding:5px 8px 4px;text-align:center}
-.gc-t{font-family:var(--slab);font-weight:700;font-size:21px;line-height:1.25;color:var(--print2)}
-.gc-t i{display:block;font-family:var(--f);font-weight:800;font-size:13px;line-height:1.3;color:var(--print);margin-top:-2px;overflow-wrap:anywhere}
-/* The line and route, the city or the trip's name: small, in the check's green. */
-.tk-route{margin-top:1px;font-size:12px;font-weight:700;color:var(--print2);line-height:1.3;overflow-wrap:anywhere}
-.tk-perf{position:relative;border-top:3px double var(--print2)}
-/* A used day: the cashier's SERVED print over the heading, and the hole the spindle made. */
-.insp{position:absolute;left:50%;margin-left:-57px;bottom:6px;width:114px;height:76px;transform:rotate(var(--rot));mix-blend-mode:multiply;opacity:.88;pointer-events:none}
-.punch{position:absolute;left:20px;top:-40px;width:14px;height:14px;border-radius:50%;background:var(--ground);box-shadow:inset 0 1.5px 2px rgba(0,0,0,.45)}
-/* The check lines: time | what | price, ruled in green. */
-.rows{padding:0}
-.r{display:grid;grid-template-columns:58px minmax(0,1fr) 78px;border-bottom:1px solid var(--rule);cursor:pointer}
-.r>.r-t,.r>.r-b,.r>.r-j{padding:9px 7px}
-.r-t{font-size:15px;font-weight:900;border-right:1px solid var(--rule);font-variant-numeric:tabular-nums}
-.r-n{font-size:15.5px;font-weight:900;line-height:1.22;overflow-wrap:anywhere}
-.r-s{font-size:12.5px;font-weight:500;margin-top:1px;overflow-wrap:anywhere}
-.r-j{border-left:1px solid var(--rule);text-align:right;font-size:14px;font-weight:800;color:var(--print2)}
+/* The top line: the line or city in capitals after a route square printed half in the line's colour, and "No. 3 of 7". */
+.tk-band{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:8px 12px 0 12px;border-radius:0;
+  background:none;color:var(--print);font-family:var(--narrow);font-size:13.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.tk-band>span:first-child:not(.num){display:flex;align-items:center;gap:7px}
+.tk-band>span:first-child:not(.num)::before{content:"";flex:none;width:13px;height:13px;border:1.5px solid var(--print);background:linear-gradient(135deg, var(--line) 50%, transparent 50%)}
+.tk-band>span:first-child:not(.num){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-band i{font-weight:600;font-size:12.5px;margin-left:6px}
+.num{display:flex;align-items:baseline;gap:3px;margin-left:auto;background:none;color:var(--print);border-radius:0;padding:0;font-family:var(--f);font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;white-space:nowrap}
+.num small{font-size:12.5px}
+.tk-head{position:relative;padding:8px 12px 12px}
+.tk-kind{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-family:var(--narrow);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.tk-kind i{font-weight:500;margin-left:4px}
+.fare{font-family:var(--narrow);font-size:18px;font-weight:700;letter-spacing:.02em;text-transform:none;font-variant-numeric:tabular-nums}
+.tk-route{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:12px}
+.stn{display:flex;flex-direction:column;min-width:0}
+.stn b{font-family:var(--narrow);font-weight:700;line-height:1;letter-spacing:.07em;white-space:nowrap;color:var(--print-deep)}
+.stn span{font-size:12.5px;margin-top:7px}
+.stn.to{align-items:flex-end;text-align:right}
+.stn.to b{letter-spacing:.07em;margin-right:-.07em}
+.tk-route:not(.is-one) .stn{flex:1 1 min(var(--station-width),65%);container-type:inline-size}
+.tk-route:not(.is-one) .stn>*{width:100%;margin-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* One name across the whole ticket (no route): it may wrap rather than run off. */
+.tk-route.is-one .stn b{white-space:normal;overflow-wrap:anywhere;line-height:1.05;letter-spacing:.02em}
+.arr{width:40px;height:20px;flex:none;margin-bottom:22px;fill:var(--print)}
+/* The day's own name, printed under the route like a service name. */
+.tk-title{margin-top:12px;padding-top:9px;border-top:1px solid rgba(47,74,30,.3);font-size:16px;font-weight:800;line-height:1.25;color:var(--print-deep)}
+.tk-date{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;margin-top:12px;font-family:var(--narrow);font-size:14px;font-weight:600;letter-spacing:.04em}
+.tk-date i{font-weight:500;margin-left:4px}
+.tk-perf{position:relative;margin:0 9px;border-top:var(--perf)}
+/* With the date column the tear line starts at the column's rule: no half-moon cut on that side. */
+.tk.has-vd>.tk-perf{margin-left:0}
+.tk.has-vd>.tk-perf::before{display:none}
+/* The tear line meets the paper's two side edges in a half-moon cut: a 14 px
+   circle in the table's colour, centred on the edge (9 px out from the line's
+   end) and on the line (the 2 px border sits above the padding box, so its
+   middle is 1 px up), shaded on its upper inside so it reads as a cut. */
+.tk-perf::before,.tk-perf::after,.bw-perf::before,.bw-perf::after{content:"";position:absolute;top:-8px;width:14px;height:14px;border-radius:50%;
+  background:var(--ground);box-shadow:inset 0 1px 1px rgba(0,0,0,.65);pointer-events:none}
+/* Only the half over the paper is drawn: the half over the table is the table. */
+.tk-perf::before,.bw-perf::before{left:-16px;clip-path:inset(0 0 0 50%)}
+.tk-perf::after,.bw-perf::after{right:-16px;clip-path:inset(0 50% 0 0)}
+.rows{padding:3px 12px 2px}
+/* A used day: the gate stamp over the header, a hole punched in the perforation. */
+.insp{position:absolute;left:50%;margin-left:-39px;top:34px;width:78px;height:78px;transform:rotate(var(--rot));mix-blend-mode:multiply;pointer-events:none}
+.punch{position:absolute;right:22px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--hole);box-shadow:var(--hole-in)}
+.r{display:grid;grid-template-columns:3.7em minmax(0,1fr) auto;column-gap:8px;padding:9px 0;border-bottom:1px dotted rgba(47,74,30,.45);cursor:pointer}
+.r:last-child{border-bottom:0}
+.r-t{font-family:var(--narrow);font-size:20px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.r-n{font-size:17px;font-weight:800;line-height:1.25;color:var(--print-deep);overflow-wrap:anywhere}
+.r-s{font-size:13px;font-weight:500;margin-top:1px;overflow-wrap:anywhere}
+.r-j{font-size:13px;white-space:nowrap;padding-top:2px}
+.r-j:empty{display:none}
 .r-b{min-width:0;border-radius:2px}
 .r.is-done{opacity:.4}
-.tag{display:inline-block;background:var(--sgn);color:var(--stock);font-size:11px;padding:1px 6px 2px;border-radius:2px;margin-right:6px;vertical-align:2px}
+/* Only the next stop is punched (Mo's pick 3 C): a box ruled 2 px in green, a round hole
+   through the slip (the table shows through) beside "Next · 09:00" and the stop's name
+   large. The hole spans the label and the name; everything else on the row (the open part,
+   the lines under it) runs under the name, in the box. Every other stop is printed plainly. */
+.r.is-next{grid-template-columns:24px minmax(0,1fr) auto;column-gap:10px;margin:6px 0;padding:8px 9px 9px;border:2px solid var(--print)}
+.r.is-next:last-child{border-bottom:2px solid var(--print)}
+.r-hole{grid-column:1;grid-row:1 / span 2;align-self:center;width:24px;height:24px;border-radius:50%;background:var(--hole);box-shadow:var(--hole-in)}
+.r.is-next>.r-t{grid-column:2;grid-row:1;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:0}
+.r.is-next>.r-t::before{content:"Next · "}
+.r.is-next>.r-b{grid-column:2;grid-row:2}
+.r.is-next .r-n{font-size:20px;line-height:1.2}
+/* The box says Next; the word stays for a screen reader. */
+.r.is-next .r-n>.tag:first-child{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 集合 Lost? Send the meeting spot (#152 C): a line on the closed row of the stop the group is out for. */
+.r-lost{grid-column:2 / -1;position:relative;display:flex;align-items:center;gap:7px;min-height:44px;margin:1px 0 -6px;padding:0;border:0;background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer}
+.r-lost b{flex:none;border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-weight:800;font-size:12.5px}
+.r-lost u{text-decoration-thickness:1.5px;text-underline-offset:3px;font-weight:800}
+.r-lost{align-items:flex-start;margin-top:7px;margin-bottom:0}
+.r-lost span{display:grid;gap:1px;min-width:0}
+.r-lost strong{font-size:14.5px;font-weight:800;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.r-lost small{font-size:13px;font-weight:600}
+/* A short landscape screen: the spot and the ask share a line, so the stop still shows whole. */
+@media (orientation:landscape) and (max-height:520px){
+  .r-lost{margin:1px 0 -6px;align-items:center}
+  .r-lost span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.6em;row-gap:0}
+}
+/* Under a stop that is under way the row is dimmed, the line is not. */
+.r.is-done.has-lost{opacity:1}
+.r.is-done.has-lost:not(.is-ask)>:not(.r-lost){opacity:.4}
+/* 写真 a photo frame's line on its stop (frame-on-cards, the edge print of look A): one line of type
+   under a dotted rule, 写真 in the seal face in green, Frame 09 in the dot face. No box, no fill. */
+.r-fr{grid-column:2 / -1;display:flex;align-items:flex-start;gap:8px;min-height:44px;margin:8px 0 -4px;padding:9px 0 4px;border:0;border-top:1px dotted rgba(47,74,30,.5);background:none;color:var(--print);font:inherit;font-size:12.5px;font-weight:600;line-height:1.35;text-align:left;cursor:pointer}
+.r-fr+.r-fr{margin-top:0}
+.r-fr b{flex:none;font-family:var(--narrow);font-weight:700;font-size:13px;line-height:1.3;letter-spacing:.08em;text-transform:uppercase;color:var(--print)}
+.r-fr span{min-width:0;overflow-wrap:anywhere}
+.r-fr strong{font-family:var(--narrow);font-weight:700;font-size:13.5px}
+.r-fr small{font-size:12px;font-weight:500;white-space:nowrap}
+.r-fr.is-done{opacity:.55}
+/* Under a stop that has passed the row is dimmed; a frame still open on it is not. */
+.r.is-done.has-fr{opacity:1}
+.r.is-done.has-fr>:not(.r-fr):not(.r-lost){opacity:.4}
+.r.is-done.has-fr>.r-fr.is-done{opacity:.4}
+/* Who paid? (#181 C): the ask prints at full strength; the stop's own time and name stay dim. */
+.r.is-done.is-ask{opacity:1}
+.r.is-ask>.r-t,.r.is-ask .r-n{opacity:.45}
+.r-who{display:flex;align-items:center;gap:7px;min-height:44px;margin:2px 0 -4px;padding:0;border:0;background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:600;text-align:left}
+.r-who b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-weight:800;font-size:12.5px}
+.r-who u{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;font-weight:800}
+.tag{display:inline-block;background:var(--print);color:var(--stock);font-family:var(--narrow);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:1px 6px 2px;border-radius:0;margin-right:6px;vertical-align:2px}
+/* 近い: the nearest open stop, from where you are. */
+.tag.near{background:none;color:var(--print);box-shadow:inset 0 0 0 1.5px var(--print)}
 /* Leave by: the line a person reads first on the next stop. */
-.r-lv{font-weight:900}
-/* A time that cannot slip: boxed in green, like a box of the check. */
-.r-fx{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap}
-.r-fx span{border:1.5px solid var(--print2);color:var(--print2);border-radius:2px;padding:0 4px 1px}
-/* Pencilled in (chi#16, look A): a stop only in the app, its time and name
-   in pencil, and the PENCILLED IN line under the name (.r-fx's rule). */
-.r.is-pen .r-t{font-family:var(--pen);font-weight:700;font-size:20px;line-height:1;color:var(--pencil);font-variant-numeric:normal}
-.r.is-pen .r-n{font-family:var(--pen);font-weight:700;font-size:23px;line-height:1.05;color:var(--pencil)}
-.r-pen{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;line-height:1.2;font-weight:500;color:var(--pencil);flex-wrap:wrap;white-space:normal}
-.r-pen span{border:1.5px solid var(--pencil);color:var(--pencil);border-radius:2px;padding:0 4px 1px;font-weight:900;font-size:11.5px;letter-spacing:.4px;white-space:nowrap}
-/* The open stop: a 200 ms height change, nothing else moves. Under the name only, as the mock-up's. */
-.r-more{grid-column:2 / 3;display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease-out;padding:0 7px}
-.r.is-open .r-more{grid-template-rows:1fr;padding-bottom:9px}
+.r-lv{font-weight:800}
+/* 指定: a time that cannot slip, boxed like a reserved seat, beside its English. */
+.r-fx{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;font-weight:600;line-height:1.2;white-space:nowrap}
+.r-fx b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-weight:800}
+/* Bags sent ahead: the mark in red, wrapping (the box never does); Pack tonight is not a stop. */
+.r-fx.bag{white-space:normal;align-items:flex-start;line-height:1.3}
+.r-fx.bag b{flex:none;border-color:var(--warn);color:var(--warn)}
+.r.is-bag .r-s{line-height:1.4;margin-top:3px}
+.r.is-pack{cursor:default}
+.tk-bagline{display:flex;align-items:flex-start;gap:7px;padding:9px 14px;border-bottom:1px solid rgba(47,74,30,.17);font-size:12.5px;font-weight:600;line-height:1.4}
+.tk-bagline b{flex:none;border:1.5px solid var(--warn);color:var(--warn);border-radius:2px;padding:0 4px 1px;font-weight:800}
+.tk-bagline strong{font-weight:800}
+/* 現在地 under the name: the distance from where you are (only with a position). */
+.r-fx .here{margin-right:1px}
+/* Whose the ticket is (issue #83, C-3): a seal and the words. */
+.tk-mark .wh-l{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.tk-mark u{text-decoration:none;font-weight:800}
+.r-fx.at{margin-top:5px;margin-bottom:5px;align-items:flex-start}
+/* One line, as drawn (it may run on under the sign's column); on a narrow phone it breaks after the dot only. */
+@media (max-width:350px){ .r-fx.at .dist{min-width:0;white-space:normal;line-height:1.3;padding-top:1px} }
+.r-lv.is-late{color:var(--warn)}
+/* The open stop: a 200 ms height change, nothing else moves. */
+.r-more{grid-column:2 / -1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease-out}
+.r.is-open .r-more{grid-template-rows:1fr}
 .r-more>div{overflow:hidden;min-height:0}
 @media (prefers-reduced-motion: reduce){ .r-more{transition:none} }
-.r-go{font-size:13.5px;font-weight:500;line-height:1.38;overflow-wrap:anywhere}
-.r-map{display:inline-block;margin:9px 0 2px;background:var(--print);color:var(--stock);font-size:13px;font-weight:800;padding:8px 12px;border-radius:3px;text-decoration:none}
+.r-go{font-size:13.5px;font-weight:500;padding-top:8px;overflow-wrap:anywhere}
+.r-map{display:inline-block;max-width:100%;margin:9px 0 2px;background:var(--print);color:var(--stock);font-size:13px;font-weight:600;padding:8px 13px;border-radius:0;text-decoration:none;text-wrap:balance}
 .r-map:active{transform:scale(.97)}
-.r-map.alt{background:none;color:var(--print);border:1.5px solid var(--print);font-weight:800;padding:6.5px 12px}
+.r-map.alt{background:none;color:var(--print);border:1.5px solid var(--print);font-weight:600;padding:6.5px 13px}
 .r-btns{display:flex;flex-wrap:wrap;gap:0 8px}
-.r-ph{display:block;width:100%;height:158px;object-fit:cover;border-radius:2px;margin:2px 0 8px;background:var(--stock-mark)}
+.r .r-btns{padding-bottom:5px} /* room for Copy details's hit area below its key, so the open row does not scroll */
+/* Under the keys of the first stop opened in a visit: where directions start. */
+.r-why{margin:5px 0 2px;font-size:12.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.r-ph{display:block;width:100%;height:158px;object-fit:cover;border-radius:0;margin-top:10px;background:var(--stock-mark)}
 .r-note{font-size:13.5px;font-weight:500;padding-top:5px;overflow-wrap:anywhere}
-/* A day with no stops: one line in plain print where the lines would be. */
-.r-none{padding:14px 7px 12px 65px;font-size:15px;font-weight:700;border-bottom:1px solid var(--rule)}
+/* A day with no stops: one line in plain print where the rows would be. */
+.r-none{padding:14px 0 12px calc(3.7em + 8px);font-size:15px;font-weight:600}
+.tk-foot{display:flex;justify-content:space-between;gap:8px;padding:9px 12px 12px;font-family:var(--narrow);font-size:12px;font-weight:500;letter-spacing:.04em;border-top:var(--perf)}
+
 /* Edit on an open stop: outlined, like the stop's own link. */
-.r-edit{margin:9px 0 2px;border:1.5px solid var(--print);border-radius:3px;background:none;color:var(--print);font-size:13px;font-weight:800;padding:6.5px 12px}
+.r-edit{margin:9px 0 2px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);font-size:13px;font-weight:600;padding:6.5px 13px}
 .r-edit:active{transform:scale(.97)}
-/* ＋ Add a stop: a blank line after the day's stops, written in the what column. */
-.tk-add{display:block;width:100%;min-height:44px;margin:0;padding:10px 7px 11px 65px;border:0;border-bottom:1px solid var(--rule);
-  background:none;color:var(--print2);text-align:left;font-size:15px;font-weight:900}
-.tk-add:active{background:var(--tint)}
+/* 132-A: 伝言, the station message board's note */
+.r-msg{margin:9px 0 2px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);font-size:13px;font-weight:600;padding:6.5px 13px;position:relative;z-index:1}
+/* 44 px to tap, the look of Edit: the hit area reaches past the key. */
+.r-msg::after{content:"";position:absolute;left:-5.5px;right:-5.5px;top:-7.5px;bottom:-7.5px} /* the border is 1.5px: 6px and 4px past the key */
+.r-msg:active{transform:scale(.97)}
+.r-msg:focus-visible{outline:2px solid var(--print);outline-offset:2px}
+.r-msg.is-done{background:var(--print);color:var(--stock)}
+.r-memo{position:relative;margin:10px 0 4px;padding:11px 13px 10px 16px;border-radius:2px;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge);transform:rotate(-.6deg)}
+.r-memo::before{content:"";position:absolute;left:6px;top:0;bottom:0;border-left:3px double rgba(47,74,30,.6)}
+.r-memo-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;color:var(--ai);font-size:11.5px;font-weight:600}
+.r-memo-h i{font-family:var(--narrow);font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-right:6px;font-style:normal}
+.r-memo-h b{color:var(--print-deep);font-weight:800}
+.r-memo pre{margin:0;font:inherit;font-size:14.5px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.r-memo small{display:block;margin-top:7px;font-size:11.5px;font-weight:500}
+@media (prefers-reduced-motion:reduce){.r-memo{transform:none}}
+/* Q4 C: 現在地 "From here? Turn on", under the next stop's leave-by line; the box drawn hollow reads as "not on". */
+.r-hereoff{grid-column:2 / -1;position:relative;display:flex;align-items:center;gap:7px;min-height:22px;margin:4px 0 0;padding:0;border:0;background:none;color:var(--print);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer}
+.r-hereoff::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-16px} /* 44 px to tap, reaching down */
+.r-hereoff .here.is-off{background:none;color:var(--print);box-shadow:inset 0 0 0 1.5px var(--print)}
+.r-hereoff .here.is-off::after{display:none}
+.r-hereoff u{text-decoration-thickness:1.5px;text-underline-offset:3px;font-weight:800}
+.r-hereoff:focus-visible{outline:2px solid var(--print);outline-offset:2px}
+/* T1 現地時刻: a day that keeps its own clock. The two clocks over a hotel
+   desk (only while the day is today), then the line that says the times are local. */
+.zs{display:grid;grid-template-columns:1fr 1fr;margin:11px 0 -3px;padding:9px 0 0;border-top:1px solid rgba(47,74,30,.17)}
+.zs.is-say{display:block}
+.zc{display:flex;align-items:center;gap:8px;min-width:0}
+.zc+.zc{padding-left:10px;border-left:1.5px dashed rgba(47,74,30,.38)}
+.zc svg{flex:none;width:44px;height:44px}
+.zc small{display:block;font-family:var(--narrow);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.zc small i{font-weight:600;margin-left:4px}
+.zc>div{min-width:0}
+/* The weekday goes under the time when the two do not fit side by side. */
+.zc b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;font-family:var(--narrow);font-size:24px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zc b em{font-style:normal;font-size:11.5px;font-weight:800}
+.zc.is-dim{opacity:.55}
+.zs-say{grid-column:1/-1;margin:8px 0 0;font-size:12.5px;font-weight:800}
+.zs.is-say .zs-say{margin-top:0}
+.zs-say b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;margin-right:6px}
+.zs-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+@media (max-width:350px){ .zc svg{width:34px;height:34px} .zc b{font-size:19px} .zc{gap:6px} .zc+.zc{padding-left:8px} }
+/* 前夜: the evening before the first day, a strip at the head of its ticket. */
+.eve{padding:8px 12px 2px;background:rgba(47,74,30,.07);border-bottom:var(--perf)}
+.eve-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--narrow);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.eve-h b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;margin-right:6px}
+.eve-h>span+span{flex:none;white-space:nowrap}
+.eve .rows{padding:0}
+.eve .r:last-child{border-bottom:0}
+/* the strip ends with the ticket's own 宿泊 row (.tk-stay, unchanged), inside the strip. */
+.eve .tk-stay{width:100%;margin:0;border-top:1px solid rgba(47,74,30,.17)}
 
-/* Tonight's stay: the last line of the check, after the stops. A button that
-   opens the hotel card; Tonight in the time column, the name in the what column. */
-.tk-stay{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:stretch;width:100%;margin:0;padding:0;
-  border:0;border-bottom:1px solid var(--rule);background:none;color:var(--print);text-align:left;font-weight:700}
-.tk-stay:active{background:var(--tint)}
-.tk-stay-l{display:grid;align-content:center;padding:9px 7px;border-right:1px solid var(--rule);font-size:12px;font-weight:800;line-height:1.2;color:var(--print2)}
-.tk-stay-n{padding:9px 7px;font-size:15.5px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+/* ＋ Add a stop: a blank line after the day's stops, in the stop's print. */
+.tk-add{display:block;width:calc(100% - 24px);min-height:44px;margin:0 12px;padding:10px 0 11px calc(3.7em + 8px);border:0;border-top:1px solid rgba(47,74,30,.17);
+  background:none;color:var(--print);text-align:left;font-size:15px;font-weight:800}
+.tk-add:active{background:rgba(47,74,30,.06)}
 
-/* The day's total, as a bill's. */
-.tk-kind{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 8px 9px;font-weight:800;font-size:14px;border-bottom:2px solid var(--print2)}
-.tk-fig{text-align:right}
-.tk-fig .fare{display:block;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}
-.tk-fig small{display:block;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-/* The tear-off stub. */
-.tk-foot{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 8px;border-top:2px dashed rgba(19,38,31,.45);margin-top:8px;font-size:11.5px;font-weight:700}
-.tk-foot .tk-valid{font-family:var(--slab);font-weight:600;color:var(--print2);font-size:12.5px}
-.tk-foot span:last-child{text-align:right;white-space:nowrap}
-/* A used day's stub has room under its two lines for the SERVED print. */
-.tk:has(.insp) .tk-foot{min-height:96px;align-items:flex-start}
-@media (max-width:350px){
-  .r{grid-template-columns:50px minmax(0,1fr) 34px}
-  .r>.r-t{font-size:14px}
-  .r.is-pen>.r-t{font-size:16px}
-  .r-none,.tk-add{padding-left:57px}
-  .tk-stay{grid-template-columns:50px minmax(0,1fr)}
-  .gc-box>div{padding:4px 4px 3px}
-  .gc-box b{font-size:13px}
-}
+/* Tonight's stay: the last line of the ticket, after the stops. A button that
+   opens the hotel card; 宿泊 boxed like 指定, the name in the stop's print. */
+.tk-stay{display:grid;grid-template-columns:3.7em minmax(0,1fr);column-gap:8px;align-items:center;width:calc(100% - 24px);margin:0 12px;padding:11px 0 12px;
+  border:0;border-top:var(--perf);background:none;color:var(--print);text-align:left;font-weight:600}
+.tk-stay:active{background:rgba(47,74,30,.06)}
+.tk-stay-l{display:grid;justify-items:start;gap:2px;font-family:var(--narrow);font-size:12px;font-weight:600;letter-spacing:.04em;line-height:1.2}
+.tk-stay-l b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-size:12.5px;font-weight:800}
+.tk-stay-n{font-size:16px;font-weight:800;line-height:1.25;color:var(--print-deep);overflow-wrap:anywhere}
 
-/* The hotel card (#stay): a sheet of check paper under a double green rule,
-   to hold up to a driver. The name and the address are the largest print in the app. */
-.sheet.stay{background:var(--stock);color:var(--print);border-top:3px double var(--print2);padding-top:14px;box-shadow:var(--lift)}
+/* The hotel card (#stay): a sheet cut from the ticket stock, to hold up to a
+   driver. The name and the address are the largest print in the app. */
+.sheet.stay{background:var(--grain), var(--stock);color:var(--print);border-top:0;border-radius:0;padding-top:14px;box-shadow:var(--lift)}
 /* Open, it also keeps the shadow every open sheet casts upward. */
-.sheet.stay.is-open{box-shadow:var(--lift), 0 -24px 40px -10px rgba(19,38,31,.5)}
+.sheet.stay.is-open{box-shadow:var(--lift), 0 -24px 40px -10px #000}
 .stay .sheet-top i{color:var(--print);opacity:.6}
+.stay .sheet-top button{color:var(--print);height:44px}
 .sy{padding:2px 0 4px}
-.sy-ph{display:block;width:100%;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:3px;margin:0 0 14px;background:var(--stock-mark)}
+.sy-ph{display:block;width:100%;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:0;margin:0 0 14px;background:var(--stock-mark)}
 @media (orientation:landscape) and (max-height:520px){ .sy-ph{max-height:38vh} }
-.sy-name{font-size:31px;font-weight:900;line-height:1.2;letter-spacing:.03em;overflow-wrap:anywhere}
-.sy-en{font-size:15px;font-weight:700;margin-top:4px;overflow-wrap:anywhere}
-.sy-ad{font-size:23px;font-weight:900;line-height:1.35;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
-.sy-ask{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:14px;padding-top:12px;border-top:2px dashed rgba(19,38,31,.45)}
-.sy-ask b{font-size:21px;font-weight:900}
+.sy-name{font-size:31px;font-weight:800;line-height:1.2;letter-spacing:.01em;color:var(--print-deep);overflow-wrap:anywhere}
+@media (max-width:350px){ .sy-name{font-size:27px} }
+.sy-en{font-size:15px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+.sy-ad{font-size:23px;font-weight:800;line-height:1.35;margin-top:14px;padding-top:12px;border-top:1px solid rgba(47,74,30,.3);color:var(--print-deep);overflow-wrap:anywhere}
+.sy-ask{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:14px;padding-top:12px;border-top:var(--perf)}
+.sy-ask b{font-size:21px;font-weight:800}
 .sy-ask span{font-size:14px;font-weight:500}
 .sy-note{font-size:14px;font-weight:500;margin-top:10px;overflow-wrap:anywhere}
 .sy .r-btns{margin-top:6px}
 .sy .r-map{font-size:15px;padding:11px 16px}
 .sy .r-map.alt{padding:9.5px 16px}
+/* The number Call dials, inside the key (#179 A). */
+.sy .r-map.sy-tel .sy-telno{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin-left:7px;padding-left:9px;border-left:1.5px solid currentColor;white-space:nowrap}
+@media (max-width:349px){.sy .r-map.sy-tel .sy-telno{white-space:normal}}
 
-/* The all-days list (#allDays): one stub per day, torn from its guest
-   check: the check's number boxed, a green edge down the left. */
+/* The all-days list (#allDays): one stub per day, torn from its ticket, its
+   line's colour down the left edge (the key colour where there is none). */
 .ad{display:grid;gap:6px}
-.ad-row{--line:var(--print2);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:11px;width:100%;min-height:56px;
-  padding:8px 12px 8px 10px;border:0;border-left:5px solid var(--print2);border-radius:2px;background:var(--stock);color:var(--print);box-shadow:var(--lift);
-  text-align:left;font-weight:700;transition:transform .12s ease-out}
+.ad-row{--line:var(--key-hi);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:11px;width:100%;min-height:56px;
+  padding:8px 12px 8px 10px;border:0;border-left:7px solid var(--line);border-radius:0;background:var(--grain), var(--stock);color:var(--print);box-shadow:var(--lift);
+  text-align:left;font-weight:600;transition:transform .12s ease-out}
 .ad-row:active{transform:scale(.98)}
-.ad-row .num{display:flex;align-items:baseline;gap:3px;margin:0;padding:2px 7px;border:1.5px solid var(--print2);border-radius:2px;color:var(--print2);font-size:15px;font-weight:900;white-space:nowrap}
-.ad-row .num small{font-family:var(--slab);font-weight:600;font-size:11px}
-.ad-main{display:grid;min-width:0;gap:1px}
-.ad-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:15px}
-.ad-top b{font-weight:900;white-space:nowrap}
-.ad-city{font-size:13px;font-weight:500}
-.ad-title{font-size:13.5px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
-.ad-st{font-size:12.5px;font-weight:900;white-space:nowrap}
+.ad-row .num{margin:0;padding:1px 6px 2px;background:var(--print);color:var(--stock)}
+/* #102: the day's main thing leads the row (the big line, wrapping, never
+   cut), the date and city under it. */
+.ad-row.is-b{min-height:60px}
+.ad-main2{display:grid;min-width:0;gap:2px}
+.ad-hd{font-size:17.5px;font-weight:800;line-height:1.2;color:var(--print-deep);overflow-wrap:anywhere}
+.ad-hd small{font-family:var(--narrow);font-size:14px;font-weight:700;margin-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ad-sub{font-size:13px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.ad-sub b{font-weight:800}
+.ad-st{font-family:var(--narrow);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
 .ad-row.is-used{opacity:.55}
-.ad-row.is-today{box-shadow:0 0 0 2px var(--red), var(--lift)}
+.ad-row.is-today{box-shadow:0 0 0 2px var(--go), var(--lift)}
 
-/* The demo banner (#demo): a slip of check paper with a red edge,
+/* Finding a stop by name (js/find.js): the field is the paper notice, a result
+   is ticket stock with the day's line down its left edge, the match underlined. */
+.ad-find{display:flex;align-items:center;gap:10px;height:50px;margin:0 0 10px;padding:0 12px;border-radius:0;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
+.ad-find b{flex:none;padding:1px 6px 2px;border:1.5px solid var(--print);border-radius:2px;font-size:12px;font-weight:800}
+.ad-find input{flex:1;min-width:0;border:0;background:none;color:var(--print);font:inherit;font-size:16px;font-weight:600;outline:none}
+.ad-find input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.ad-find input::placeholder{color:rgba(47,74,30,.5);font-weight:500}
+.ad-find button{flex:none;min-width:44px;text-align:right;border:0;background:none;color:var(--print);font-weight:800;font-size:13px;height:44px;padding:0 2px}
+.ad-n:empty{margin:0}
+.ad-n{margin:0 2px 8px;color:var(--dim);font-size:12.5px;font-weight:600}
+.ad-hit{--line:var(--key-hi);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:11px;width:100%;min-height:62px;padding:8px 12px 8px 14px;border:0;border-left:7px solid var(--line);border-radius:0;background:var(--grain), var(--stock);color:var(--print);font:inherit;text-align:left;box-shadow:var(--lift)}
+.ad-hit .ad-when{display:grid;justify-items:center;gap:2px;min-width:58px;line-height:1}
+.ad-hit .ad-when b{font-family:var(--narrow);font-weight:700;font-size:20px}
+.ad-hit .ad-when small{font-size:11px;font-weight:600}
+.ad-hit .ad-what b{display:block;font-size:16px;font-weight:800;line-height:1.2}
+.ad-hit .ad-what small{display:block;font-size:12.5px;font-weight:500}
+.ad-hit mark{background:none;color:inherit;text-decoration:underline 2px;text-underline-offset:3px}
+.ad-hit>i{font-weight:800;font-size:17px}
+.ad-hit.is-used{filter:saturate(.5) brightness(.8)}
+.ad[hidden],.ad-n[hidden],.ad-find button[hidden]{display:none}
+.ad-find:focus-within{outline:2px solid var(--go-lt);outline-offset:2px}
+@media (max-width:350px){ .ad-hit .ad-when{min-width:50px} }
+
+/* The demo banner (#demo): plain ground and text like the no-signal strip,
    in the Days screen's flow above the bar, and kept at the top while Days is
    scrolled (z-index 5: under the nav, the no-signal strip, every sheet, the
    undo bar, the veil and the gate). */
-.demo{position:sticky;top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px var(--gr) 0 var(--gl);padding:4px 4px 4px 13px;border-radius:8px;
-  background:var(--stock);border-left:4px solid var(--red);box-shadow:var(--lift);font-weight:700;font-size:14px;line-height:1.3}
+.demo{position:sticky;top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px var(--gr) 0 var(--gl);padding:4px 4px 4px 13px;border-radius:0;
+  background:var(--key);border-bottom:1.5px dashed var(--key-hi);font-weight:600;font-size:14px;line-height:1.3}
 .demo-t{min-width:0;font-variant-numeric:tabular-nums}
-.demo-time{font-weight:900;white-space:nowrap}
-.demo-stop{flex:none;height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--print);color:var(--stock);font-weight:900;font-size:15px;
+.demo-time{font-family:var(--narrow);font-weight:700;font-size:15px;white-space:nowrap}
+.demo-stop{flex:none;height:44px;padding:0 18px;border:0;border-radius:0;background:var(--grain), var(--paper);color:var(--print);font-weight:800;font-size:15px;
   box-shadow:var(--paper-edge);transition:transform .12s ease-out,box-shadow .12s}
 .demo-stop:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
+
+/* "Before we go" (#todos): the planner's bookings, on the Before tab. A card
+   cut from the ticket stock: a band printed in black with 出発前, rows in the
+   stop's print (the person on it as a red seal in the time's column, an
+   empty dashed ring when nobody is), the done group behind a perforation and
+   the fetch line as the ticket's fine print. Ticking lands the settle
+   slip's 済 stamp (css/money.css .stamp, .ghost) where the tap was. */
+.bw{margin:14px 22px 4px}
+.bw-card{position:relative;border-radius:0;color:var(--print);font-weight:600;background:var(--grain), var(--stock);
+  box-shadow:var(--lift)}
+.bw-band{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0 8px 0 13px;border-radius:0;
+  background:var(--print);color:var(--stock)}
+.bw-title{margin:0;font-family:var(--narrow);font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.bw-title i{font-family:var(--f);font-weight:600;font-size:12.5px;letter-spacing:0;text-transform:none;margin-left:7px}
+.bw-band .num{background:var(--stock);color:var(--print)}
+.bw-rows{padding:2px 14px 2px}
+.bw-r{display:grid;grid-template-columns:3.7em minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid rgba(47,74,30,.17)}
+.bw-r:last-child{border-bottom:0}
+.bw-r.is-pending{opacity:.6}
+.bw-seal{width:34px;height:34px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:1.7px solid var(--shu);color:var(--shu);
+  font-size:11.5px;font-weight:800;line-height:1}
+.bw-seal.is-empty{border:1.7px dashed rgba(47,74,30,.38)}
+.bw-seal.has-pic{overflow:hidden;border-width:2px}
+.bw-seal img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none}
+.bw-seal.is-booked{border-color:rgba(47,74,30,.5);color:var(--print);font-family:var(--narrow);font-size:15px}
+.bw-b{display:grid;align-content:center;min-height:44px;gap:2px;min-width:0;border:0;background:none;padding:0;color:var(--print);text-align:left;font-weight:600;border-radius:2px}
+button.bw-b:active{background:rgba(47,74,30,.06)}
+.bw-n{font-size:15.5px;font-weight:800;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.bw-r.is-open .bw-n{display:block;-webkit-line-clamp:unset}
+.bw-due{font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums}
+.bw-due b{font-weight:800}
+.bw-due.is-late{color:var(--warn);font-weight:800;font-size:13.5px}
+.bw-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* The open row: the same 200 ms height change as a ticket's stop. */
+.bw-more{grid-column:2 / -1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease-out}
+.bw-r.is-open .bw-more{grid-template-rows:1fr}
+.bw-more>div{overflow:hidden;min-height:0}
+@media (prefers-reduced-motion: reduce){ .bw-more{transition:none} }
+.bw-note{margin:0;padding-top:6px;font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
+.bw-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.bw-ctl .r-map,.bw-ctl .r-edit{margin:9px 0 2px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+/* Tick it off: the slip's empty stamp spot, the rarest and boldest act here. */
+.bw-tick{display:flex;align-items:center;gap:9px;margin:4px 0 0 auto;min-height:60px;border:0;background:none;padding:0 0 0 6px;color:var(--shu);
+  font-size:17px;font-weight:800;letter-spacing:.01em;border-radius:4px}
+.bw-spot{position:relative;flex:none;width:56px;height:56px;display:grid;place-items:center}
+.bw-spot .ghost{width:52px;height:52px;font-size:27px;border:2px solid var(--shu);color:rgba(47,74,30,.62)}
+.bw-tick:active .ghost{transform:scale(.97)}
+.bw-tick.is-stamped{cursor:default}
+/* The stamp lands from above the paper: never clipped by the row. */
+.bw-r.is-landed .bw-more>div{overflow:visible}
+.bw-pl{margin:6px 0 0;font-size:12.5px;font-weight:500;line-height:1.3}
+.bw-ctl .bw-pl{flex:1 1 9em}
+.bw-none{padding:14px 0 13px calc(3.7em + 8px);font-size:15px;font-weight:800}
+.bw-none b{color:var(--shu);font-family:var(--narrow);font-weight:700;margin-right:2px}
+.bw-perf{position:relative;margin:0 9px;border-top:var(--perf)}
+/* The done group: one line that opens the plain list of what is done. */
+.bw-dn{display:block;width:calc(100% - 28px);min-height:44px;margin:0 14px;padding:10px 0 11px calc(3.7em + 8px);border:0;background:none;
+  color:var(--print);text-align:left;font-size:14.5px;font-weight:800}
+.bw-dn:active{background:rgba(47,74,30,.06)}
+.bw-done{padding:0 14px 4px}
+.bw-d{display:grid;grid-template-columns:3.7em minmax(0,1fr);column-gap:8px;align-items:start;padding:8px 0;border-top:1px solid rgba(47,74,30,.17)}
+.bw-d .bw-seal{width:28px;height:28px;font-size:10px;margin-left:3px}
+.bw-dm{display:grid;gap:1px;min-width:0}
+.bw-d .bw-n{font-size:14px;font-weight:600}
+.bw-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 6px 2px 14px;font-size:11.5px;font-weight:500;
+  border-top:1px solid rgba(47,74,30,.17)}
+.bw-fetch{flex:none;min-height:44px;min-width:44px;border:0;background:none;padding:0 8px;color:var(--print);font-size:13px;font-weight:800;
+  text-decoration:underline dotted rgba(47,74,30,.45) 2px;text-underline-offset:4px}
+.bw-fetch:disabled{text-decoration:none;opacity:.7}
+/* "Not read from the planner": under the fetch line, printed small on the same stock (wave A) */
+.bw-pp{display:grid;gap:7px;margin:0 9px;padding:9px 5px 12px;border-top:1px dashed rgba(47,74,30,.38);min-width:0;overflow-wrap:anywhere}
+.bw-pp[hidden]{display:none}
+.bw-pp-h{font-size:13px;font-weight:800}
+.bw-pp-h small{display:block;font-size:11.5px;font-weight:500;opacity:.75}
+.bw-pp-i{display:grid;gap:1px;min-width:0}
+.bw-pp-w{font-size:12.5px;font-weight:600}
+.bw-pp-m,.bw-pp-more{font-size:12.5px;font-weight:500;line-height:1.35;opacity:.8}
+
+/* 運転手さんへ Show to driver: the hotel card's one bold key, cut like a ticket stub. */
+.drv{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;margin:16px 0 2px;padding:0 18px;border:0;border-radius:0;
+  background:var(--print);color:var(--stock);text-align:left;font-weight:600;
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
+          mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat}
+.drv:active{transform:scale(.99)}
+.drv span{min-width:0;font-size:16.5px;font-weight:800}
+.drv span b{font-family:var(--narrow)}
+.drv i{flex:none;font-size:18px;opacity:.7}
+.drv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:350px){ .drv{padding:0 14px;gap:6px} .drv span{font-size:15px} }
+.stay .drv:focus-visible{outline-color:var(--print)}
+/* 行先, the destination printed on the ticket in Japanese; the whole block is the key. */
+.dst{display:block;width:100%;margin:10px 0 4px;padding:0;border:0;background:none;color:var(--print);text-align:left;font-family:var(--f)}
+.dst-h{display:flex;align-items:baseline;gap:7px;padding:6px 0 0;border-top:2px solid var(--print);font-size:12.5px;font-weight:600}
+.dst-h b{font-weight:800}
+.dst-n{display:block;margin-top:3px;font-family:var(--narrow);font-weight:700;font-size:23px;line-height:1.2;letter-spacing:.03em;word-break:keep-all;overflow-wrap:anywhere}
+.dst-a{display:block;margin-top:5px;padding-top:5px;border-top:1px solid rgba(47,74,30,.45);font-size:14.5px;font-weight:800;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.dst-k{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-top:8px;padding:0 14px;border-radius:0;background:var(--print);color:var(--stock);font-size:14.5px;font-weight:800;
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat;
+          mask:radial-gradient(circle at 0 50%,transparent 6px,#000 6.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#000 6.5px) right/51% 100% no-repeat}
+.dst-k b{font-family:var(--narrow)}
+.dst-k i{opacity:.7;font-size:17px}
+@media (max-width:350px){ .dst-n{font-size:20px} .dst-a{font-size:13.5px} .dst-k{font-size:14px;padding:6px 14px 7px;line-height:1.25} .dst-k b,.dst-k b.kj.kj{display:block;margin:0} }
+.dst-h + .dst-a{border-top:0;padding-top:0;margin-top:3px}
+.dst:active .dst-k{transform:scale(.99)}
+.tk .dst:focus-visible{outline-color:var(--print)}
+/* A house number is one word: 9-9-9 never breaks at its hyphens (the driver's screen and the block). */
+.nb{white-space:nowrap}
+/* With a position: how far the stay is, under the key. */
+.sy-dist{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:12.5px;font-weight:600}
+/* 記入用 For forms (issue 88, look A): the arrival card's boxes, one Copy each */
+.sy-ff{margin:18px 0 2px;padding-top:12px;border-top:2px dashed rgba(47,74,30,.38)}
+.sy-ff-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:nowrap;margin-bottom:7px;font-size:15px;font-weight:800}
+.sy-ff-h b{font-family:var(--narrow);font-weight:700;font-size:15px;letter-spacing:.2em}
+.sy-ff-h small{margin-left:auto;font-size:12px;font-weight:500}
+.sy-box{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:5px 8px 8px 10px;border:1.5px solid var(--print);background:rgba(255,255,255,.5)}
+.sy-box+.sy-box{border-top:0}
+.sy-cap{grid-column:1 / -1;font-size:10.5px;font-weight:600;line-height:1.3;letter-spacing:.02em}
+.sy-v{min-width:0;font-size:16.5px;font-weight:800;line-height:1.3;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.sy-box button{height:44px;min-width:64px;padding:0 12px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);font:inherit;font-size:14px;font-weight:800}
+.sy-box button.is-done{background:var(--print);color:var(--stock)}
+
+/* The driver's screen (#driver): the little card a ryokan gives you for
+   taxis, full screen. Paper-white, Japanese only, as large as fits (the
+   sizes here are the largest; js/views/driver.js fits them to the width). */
+.drvcard{position:absolute;inset:0;z-index:28;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--grain), var(--paper);color:var(--print);scrollbar-width:none}
+.drvcard::-webkit-scrollbar{display:none}
+#driverScrim{z-index:27}
+.dc-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top, 0px)) var(--gr) 10px var(--gl);background:var(--print);color:var(--text)}
+.dc-top div{display:flex;align-items:center;gap:10px;min-width:0;font-weight:800;font-size:15px}
+.dc-top div span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-top div i{flex:none;font-family:var(--narrow);font-weight:700;font-size:22px}
+.dc-top button{flex:none;height:44px;padding:0 18px;border:0;border-radius:0;background:var(--paper);color:var(--print);font-weight:800;font-size:15px;box-shadow:var(--paper-edge)}
+.dc-top button:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
+.dc-mid{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:22px max(22px, var(--inset-r)) 18px max(22px, var(--inset-l))}
+/* Lines break only between words; a word too long for the width makes the type smaller instead. */
+.dc-to,.dc-name,.dc-ad,.dc-ask{word-break:keep-all;overflow-wrap:normal;line-break:strict}
+.dc-to{font-family:var(--narrow);font-weight:700;font-size:20px;letter-spacing:.12em;text-transform:uppercase}
+.dc-name{margin-top:10px;font-family:var(--narrow);font-weight:700;font-size:46px;line-height:1.1;letter-spacing:.02em;color:var(--print-deep)}
+.dc-ad{margin-top:18px;padding-top:16px;border-top:2px solid var(--print);font-size:30px;font-weight:800;line-height:1.38}
+.dc-ask{margin-top:20px;padding-top:16px;border-top:2px dashed rgba(47,74,30,.45);font-size:30px;font-weight:800;line-height:1.3}
+.dc-bot{flex:none;padding:12px max(18px, var(--inset-r)) calc(18px + env(safe-area-inset-bottom, 0px)) max(18px, var(--inset-l));border-top:1.5px solid rgba(47,74,30,.2);font-size:13.5px;font-weight:600;line-height:1.35}
+.drvcard :focus-visible{outline-color:var(--print)}
+.dc-top :focus-visible{outline-color:var(--text)}
+@media (min-width:1000px) and (min-height:521px){
+  /* On a computer it stands in the Days pane, as the hotel card does. */
+  #driver{left:0;right:calc(50% + var(--rail) / 2)}
+}
+
+/* The day's spending, labelled (#174 A) */
+.fare small{font-size:12.5px;font-weight:600;margin-right:7px}
+.fare small i{font-weight:500;margin-left:4px}
+
+/* L2 C (#183): a slip at the head of Days on arrival night, over the day's ticket. Printed paper, the notice slip's own (css/ready.css).
+   Gone at 04:00, or when We're in is tapped. */
+.door-slip[hidden]{display:none}
+.door-slip{position:relative;margin:8px 12px 0;padding:9px 12px 10px;border-radius:0;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--lift)}
+.door-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;margin-bottom:8px}
+.door-h span{display:grid;justify-items:start;gap:1px;font-size:11px;font-weight:600;line-height:1.2}
+.door-h span b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-size:12.5px;font-weight:800}
+.door-h strong{font-size:16.5px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.door-h i{font-style:normal;font-size:12.5px;font-weight:600;white-space:nowrap}
+.door-paper .en-box{margin:0}
+.door-paper .en-box .en-how{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.door-ad{display:grid;gap:2px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(47,74,30,.17)}
+.door-ad:first-child{margin-top:0;padding-top:0;border-top:0}
+.door-ad b{font-size:19px;font-weight:800;line-height:1.25;letter-spacing:.02em;overflow-wrap:anywhere}
+.door-ad span{font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.door-keys{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:11px}
+.door-keys.is-one{grid-template-columns:minmax(0,1fr)}
+.door-keys>*{display:flex;align-items:center;justify-content:center;min-height:46px;margin:0;padding:0 14px;border-radius:0;font:inherit;font-size:14.5px;font-weight:800;text-decoration:none;white-space:nowrap}
+.door-k1{border:0;background:var(--print);color:var(--stock)}
+.door-k1 b{font-family:var(--narrow)}
+.door-k2{border:1.5px solid var(--print);background:none;color:var(--print)}
+.door-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:8px;border-top:var(--perf);font-size:12.5px;font-weight:600}
+.door-card{min-height:44px;padding:0;border:0;background:none;color:var(--print);font:inherit;font-size:12.5px;font-weight:600;text-align:left}
+.door-card u{text-decoration-thickness:1.5px;text-underline-offset:3px;font-weight:800}
+.door-in{min-height:44px;padding:0 11px;border:1.5px solid var(--print);border-radius:0;background:none;color:var(--print);font:inherit;font-size:13px;font-weight:800;white-space:nowrap}
+.door-in i{font-style:normal;font-family:var(--narrow);font-weight:700;color:var(--shu-deep);margin-right:6px}
+.door-k1:active,.door-k2:active,.door-in:active{transform:scale(.98)}
+.door-slip :focus-visible{outline:2px solid var(--print);outline-offset:2px}
+@media (max-width:349px){.door-keys>*{padding:0 10px;font-size:14px}.door-k1 b{font-size:14px}}
+
+/* The frame prompt (frame-on-cards 3): at an open inside a frame's window, one slip between the strip
+   and the rail. Look A's Now card at slip size: paper with grain, the green band, 3 px corners. */
+.fr-slip[hidden]{display:none}
+.fr-slip{margin:8px 12px 0;border-radius:0;overflow:hidden;background:var(--grain), var(--paper);color:var(--print);box-shadow:var(--lift)}
+.fr-band{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--print);color:var(--paper);font-family:var(--narrow);font-weight:700;font-size:13px;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fr-b{padding:9px 12px 12px}
+.fr-h{margin:0;font-size:17px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.fr-chip{display:inline-block;margin-right:6px;padding:1px 4px;background:var(--print);color:var(--paper);font-style:normal;font-weight:800;font-size:11px;line-height:1.4;vertical-align:2px;letter-spacing:0}
+.fr-s{margin:3px 0 0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.fr-keys{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:11px}
+.fr-keys .k{min-height:44px;padding:0 12px;border-radius:0;font:inherit;font-size:15px;font-weight:800;line-height:1.2}
+.fr-keys .k.shu{border:0;background:var(--print);color:var(--paper)}
+.fr-keys .k.line{border:1.5px solid var(--print);background:none;color:var(--print)}
+.fr-keys .k:active{transform:scale(.98)}
+.fr-slip :focus-visible{outline:2px solid var(--print);outline-offset:2px}
+@media (max-width:349px){.fr-keys{grid-template-columns:1fr}}
+
+/* ---------- the new-day punch (effect 2B, js/views/punch.js) ----------
+   A copy of yesterday's ticket over today's, in a layer that is exactly the part of the Days view on
+   screen: a keyhole bitten through it by the date, the view jolts once, the clipped piece falls, the copy
+   drops off the foot. Paper and black shadows only; no live filters. Nothing existing above is altered. */
+.pn{position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;z-index:5}
+.pn-veil{position:absolute;border-radius:0;background:rgba(13,11,10,.28)}
+.pn-veil.is-lift{animation:pnLift 560ms cubic-bezier(.25,.8,.3,1) forwards}
+.pn-y{position:absolute}
+.pn-y.is-press{animation:pnPress 110ms cubic-bezier(.6,0,1,.8) forwards}
+.pn-y.is-kick{animation:pnKick 480ms ease-out}
+.pn-y.is-drop{animation:pnDrop 820ms linear forwards}
+.pn-shade{position:absolute;inset:0;border-radius:0;background:rgba(8,6,5,.66);box-shadow:0 1px 1px rgba(0,0,0,.55),0 9px 14px -7px rgba(0,0,0,.65),0 34px 44px -24px #000}
+.pn-cut{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;opacity:0}
+.pn-cut polyline{fill:none;stroke:rgba(0,0,0,.6);stroke-width:1.3;stroke-linejoin:round}
+.pn-chad{position:absolute;width:20px;height:28px;background:var(--stock);opacity:0}
+.pn-chad.is-fall{animation:pnFall 700ms cubic-bezier(.5,0,1,.6) forwards}
+#vDays.is-jolt{animation:pnJolt 340ms ease-out}
+@keyframes pnPress{from{transform:none}to{transform:translateY(2.5px) scale(.985)}}
+@keyframes pnKick{0%{transform:translateY(2.5px) scale(.985)}16%{transform:translateY(7px) rotate(1.6deg)}46%{transform:translateY(-3px) rotate(-.8deg)}74%{transform:translateY(1px) rotate(.25deg)}100%{transform:none}}
+@keyframes pnJolt{0%{transform:none}14%{transform:translateY(6px)}45%{transform:translateY(-2.5px)}72%{transform:translateY(1px)}100%{transform:none}}
+@keyframes pnFall{from{opacity:1;transform:translate(0,0) rotate(0deg)}to{opacity:1;transform:translate(11px,var(--d)) rotate(170deg)}}
+@keyframes pnDrop{
+  0%{transform:none;animation-timing-function:ease-in}
+  26%{transform:translateY(calc(var(--d) * .04)) rotate(2.4deg);animation-timing-function:cubic-bezier(.55,0,1,.55)}
+  100%{transform:translateY(var(--d)) rotate(1.1deg)}
+}
+@keyframes pnLift{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){ .pn{display:none} #vDays.is-jolt{animation:none} }
+
+/* A flight's bags line on its row (Bags tab) */
+.r-fx.bgB-d{white-space:normal;align-items:flex-start;line-height:1.3}
+.r-fx.bgB-d b{flex:none}

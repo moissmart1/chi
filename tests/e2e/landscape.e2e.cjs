@@ -8,7 +8,7 @@
 
 const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
-const { SEED, WITH_PLAN, NOON28, open, until, visible } = require("./helpers.cjs");
+const { SEED, WITH_PLAN, NOON12, open, until, atRest, visible } = require("./helpers.cjs");
 
 const SIZES = [
   { width: 667, height: 375 },
@@ -18,7 +18,7 @@ const SIZES = [
 // A browser tab held sideways: Safari's bars leave 320 px.
 const TAB = { width: 667, height: 320 };
 const PORTRAIT = { width: 390, height: 844 };
-const D12 = "2026-12-28";
+const D12 = "2037-12-12";
 const DINNER = "planstop1204";
 
 // "ok", or why the element is not on screen and tappable. With `scroll`, it
@@ -57,23 +57,43 @@ const isOpen = (page, id) => page.evaluate((i) => {
   const el = document.getElementById(i);
   return !!el && el.classList.contains("is-open");
 }, id);
-const waitOpen = (page, id) => until(() => isOpen(page, id), "#" + id + " opens");
-const waitClosed = (page, id) => until(async () => !(await isOpen(page, id)), "#" + id + " closes");
+// Open and at rest: a tap is never aimed at a sheet still sliding up (helpers.cjs atRest).
+const waitOpen = (page, id) => atRest(page, "#" + id);
+const waitClosed = (page, id) => atRest(page, "#" + id, { open: false });
 const activeView = (page) => page.evaluate(() => document.querySelector(".view.is-active").id);
+
+// Taps a stop on the Days ticket and waits until it has opened all the way
+// (0.2 s) and today's next stop has closed, so the ticket has stopped moving.
+// A tap on Edit while it still moves fails Playwright's "stable" check, and
+// its retry scrolls Edit into view aligned to the rail's end: the rail snaps
+// to the day before, which un-chooses the stop and leaves Edit inert.
+async function openStop(page, row) {
+  await page.dispatchEvent(row + " .r-b", "click");
+  await until(
+    () => page.evaluate((sel) => {
+      const r = document.querySelector(sel);
+      return r.classList.contains("is-open") && [...r.closest(".tk").querySelectorAll(".r[data-id]")].every((x) => {
+        const d = x.querySelector(".r-more > div");
+        return !d || d.clientHeight === (x.classList.contains("is-open") ? d.scrollHeight : 0);
+      });
+    }, row),
+    "the stop opens",
+  );
+}
 
 async function keys(page, seq) {
   for (const k of seq.split(" ")) await page.click('#pad .key[data-k="' + k + '"]');
 }
 
 async function money(page) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28 });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12 });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length === 8), "the receipt draws");
   return backend;
 }
 
 async function days(page) {
-  const backend = await open(page, { seed: WITH_PLAN, tab: "days", nowMs: NOON28 });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw");
+  const backend = await open(page, { seed: WITH_PLAN, tab: "days", nowMs: NOON12 });
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
 
@@ -131,7 +151,7 @@ for (const size of [...SIZES, TAB]) {
           await until(async () => {
             sky = await page.evaluate(() => {
               const v = document.getElementById("vDays");
-              const r = v.querySelector('#rail .pg[data-date="2026-12-28"] .r[data-id="planstop1203"]').getBoundingClientRect();
+              const r = v.querySelector('#rail .pg[data-date="2037-12-12"] .r[data-id="planstop1203"]').getBoundingClientRect();
               return { top: r.top, bottom: r.bottom, viewBottom: v.getBoundingClientRect().bottom, scrollTop: v.scrollTop };
             });
             return sky.top >= 0 && sky.bottom <= sky.viewBottom && (sky.scrollTop === 0 || sky.viewBottom - sky.bottom <= 40);
@@ -149,26 +169,29 @@ for (const size of [...SIZES, TAB]) {
       viewport: size,
       async run({ page }) {
         await days(page);
+        await until(() => page.evaluate(() => !document.getElementById("ticketsBtn").hidden), "the Tickets key");
         // Each rail button is a full tap target.
         const small = await page.evaluate(() =>
           [...document.querySelectorAll("#nav button")].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length,
         );
         assert.equal(small, 0, "every rail button is at least 44 px each way");
-        // The same keys as the portrait bar, stacked in the same order, Ring up in the middle (no planner linked here, and the Before list has no screen yet, so no Before key: Days, Money, You, Ring up).
+        // The same keys as the portrait bar, stacked in the same order, Ring up in the middle (a trip day: Tickets has Before's place).
         const rail = await page.evaluate(() =>
           [...document.querySelectorAll("#nav button")].filter((b) => !b.hidden).map((b) => {
             const r = b.getBoundingClientRect();
             return { id: b.dataset.tab || b.id, top: r.top, bottom: r.bottom, h: r.height, vis: r.top >= 0 && r.bottom <= innerHeight };
           }),
         );
-        assert.deepEqual(rail.map((r) => r.id), ["days", "money", "youBtn", "ring"]);
+        const keys = await page.evaluate(() => [...document.querySelectorAll("#nav button")].filter((b) => !b.hidden).map((b) => b.dataset.tab || b.id));
+        assert.deepEqual(keys, ["days", "tickets", "ring", "money", "youBtn"]);
+        assert.equal(rail.length, 5);
         assert.ok(rail.every((r, i) => r.vis && r.h >= 44 && (i === 0 || r.top >= rail[i - 1].bottom - 0.5)), "stacked, in view, 44 px or more: " + JSON.stringify(rail));
         const ring = await page.evaluate(() => {
           const r = document.getElementById("ring");
           return { over: r.scrollWidth - r.clientWidth, text: r.innerText.replace(/\s+/g, " ").trim(), name: r.getAttribute("aria-label") };
         });
         assert.ok(ring.over <= 0, "Ring up's words fit inside it: " + JSON.stringify(ring));
-        assert.deepEqual([ring.text, ring.name], ["＋ Ring up", "Ring up"]);
+        assert.deepEqual([ring.text, ring.name], ["＋ Add", "Add expense"]);
         await page.click('#nav [data-tab="money"]');
         await until(async () => (await activeView(page)) === "vMoney", "Money shows");
         assert.equal(await page.evaluate(() => document.querySelector('#nav [data-tab="money"]').classList.contains("is-active")), true, "Money is marked");
@@ -182,7 +205,10 @@ for (const size of [...SIZES, TAB]) {
         await waitClosed(page, "you");
         await page.click("#ring");
         await waitOpen(page, "reg");
-        for (const sel of ["#regDone", "#xWhat", '#pad .key[data-k="7"]', '#pad .key[data-k="0"]', "#kGo", '#xPayer .seal[data-p="Izzah"]', '#xSplit .seal[data-p="Izzah"]', "#xUneven"]) {
+        // is-open is set at the start of the slide. Measure the controls
+        // when the register has reached its final position.
+        await until(() => page.locator("#reg").evaluate(el => getComputedStyle(el).transform === "none"), "the register slide finishes");
+        for (const sel of ["#regDone", "#xWhat", '#pad .key[data-k="7"]', '#pad .key[data-k="0"]', "#kGo", '#xPayer .seal[data-p="Tess"]', '#xSplit .seal[data-p="Tess"]', "#xUneven"]) {
           await expectReach(page, sel);
         }
       },
@@ -195,21 +221,25 @@ for (const size of [...SIZES, TAB]) {
         await page.click("#ring");
         await waitOpen(page, "reg");
         await page.fill("#xWhat", "Sideways tea");
+        // Dec 12 is a trip day in Chicago: US$800, an ordinary line.
         await keys(page, "8 0 0");
-        await page.click('#xPayer .seal[data-p="Izzah"]');
+        await page.click('#xPayer .seal[data-p="Aron"]');
         await until(() => page.evaluate(() => !document.getElementById("kGo").disabled), "Ring it up is on");
         await page.click("#kGo");
         await until(
           () => page.evaluate(() => [...document.querySelectorAll("#vMoney #rc .rc-row[data-id]")].some((r) => r.textContent.includes("Sideways tea"))),
           "the line is on the receipt",
         );
+        // The undo notice that comes up lies over neither Done nor the keys (at 667x320 it lay over Done once the words line made the display taller).
+        await expectReach(page, "#regDone");
+        await expectReach(page, '#pad .key[data-k="7"]');
         await page.click("#regDone");
         await waitClosed(page, "reg");
         await page.evaluate(() => globalThis.__matTest.store.idle());
         const saved = backend.fake.primitives.readTable_("Expenses").map(P.expenseFromRow).filter((e) => e.title === "Sideways tea");
         assert.equal(saved.length, 1);
         assert.equal(saved[0].amount, 800);
-        assert.equal(saved[0].paidBy, "Izzah");
+        assert.equal(saved[0].paidBy, "Aron");
         await expectReach(page, '#nav [data-tab="days"]');
       },
     },
@@ -242,7 +272,7 @@ for (const size of [...SIZES, TAB]) {
         await expectReach(page, "#lnDone");
         await page.click("#lnDone");
         await waitClosed(page, "line");
-        await page.click('#slip button.spot[data-key="Izzah>Mo"]');
+        await page.click('#slip button.spot[data-key="Tess>Mika"]');
         await until(() => page.evaluate(() => !!document.querySelector("#slip .spot.is-armed")), "armed");
         await expectReach(page, "#stampAmt", true);
         await expectReach(page, "#slip .spot.is-armed", true);
@@ -283,18 +313,8 @@ for (const size of [...SIZES, TAB]) {
       async run({ page }) {
         await days(page);
         const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"]';
-        await page.click(row + " .r-b");
         // Opened all the way (0.2 s), so Edit is still where it was tapped.
-        await until(
-          () => page.evaluate((sel) => {
-            const r = document.querySelector(sel);
-            return r.classList.contains("is-open") && [...r.closest(".tk").querySelectorAll(".r[data-id]")].every((x) => {
-              const d = x.querySelector(".r-more > div");
-              return !d || d.clientHeight === (x.classList.contains("is-open") ? d.scrollHeight : 0);
-            });
-          }, row),
-          "the stop opens",
-        );
+        await openStop(page, row);
         await page.click(row + " .r-edit");
         await waitOpen(page, "stop");
         await expectReach(page, "#stDone");
@@ -316,29 +336,29 @@ for (const size of [...SIZES, TAB]) {
         await money(page);
         await page.click("#ring");
         await waitOpen(page, "reg");
-        await page.click("#kCur"); // Canadian dollars to US dollars
-        await keys(page, "4 . 5 0");
+        // Dec 12 is a trip day in Chicago: it opens in US$ (issue #141).
+        await keys(page, "4 5 0");
         const amount = () => page.evaluate(() => document.getElementById("xAmt").textContent);
-        assert.equal(await amount(), "US$4.50");
+        assert.equal(await amount(), "US$450");
         await page.setViewportSize(size);
         for (const sel of ["#kGo", "#regDone"]) await expectReach(page, sel);
         assert.equal(await isOpen(page, "reg"), true, "still open sideways");
-        assert.equal(await amount(), "US$4.50");
+        assert.equal(await amount(), "US$450");
         await page.setViewportSize(PORTRAIT);
         for (const sel of ["#kGo", "#regDone"]) await expectReach(page, sel);
-        assert.equal(await amount(), "US$4.50");
+        assert.equal(await amount(), "US$450");
         // The uneven panel, opened in portrait where it has the most room.
         await page.click("#xUneven");
         await until(() => visible(page, "#un"), "the panel opens");
         await page.setViewportSize(size);
         assert.equal(await isOpen(page, "reg"), true, "still open sideways");
-        assert.equal(await amount(), "US$4.50");
+        assert.equal(await amount(), "US$450");
         assert.equal(await visible(page, "#un"), true, "the panel is still open sideways");
         for (const sel of ["#unDone", "#kGo", "#regDone"]) await expectReach(page, sel);
         await page.setViewportSize(PORTRAIT);
         for (const sel of ["#unDone", "#kGo", "#regDone"]) await expectReach(page, sel);
         assert.equal(await isOpen(page, "reg"), true, "still open in portrait");
-        assert.equal(await amount(), "US$4.50");
+        assert.equal(await amount(), "US$450");
         assert.equal(await visible(page, "#un"), true, "the panel is still open");
       },
     },
@@ -425,8 +445,8 @@ for (const size of [{ width: 667, height: 280 }, { width: 844, height: 220 }]) {
 cases.push({
   name: "the stop sheet under a notch: a notice raised while it is open leaves its Done clear",
   async run({ page }) {
-    await open(page, { seed: WITH_PLAN, tab: "days", nowMs: NOON28 });
-    await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw");
+    await open(page, { seed: WITH_PLAN, tab: "days", nowMs: NOON12 });
+    await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
     // Chromium has no notch: a 47 px top inset is stood in for, for the sheets'
     // cap (--inset-t) and for where the notice stands while a sheet is open.
     await page.evaluate(() => {
@@ -436,18 +456,10 @@ cases.push({
       bar.setProperty("bottom", "auto", "important");
     });
     const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"]';
-    // Getting to the stop sheet is not what this case is about, so the two taps on the way are
-    // given to the page directly. A real pointer click on a row that is still opening is
-    // retried by the browser driver with other scroll alignments, one of which slides the day
-    // strip to the next day; the row is then never reached.
-    const tap = (sel) => page.dispatchEvent(sel, "click");
-    await tap(row + " .r-b");
-    await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row), "the stop opens");
-    await until(() => page.evaluate((sel) => {
-      const e = document.querySelector(sel + " .r-edit");
-      return !!e && e.getBoundingClientRect().height > 0;
-    }, row), "Edit shows");
-    await tap(row + " .r-edit");
+    await openStop(page, row);
+    // Opening the editor is setup here. An actionability scroll on this
+    // partly visible row can snap the rail to yesterday before the click.
+    await page.dispatchEvent(row + " .r-edit", "click");
     await waitOpen(page, "stop");
     await page.evaluate(() => globalThis.__matTest.store.notify("A notice."));
     await until(() => page.evaluate(() => !document.getElementById("ubar").hidden), "the notice shows");
@@ -471,7 +483,7 @@ cases.push({
     await until(() => visible(page, "#un"), "the panel opens");
     // As a keyboard would: the layout viewport shrinks to almost nothing.
     await page.setViewportSize({ width: 844, height: 140 });
-    await until(() => page.evaluate(() => document.getElementById("un").style.getPropertyValue("--un-room") === "120px"), "the panel keeps 120 px");
+    await until(() => page.evaluate(() => getComputedStyle(document.getElementById("un")).maxHeight === "120px"), "the panel keeps 120 px");
   },
 });
 

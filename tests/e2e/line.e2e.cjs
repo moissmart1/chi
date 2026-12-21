@@ -3,22 +3,17 @@
 
 const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
-const { SEED, NOON28, SEEDED_AT, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, NOON12, SEEDED_AT, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
 const isOpen = (page, id) => page.evaluate((i) => document.getElementById(i).classList.contains("is-open"), id);
 // Open, and risen all the way (the sheet slides up over 500 ms).
-const waitSheet = (page) =>
-  until(
-    () => page.evaluate(() => {
-      const s = document.getElementById("line");
-      return s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the line sheet opens",
-  );
-const waitSheetClosed = (page) => until(async () => !(await isOpen(page, "line")), "the line sheet closes");
-const waitRegOpen = (page) => until(() => isOpen(page, "reg"), "the register opens");
+const waitSheet = (page) => atRest(page, "#line", { message: "the line sheet opens" });
+const waitSheetClosed = (page) => atRest(page, "#line", { open: false, message: "the line sheet closes" });
+// Open, and risen all the way: the register slides up over 500 ms, and a key tapped
+// mid-slide can be missed.
+const waitRegOpen = (page) => atRest(page, "#reg", { message: "the register opens" });
 const rowCount = (page) => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length);
 const waitRows = (page, n) => until(async () => (await rowCount(page)) === n, "expected " + n + " receipt rows");
 const rowOf = (page, title) =>
@@ -42,7 +37,7 @@ const waitSentences = (page, check, what) =>
   }, what);
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await waitRows(page, 8);
   return backend;
 }
@@ -67,7 +62,7 @@ const SEEDED_DAY = (() => {
 })();
 const idOfSeed = (title) => SEED.expenses.find((e) => e.title === title).id;
 // What the backend's own wording says about a line, as another phone would cause it.
-const otherPhone = (backend, action, args, via = "app") => backend.handle({ key: "test-key", actor: "Izzah", via, action, args });
+const otherPhone = (backend, action, args, via = "app") => backend.handle({ key: "test-key", actor: "Aron", via, action, args });
 
 module.exports = [
   {
@@ -79,18 +74,15 @@ module.exports = [
       const { expenseShares } = await import("../../js/money.js");
       const { dollars } = await import("../../js/format.js");
       const e = SEED.expenses.find((x) => x.title === "Shibuya dinner");
-      const mine = dollars(expenseShares({ ...e, deleted: false })["Mo"]);
-      assert.equal(mine, "$65.38");
+      const mine = dollars(expenseShares({ ...e, deleted: false })["Mika"]);
+      assert.equal(mine, "$43.59");
       await expectText(page, "#lnShare", "Your share " + mine);
       const body = await text(page, "#lineBody");
       assert.ok(body.includes("Shibuya dinner"), body);
       assert.ok(body.includes("US$94.15"), body);
-      assert.ok(body.includes("about $130.76"), body);
-      assert.ok(body.includes("Izzah paid"), body);
-      assert.ok(body.includes("both"), "shared by both: " + body);
-      assert.equal(body.includes("all three"), false, body);
-      assert.equal(SEEDED_DAY, "Sun Dec 6");
-      await expectText(page, "#lnBy", "Rung up by Izzah, " + SEEDED_DAY);
+      assert.ok(body.includes("Tess paid"), body);
+      assert.equal(SEEDED_DAY, "Thu Nov 19");
+      await expectText(page, "#lnBy", "Added by Tess, " + SEEDED_DAY);
       // Focus moves to the sheet (not the note field), which is a modal dialog.
       assert.equal(await page.evaluate(() => document.activeElement.id), "lnDone");
       assert.equal(await page.evaluate(() => [document.getElementById("line").getAttribute("role"), document.getElementById("line").getAttribute("aria-modal")].join()), "dialog,true");
@@ -100,12 +92,12 @@ module.exports = [
     },
   },
   {
-    name: "a line you are not in says so, and its figures are legible (the body face)",
+    name: "a line you are not in says so, and its figures are legible Archivo",
     async run({ page }) {
       await ready(page);
       await openLine(page, "Taxi back");
       await expectText(page, "#lnShare", "You’re not in this one.");
-      await expectText(page, "#lnBy", "Rung up by Izzah, " + SEEDED_DAY);
+      await expectText(page, "#lnBy", "Added by Aron, " + SEEDED_DAY);
       const fonts = await page.evaluate(() =>
         ["#lineBody .ln-t", "#lineBody .ln-a", "#lnLog span", "#lnShare"].map((s) => {
           const el = document.querySelector(s);
@@ -123,33 +115,33 @@ module.exports = [
       await openLine(page, "Shibuya dinner");
       const first = await waitSentences(page, (s) => s.length >= 1 && s[0] !== "…", "history arrives");
       assert.equal(first.length, 1, "only the line's own history: " + first);
-      assert.match(first[0], /^Izzah rang up Shibuya dinner/);
+      assert.match(first[0], /^Tess rang up Shibuya dinner/);
 
       // Through the UI: Edit, change the amount, Save.
       await page.click("#lnEdit");
       await waitSheetClosed(page);
       await waitRegOpen(page);
-      await expectText(page, "#regTitle", "Change this line");
+      await expectText(page, "#regTitle", "Edit expense");
       assert.equal(await page.inputValue("#xWhat"), "Shibuya dinner");
-      await keys(page, "del del del del del 1 5 0 0 0");
-      await expectText(page, "#xAmt", "US$15,000");
+      await keys(page, "del del del del del 1 0 0");
+      await expectText(page, "#xAmt", "US$100");
       await page.click("#kGo");
-      await until(() => page.evaluate(() => !document.getElementById("reg").classList.contains("is-open")), "the register closes after Save");
-      await waitRow(page, "Shibuya dinner", (r) => r.amt === "US$15,000.00", "has the new amount");
+      await atRest(page, "#reg", { open: false, message: "the register closes after Save" });
+      await waitRow(page, "Shibuya dinner", (r) => r.amt === "US$100.00", "has the new amount");
       await page.evaluate(() => globalThis.__matTest.store.idle());
 
       await openLine(page, "Shibuya dinner");
       const after = await waitSentences(page, (s) => s.length === 2, "the edit shows in the line's history");
-      assert.equal(after[0], "Mo changed Shibuya dinner US$94.15 → US$15,000.00", "newest first");
-      assert.match(after[1], /^Izzah rang up /);
+      assert.equal(after[0], "Mika changed Shibuya dinner US$94.15 → US$100.00", "newest first");
+      assert.match(after[1], /^Tess rang up /);
 
       // A change made through Claude, seen from another phone, is marked as such.
-      // Through the connector's own path (it writes as the owner; a phone's via claude is ignored since the security release).
+      // Through the connector's own path (it writes as the owner; a phone's via claude is ignored since the security fix round).
       const lastEdit = Number(backend.fake.tables.Log.filter((r) => r.ref === idOfSeed("Shibuya dinner")).at(-1).id);
       const u = await backend.fake.claude("undo", { logId: lastEdit });
       assert.equal(u.ok, true, JSON.stringify(u));
       await page.evaluate(() => document.getElementById("fresh").click());
-      await waitSentences(page, (s) => s[0] && s[0].endsWith("(through Claude)") && s[0].startsWith("Mo undid"), "the Claude sentence appears");
+      await waitSentences(page, (s) => s[0] && s[0].endsWith("(through Claude)") && s[0].startsWith("Mika undid"), "the Claude sentence appears");
     },
   },
   {
@@ -223,10 +215,10 @@ module.exports = [
       await page.click("#lnEdit");
       await waitSheetClosed(page);
       await waitRegOpen(page);
-      await expectText(page, "#regTitle", "Change this line");
+      await expectText(page, "#regTitle", "Edit expense");
       assert.equal(await page.inputValue("#xWhat"), "Taxi back");
       await expectText(page, "#xAmt", "US$23.40");
-      assert.equal(await page.evaluate(() => document.querySelector('#xSplit .seal[data-p="Mo"]').classList.contains("is-on")), false, "Mo is not in this one");
+      assert.equal(await page.evaluate(() => document.querySelector('#xSplit .seal[data-p="Mika"]').classList.contains("is-on")), false, "Mika is not in this one");
     },
   },
   {
@@ -303,11 +295,11 @@ module.exports = [
       await page.click('.rc-row[data-id="' + row.id + '"]');
       await waitSheet(page);
       assert.ok(await visible(page, "#lnRetry"), "Try again shows");
-      assert.equal(await text(page, "#lnRetry"), "Try again");
+      assert.equal(await text(page, "#lnRetry"), "Retry");
       assert.equal(await visible(page, "#lnEdit"), false, "an unsaved line cannot be edited");
       assert.equal(await visible(page, "#lnNote"), false, "or noted");
       await expectText(page, "#lnLog", "Not saved yet.");
-      await expectText(page, "#lnShare", /^Your share \$\d+\.\d\d$/);
+      await expectText(page, "#lnShare", /^Your share C\$\d+\.\d\d$/);
 
       backend.failWith = null;
       await page.click("#lnRetry");
@@ -392,7 +384,7 @@ module.exports = [
       const row = await rowOf(page, "Taxi back");
       await page.evaluate((id) => document.querySelector('#rc .rc-row[data-id="' + id + '"]').click(), row.id);
       await waitSheet(page);
-      await until(async () => !(await isOpen(page, "reg")), "the register closes");
+      await atRest(page, "#reg", { open: false, message: "the register closes" });
       await expectText(page, "#lineBody .ln-t", "Taxi back");
     },
   },

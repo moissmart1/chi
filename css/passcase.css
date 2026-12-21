@@ -1,0 +1,212 @@
+/* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
+/* The Tickets tab (js/views/passcase.js): 定期入れ, the pass case, option A of
+   the tickets-tab mock-up (the owner's pick, 2026-11-18). New here: the leather case,
+   its clear window, the card slots, the reservation slip tucked behind the top
+   and the back pocket. The ticket stock, the band, the day number, the 券 box
+   and the stub-shaped key are the app's own (css/days.css, css/tickets.css).
+   Also: the Before pad shown as a sheet over the tab (#vBefore.as-sheet). */
+/* The case is the table's own dark key colour now (transfer look), its foil print the table's muted light (6.7:1). */
+:root{--leather:var(--key);--foil:var(--dim)}
+
+.pc{padding-bottom:8px}
+.pc-bar{align-items:baseline}
+.pc-h{margin:0;min-width:0}
+.pc-h i{white-space:nowrap}
+.pc-come{flex:none;color:var(--dim);font-weight:600;font-size:13px;white-space:nowrap}
+
+/* ---------- the foot of the case: tonight's stay, still to book and papers, plain lines ---------- */
+.pc-foot{position:relative;margin:2px 4px 0;padding-top:6px;border-top:1.5px dashed rgba(184,174,152,.32)}
+.pc-foot .pc-slip{display:flex;align-items:baseline;gap:8px;width:100%;min-height:46px;margin:0;padding:12px 2px;border:0;border-bottom:1px dotted rgba(184,174,152,.3);border-radius:0;
+  background:none;color:var(--text);text-align:left;transform:none;box-shadow:none}
+.pc-foot .pc-slip:last-child{border-bottom:0}
+.pc-foot .pc-slip b{color:var(--foil);font-size:15px;font-weight:800;letter-spacing:.2em;white-space:nowrap}
+.pc-foot .pc-slip span{min-width:0;color:var(--text);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-foot .pc-slip u{margin-left:auto;color:var(--foil);font-size:13.5px;font-weight:800;text-decoration:none;border-bottom:1.5px dotted var(--foil);white-space:nowrap}
+.pc-foot .pc-slip:focus-visible{outline-offset:2px}
+
+/* ---------- the case ---------- */
+.pc-case{position:relative;z-index:1;margin:0 12px;padding:12px 11px 14px;border-radius:0;
+  /* The table's lamp falls on the case from the top left, and catches its top edge (MAT's light, warm). */
+  background:radial-gradient(120% 60% at 20% 0%, rgba(255,196,120,.09), transparent 60%), var(--leather);
+  box-shadow:inset 0 1px 0 rgba(255,214,160,.12), inset 0 -2px 0 rgba(0,0,0,.5), 0 18px 30px -12px #000}
+/* The stitching round the edge. */
+.pc-case::before{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(184,174,152,.32);border-radius:0;pointer-events:none}
+/* The folded back pocket: the used foil line is a key, 44 px tall. */
+.pc-foil.pc-fold{width:calc(100% - 8px);min-height:44px;padding:0;border:0;background:none;align-items:center;text-align:left;font-family:inherit}
+.pc-foil.pc-fold:focus-visible{outline-offset:2px}
+/* The gold foil lines: 次 Next, 明日から Later days, 使用済 Used. */
+.pc-foil{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 6px;color:var(--foil);font-size:12.5px;font-weight:800;letter-spacing:.04em;
+  font-family:var(--narrow);font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  /* Pressed into the case: the lamp catches the foil's lower edge. */
+  text-shadow:0 -1px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,214,160,.12)}
+.pc-foil i{font-weight:600;letter-spacing:0}
+.pc-foil>span:last-child{font-weight:600;text-align:right;white-space:nowrap}
+.pc-foil>span:first-child{min-width:0}
+
+/* The clear window, with the light on its plastic. */
+.pc-win{position:relative;padding:6px;border-radius:0;background:var(--ground);box-shadow:inset 0 2px 6px rgba(0,0,0,.7), 0 1px 0 rgba(255,214,160,.1)}
+/* The lamp's light on the window's plastic: two soft streaks across the ticket, no fill. */
+.pc-win::after{content:"";position:absolute;inset:6px;border-radius:0;pointer-events:none;
+  background:linear-gradient(118deg, rgba(255,246,226,.3) 0%, rgba(255,246,226,.05) 26%, transparent 40%, transparent 74%, rgba(255,246,226,.1) 86%, transparent 94%)}
+/* The ticket in the window: the day ticket's stock and band. */
+.pc-tk{--line:var(--key-hi);--line-ink:var(--print);display:block;width:100%;padding:0;border:0;border-radius:0;overflow:hidden;text-align:left;color:var(--print);font-weight:600;
+  background:var(--grain), var(--stock);box-shadow:0 1px 2px rgba(0,0,0,.4);
+  transition:transform .12s ease-out}
+.pc-tk:active{transform:scale(.99)}
+.pc-tk:focus-visible{outline-offset:3px}
+/* The top line, as the day slip prints it: a route square in the line's colour, the line in capitals. */
+.pc-band{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;padding:0 9px 0 12px;background:none;color:var(--print);border-bottom:var(--perf);font-family:var(--narrow);font-size:13.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pc-bn::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border:1.5px solid var(--print);background:linear-gradient(135deg, var(--line) 50%, transparent 50%)}
+.pc-bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-bn i{font-weight:600;font-size:12px;margin-left:6px}
+.pc-band .num{font-size:14px;flex:none}
+.pc-tb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 12px 11px}
+.pc-tm{display:block;min-width:0}
+.pc-kind{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+.pc-kind i{font-weight:500;margin-left:4px}
+.pc-kind b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.pc-title{display:block;margin-top:6px;font-size:24px;font-weight:800;line-height:1.1;letter-spacing:.02em;overflow-wrap:anywhere}
+.pc-detail{display:block;margin-top:4px;font-size:12.5px;overflow-wrap:anywhere}
+.pc-lv{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;margin-top:8px;font-size:14.5px;font-weight:800}
+.pc-tag{display:inline-block;background:var(--print);color:var(--stock);font-size:11px;font-weight:800;padding:1px 6px 2px;border-radius:0}
+.pc-side{display:grid;align-content:center;justify-items:center;gap:4px;width:84px}
+.pc-th{display:block;width:84px;height:84px;padding:4px;background:#fff;border-radius:0;box-shadow:0 0 0 1px rgba(47,74,30,.2)}
+.pc-th img{display:block;width:100%;height:100%;object-fit:contain}
+.pc-sp{white-space:nowrap}
+.pc-seat{max-width:100%;font-size:10.5px;font-weight:600;text-align:center;line-height:1.2}
+/* The status line: the 券 box (solid on this phone, dashed when it needs signal) or 番号のみ. */
+.pc-st{display:flex;align-items:flex-start;gap:5px;margin-top:5px;font-size:12.5px;font-weight:600;line-height:1.25;min-width:0}
+.pc-kb{flex:none;border:1.5px solid currentColor;border-radius:0;padding:0 4px 1px;font-weight:800;font-size:12px;line-height:1.25}
+.pc-kb.is-dash{border-style:dashed}
+.pc-refno{display:block;font-family:var(--narrow);font-size:15px;font-weight:700;letter-spacing:.04em;white-space:nowrap;text-align:right}
+.pc-refno small{display:block;font-family:var(--f);font-size:10.5px;font-weight:600;letter-spacing:0}
+.pc-tb .pc-refno{align-self:center;max-width:110px;white-space:normal;overflow-wrap:anywhere}
+/* The empty window: the case is still the case. */
+.pc-none{position:relative;display:grid;place-items:center;align-content:center;gap:8px;min-height:190px;padding:20px;text-align:center;color:var(--stock);
+  border:1.6px dashed rgba(230,215,179,.5);border-radius:0}
+.pc-none b{font-size:18px;font-weight:800}
+.pc-none span{font-size:14px;font-weight:600}
+
+/* 切符 Show ticket under the window: the stub-shaped key (.r-tk), paper-white. */
+.pc-show{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;margin:10px 0 14px;padding:0 18px;border:0;border-radius:0;
+  background:var(--paper);color:var(--print);text-align:left;
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 7px,#000 7.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,#000 7.5px) right/51% 100% no-repeat;
+          mask:radial-gradient(circle at 0 50%,transparent 7px,#000 7.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,#000 7.5px) right/51% 100% no-repeat;
+  transition:transform .12s ease-out}
+.pc-show:active{transform:scale(.98)}
+.pc-show span{font-size:18px;font-weight:800;white-space:nowrap}
+.pc-show i{min-width:0;font-size:12.5px;font-weight:600;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-show:focus-visible{outline-offset:3px}
+
+/* ---------- card slots: each ticket stands out of its pocket, the leather lip stitched across it ---------- */
+.pc-slots{display:grid;gap:3px;margin:0 0 12px}
+.pc-win+.pc-slots{margin-top:12px}
+.pc-slot{position:relative;padding:0 4px 9px}
+.pc-slot::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;border-radius:0;pointer-events:none;
+  background:var(--leather);border-top:1.5px dashed rgba(184,174,152,.4);box-shadow:0 -5px 8px -3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,214,160,.08)}
+.pc-pk{--line:var(--key-hi);position:relative;display:grid;grid-template-columns:minmax(44px,auto) minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:50px;padding:6px 10px 14px 14px;border:0;
+  border-radius:0;text-align:left;color:var(--print);font-weight:600;box-shadow:inset 6px 0 0 var(--line);
+  background:var(--grain), var(--stock)}
+.pc-pk:focus-visible{outline-offset:2px;z-index:1}
+.pc-t{font-family:var(--narrow);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.pc-t small{display:block;font-size:10.5px;font-weight:600}
+.pc-n{min-width:0}
+.pc-nt{display:block;font-size:14.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-n .pc-st{margin-top:3px;font-size:12px}
+.pc-d{font-size:11.5px;font-weight:800;text-align:right;line-height:1.15}
+.pc-d em{display:block;font-style:normal;font-size:17px}
+/* Not on this phone yet: the pocket holds only the outline of a ticket. */
+.pc-pk.is-needs{background:none;border:1.6px dashed rgba(230,215,179,.55);border-bottom:0;color:var(--stock)}
+/* Reference only: a plain buff slip, the number printed where a code would be. */
+.pc-pk.is-ref{background:var(--grain),var(--paper);color:var(--print)}
+/* The back pocket: used, struck through, dimmed. */
+.pc-pk.is-early{opacity:1}
+.pc-pk .pc-ago{display:block;font-size:11.5px;font-weight:600;opacity:.75}
+.pc-pk.is-used{opacity:.55}
+.pc-pk.is-used .pc-t,.pc-pk.is-used .pc-nt{text-decoration:line-through;text-decoration-thickness:1.5px}
+
+/* ---------- whose each ticket is (issue #83, the owner's pick B-2) ---------- */
+/* The holder's line along the foot of the window's ticket, as a commuter pass prints its holder. */
+.wh-name{display:flex;align-items:center;gap:8px;margin:0 12px;padding:7px 0 9px;border-top:1.5px solid var(--print);min-width:0}
+.wh-name b{min-width:0;font-size:18px;font-weight:800;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh-name b i{margin-left:3px;font-size:12px;font-weight:600;letter-spacing:0}
+.wh-name b.wh-none{font-size:14px;letter-spacing:.04em}
+.wh-name-s{font-size:13px;font-weight:800;white-space:nowrap}
+.wh-oth{display:flex;gap:3px;margin-left:auto}
+/* A slot's whose column: a seal and one word. */
+.wh-col{display:grid;justify-items:center;gap:2px;min-width:46px}
+.wh-col i{font-size:10px;font-weight:800;line-height:1.1;white-space:nowrap}
+.pc-pk .pc-t small{white-space:nowrap}
+
+/* ---------- a ticket still to come (issue #125, the owner's pick A): the code's window empty and dashed ---------- */
+.pc-tk.is-later .pc-th0{display:grid;place-items:center;align-content:center;gap:3px;width:84px;height:84px;padding:2px;border:1.6px dashed rgba(47,74,30,.6);border-radius:0;text-align:center;font-size:11px;font-weight:800;line-height:1.2}
+.pc-tk.is-later .pc-th0 b{font-family:var(--narrow);font-weight:700;font-size:13px;line-height:1.15}
+.pc-show.is-ref0>span{display:flex;align-items:baseline;min-width:0;font-size:17px}
+.pc-show.is-ref0>span b{flex:none;font-size:12px;letter-spacing:.04em;margin-right:8px;font-weight:500;opacity:.62}
+.pc-show.is-ref0>span b span{font-size:inherit}
+.pc-show.is-ref0 .pc-ref{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pc-show.is-ref0 i{flex:none;min-width:44px;text-align:right;opacity:1;font-size:14px;font-weight:800}
+.pc-say{margin:-6px 6px 14px;color:var(--text);font-size:13px;font-weight:600;line-height:1.4}
+.pc-add{position:relative;display:inline;margin:0;padding:0;border:0;border-bottom:1.5px dotted currentColor;border-radius:0;background:none;color:inherit;font:inherit;font-weight:800;white-space:nowrap}
+/* A link in a line of text, tapped like a key: 44 px tall. */
+.pc-add::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:44px;transform:translateY(-50%)}
+.pc-add:focus-visible{outline-offset:3px}
+
+@media (max-width:350px){
+  .wh-col{min-width:40px}
+  .wh-name{gap:6px;margin:0 10px}
+  .wh-name b{font-size:16px}
+  .wh-name b.wh-none{font-size:12.5px}
+  .wh-name-s{font-size:12px}
+  .pc-case{margin:0 8px;padding:12px 8px 14px}
+  .pc-foot .pc-slip{gap:6px}
+  .pc-foot .pc-slip b{letter-spacing:.12em}
+  .pc-title{font-size:21px}
+  .pc-side,.pc-th{width:72px}
+  .pc-th{height:72px}
+  .pc-tk.is-later .pc-side{width:84px}
+  .pc-show.is-ref0>span b{font-size:11px;margin-right:6px}
+  .pc-show{padding:0 14px}
+  .pc-show span{font-size:16px}
+  .pc-pk{grid-template-columns:minmax(40px,auto) minmax(0,1fr) auto;padding-left:12px;gap:6px}
+}
+@media (prefers-reduced-motion: reduce){ .pc-tk,.pc-show{transition:none} }
+
+/* ---------- 書類入れ Papers (issue #94, look B): a sheet of the reservation pad, the papers as ledger rows ---------- */
+#papers .ck-sec .ck-jp,#papers .ck-sec em{white-space:nowrap}
+#papers .sheet-top button{min-width:44px}
+#papers .pps-body{padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px))}
+.pp-r{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;width:100%;min-height:60px;padding:0;border:0;border-bottom:1px solid rgba(47,74,30,.4);background:none;color:inherit;font:inherit;font-weight:600;text-align:left}
+.pp-r .ck-d i{font-family:var(--narrow);font-size:14.5px;letter-spacing:.04em;white-space:nowrap}
+.pp-r .ck-b{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.pp-r .ck-b b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-r .wh-col{display:grid;justify-items:center;gap:2px;min-width:46px;padding:0 14px 0 6px;font-size:10.5px;font-weight:600}
+.pp-r .wh-col i{font-style:normal}
+.pp-r:focus-visible{outline-offset:-3px}
+.pp-new{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:12px 0 4px;border:1.5px dashed var(--ai);border-radius:0;background:none;color:var(--ai);font-size:15px;font-weight:800}
+.pp-new:active{transform:scale(.98)}
+.phone.pp-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
+/* A paper held up over the sheet: the bar goes back down, off its Put it back. */
+.phone.pp-open.stub-open .ubar{top:auto;bottom:calc(86px + env(safe-area-inset-bottom, 0px))}
+@media (max-width:350px){
+  .pp-r{grid-template-columns:52px minmax(0,1fr) auto}
+  .pp-r .wh-col{padding-right:8px}
+}
+
+/* ---------- the Tickets key ---------- */
+/* "Tickets" is a little wider than "Before": set a hair tighter so it keeps its margin in a fifth of a narrow bar. */
+.nav #ticketsBtn{letter-spacing:-.03em}
+.nav #ticketsBtn small,.nav #ticketsBtn .pill{letter-spacing:0}
+/* Two digits: the badge sits on the key's corner, so 定期入れ never has to give way. */
+.nav #ticketsN.is-2{position:absolute;top:1px;right:1px}
+
+/* ---------- the Before pad as a sheet over the Tickets tab ---------- */
+#vBefore .bs-top{display:none}
+#vBefore.as-sheet{z-index:24;top:max(10%, calc(76px + var(--inset-t)));padding-top:0;padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px));
+  background:var(--ground);border-top:1px solid #000;border-radius:0;box-shadow:0 -24px 40px -10px #000;transition:none;animation:bsUp .5s var(--sheet) both}
+#vBefore.as-sheet .bs-top{display:flex;position:sticky;top:0;z-index:2;margin:0 0 4px;padding:12px var(--gr) 6px var(--gl);background:var(--ground)}
+@keyframes bsUp{from{transform:translateY(104%)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){ #vBefore.as-sheet{animation:none} }
+@media (orientation:landscape) and (max-height:520px){
+  #vBefore.as-sheet{top:16px}
+}

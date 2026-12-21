@@ -3,6 +3,8 @@ function json_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+// A plain GET says which backend this is (Stamp.js, written by `npm run
+// stamp`), so a release can check the live backend before publishing.
 function doGet() {
   return json_({ ok: true, rev: 0, data: { name: "mat", stamp: typeof BACKEND_STAMP === "string" ? BACKEND_STAMP : "" } });
 }
@@ -34,4 +36,14 @@ function doPost(e) {
     if (typeof reportError_ === "function") reportError_("doPost", err, [body && typeof body === "object" ? body.key : null]);
     return json_({ ok: false, error: "server", message: "Something went wrong on our side. Try again." });
   }
+}
+
+// Bound Sheet simple trigger. Pasting multiple itinerary cells is one edit.
+// App writes take the same lock and already publish their own revisions.
+function onEdit(e) {
+  if (!e || !e.range || e.range.getLastRow() < 2) return;
+  var name = e.range.getSheet().getName();
+  if (name !== "Stops" && name !== "Stays" && name !== "Days") return;
+  var result = withLock_(bumpRev_);
+  if (result && result.error === "busy") withLock_(bumpRev_);
 }

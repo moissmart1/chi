@@ -12,8 +12,14 @@ var TRIP_UTC_OFFSET_MS_ = -6 * 3600000;
 var TRIP_ZONE_WORD_ = "Chicago time";
 var HOME_CURRENCY_ = "CAD";
 var TRIP_CURRENCY_ = "USD";
+// How each is printed in front of a figure: a trip amount is never a bare $.
+var HOME_SIGN_ = "$";
+var TRIP_SIGN_ = "US$";
 var TRIP_FIRST_DAY_ = "2026-12-26";
 var TRIP_LAST_DAY_ = "2027-01-01";
+// Where the group lives: the roll call's day before the trip, and the Days
+// strip's home clock (js/trip.js HOME_TZ).
+var HOME_TZ_ = "America/Toronto";
 
 // The Trip tab ({ key: value }) against the constants above: null when tz,
 // home and currency agree (an empty cell agrees), else one sentence saying
@@ -32,34 +38,66 @@ function tripMismatch(trip) {
 var TABS = {
   Trip: ["key", "value"],
   People: ["name", "initials", "order", "etransfer", "simplify", "email", "photo"],
-  // lat and lng (where things are) came last, so they sit at the end, where migrate adds them.
-  Days: ["date", "city", "title", "line_jp", "line_en", "line_colour", "from_jp", "from_en", "to_jp", "to_en", "lat", "lng"],
-  // planner, tk_planner and moved_from (the plan led by the planner's Plan tab) came last, at the end.
-  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "tk_ref", "tk_name", "tk_people", "tk_seat", "lat", "lng", "planner", "tk_planner", "moved_from"],
-  Stays: ["id", "name", "name_jp", "address_jp", "first_night", "last_night", "note", "place", "link", "photo", "deleted_at", "lat", "lng"],
+  // tz: a day in its own time zone (blank: the trip's); kind: "eve" for the
+  // evening before the first day; main (issue 102): the day's main thing, the
+  // big line of its row in All days (blank: the app picks). All three typed in
+  // the Sheet only: no action writes them.
+  Days: ["date", "city", "title", "line_jp", "line_en", "line_colour", "from_jp", "from_en", "to_jp", "to_en", "lat", "lng", "tz", "kind", "main"],
+  // planner, tk_planner, moved_from: the plan led by the planner's Plan tab
+  // (chi#16). The Chicago Sheet has them already (its own order); only a
+  // pull writes them.
+  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from"],
+  // address_en, phone (issue 88): the stay as a visitor writes it on a form, and its phone.
+  // self_checkin, entry (issue 136): "yes" for a self check-in stay, and how
+  // to get in (the door code first). The entry is private: never in History's
+  // words, the release check's load or the connector.
+  Stays: ["id", "name", "name_jp", "address_jp", "first_night", "last_night", "note", "place", "link", "photo", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_room", "address_en", "phone", "self_checkin", "entry"],
   Expenses: ["id", "day", "title", "amount", "currency", "rate", "paid_by", "split", "split_mode", "split_vals", "note", "kind", "receipt", "added_by", "added_at", "deleted_at", "planner_id"],
-  Settlements: ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at"],
+  // usd, rate (a payment handed over in the trip's currency, #100) came
+  // last, so they sit at the end, where migrate adds them: the dollars handed
+  // over (US$, to the cent) and the rate (US$ per C$) they were turned at.
+  Settlements: ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at", "usd", "rate"],
   Log: ["id", "at", "who", "via", "action", "kind", "ref", "summary", "before", "after", "undoes", "undone_by"],
-  // "Before we go": the planner's Book Now list, keyed by its # (README, The planner).
-  Todos: ["id", "item", "book_by", "status", "note", "link", "claimed_by", "ticked_by", "ticked_at", "ticked_item", "planner_written", "planner_was", "gone"],
+  Todos: ["id", "item", "book_by", "status", "note", "link", "claimed_by", "ticked_by", "ticked_at", "ticked_item", "planner_written", "planner_was", "gone", "who"],
   StampDefs: ["id", "date", "name_ja", "name_en", "place", "motif", "ink", "shape"],
-  // here (the stamp in the place) came last, so it sits at the end, where migrate adds it.
   Stamps: ["id", "def", "who", "at", "seed", "gone", "here"],
   // The real ticket on a stop: one row per picture (no data), and the
   // pictures' base64 in chunks, one cell each (README, The ticket on a stop).
-  Tickets: ["id", "stop", "who", "seat", "page", "mime", "w", "h", "size", "chunks", "by", "at", "gone"],
+  // planner_id: the line of the planner's Tickets list a picture came from
+  // ("T007:<print>"), set only by an add from the list (auto-add).
+  // stay: the stay a picture is on (a booking), set instead of stop.
+  // role: "" a ticket (every picture until version 50), "booking" a booking
+  // page (confirmation, itinerary, receipt); a stay's pictures are always "".
+  // paper: the paper a picture is on (issue #94), set instead of stop or stay.
+  Tickets: ["id", "stop", "who", "seat", "page", "mime", "w", "h", "size", "chunks", "by", "at", "gone", "planner_id", "stay", "role", "paper"],
   TicketData: ["ticket", "n", "data"],
+  // Papers for the whole trip (issue #94): insurance, an eSIM, a transit pass, a
+  // passport copy. Their pictures are Tickets rows with paper set.
+  Papers: ["id", "kind", "title", "note", "added_by", "added_at", "deleted_at"],
+  // Meals (the meal line on each day's ticket): one row per pick (rank 1 or
+  // 2), or one row for a meal that needs no pick (status: included, flight,
+  // planned). Typed into the Sheet only and read-only in the app: no action
+  // writes it. img, credit: an optional Commons photo of a pick and its credit. why: one line on why it was recommended.
+  Meals: ["date", "meal", "rank", "status", "time", "name", "name_jp", "order", "walk", "note", "score", "maps_q", "img", "credit", "why"],
+  // Bags (the allowance on a flight's stub): one row per flight, or per flight and
+  // person where fares differ (who: a People name; blank = everyone). Typed into
+  // the Sheet only and read-only in the app: no action writes it.
+  Bags: ["flight", "date", "who", "cabin_kg", "cabin_pcs", "cabin_size", "checked_kg", "checked_pcs", "board", "board_note", "drop_min", "checkin_min", "gate_min", "where", "notes", "checked_on"],
 };
 
 var KINDS = ["food", "transport", "stay", "activity", "shopping"];
 
 // Every column is plain text (so Sheets never turns "1/2" into a date or
 // "0012" into 12) except these numbers and booleans.
-var NUMBER_COLUMNS_ = ["amount", "rate", "cad", "seed", "rot", "order", "travel_min"];
+var NUMBER_COLUMNS_ = ["amount", "rate", "cad", "seed", "rot", "order", "travel_min", "usd"];
 var LOG_NUMBER_COLUMNS_ = ["id", "undoes", "undone_by"];
 var BOOLEAN_COLUMNS_ = ["simplify", "fixed", "booked"];
 
 function isTextColumn(tab, header) {
+  // Meals is all text: its "order" is what to order, not People's number.
+  if (tab === "Meals") return true;
+  // Bags is all text too, so 7 stays 7 and 0 stays 0.
+  if (tab === "Bags") return true;
   if (NUMBER_COLUMNS_.indexOf(header) !== -1 || BOOLEAN_COLUMNS_.indexOf(header) !== -1) return false;
   if (tab === "Log" && LOG_NUMBER_COLUMNS_.indexOf(header) !== -1) return false;
   return true;
@@ -190,8 +228,26 @@ function validatePayment(input, peopleNames) {
   if (cad > 100000) return fail_("That amount is too big.");
   if (typeof input.seed !== "number" || input.seed % 1 !== 0 || input.seed < 1) return fail_("That payment is missing its stamp.");
   if (typeof input.rot !== "number" || !isFinite(input.rot)) return fail_("That payment is missing its stamp.");
-  return { ok: true, value: { id: input.id, from: input.from, to: input.to, cad: cad, seed: input.seed, rot: input.rot } };
+  var value = { id: input.id, from: input.from, to: input.to, cad: cad, seed: input.seed, rot: input.rot };
+  // A payment handed over in US dollars (#100): the US dollars (to the cent,
+  // above zero) and the rate (US$ per C$) they were turned into Canadian
+  // dollars at, both or neither. cad is still what counts, and must be the US
+  // dollars at that rate to the cent, worked in whole cents.
+  var hasUsd = input.usd !== undefined && input.usd !== null;
+  var hasRate = input.rate !== undefined && input.rate !== null;
+  if (hasUsd || hasRate) {
+    var usd = input.usd;
+    var rate = input.rate;
+    if (!hasUsd || !hasRate || typeof usd !== "number" || typeof rate !== "number" || !isFinite(usd) || !isFinite(rate) || !(usd > 0) || !(rate > 0) || cents_(usd) / 100 !== usd || usd > 100000) {
+      return fail_(PAYMENT_TRIP_MISMATCH_);
+    }
+    if (Math.abs(cents_(cad) - Math.round(cents_(usd) / rate)) > 1) return fail_(PAYMENT_TRIP_MISMATCH_);
+    value.usd = usd;
+    value.rate = rate;
+  }
+  return { ok: true, value: value };
 }
+var PAYMENT_TRIP_MISMATCH_ = "That US dollar amount doesn\u2019t match its Canadian dollars.";
 
 // A person's picture (Task 16): a square JPEG the phone has already shrunk,
 // as a data address, or "" for none. Nothing else is ever stored or drawn.
@@ -254,6 +310,8 @@ function optPhoto_(v, message) {
   if (v === undefined || v === null) return { ok: true, value: "" };
   if (typeof v !== "string") return fail_(message);
   if (v.trim() === "") return { ok: true, value: "" };
+  // safeUrl takes nothing over 500 letters: say so, not that it isn't https.
+  if (v.trim().length > 500) return fail_("That picture link is too long.");
   var u = safeHttpsUrl(v);
   return u ? { ok: true, value: u } : fail_(message);
 }
@@ -387,27 +445,69 @@ function validateStop(input, dayDates) {
   if (!photo.ok) return photo;
   var note = optText_(input.note, 300, "Keep the note under 300 letters.");
   if (!note.ok) return note;
-  var facts = {};
-  for (var i = 0; i < TICKET_FACTS_.length; i++) {
-    var fact = optText_(input[TICKET_FACTS_[i]], TICKET_LIMITS.fact, "Keep each ticket detail under " + TICKET_LIMITS.fact + " letters.");
-    if (!fact.ok) return fact;
-    facts[TICKET_FACTS_[i]] = fact.value;
-  }
   var at = optCoords_(input.lat, input.lng);
   if (!at.ok) return at;
+  var facts = {};
+  for (var i = 0; i < TICKET_FACTS_.length; i++) {
+    var key = TICKET_FACTS_[i];
+    var max = key === "tkHow" ? 200 : key === "tkManage" ? 500 : TICKET_LIMITS.fact;
+    var fact = optText_(input[key], max, "Keep each ticket detail under " + max + " letters.");
+    if (key === "tkManage" && fact.ok && fact.value && !safeHttpsUrl(fact.value)) return fail_("The manage link has to start with https://.");
+    if (!fact.ok) return fact;
+    facts[key] = fact.value;
+  }
+  // For a taxi driver (#95): the stay's own words and limits.
+  var nameJp = optText_(input.nameJp, 80, "Keep the Japanese name under 80 letters.");
+  if (!nameJp.ok) return nameJp;
+  var addressJp = optText_(input.addressJp, 200, "Keep the address under 200 letters.");
+  if (!addressJp.ok) return addressJp;
+  // A real ticket still to come (version 50): not a fact shown to staff.
+  var later = tkLaterOf_(input.tkLater);
+  if (later === null) return fail_("That ticket still to come didn’t come through properly.");
+  // When a flight boards (#140): "HH:MM" or "", typed beside "Boarding pass".
+  var boards = input.boards === undefined || input.boards === null ? "" : input.boards;
+  if (typeof boards !== "string" || (boards !== "" && !TIME_RE_.test(boards))) return fail_("Use a boarding time like 09:20.");
+  // A train's or bus's ride card line (js/ride.js; 2026-12-11): typed in the Sheet, kept as text.
+  var ride = optText_(input.ride, 400, "Keep the ride line under 400 letters.");
+  if (!ride.ok) return ride;
   return {
     ok: true,
-    value: { id: input.id, date: input.date, time: time, title: title, detail: detail.value, gettingThere: there.value, travelMin: travel, fixed: fixed.value, place: place.value, signJp: sign.value, booked: booked.value, link: link.value, photo: photo.value, note: note.value, lat: at.value.lat, lng: at.value.lng, tkRef: facts.tkRef, tkName: facts.tkName, tkPeople: facts.tkPeople, tkSeat: facts.tkSeat },
+    value: { id: input.id, date: input.date, time: time, title: title, detail: detail.value, gettingThere: there.value, travelMin: travel, fixed: fixed.value, place: place.value, signJp: sign.value, booked: booked.value, link: link.value, photo: photo.value, note: note.value, lat: at.value.lat, lng: at.value.lng, tkRef: facts.tkRef, tkName: facts.tkName, tkPeople: facts.tkPeople, tkSeat: facts.tkSeat, tkHow: facts.tkHow, tkManage: facts.tkManage, nameJp: nameJp.value, addressJp: addressJp.value, tkLater: later, boards: boards, ride: ride.value },
   };
 }
 
-function validateStay(input) {
+// A stop's real ticket still to come: "" (none), "boarding" (a boarding pass
+// at check-in), "pickup" (collected there) or "later" (it has not come yet).
+// undefined and null are ""; anything else is null (refused).
+var TK_LATER_ = ["", "boarding", "pickup", "later"];
+function tkLaterOf_(v) {
+  if (v === undefined || v === null) return "";
+  return typeof v === "string" && TK_LATER_.indexOf(v) !== -1 ? v : null;
+}
+
+// { ok, value: the row's own } when v is the row's value now (trimmed alike), else null.
+function keptForm_(v, was) {
+  if (typeof v !== "string" || typeof was !== "string" || was.trim() === "") return null;
+  return v.trim() === was.trim() ? { ok: true, value: was } : null;
+}
+
+// The longest entry on a self check-in stay (issue 136).
+var ENTRY_MAX_ = 200;
+
+// A stay's phone: digits, spaces, +, - and brackets, at least one digit.
+var PHONE_RE_ = /^(?=.*[0-9])[0-9 +()\-]+$/;
+
+// kept (an edit; fix round 1, I1): the stay's address for forms and phone as
+// the row holds them now. A value the save leaves as it is passes unchecked,
+// so one typed by hand in the Sheet never blocks a note or booking edit;
+// only a new value is held to the limits and the phone's pattern.
+function validateStay(input, kept) {
   if (!isObj_(input)) return fail_("That didn’t come through properly.");
   if (typeof input.id !== "string" || !ID_RE_.test(input.id)) return fail_("That stay has a bad id.");
   if (typeof input.name !== "string" || input.name.trim() === "") return fail_("Say where you’re staying.");
   var name = input.name.trim();
   if (name.length > 80) return fail_("Keep the name under 80 letters.");
-  var nameJp = optText_(input.nameJp, 80, "Keep the second name under 80 letters.");
+  var nameJp = optText_(input.nameJp, 80, "Keep the Japanese name under 80 letters.");
   if (!nameJp.ok) return nameJp;
   var addressJp = optText_(input.addressJp, 200, "Keep the address under 200 letters.");
   if (!addressJp.ok) return addressJp;
@@ -421,10 +521,49 @@ function validateStay(input) {
   if (!link.ok) return link;
   var photo = optPhoto_(input.photo, "That photo link has to start with https://.");
   if (!photo.ok) return photo;
+  // The booking on a stay: four facts, as a stop's ticket has (Room where a stop says Seat).
+  var facts = {};
+  for (var i = 0; i < STAY_FACTS_.length; i++) {
+    var fact = optText_(input[STAY_FACTS_[i]], TICKET_LIMITS.fact, "Keep each booking detail under " + TICKET_LIMITS.fact + " letters.");
+    if (!fact.ok) return fact;
+    facts[STAY_FACTS_[i]] = fact.value;
+  }
+  // For forms (issue 88): the address in Latin letters and the phone.
+  var keptAddress = keptForm_(input.addressEn, kept && kept.addressEn);
+  var addressEn = keptAddress || optText_(input.addressEn, 160, "Keep the address for forms under 160 letters.");
+  if (!addressEn.ok) return addressEn;
+  var keptPhone = keptForm_(input.phone, kept && kept.phone);
+  var phone = keptPhone || optText_(input.phone, 24, "Keep the phone number under 24 letters.");
+  if (!phone.ok) return phone;
+  if (!keptPhone && phone.value !== "" && !PHONE_RE_.test(phone.value)) return fail_("A phone number has only digits, spaces, +, - and brackets.");
+  // Self check-in (issue 136): a yes or no, and how to get in, line breaks kept.
+  // An entry the save leaves as it is passes unchecked, as the address for forms.
+  if (input.selfCheckin !== undefined && typeof input.selfCheckin !== "boolean") return fail_("That didn’t come through properly.");
+  var entry = keptForm_(input.entry, kept && kept.entry) || optText_(input.entry, ENTRY_MAX_, "Keep the entry under " + ENTRY_MAX_ + " letters.");
+  if (!entry.ok) return entry;
   return {
     ok: true,
-    value: { id: input.id, name: name, nameJp: nameJp.value, addressJp: addressJp.value, firstNight: input.firstNight, lastNight: input.lastNight, note: note.value, place: place.value, link: link.value, photo: photo.value },
+    value: { id: input.id, name: name, nameJp: nameJp.value, addressJp: addressJp.value, firstNight: input.firstNight, lastNight: input.lastNight, note: note.value, place: place.value, link: link.value, photo: photo.value, tkRef: facts.tkRef, tkName: facts.tkName, tkPeople: facts.tkPeople, tkRoom: facts.tkRoom, addressEn: addressEn.value, phone: phone.value, selfCheckin: input.selfCheckin === true, entry: entry.value.replace(/\r\n?/g, "\n") },
   };
+}
+
+// ---- papers for the whole trip (issue #94) ----
+// A paper as the phone sends it: { id, kind, title, note }. kind is one of
+// PAPER_KINDS; title up to 60 letters (needed); note up to 140, one line.
+var PAPER_KINDS = ["insurance", "esim", "pass", "passport", "other"];
+var PAPER_LIMITS = { title: 60, note: 140 };
+// A paper's id: the app's own ids, or a short one typed into the Sheet by hand ("p1").
+var PAPER_ID_RE_ = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+function validatePaper(input) {
+  if (!isObj_(input)) return fail_("That didn’t come through properly.");
+  if (typeof input.id !== "string" || !PAPER_ID_RE_.test(input.id)) return fail_("That paper has a bad id.");
+  if (PAPER_KINDS.indexOf(input.kind) === -1) return fail_("Pick what kind of paper it is.");
+  if (typeof input.title !== "string" || input.title.trim() === "") return fail_("Give the paper a name.");
+  var title = input.title.replace(/\s+/g, " ").trim();
+  if (title.length > PAPER_LIMITS.title) return fail_("Keep the name under " + PAPER_LIMITS.title + " letters.");
+  var note = optText_(typeof input.note === "string" ? input.note.replace(/\s+/g, " ") : input.note, PAPER_LIMITS.note, "Keep the note under " + PAPER_LIMITS.note + " letters.");
+  if (!note.ok) return note;
+  return { ok: true, value: { id: input.id, kind: input.kind, title: title, note: note.value } };
 }
 
 function validateDayPatch(patch) {
@@ -500,25 +639,14 @@ function expenseFromRow(o) {
     addedAt: cellStamp_(o.added_at),
     deleted: cellSet_(o.deleted_at),
     // Brought in from the planner (tied to a payment there): the phone shows
-    // it locked. Only whether it is tied; the payment's id never leaves.
+    // it locked (the Chicago app's rule, its version 6). Only whether it is
+    // tied; the payment's id never leaves. Never written, never in the Log.
     fromPlanner: cellText_(o.planner_id) !== "",
   };
 }
 
-// What the Log keeps of an item: the item, minus what is read from the row
-// each time and never written back (an expense's fromPlanner; a stop's
-// fromPlanner, tkFromPlanner and movedFrom).
-var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
-function logSnap_(kind, x) {
-  var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
-  if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;
-  var out = {};
-  Object.keys(x).forEach(function (k) { if (drop.indexOf(k) === -1) out[k] = x[k]; });
-  return out;
-}
-
 function paymentFromRow(o) {
-  return {
+  var p = {
     id: cellText_(o.id),
     from: cellText_(o.from),
     to: cellText_(o.to),
@@ -529,6 +657,14 @@ function paymentFromRow(o) {
     rot: cellNum_(o.rot),
     removed: cellSet_(o.removed_at),
   };
+  // Handed over in US dollars (#100): only when both cells hold a figure.
+  var usd = cellNum_(o.usd);
+  var rate = cellNum_(o.rate);
+  if (usd > 0 && rate > 0) {
+    p.usd = usd;
+    p.rate = rate;
+  }
+  return p;
 }
 
 function personFromRow(o) {
@@ -590,10 +726,24 @@ function stopFromRow(o) {
     tkName: cellText_(o.tk_name),
     tkPeople: cellText_(o.tk_people),
     tkSeat: cellText_(o.tk_seat),
+    tkHow: cellText_(o.tk_how).slice(0, 200),
+    tkManage: safeHttpsUrl(cellText_(o.tk_manage)),
+    nameJp: cellText_(o.name_jp),
+    addressJp: cellText_(o.address_jp),
+    // Typed in the Sheet too: trimmed and in any case, only the four values read; anything else is "".
+    tkLater: tkLaterOf_(cellText_(o.tk_later).trim().toLowerCase()) || "",
+    // When a flight boards (#140), read as the time column is.
+    boards: cellTime_(o.boards),
+    // A stop in its own time zone (typed in the Sheet only, read as Days.tz is:
+    // "America/New_York"; blank: its day's zone). Its time and boarding time are
+    // that zone's clock: the leg home after the date line (js/plan.js stopClocks).
+    tz: dayZone_(o.tz),
+    // The ride card's line (js/ride.js), as typed; a cell over 400 letters is no line (never one cut short).
+    ride: cellText_(o.ride).length > 400 ? "" : cellText_(o.ride),
     // Led by the planner's Plan tab (its day, time, name, booked and fixed),
     // and its ticket details by the Tickets tab; the day it was moved from
-    // while its directions wait for a look. Read from the cells each time:
-    // never written from a phone or the connector, never kept in the Log.
+    // while its directions wait for a look (chi#16). Read from the cells each
+    // time: never written from a phone or the connector, never kept in the Log.
     fromPlanner: cellText_(o.planner) === "yes",
     tkFromPlanner: cellText_(o.tk_planner) === "yes",
     movedFrom: cellDate_(o.moved_from),
@@ -615,7 +765,184 @@ function stayFromRow(o) {
     deleted: cellSet_(o.deleted_at),
     lat: coordsOf_(o).lat,
     lng: coordsOf_(o).lng,
+    tkRef: cellText_(o.tk_ref),
+    tkName: cellText_(o.tk_name),
+    tkPeople: cellText_(o.tk_people),
+    tkRoom: cellText_(o.tk_room),
+    addressEn: cellText_(o.address_en),
+    phone: cellText_(o.phone),
+    // Typed in the Sheet too: "yes" (or TRUE, a ticked box) in any case is a self check-in stay.
+    selfCheckin: SELF_CHECKIN_YES_.indexOf(cellText_(o.self_checkin).trim().toLowerCase()) !== -1,
+    entry: cellText_(o.entry),
   };
+}
+
+var SELF_CHECKIN_YES_ = ["yes", "true"];
+
+function paperFromRow(o) {
+  return {
+    id: cellText_(o.id),
+    kind: PAPER_KINDS.indexOf(cellText_(o.kind).trim()) !== -1 ? cellText_(o.kind).trim() : "other",
+    title: cellText_(o.title),
+    note: cellText_(o.note),
+    addedBy: cellText_(o.added_by),
+    addedAt: cellStamp_(o.added_at),
+    deleted: cellSet_(o.deleted_at),
+  };
+}
+
+// ---- bags (the allowance on a flight's stub) ----
+
+// A flight number as a Bags row or a stop writes it ("ZZ 0012", "zz12",
+// "ZZ012"), compared form: "ZZ12"; "" when it is not one. A bare number takes
+// the airline code given.
+function flightNoKey(v, airline) {
+  var t = cellText_(v).toUpperCase().replace(/\s+/g, "");
+  var m = /^([A-Z][A-Z0-9]|[0-9][A-Z])0*(\d{1,4})$/.exec(t);
+  if (m) return m[1] + String(Number(m[2]));
+  var code = cellText_(airline).toUpperCase().replace(/\s+/g, "");
+  if (/^\d{1,4}$/.test(t) && /^([A-Z][A-Z0-9]|[0-9][A-Z])$/.test(code)) return code + String(Number(t));
+  return "";
+}
+
+var BAGS_MAX_ = 80;
+var BAG_NOTES_MAX_ = 4;
+
+function bagText_(v, max) { return cellText_(v).trim().slice(0, max); }
+function bagKg_(v) { var t = cellText_(v).trim(); return /^\d{1,3}(\.\d)?$/.test(t) ? t : ""; }
+function bagMin_(v) {
+  var t = cellText_(v).trim();
+  if (!/^\d{1,3}$/.test(t)) return "";
+  var n = Number(t);
+  return n >= 0 && n <= 300 ? n : "";
+}
+
+// The notes cell -> at most four { mark, text, hot }: one per line, a line
+// starting "!" is hot, the mark is the part before the first ":" (up to four
+// characters, else no mark and the whole line is the text).
+function bagNotes_(v) {
+  var out = [];
+  cellText_(v).split(/\r?\n/).forEach(function (line) {
+    if (out.length >= BAG_NOTES_MAX_) return;
+    var t = line.trim();
+    if (!t) return;
+    var hot = t.charAt(0) === "!";
+    if (hot) t = t.slice(1).trim();
+    var mark = "";
+    var i = t.search(/:/);
+    if (i > 0 && i <= 4) { mark = t.slice(0, i).trim(); t = t.slice(i + 1).trim(); }
+    if (!t) return;
+    out.push({ mark: mark, text: t.slice(0, 140), hot: hot });
+  });
+  return out;
+}
+
+// One Bags row -> { flight, date, who, cabinKg, cabinPcs, cabinSize, checkedKg,
+// checkedPcs, board, boardNote, dropMin, checkinMin, gateMin, where, notes,
+// checkedOn }, or null when the flight is blank.
+function bagFromRow(o) {
+  var flight = flightNoKey(o.flight);
+  if (!flight) return null;
+  var date = cellDate_(o.date).trim();
+  var on = cellDate_(o.checked_on).trim();
+  return {
+    flight: flight,
+    date: DAY_RE_.test(date) ? date : "",
+    who: bagText_(o.who, 40),
+    cabinKg: bagKg_(o.cabin_kg),
+    cabinPcs: bagText_(o.cabin_pcs, 80),
+    cabinSize: bagText_(o.cabin_size, 80),
+    checkedKg: bagKg_(o.checked_kg),
+    checkedPcs: bagText_(o.checked_pcs, 80),
+    board: bagText_(o.board, 80),
+    boardNote: bagText_(o.board_note, 80),
+    dropMin: bagMin_(o.drop_min),
+    checkinMin: bagMin_(o.checkin_min),
+    gateMin: bagMin_(o.gate_min),
+    where: bagText_(o.where, 140),
+    notes: bagNotes_(o.notes),
+    checkedOn: DAY_RE_.test(on) && Number(on.slice(5, 7)) >= 1 && Number(on.slice(5, 7)) <= 12 && Number(on.slice(8, 10)) >= 1 && Number(on.slice(8, 10)) <= 31 ? on : "",
+  };
+}
+
+// The Bags rows as the phones get them, in sheet order, at most BAGS_MAX_.
+function bagsFromRows(rows) {
+  var out = [];
+  (rows || []).forEach(function (r) {
+    var b = bagFromRow(r);
+    if (b && out.length < BAGS_MAX_) out.push(b);
+  });
+  return out;
+}
+
+// ---- meals (the meal line on each day's ticket) ----
+
+var MEAL_KINDS_ = ["breakfast", "lunch", "dinner"];
+var MEAL_STATUSES_ = ["included", "flight", "planned"];
+var MEAL_MAX_ = 160;
+var MEAL_WHY_MAX_ = 240;
+var MEALS_MAX_ = 150;
+// A pick's photo: only a Commons picture (the food guide's), never any other host.
+var MEAL_IMG_RE_ = /^https:\/\/upload\.wikimedia\.org\/\S+$/;
+
+function mealText_(v, max) { return cellText_(v).trim().slice(0, max); }
+
+// One Meals row -> { date, meal, rank, status, time, name, nameJp, order,
+// walk, note, score, mapsQ, img, credit, why }, or null when its date is not a day
+// or its meal is not one of the three.
+function mealFromRow(o) {
+  var date = cellDate_(o.date).trim();
+  var meal = cellText_(o.meal).trim().toLowerCase();
+  if (!DAY_RE_.test(date) || MEAL_KINDS_.indexOf(meal) === -1) return null;
+  var rank = cellText_(o.rank).trim();
+  var status = cellText_(o.status).trim().toLowerCase();
+  var img = cellText_(o.img).trim();
+  return {
+    date: date,
+    meal: meal,
+    rank: rank === "2" ? 2 : 1,
+    status: MEAL_STATUSES_.indexOf(status) !== -1 ? status : "",
+    time: cellTime_(o.time),
+    name: mealText_(o.name, MEAL_MAX_),
+    nameJp: mealText_(o.name_jp, 60),
+    order: mealText_(o.order, MEAL_MAX_),
+    walk: mealText_(o.walk, MEAL_MAX_),
+    note: mealText_(o.note, MEAL_MAX_),
+    score: mealText_(o.score, MEAL_MAX_),
+    mapsQ: mealText_(o.maps_q, 120),
+    img: img.length <= 500 && MEAL_IMG_RE_.test(img) ? img : "",
+    credit: mealText_(o.credit, MEAL_MAX_),
+    why: mealText_(o.why, MEAL_WHY_MAX_),
+  };
+}
+
+// The Meals rows as the phones get them: by date, meal (breakfast, lunch,
+// dinner) and rank; at most two picks a meal, and a meal with a status row
+// only that row; at most MEALS_MAX_ in all.
+function mealsFromRows(rows) {
+  var list = (rows || []).map(function (r, i) { var m = mealFromRow(r); return m ? { m: m, i: i } : null; })
+    .filter(function (x) { return x !== null; });
+  list.sort(function (a, b) {
+    if (a.m.date !== b.m.date) return a.m.date < b.m.date ? -1 : 1;
+    var k = MEAL_KINDS_.indexOf(a.m.meal) - MEAL_KINDS_.indexOf(b.m.meal);
+    if (k) return k;
+    return a.m.rank - b.m.rank || a.i - b.i;
+  });
+  var statusOf = {};
+  list.forEach(function (x) { var key = x.m.date + " " + x.m.meal; if (x.m.status && !statusOf[key]) statusOf[key] = x; });
+  var count = {};
+  var out = [];
+  for (var j = 0; j < list.length && out.length < MEALS_MAX_; j++) {
+    var x = list[j];
+    var key = x.m.date + " " + x.m.meal;
+    if (statusOf[key]) {
+      if (statusOf[key] === x) out.push(x.m);
+      continue;
+    }
+    count[key] = (count[key] || 0) + 1;
+    if (count[key] <= 2) out.push(x.m);
+  }
+  return out;
 }
 
 function dayFromRow(o) {
@@ -633,7 +960,19 @@ function dayFromRow(o) {
     toEn: cellText_(o.to_en),
     lat: coordsOf_(o).lat,
     lng: coordsOf_(o).lng,
+    tz: dayZone_(o.tz),
+    kind: cellText_(o.kind).trim().toLowerCase() === "eve" ? "eve" : "",
+    // "" on an older Sheet without the column (until migrate).
+    main: cellText_(o.main),
   };
+}
+
+// A Days.tz cell when it looks like a zone name ("America/New_York"), at
+// most 40 letters; else "" (the trip's zone). The app checks it is a real one.
+var DAY_ZONE_RE_ = /^[A-Za-z]+(\/[A-Za-z0-9_+-]+){1,2}$/;
+function dayZone_(v) {
+  var t = cellText_(v).trim();
+  return t.length <= 40 && DAY_ZONE_RE_.test(t) ? t : "";
 }
 
 // ---- API shape -> sheet row ----
@@ -670,6 +1009,8 @@ function paymentToRow(p) {
   put_(o, "stamped_by", p.stampedBy);
   put_(o, "seed", p.seed);
   put_(o, "rot", p.rot);
+  put_(o, "usd", p.usd);
+  put_(o, "rate", p.rate);
   return o;
 }
 
@@ -695,6 +1036,13 @@ function stopToRow(s) {
   put_(o, "tk_name", s.tkName);
   put_(o, "tk_people", s.tkPeople);
   put_(o, "tk_seat", s.tkSeat);
+  put_(o, "tk_how", s.tkHow);
+  put_(o, "tk_manage", s.tkManage);
+  put_(o, "name_jp", s.nameJp);
+  put_(o, "address_jp", s.addressJp);
+  put_(o, "tk_later", s.tkLater);
+  put_(o, "boards", s.boards);
+  put_(o, "ride", s.ride);
   return o;
 }
 
@@ -712,6 +1060,26 @@ function stayToRow(s) {
   put_(o, "photo", s.photo);
   put_(o, "lat", s.lat);
   put_(o, "lng", s.lng);
+  put_(o, "tk_ref", s.tkRef);
+  put_(o, "tk_name", s.tkName);
+  put_(o, "tk_people", s.tkPeople);
+  put_(o, "tk_room", s.tkRoom);
+  put_(o, "address_en", s.addressEn);
+  put_(o, "phone", s.phone);
+  put_(o, "self_checkin", s.selfCheckin === undefined ? undefined : s.selfCheckin === true ? "yes" : "");
+  put_(o, "entry", s.entry);
+  return o;
+}
+
+// added_by and added_at only on an add (an edit never names them).
+function paperToRow(p) {
+  var o = {};
+  put_(o, "id", p.id);
+  put_(o, "kind", p.kind);
+  put_(o, "title", p.title);
+  put_(o, "note", p.note);
+  put_(o, "added_by", p.addedBy);
+  put_(o, "added_at", p.addedAt);
   return o;
 }
 
@@ -732,25 +1100,19 @@ function dayToRow(d) {
   return o;
 }
 
-// The rows setup() writes into an empty Sheet (also used by the test backend):
-// the trip, its two people, and one Days row per date from the first day to
-// the last, each in Chicago with no title yet.
+// The rows setup() writes into an empty Sheet (also used by the test backend).
 function setupSeedRows() {
   var days = [];
-  var first = TRIP_FIRST_DAY_, last = TRIP_LAST_DAY_;
-  var t = Date.UTC(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, Number(first.slice(8, 10)));
-  for (var date = first; date <= last; date = new Date(t).toISOString().slice(0, 10)) {
-    days.push({ date: date, city: "Chicago", title: "" });
-    t += 86400000;
-  }
+  for (var d = 10; d <= 20; d++) days.push({ date: "2037-12-" + d });
   return {
     Trip: [
-      { key: "name", value: "Chicago 2026" }, { key: "start", value: TRIP_FIRST_DAY_ }, { key: "end", value: TRIP_LAST_DAY_ },
+      { key: "name", value: "Japan 2037" }, { key: "start", value: "2037-12-10" }, { key: "end", value: "2037-12-20" },
       { key: "home", value: HOME_CURRENCY_ }, { key: "currency", value: TRIP_CURRENCY_ }, { key: "tz", value: TRIP_TZ_ },
     ],
     People: [
-      { name: "Mo", initials: "MO", order: 1, etransfer: "", simplify: true, email: "", photo: "" },
-      { name: "Izzah", initials: "IZ", order: 2, etransfer: "", simplify: true, email: "", photo: "" },
+      { name: "Mika", initials: "MI", order: 1, etransfer: "", simplify: true, email: "", photo: "" },
+      { name: "Aron", initials: "AR", order: 2, etransfer: "", simplify: true, email: "", photo: "" },
+      { name: "Tess", initials: "TE", order: 3, etransfer: "", simplify: true, email: "", photo: "" },
     ],
     Days: days,
   };
@@ -792,14 +1154,162 @@ function hexOfBytes(bytes) {
 
 var KEY_HASH_RE_ = /^[0-9a-f]{64}$/;
 
+// ---- plan edits made outside the app (issue 155) ----
+
+// The tabs a phone's plan is read from: what a change written into the Sheet
+// by hand, the Sheets API or a script must reach open phones for. Not the
+// money (Expenses, Settlements: only the app and the planner's pull write
+// them, and both move the revision), People (pictures: large, and changed in
+// the app), the Log, the stamps or TicketData (a picture's data: large; its
+// Tickets row changes with it).
+var PLAN_TABS_ = ["Trip", "Days", "Stops", "Stays", "Papers", "Tickets", "Todos", "Meals", "Bags"];
+// At most one look a minute, whatever the number of phones asking; when the
+// revision moved since the print was kept (a save in the app, the
+// connector, a hand edit), the next check looks at once, at most once every
+// ten seconds, so that the phones reloading for that save are not handed a
+// plan that an edit made just after it would leave behind.
+var PLAN_LOOK_GAP_MS_ = 60 * 1000;
+var PLAN_LOOK_MOVED_GAP_MS_ = 10 * 1000;
+
+// Whether a look at the plan tabs is due: `last` is the cached time of the
+// last one (ms as text, or null), nowMs this request's time, moved whether
+// the revision moved since the print was kept. A last time that cannot be
+// read, or one ahead of now (a clock set back), is due.
+function planLookDue(last, nowMs, moved) {
+  if (typeof nowMs !== "number" || !isFinite(nowMs)) return false;
+  var t = last === null || last === undefined || last === "" ? NaN : Number(last);
+  if (!isFinite(t) || nowMs < t) return true;
+  return nowMs - t >= (moved ? PLAN_LOOK_MOVED_GAP_MS_ : PLAN_LOOK_GAP_MS_);
+}
+
+// The revision a kept print (PLAN_PRINT) was taken at; null when it can't be read.
+function planKeptRev(kept) {
+  var m = /^(\d+):(.+)$/.exec(typeof kept === "string" ? kept : "");
+  return m ? Number(m[1]) : null;
+}
+
+// What a look does, from the print kept (PLAN_PRINT: "<rev>:<print>", or
+// null), the trip's revision now and the print just taken (null: none
+// taken). "none": nothing. "same": nothing changed. "keep": keep the new
+// print without moving the revision (the first look, a kept print that can't
+// be read, or one taken at another revision: a write moved it since, and the
+// phones reload for that move). "bump": the plan changed at this same
+// revision, written outside the app: move the revision once.
+function planLookStep(kept, rev, print) {
+  if (typeof print !== "string" || print === "") return "none";
+  var m = /^(\d+):(.+)$/.exec(typeof kept === "string" ? kept : "");
+  if (!m || Number(m[1]) !== rev) return "keep";
+  return m[2] === print ? "same" : "bump";
+}
+
+// ---- the owner's roll call (issue 96) ----
+// SEEN, one Script Property: { "<name>": { o, r, d } } for each person who
+// has opened MAT on their own link. o: the day of the first such load,
+// written once. r: 1 or 0, the last ready answer that person's phone sent
+// (absent until one is). d: the day r last changed. Days are "YYYY-MM-DD"
+// from the backend's own clock. Nothing else is kept: no time of day, no
+// count, no device, nothing from a key.
+var seenOwn_ = function (obj, k) { return Object.prototype.hasOwnProperty.call(obj, k); };
+
+// SEEN as stored, keeping only entries of that shape (an entry with a good
+// o and a broken r or d keeps its o alone). Anything unreadable (missing,
+// not JSON, an array, not an object) is {}.
+function seenFrom(raw) {
+  var out = {};
+  if (typeof raw !== "string" || raw === "") return out;
+  var obj;
+  try {
+    obj = JSON.parse(raw);
+  } catch (e) {
+    return out;
+  }
+  if (!isObj_(obj)) return out;
+  Object.keys(obj).forEach(function (name) {
+    var v = obj[name];
+    if (name === "" || name === "__proto__" || !isObj_(v) || typeof v.o !== "string" || !DAY_RE_.test(v.o)) return;
+    var e = { o: v.o };
+    if ((v.r === 0 || v.r === 1) && typeof v.d === "string" && DAY_RE_.test(v.d)) {
+      e.r = v.r;
+      e.d = v.d;
+    }
+    out[name] = e;
+  });
+  return out;
+}
+
+// SEEN after `name` loaded on their own link on `day`, with the ready
+// answer their phone sent (only true or false count; anything else leaves r
+// and d as they are). Entries for names not in `names` (the trip's people)
+// are dropped. -> { seen, changed }; seen is a new object.
+function seenAfter(seen, name, day, ready, names) {
+  var list = Array.isArray(names) ? names : [];
+  var out = {};
+  var changed = false;
+  var src = isObj_(seen) ? seen : {};
+  Object.keys(src).forEach(function (k) {
+    if (list.indexOf(k) === -1) {
+      changed = true;
+      return;
+    }
+    var e = { o: src[k].o };
+    if (seenOwn_(src[k], "r")) {
+      e.r = src[k].r;
+      e.d = src[k].d;
+    }
+    out[k] = e;
+  });
+  if (typeof name !== "string" || name === "" || name === "__proto__" || list.indexOf(name) === -1 || typeof day !== "string" || !DAY_RE_.test(day)) {
+    return { seen: out, changed: changed };
+  }
+  if (!seenOwn_(out, name)) {
+    out[name] = { o: day };
+    changed = true;
+  }
+  if (ready === true || ready === false) {
+    var r = ready ? 1 : 0;
+    if (!seenOwn_(out[name], "r") || out[name].r !== r) {
+      out[name].r = r;
+      out[name].d = day;
+      changed = true;
+    }
+  }
+  return { seen: out, changed: changed };
+}
+
+// The day a roll-call fact is dated (issue 96, review I1): where the group
+// is. homeDay is the day in Toronto, tripDay the day in the trip's zone, both
+// "YYYY-MM-DD" at the same moment; start the trip's first day. The Toronto day
+// until the trip's first day has begun in the trip's zone, the trip-zone day
+// from then on. A trip with no start: always Toronto.
+function seenDay(homeDay, tripDay, start) {
+  return typeof start === "string" && DAY_RE_.test(start) && typeof tripDay === "string" && DAY_RE_.test(tripDay) && tripDay >= start ? tripDay : homeDay;
+}
+
+// The roll call the owner's load is answered: one entry per person, in trip
+// order. keys: PERSON_KEYS as personKeysFrom reads it (only each link's day
+// is used). dayOf(iso) -> "YYYY-MM-DD": the day a link's ISO time is dated
+// (seenDay's rule); without it, the ISO time's own first ten characters.
+// -> [{ name, opened, ready, said, linkDay }]
+function rollFrom(seen, names, keys, dayOf) {
+  var s = isObj_(seen) ? seen : {};
+  var k = isObj_(keys) ? keys : {};
+  return (Array.isArray(names) ? names : []).map(function (name) {
+    var e = seenOwn_(s, name) ? s[name] : null;
+    var iso = seenOwn_(k, name) && k[name] && typeof k[name].at === "string" ? k[name].at : "";
+    var at = !iso ? "" : typeof dayOf === "function" ? String(dayOf(iso) || "") : iso.slice(0, 10);
+    return {
+      name: name,
+      opened: e ? e.o : "",
+      ready: e && seenOwn_(e, "r") ? e.r === 1 : null,
+      said: e && seenOwn_(e, "r") ? e.d : "",
+      linkDay: DAY_RE_.test(at) ? at : "",
+    };
+  });
+}
+
 // PERSON_KEYS as stored ({ "<name>": { hash, at } }), keeping only entries
 // whose hash is 64 hex characters. Anything else (missing, not JSON, not an
 // object) is no personal keys at all.
-// While mailLinks hands a new link to the mail desk (Setup.js), the new key's
-// hash waits beside the old one as `next` ({ hash, at, next }), so both work
-// until the desk answers. A person with no link before has { hash: "", at: "",
-// next }. A malformed next is left out; an entry with neither a usable hash
-// nor a usable next is left out.
 function personKeysFrom(raw) {
   var out = {};
   if (typeof raw !== "string" || raw === "") return out;
@@ -812,12 +1322,9 @@ function personKeysFrom(raw) {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return out;
   Object.keys(obj).forEach(function (name) {
     var v = obj[name];
-    if (name === "" || name === "__proto__" || !v || typeof v !== "object") return;
-    var hashOk = typeof v.hash === "string" && KEY_HASH_RE_.test(v.hash);
-    var nextOk = typeof v.next === "string" && KEY_HASH_RE_.test(v.next);
-    if (!hashOk && !nextOk) return;
-    out[name] = { hash: hashOk ? v.hash : "", at: hashOk && typeof v.at === "string" ? v.at : "" };
-    if (nextOk) out[name].next = v.next;
+    if (name !== "" && name !== "__proto__" && v && typeof v === "object" && typeof v.hash === "string" && KEY_HASH_RE_.test(v.hash)) {
+      out[name] = { hash: v.hash, at: typeof v.at === "string" ? v.at : "" };
+    }
   });
   return out;
 }
@@ -836,22 +1343,100 @@ function personKeysReadable(raw) {
   }
 }
 
+// Whether a readable PERSON_KEYS holds an entry that personKeysFrom leaves
+// out (wave C1): a hash cut short or a value mangled by hand. A key that
+// matches nobody may then be that person's own, so it is not refused as
+// bad_key (which would clear their phone) until the entry is mended.
+function personKeysDamaged(raw) {
+  if (typeof raw !== "string" || raw === "" || !personKeysReadable(raw)) return false;
+  return Object.keys(JSON.parse(raw)).length !== Object.keys(personKeysFrom(raw)).length;
+}
+
+// Whether a PERSON_KEYS read as `raw` lists nobody although personal links
+// were issued: the shared key was retired (retired "yes") or is not there
+// (`shared` empty). Script Properties that read back empty for a moment
+// would otherwise refuse every friend's own key as bad_key, which takes the
+// trip off their phone (2026-12-10): such a request answers the plain server
+// sentence instead. A brand-new trip still holds its shared key, so a wrong
+// key there is bad_key as before.
+function personKeysLost(raw, shared, retired) {
+  if (Object.keys(personKeysFrom(raw)).length > 0) return false;
+  return retired === "yes" || typeof shared !== "string" || shared === "";
+}
+
+// ---- links from the owner's phone (issue 92) ----
+// The phone makes a key and sends only its SHA-256: no key ever reaches here.
+
+// The 12-character mark of a stored entry: "" when there is none (undefined),
+// "x" when it is there but unusable, else the first 12 characters of its hash.
+// It says which link a change was planned against; it opens nothing.
+function linkMark(rawEntry) {
+  if (rawEntry === undefined) return "";
+  return rawEntry && typeof rawEntry === "object" && typeof rawEntry.hash === "string" && KEY_HASH_RE_.test(rawEntry.hash) ? rawEntry.hash.slice(0, 12) : "x";
+}
+
+// Whether `hash` is 64 lowercase hex characters.
+function linkHashOk(hash) {
+  return typeof hash === "string" && KEY_HASH_RE_.test(hash);
+}
+
+// LINK_CHANGES (a JSON list of ISO times) without those 24 hours old or
+// older, and without anything that is not a time. Unreadable: [].
+var LINK_DAY_MS_ = 24 * 60 * 60 * 1000;
+function linkChangesKept(raw, nowIso) {
+  var list;
+  try {
+    list = JSON.parse(raw || "[]");
+  } catch (e) {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  var from = Date.parse(nowIso) - LINK_DAY_MS_;
+  return list.filter(function (t) { return typeof t === "string" && Date.parse(t) > from; });
+}
+
+// LINK_SPENT: the marks of hashes taken off, [{ a: ISO time, m: mark }],
+// oldest first. null when it is there but is not exactly that (a hand edit):
+// nobody can then tell which links were taken off. Absent: [].
+function linkSpentFrom(raw) {
+  if (raw === null || raw === undefined || raw === "") return [];
+  var list;
+  try {
+    list = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!Array.isArray(list)) return null;
+  var good = list.every(function (e) { return e && typeof e === "object" && typeof e.a === "string" && isFinite(Date.parse(e.a)) && typeof e.m === "string" && /^[0-9a-f]{12}$/.test(e.m); });
+  return good ? list : null;
+}
+
+// LINK_SPENT with these hashes added at nowIso. Kept for 14 days and at most
+// LINK_SPENT_MAX_ of them, the newest (about 3.5 KB of a property's 9): past
+// that the oldest goes. Twelve new links a day and the editor's own runs stay
+// far under it for days, and a request can only be minutes late.
+var LINK_SPENT_MAX_ = 60;
+var LINK_SPENT_MS_ = 14 * 24 * 60 * 60 * 1000;
+function linkSpentWith(raw, hashes, nowIso) {
+  var from = Date.parse(nowIso) - LINK_SPENT_MS_;
+  var kept = (linkSpentFrom(raw) || []).filter(function (e) { return Date.parse(e.a) > from; }).map(function (e) { return { a: e.a, m: e.m }; });
+  hashes.forEach(function (h) { kept.push({ a: nowIso, m: h.slice(0, 12) }); });
+  return kept.slice(-LINK_SPENT_MAX_);
+}
+
 // Who holds a key: { kind: "person", name } | { kind: "check" } |
 // { kind: "shared" } | null. given is the key as sent, givenHash its SHA-256
 // in hex, shared the shared trip key (null or "" once retired: then nothing
 // matches it), people PERSON_KEYS as personKeysFrom reads it, checkHash the
-// release check's key hash. Every stored hash (a person's hash and, during a
-// hand-over, their next) is compared, the same way whatever matches (no early
-// exit), and an empty key never matches anything (nor does an empty hash).
+// release check's key hash. Every stored hash is compared, the same way
+// whatever matches (no early exit), and an empty key never matches anything.
 function keyHolder(given, givenHash, shared, people, checkHash) {
   if (typeof given !== "string" || given === "" || typeof givenHash !== "string" || !KEY_HASH_RE_.test(givenHash)) return null;
   var person = null;
   var names = Object.keys(people || {});
   for (var i = 0; i < names.length; i++) {
-    var entry = people[names[i]];
-    var hit = sameKey(givenHash, entry.hash);
-    var hitNext = sameKey(givenHash, typeof entry.next === "string" ? entry.next : "");
-    if ((hit || hitNext) && person === null) person = names[i];
+    var hit = sameKey(givenHash, people[names[i]].hash);
+    if (hit && person === null) person = names[i];
   }
   var check = typeof checkHash === "string" && KEY_HASH_RE_.test(checkHash) && sameKey(givenHash, checkHash);
   var isShared = typeof shared === "string" && shared !== "" && sameKey(given, shared);
@@ -860,6 +1445,54 @@ function keyHolder(given, givenHash, shared, people, checkHash) {
   if (isShared) return { kind: "shared" };
   return null;
 }
+
+// ---- look-only links (issue 103) ----
+// A viewer (someone at home) holds a link that sees Days and nothing else.
+// VIEWER_KEYS keeps only each key's SHA-256, as PERSON_KEYS does.
+
+// The viewer whose stored hash is givenHash, or null. Every entry is
+// compared, the same way whatever matches (no early exit), as keyHolder does.
+function viewerOf(givenHash, viewers) {
+  if (typeof givenHash !== "string" || !KEY_HASH_RE_.test(givenHash)) return null;
+  var found = null;
+  var names = Object.keys(viewers || {});
+  for (var i = 0; i < names.length; i++) {
+    var hit = sameKey(givenHash, viewers[names[i]].hash);
+    if (hit && found === null) found = names[i];
+  }
+  return found;
+}
+
+// A name a look-only link can be kept under: its own trim, 1 to 24
+// characters, no control character or line break, not "__proto__", and
+// nobody's on the trip (compared in lower case), so a viewer is never taken
+// for a person anywhere a name is shown or checked.
+function viewerNameOk(name, peopleNames) {
+  if (typeof name !== "string" || name !== name.trim() || name.length < 1 || name.length > 24 || name === "__proto__") return false;
+  for (var i = 0; i < name.length; i++) {
+    var c = name.charCodeAt(i);
+    // Control characters (C0, DEL, C1) and the line and paragraph separators.
+    if (c < 0x20 || (c >= 0x7f && c <= 0x9f) || c === 0x2028 || c === 0x2029) return false;
+  }
+  var low = name.toLowerCase();
+  return !(peopleNames || []).some(function (n) { return typeof n === "string" && n.toLowerCase() === low; });
+}
+
+// What a viewer's load carries, by allowlist: each starts from nothing (or
+// from a blank row, so every key is there) and copies only what is named
+// here. A column added later stays blank for a viewer until it is listed.
+// (detail and title are words js/meet.js already pastes into a chat; note
+// and gettingThere are where a code gets typed by hand, so they stay out.)
+var VIEWER_TRIP_KEYS_ = ["name", "start", "end", "tz"];
+var VIEWER_STOP_KEYS_ = ["id", "date", "time", "title", "detail", "place", "signJp", "fixed", "booked", "photo", "lat", "lng", "travelMin", "boards", "tz"];
+var VIEWER_STAY_KEYS_ = ["id", "name", "firstNight", "lastNight"];
+function viewerCopy_(out, from, keys) {
+  keys.forEach(function (k) { if (from && Object.prototype.hasOwnProperty.call(from, k)) out[k] = from[k]; });
+  return out;
+}
+function viewerTrip(trip) { return viewerCopy_({}, trip, VIEWER_TRIP_KEYS_); }
+function viewerStop(stop) { return viewerCopy_(stopFromRow({}), stop, VIEWER_STOP_KEYS_); }
+function viewerStay(stay) { return viewerCopy_(stayFromRow({}), stay, VIEWER_STAY_KEYS_); }
 
 // Text for the owner's log with anything secret blanked: each of `secrets`
 // (keys, tokens, ids of 5 characters or more) wherever it appears, and any
@@ -886,13 +1519,144 @@ function shouldFetchRate(todayKeyValue, failAtIso, nowIso) {
 
 // ---- history and undo ----
 
+// ---- never more than is owed (#164) ----
+
+// The money lines the sums can read, as the phones keep them (js/store.js
+// unreadable): live expenses whose names are on the trip, with an amount,
+// and a rate on a US dollar line; payments not removed, between two people on the
+// trip, above zero. d: { expenses, payments } as load gives them. Pure.
+function moneyLines(d, names) {
+  var isName = function (n) { return typeof n === "string" && names.indexOf(n) !== -1; };
+  var pos = function (n) { return typeof n === "number" && isFinite(n) && n > 0; };
+  var expenses = (d.expenses || []).filter(function (x) {
+    if (x.deleted || !isName(x.paidBy) || !Array.isArray(x.split) || !x.split.length || !x.split.every(isName)) return false;
+    if (!pos(x.amount) || (x.currency !== TRIP_CURRENCY_ && x.currency !== HOME_CURRENCY_)) return false;
+    if (x.currency === TRIP_CURRENCY_ && !pos(x.rate)) return false;
+    if (x.splitMode === "parts" || x.splitMode === "exact") {
+      if (!Array.isArray(x.splitVals) || x.splitVals.length !== x.split.length || !x.splitVals.every(pos)) return false;
+    }
+    return true;
+  });
+  var payments = (d.payments || []).filter(function (x) {
+    return !x.removed && isName(x.from) && isName(x.to) && x.from !== x.to && pos(x.cad);
+  });
+  return { expenses: expenses, payments: payments };
+}
+
+// What a payment may be, in cents, a C$1.00 slack aside, by the plan every
+// phone draws (the trip's one Simplify setting, #165): with Simplify on, the
+// smaller of what the payer owes overall and the receiver is owed overall
+// (a fewest-payments transfer is never more than either); with it off, what
+// the payer owes the receiver directly (pairCents, as direct() gives it).
+// Judged by the trip's setting, never the larger of the two, so a second
+// stamp of the same transfer finds no room in either plan (review I1).
+// bal: cents each, as balances() gives them. Pure.
+var OVERPAY_SLACK_CENTS_ = 100;
+function payRoom(bal, pairCents, from, to, simplify) {
+  if (simplify === false) return Math.max(0, Number(pairCents) || 0);
+  var owes = Math.max(0, -(Number(bal && bal[from]) || 0));
+  var owed = Math.max(0, Number(bal && bal[to]) || 0);
+  return Math.min(owes, owed);
+}
+
+// Whether a payment of `cad` dollars pays more than `room` cents by more
+// than the slack (a US dollar payment counts its Canadian dollars at the rate it was
+// stamped at, so today's rate and rounding stay within it). Pure.
+function overpays(cad, room) {
+  return Math.round(Number(cad) * 100) - room > OVERPAY_SLACK_CENTS_;
+}
+
+// The newest payment from `from` to `to` stamped in the 24 hours before
+// nowMs (payments: the live ones), or null. Pure.
+var RECENT_STAMP_MS_ = 24 * 3600000;
+function recentStamp(payments, from, to, nowMs) {
+  var best = null;
+  (payments || []).forEach(function (p) {
+    if (!p || p.removed || p.from !== from || p.to !== to) return;
+    var at = Date.parse(p.stampedAt);
+    if (!isFinite(at) || nowMs - at > RECENT_STAMP_MS_ || at - nowMs > RECENT_STAMP_MS_) return;
+    if (!best || at > Date.parse(best.stampedAt)) best = p;
+  });
+  return best;
+}
+
+// Whether `from` has a live payment, other than `exceptId` itself, that was
+// not live when `exceptId` was removed: one stamped since, or one put back
+// since (it keeps its old stamped_at; fix round 2) (#177).
+// A removed stamp is put back unchecked when its payer has no such payment:
+// that only reverses the removal, and a live stamp is never judged again when
+// the sums move. Once there is one, the put-back may pay twice, so it is judged
+// as a new stamp. payments: as paymentFromRow gives them. log: the Log's
+// payment rows as parseLogRow gives them ({ id, kind, ref, after }); each
+// row's after is the payment as that change left it, and ids run in order.
+// The removal is the newest Log row that left `exceptId` removed; a payment is
+// "since" when its newest row before that one left it removed, or it has
+// none before it. With no Log row for the removal, or none for a payment (a
+// row typed in the Sheet), its stamped_at against `removedAt` (an ISO
+// instant) decides; an unknown removal time counts as yes (judged). Pure.
+function paidSince(payments, from, removedAt, exceptId, log) {
+  var rows = (log || []).filter(function (e) { return e && e.kind === "payment" && isFinite(Number(e.id)); });
+  rows.sort(function (a, b) { return Number(a.id) - Number(b.id); });
+  var liveAfter = function (e) { return !!(e.after && typeof e.after === "object" && e.after.removed !== true); };
+  var cut = null;
+  rows.forEach(function (e) { if (String(e.ref) === exceptId && !liveAfter(e)) cut = Number(e.id); });
+  var since = Date.parse(removedAt);
+  return (payments || []).some(function (p) {
+    if (!p || p.removed || p.id === exceptId || p.from !== from) return false;
+    var mine = rows.filter(function (e) { return String(e.ref) === p.id; });
+    if (cut !== null && mine.length) {
+      var before = mine.filter(function (e) { return Number(e.id) < cut; });
+      return !before.length || !liveAfter(before[before.length - 1]);
+    }
+    if (!isFinite(since)) return true;
+    var at = Date.parse(p.stampedAt);
+    return isFinite(at) && at >= since;
+  });
+}
+
+// "14:30": an instant's hour and minute on the trip's clock (its fixed
+// offset, TRIP_UTC_OFFSET_MS_), for a refusal's sentence; the phone says it
+// on its own clock. Pure.
+function tripClock_(iso) {
+  var ms = Date.parse(iso);
+  if (!isFinite(ms)) return "";
+  var d = new Date(ms + TRIP_UTC_OFFSET_MS_);
+  var two = function (n) { return (n < 10 ? "0" : "") + n; };
+  return two(d.getUTCHours()) + ":" + two(d.getUTCMinutes());
+}
+
+// The refusal of a payment that pays too much (#164): its sentence and
+// what the phone needs to say it on its own clock. recent: a payment
+// between the same two people in the last 24 hours (recentStamp), or null,
+// named only when its amount covers the excess;
+// room: what may be paid, in cents (payRoom). Pure.
+function overpayRefusal(p, recent, room) {
+  // Said only when that stamp explains the excess (review M4): a typed amount
+  // above what is left after a part payment says what is owed now instead.
+  var excess = Math.round(Number(p.cad) * 100) - room;
+  if (recent && excess <= Math.round(Number(recent.cad) * 100) + OVERPAY_SLACK_CENTS_) {
+    return {
+      message: (recent.stampedBy || recent.from) + " already stamped this at " + tripClock_(recent.stampedAt),
+      detail: { by: recent.stampedBy || recent.from, at: recent.stampedAt },
+    };
+  }
+  return { message: "That is more than " + p.from + " owes now (" + money_(room / 100, HOME_CURRENCY_) + ")", detail: { who: p.from, owes: room } };
+}
+
+// " (US$170.00 at US$0.7234)" for a payment handed over in US dollars
+// (#100), else "". The rate is US$ per C$, to four decimals, as the slip says it.
+function paymentTrip_(p) {
+  if (!(Number(p.usd) > 0 && Number(p.rate) > 0)) return "";
+  return " (" + money_(p.usd, TRIP_CURRENCY_) + " at " + TRIP_SIGN_ + Number(p.rate).toFixed(4) + ")";
+}
+
 // An amount as History writes it: "$12.50" at home, "US$12.50" for the trip's
-// currency (never a bare $ for US dollars).
+// currency (never a bare $ for US dollars). Both have cents.
 function money_(n, currency) {
   var neg = n < 0;
   var parts = Math.abs(n).toFixed(2).split(".");
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return (neg ? "-" : "") + (currency === HOME_CURRENCY_ ? "$" : "US$") + parts.join(".");
+  return (neg ? "-" : "") + (currency === HOME_CURRENCY_ ? HOME_SIGN_ : TRIP_SIGN_) + parts.join(".");
 }
 
 function same_(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -907,10 +1671,12 @@ function expenseDiff_(before, after) {
   if (!same_(before.split, after.split) || before.splitMode !== after.splitMode || !same_(before.splitVals, after.splitVals)) changed.push("split");
   if (before.day !== after.day) changed.push("day");
   if (before.note !== after.note) changed.push("note");
+  // A US dollar line saved with no rate that an edit gave today's rate (#119).
+  if (!(Number(before.rate) > 0) && Number(after.rate) > 0 && after.currency === TRIP_CURRENCY_) changed.push("rate");
   return "changed " + after.title + (changed.length ? ": " + changed.join(", ") : "");
 }
 
-var STOP_FIELD_LABELS_ = [["detail", "detail"], ["gettingThere", "directions"], ["travelMin", "travel time"], ["fixed", "fixed time"], ["place", "place"], ["signJp", "sign name"], ["booked", "booked"], ["link", "link"], ["photo", "photo"], ["note", "note"], ["lat", "map"], ["lng", "map"], ["tkRef", "ticket"], ["tkName", "ticket"], ["tkPeople", "ticket"], ["tkSeat", "ticket"]];
+var STOP_FIELD_LABELS_ = [["detail", "detail"], ["gettingThere", "directions"], ["travelMin", "travel time"], ["fixed", "fixed time"], ["place", "place"], ["signJp", "sign name"], ["booked", "booked"], ["link", "link"], ["photo", "photo"], ["note", "note"], ["lat", "map"], ["lng", "map"], ["tkRef", "ticket"], ["tkName", "ticket"], ["tkPeople", "ticket"], ["tkSeat", "ticket"], ["tkHow", "ticket"], ["tkManage", "ticket"], ["nameJp", "Japanese name"], ["addressJp", "Japanese address"], ["tkLater", "ticket to come"], ["boards", "boarding time"], ["ride", "ride line"]];
 
 function stopDiff_(before, after) {
   if (before.title !== after.title) return "renamed " + before.title + " to " + after.title;
@@ -919,7 +1685,6 @@ function stopDiff_(before, after) {
   }
   var changed = [];
   for (var i = 0; i < STOP_FIELD_LABELS_.length; i++) {
-    // The four ticket facts share one label, as do lat and lng: said once.
     var label = STOP_FIELD_LABELS_[i][1];
     if (before[STOP_FIELD_LABELS_[i][0]] !== after[STOP_FIELD_LABELS_[i][0]] && changed.indexOf(label) === -1) changed.push(label);
   }
@@ -937,7 +1702,7 @@ function summarize(action, kind, before, after) {
   }
   if (kind === "payment") {
     var pay = after || before;
-    var what = pay.from + " \u2192 " + pay.to + " " + money_(pay.cad, "CAD");
+    var what = pay.from + " \u2192 " + pay.to + " " + money_(pay.cad, HOME_CURRENCY_) + paymentTrip_(pay);
     if (action === "stamp") return "stamped " + what;
     if (action === "unstamp") return "removed the stamp " + what;
     if (action === "restamp") return "put back the stamp " + what;
@@ -956,7 +1721,26 @@ function summarize(action, kind, before, after) {
     if (action === "add") return "added the stay " + stayName;
     if (action === "delete") return "removed the stay " + stayName;
     if (action === "restore") return "put back the stay " + stayName;
-    return "changed the stay " + stayName;
+    // The booking's four facts are named as a stop's are: "ticket", never their values;
+    // the address for forms and the phone by those words (issue 88), never theirs either.
+    var stayChanged = [];
+    if (before && after) {
+      if (STAY_FACTS_.some(function (f) { return (before[f] || "") !== (after[f] || ""); })) stayChanged.push("ticket");
+      if ((before.addressEn || "") !== (after.addressEn || "")) stayChanged.push("address for forms");
+      if ((before.phone || "") !== (after.phone || "")) stayChanged.push("phone");
+      // Self check-in (issue 136): by those words; the entry is a door code, never in a sentence.
+      if (!!before.selfCheckin !== !!after.selfCheckin) stayChanged.push("self check-in");
+      if ((before.entry || "") !== (after.entry || "")) stayChanged.push("entry");
+    }
+    return "changed the stay " + stayName + (stayChanged.length ? ": " + stayChanged.join(", ") : "");
+  }
+  // A paper for the whole trip: its name, never its note or its pictures.
+  if (kind === "paper") {
+    var paperName = (after || before).title;
+    if (action === "add") return "added a paper: " + paperName;
+    if (action === "delete") return "removed a paper: " + paperName;
+    if (action === "restore") return "put back a paper: " + paperName;
+    return "changed a paper: " + paperName;
   }
   // A stamp in the book: the day it is for (a snapshot's `day`), never a place or a drawing.
   if (kind === "stamp") {
@@ -967,9 +1751,13 @@ function summarize(action, kind, before, after) {
   // A ticket picture on a stop: whose it is and the stop's name, never the picture.
   if (kind === "ticket") {
     var tk = after || before;
-    var whose = cellText_(tk.who) ? cellText_(tk.who) + "\u2019s ticket" : "a ticket";
-    var on = cellText_(tk.stopTitle) || "a stop";
+    // A paper's picture is a picture, not a ticket.
+    var thing = cellText_(tk.paper) ? "picture" : "ticket";
+    var whose = cellText_(tk.who) ? cellText_(tk.who) + "\u2019s " + thing : "a " + thing;
+    var on = cellText_(tk.stopTitle) || (cellText_(tk.stay) ? "a stay" : cellText_(tk.paper) ? "a paper" : "a stop");
     if (action === "remove") return "removed " + whose + " from " + on;
+    // Marked a booking or a ticket (setTicketRole): the page and the stop, never the picture.
+    if (action === "edit") return (tk.role === "booking" ? "made a booking: " : "made a ticket: ") + "page " + (cellNum_(tk.page) || 1) + ", " + on;
     return "added " + whose + " to " + on;
   }
   // A "Before we go" item: its own text (cut) and names, never a planner value.
@@ -1001,11 +1789,13 @@ function undoTarget(entry) {
 
 function canUndo(entry, allEntries) {
   if (entry.kind === "person") return false;
-  // A tick or claim the planner took off is a fact, not a change to undo.
+  // A tick or claim the planner took off (Task 19, R49) is a fact, not a change to undo.
   if (entry.kind === "todo" && entry.action === "takeoff") return false;
-  // A note that the planner kept a Booked the app could not record.
+  // A note that the planner kept a Booked the app could not record (round 2).
   if (entry.kind === "planner") return false;
-  // A stop changed by the planner's Plan tab: the next read would put it back.
+  // A link changed from the owner's phone (issue 92): the old key is gone, there is nothing to put back.
+  if (entry.kind === "link") return false;
+  // A stop changed by the planner's Plan tab (chi#16): the next read would put it back.
   if (entry.kind === "stop" && entry.via === "planner") return false;
   if (entry.undoneBy !== null && entry.undoneBy !== undefined && entry.undoneBy !== "") return false;
   for (var i = 0; i < allEntries.length; i++) {
@@ -1068,8 +1858,8 @@ var PLANNER_KINDS_ = { lodging: "stay", transport: "transport", flight: "transpo
 
 function plannerText_(v) { return v === undefined || v === null ? "" : String(v).trim(); }
 
-// A number, or text such as "CA$1,234.50", "US$412.80" or "$89"; null when
-// blank, NaN when there but unreadable.
+// A number, or text such as "CA$1,234.50" or "US$247.50"; null when blank,
+// NaN when there but unreadable.
 function plannerNum_(v) {
   if (typeof v === "number") return isFinite(v) ? v : NaN;
   if (plannerText_(v) === "") return null;
@@ -1270,6 +2060,7 @@ var MONTHS_ = ["january", "february", "march", "april", "may", "june", "july", "
 // Planner text cut to max characters (never inside a surrogate pair), with "…".
 var TODO_ITEM_MAX_ = 300;
 var TODO_NOTE_MAX_ = 2000;
+var TODO_WHO_MAX_ = 40;
 function cutText_(s, max) {
   if (s.length <= max) return s;
   var t = s.slice(0, max - 1);
@@ -1299,8 +2090,8 @@ function monthNum_(name) {
 
 // A Book by cell as "YYYY-MM-DD", or "" when it holds no date this reads.
 // Read with dates as the sheet shows them, it arrives as ISO text
-// ("2026-12-05"), as month-name text ("Dec 5", "Dec 5, 2026", "5 Dec",
-// "5 Dec 2026"; year, when there is none, the trip's) or, when the cell is
+// ("2037-12-05"), as month-name text ("Dec 5", "Dec 5, 2037", "5 Dec",
+// "5 Dec 2037"; year, when there is none, the trip's) or, when the cell is
 // formatted as a number, as Sheets' serial day (days from 1899-12-30).
 function bookByDay(v, year) {
   if (typeof v === "number") {
@@ -1339,8 +2130,10 @@ function headOf_(row) {
 // there is no tab or it is empty); year: the trip's. The table ends at the
 // first fully blank row after an item, or at a row that is the header again
 // (a second table below is never read with the first one's columns). Item is
-// cut to 300 characters and Notes to 2,000.
-// -> { items: [{ id, item, bookBy, status, note, link, row, statusCol }],
+// cut to 300 characters, Notes to 2,000 and Who to 40. Who (#91: who the
+// booking waits on, free text) is optional, read by its header wherever it
+// is: no Who column, every item's who is "".
+// -> { items: [{ id, item, bookBy, status, note, link, row, statusCol, who }],
 // problems: [{ id, message, row, what }], missing }: missing is why the tab
 // can't be read at all (else null); row is the item's 1-based row in the tab
 // (the sheet's own row number) and statusCol the 0-based column of Status,
@@ -1384,6 +2177,7 @@ function todosFromRows(rows, year) {
       link: /^https:\/\//i.test(link) ? link : "",
       row: r + 1,
       statusCol: head.indexOf("status"),
+      who: cutText_(plannerText_(cell(row, "who")), TODO_WHO_MAX_),
     });
   }
   return { items: items, problems: problems, missing: null };
@@ -1411,6 +2205,8 @@ function todoFromRow(o) {
     done: isBooked(status) || tickedBy !== "",
     // The tick met a formula in the planner's Status: the planner works it out.
     plannerComputes: tickedBy !== "" && cellText_(o.planner_written) === "formula",
+    // Who the planner says it waits on (#91): free text, "" before migrate adds the column.
+    who: cellText_(o.who),
   };
 }
 
@@ -1536,7 +2332,8 @@ function changeLogRow(rows, fields) {
 // picture is kept in chunks of at most `chunk` characters, one Sheet cell
 // each (a cell holds at most 50,000). Each fact is text up to `fact` letters.
 var TICKET_LIMITS = { maxSide: 1500, maxChars: 450000, perStop: 8, perTrip: 120, chunk: 45000, fact: 60 };
-var TICKET_FACTS_ = ["tkRef", "tkName", "tkPeople", "tkSeat"];
+var TICKET_FACTS_ = ["tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage"];
+var STAY_FACTS_ = ["tkRef", "tkName", "tkPeople", "tkRoom"];
 var TICKET_MIMES_ = { "image/jpeg": [0xff, 0xd8, 0xff], "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] };
 var B64_RE_ = /^[A-Za-z0-9+\/]+={0,2}$/;
 var B64_CHARS_ = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -1572,7 +2369,16 @@ function wholeIn_(v, lo, hi) {
 function validateTicket(input, peopleNames) {
   if (!isObj_(input)) return fail_(TICKET_BAD_);
   if (typeof input.id !== "string" || !ID_RE_.test(input.id)) return fail_("That ticket picture has a bad id.");
-  if (typeof input.stop !== "string" || !ID_RE_.test(input.stop)) return fail_("That didn’t say which stop it is for.");
+  // A picture is on a stop, on a stay (its booking) or on a paper (issue #94):
+  // exactly one, each by the id rule.
+  var given = function (v) { return v !== undefined && v !== null && v !== ""; };
+  var onStop = given(input.stop);
+  var onStay = given(input.stay);
+  var onPaper = given(input.paper);
+  if ((onStop ? 1 : 0) + (onStay ? 1 : 0) + (onPaper ? 1 : 0) !== 1) return fail_("That didn’t say which stop it is for.");
+  if (onStop && (typeof input.stop !== "string" || !ID_RE_.test(input.stop))) return fail_("That didn’t say which stop it is for.");
+  if (onStay && (typeof input.stay !== "string" || !ID_RE_.test(input.stay))) return fail_("That didn’t say which stop it is for.");
+  if (onPaper && (typeof input.paper !== "string" || !PAPER_ID_RE_.test(input.paper))) return fail_("That didn’t say which paper it is for.");
   var who = input.who === undefined || input.who === null ? "" : input.who;
   if (typeof who !== "string" || (who !== "" && peopleNames.indexOf(who) === -1)) return fail_("That person isn’t on this trip.");
   var seat = optText_(input.seat, TICKET_LIMITS.fact, "Keep the seat under " + TICKET_LIMITS.fact + " letters.");
@@ -1587,8 +2393,28 @@ function validateTicket(input, peopleNames) {
   if (data.length % 4 !== 0 || !B64_RE_.test(data)) return fail_(TICKET_BAD_);
   var head = b64Head_(data, sig.length);
   for (var i = 0; i < sig.length; i++) if (head[i] !== sig[i]) return fail_(TICKET_BAD_);
-  return { ok: true, value: { id: input.id, stop: input.stop, who: who, seat: seat.value, page: input.page, mime: input.mime, w: input.w, h: input.h, data: data } };
+  // from: the list line it came from (auto-add), or "" for a picture added by hand.
+  var from = input.from === undefined || input.from === null ? "" : input.from;
+  if (typeof from !== "string" || (from !== "" && !TICKET_FROM_RE_.test(from))) return fail_("That ticket’s line on the list didn’t come through properly.");
+  var role = ticketRole_(input.role);
+  if (role === null) return fail_(TICKET_ROLE_BAD_);
+  // A stay's pictures are its booking already, a paper's are never one: never marked.
+  if (onStay || onPaper) role = "";
+  return { ok: true, value: { id: input.id, stop: onStop ? input.stop : "", stay: onStay ? input.stay : "", paper: onPaper ? input.paper : "", who: who, seat: seat.value, page: input.page, mime: input.mime, w: input.w, h: input.h, data: data, from: from, role: role } };
 }
+
+// A picture's kind: "" a ticket (the default, so nothing is ever demoted
+// unasked), "booking" a booking page. undefined, null and "" are a ticket;
+// anything else is null (refused).
+var TICKET_ROLES_ = ["", "booking"];
+var TICKET_ROLE_BAD_ = "That picture’s kind didn’t come through properly.";
+function ticketRole_(v) {
+  if (v === undefined || v === null) return "";
+  return typeof v === "string" && TICKET_ROLES_.indexOf(v) !== -1 ? v : null;
+}
+
+// A picture's tie to its line of the planner's Tickets list: letters, digits and ":" only, short.
+var TICKET_FROM_RE_ = /^[A-Za-z0-9:]{1,40}$/;
 
 // data cut into the cells it is kept in, in order.
 function ticketChunks(data) {
@@ -1621,16 +2447,515 @@ function ticketFromRow(o) {
     size: cellNum_(o.size), chunks: cellNum_(o.chunks), by: cellText_(o.by), at: cellStamp_(o.at),
   };
   if (cellText_(o.gone) === "yes") t.gone = true;
+  if (cellText_(o.planner_id) !== "") t.from = cellText_(o.planner_id);
+  // On a stay (its booking): only when the cell is filled, so a stop's picture reads as before.
+  if (cellText_(o.stay) !== "") t.stay = cellText_(o.stay);
+  // On a paper (issue #94): the same.
+  if (cellText_(o.paper) !== "") t.paper = cellText_(o.paper);
+  // A booking page (not a ticket): only when marked, so every other picture reads as before.
+  // Typed in the Sheet by hand: read trimmed and in any case ("Booking ", review M3).
+  if (cellText_(o.role).trim().toLowerCase() === "booking") t.role = "booking";
   return t;
 }
 
-// What the Log keeps of a picture: its row (no data), whether it is removed,
-// and the stop's name for the sentence.
-function ticketSnap_(t, stopTitle) {
-  return { id: t.id, stop: t.stop, who: t.who, seat: t.seat, page: t.page, mime: t.mime, w: t.w, h: t.h, size: t.size, chunks: t.chunks, by: t.by, at: t.at, gone: t.gone === true, stopTitle: cellText_(stopTitle) };
+// ---- tickets from the planner's list (auto-add) ----
+// The owner's phone asks for the planner's Tickets tab and the desk's list of
+// the ticket files, compares them with the trip's pictures and, after the
+// owner looks, adds what is new through addTicket (js/autoadd.js).
+
+// The columns of the list the phone uses (matching and the stop's facts); the
+// rest (file links and notes) never leave the backend.
+var LIST_COLS_ = ["ticket_id", "start_date", "start_time", "end_date", "end_time", "type", "title", "provider", "confirmation", "traveler", "ticket_ref", "seat", "holder", "status", "how_to_use", "manage_url"];
+var LIST_MAX_ROWS_ = 300;
+var LIST_CELL_MAX_ = 200;
+
+// A list date as YYYY-MM-DD: a real date cell (a number), 2037-12-11,
+// 2037/12/11, 12/11/2037 (month first, unless the first is over 12), Dec 11,
+// Dec 11, 2037, 11 Dec, a weekday in front ("Fri, Dec 11, 2037"); "" for
+// anything else. year fills in one with no year.
+function listDay(v, year) {
+  if (typeof v === "number") return bookByDay(v, year);
+  var t = plannerText_(v).replace(/^[A-Za-z]{3,9}\.?,?\s+(?=[A-Za-z0-9])/, function (w) { return monthNum_(w.replace(/[^A-Za-z]/g, "")) ? w : ""; });
+  var got = bookByDay(t, year);
+  if (got) return got;
+  var ymd = /^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/.exec(t);
+  var mdy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  var y, m, d;
+  if (ymd) { y = Number(ymd[1]); m = Number(ymd[2]); d = Number(ymd[3]); }
+  else if (mdy) {
+    y = Number(mdy[3]);
+    m = Number(mdy[1]);
+    d = Number(mdy[2]);
+    if (m > 12 && d <= 12) { var x = m; m = d; d = x; }
+  } else return "";
+  var s = y + "-" + pad2_(m) + "-" + pad2_(d);
+  return m >= 1 && m <= 12 && realDay_(s) ? s : "";
 }
 
-// ---- the plan, led by the planner's Plan tab (README, The planner: The plan) ----
+// A list time as HH:MM (24-hour): a time cell (a fraction of a day, or a date
+// and time), 9:30, 09:30, 9:30:00, 9:30 AM, 9:30:00 pm; "" for anything else.
+function listTime(v) {
+  if (typeof v === "number") {
+    if (!isFinite(v) || v < 0) return "";
+    var mins = Math.round((v - Math.floor(v)) * 1440) % 1440;
+    return pad2_(Math.floor(mins / 60)) + ":" + pad2_(mins % 60);
+  }
+  var m = /^(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([AaPp])\.?[Mm]\.?$|^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(plannerText_(v));
+  if (!m) return "";
+  var h = Number(m[1] || m[4]), min = Number(m[2] || m[5]);
+  if (m[3]) {
+    if (h < 1 || h > 12) return "";
+    h = (h % 12) + (/[Pp]/.test(m[3]) ? 12 : 0);
+  }
+  return h <= 23 && min <= 59 ? pad2_(h) + ":" + pad2_(min) : "";
+}
+
+// rows: the planner's Tickets tab as Sheets hands it back from A1 (row 1 the
+// column names). -> { rows: [{ ticket_id, start_date, ... }] (only
+// LIST_COLS_, each a string, dates and times as above; a ticket_id twice
+// keeps its first line), missing } (missing: why it can't be used, else null).
+function listRowsFrom(rows, year) {
+  var list = Array.isArray(rows) ? rows : [];
+  var head = headOf_(list[0]);
+  if (head.indexOf("ticket_id") === -1) return { rows: [], missing: "The planner’s Tickets tab has no ticket_id column." };
+  if (head.indexOf("start_date") === -1) return { rows: [], missing: "The planner’s Tickets tab has no start_date column." };
+  var out = [], seen = {};
+  list.slice(1, LIST_MAX_ROWS_ + 1).forEach(function (r) {
+    if (!Array.isArray(r)) return;
+    var o = {};
+    LIST_COLS_.forEach(function (c) {
+      var at = head.indexOf(c);
+      var v = at === -1 ? "" : r[at];
+      if (c === "manage_url") {
+        o[c] = safeHttpsUrl(v);
+        return;
+      }
+      var text = c === "start_date" || c === "end_date" ? listDay(v, year) : c === "start_time" || c === "end_time" ? listTime(v) : plannerText_(v).replace(/[\r\n\t]+/g, " ");
+      o[c] = text.slice(0, LIST_CELL_MAX_);
+    });
+    if (o.ticket_id === "" || Object.prototype.hasOwnProperty.call(seen, o.ticket_id)) return;
+    seen[o.ticket_id] = true;
+    out.push(o);
+  });
+  return { rows: out, missing: null };
+}
+
+var DESK_KINDS_ = ["application/pdf", "image/png", "image/jpeg"];
+var DESK_HANDLE_RE_ = /^[0-9a-f]{32}$/;
+var DESK_PRINT_RE_ = /^[0-9a-f]{12}$/;
+// The most a ticket file from the desk may be (the desk refuses bigger ones).
+var DESK_FILE_MAX_ = 4000000;
+
+function planDiffFrom_(d) {
+  if (!isObj_(d)) return null;
+  var text = function (s) { return typeof s === "string" ? s.trim().slice(0, 120) : null; };
+  var timed = function (s) { return typeof s === "string" && TIME_RE_.test(s); };
+  var title = text(d.title), app = text(d.app), planner = text(d.planner);
+  switch (d.kind) {
+    case "time":
+      return title && timed(d.app) && timed(d.planner) ? { kind: d.kind, title: title, app: d.app, planner: d.planner } : null;
+    case "renamed":
+      return timed(d.time) && app && planner ? { kind: d.kind, time: d.time, app: app, planner: planner } : null;
+    case "planner":
+    case "app":
+      return title && (d.time === "" || timed(d.time)) ? { kind: d.kind, time: d.time, title: title } : null;
+    case "stay":
+      return app !== null && planner !== null ? { kind: d.kind, app: app, planner: planner } : null;
+    case "noday":
+      return typeof d.appStops === "number" && isFinite(d.appStops) && d.appStops >= 0 && Math.floor(d.appStops) === d.appStops ? { kind: d.kind, appStops: d.appStops } : null;
+    default:
+      return null;
+  }
+}
+
+// A stop write's optional was { date, time, title }: the stop as the phone saw
+// it when it offered the change (Take from the planner, #157). true: no was,
+// the stop still is that, or it already is that with patch laid over it (a
+// retry of a write that landed); false: it changed since; null: not that shape.
+function stopWasOk(was, cur, patch) {
+  if (was === undefined) return true;
+  if (!isObj_(was) || ["date", "time", "title"].some(function (k) { return typeof was[k] !== "string"; })) return null;
+  var text = function (v) { return v === null || v === undefined ? "" : String(v); };
+  var same = function (want) { return ["date", "time", "title"].every(function (k) { return text(cur[k]) === want[k]; }); };
+  if (same(was)) return true;
+  if (!isObj_(patch)) return false;
+  var after = { date: was.date, time: was.time, title: was.title };
+  Object.keys(after).forEach(function (k) { if (typeof patch[k] === "string") after[k] = patch[k]; });
+  return same(after);
+}
+
+// The most differences a day shows; more is how many past them the desk found
+// (the phone says "and N more", as the nightly email does).
+var PLAN_DIFFS_PER_DAY_ = 12;
+
+// Only the bounded, checked shape of the desk answer crosses into the app.
+function planDiffsFrom(answer) {
+  if (!isObj_(answer) || answer.ok !== true || !Array.isArray(answer.days) || !Array.isArray(answer.leftOut)) return null;
+  var days = [];
+  answer.days.slice(0, 60).forEach(function (day) {
+    if (!isObj_(day) || !validDay_(day.date) || typeof day.eve !== "boolean" || !Array.isArray(day.diffs)) return;
+    days.push({ date: day.date, eve: day.eve, diffs: day.diffs.slice(0, PLAN_DIFFS_PER_DAY_).map(planDiffFrom_).filter(Boolean),
+      more: Math.max(0, day.diffs.length - PLAN_DIFFS_PER_DAY_) });
+  });
+  return { days: days, leftOut: answer.leftOut.slice(0, 60).filter(validDay_) };
+}
+
+// The desk's answer to "tickets", checked: [{ h, name, mime, size, print, at }]
+// (at most 200, names cut to 120 letters), or null when it is not that shape.
+function deskFilesFrom(answer) {
+  if (!isObj_(answer) || answer.ok !== true || !Array.isArray(answer.files)) return null;
+  var out = [];
+  for (var i = 0; i < answer.files.length && out.length < 200; i++) {
+    var f = answer.files[i];
+    if (!isObj_(f) || typeof f.h !== "string" || !DESK_HANDLE_RE_.test(f.h) || typeof f.print !== "string" || !DESK_PRINT_RE_.test(f.print)) continue;
+    if (DESK_KINDS_.indexOf(f.mime) === -1 || typeof f.name !== "string") continue;
+    var size = typeof f.size === "number" && isFinite(f.size) && f.size >= 0 ? Math.floor(f.size) : 0;
+    out.push({ h: f.h, name: f.name.replace(/[\r\n\t]+/g, " ").trim().slice(0, 120) || "A file", mime: f.mime, size: size, print: f.print, at: typeof f.at === "string" ? f.at.slice(0, 30) : "" });
+  }
+  return out;
+}
+
+// The desk's answer to "ticketFile", checked: { name, mime, data } or null.
+function deskFileFrom(answer, handle) {
+  if (!isObj_(answer) || answer.ok !== true || answer.h !== handle) return null;
+  if (DESK_KINDS_.indexOf(answer.mime) === -1 || typeof answer.data !== "string" || answer.data === "") return null;
+  if (answer.data.length > Math.ceil(DESK_FILE_MAX_ / 3) * 4 || answer.data.length % 4 !== 0 || !B64_RE_.test(answer.data)) return null;
+  return { name: typeof answer.name === "string" ? answer.name.replace(/[\r\n\t]+/g, " ").trim().slice(0, 120) || "A file" : "A file", mime: answer.mime, data: answer.data };
+}
+
+// What the Log keeps of a picture: its row (no data), whether it is removed,
+// and the stop's name for the sentence (a stay's name when it is on a stay,
+// under the same field, so old entries read as before).
+function ticketSnap_(t, stopTitle) {
+  var snap = { id: t.id, stop: t.stop, who: t.who, seat: t.seat, page: t.page, mime: t.mime, w: t.w, h: t.h, size: t.size, chunks: t.chunks, by: t.by, at: t.at, gone: t.gone === true, stopTitle: cellText_(stopTitle) };
+  if (t.stay) snap.stay = t.stay;
+  if (t.paper) snap.paper = t.paper;
+  if (t.role === "booking") snap.role = "booking";
+  return snap;
+}
+
+// ---- the Photo Desk ----
+// The pure half of backend/Photos.js. The limits are js/photos.js LIMITS
+// (a test holds the two equal): a photo is a JPEG the phone made, at most
+// 1080 wide and 1350 tall (what Instagram posts), at most maxChars base64
+// characters, kept in chunks of `chunk` (one cell each, at most `chunks`);
+// its thumb is a JPEG at most thumbSide on its longer side and thumbChars
+// characters (one cell). perFrame live shots per person per frame; perTrip
+// live shots and rowsMax index rows in all; perPerson index rows per person
+// (removed ones counted); bookRows photos to a data book, `books` data books.
+// marksMax rows in the Picks tab (stars and picks, cleared ones counted);
+// dumpPicks the owner's picks on frames that are not daily (the dump's 19).
+var PHOTO_LIMITS = {
+  maxW: 1080, maxH: 1350, maxChars: 360000, chunk: 45000, chunks: 8, thumbSide: 320, thumbChars: 30000,
+  perFrame: 3, perTrip: 330, rowsMax: 360, perPerson: 150, bookRows: 40, books: 9,
+  thumbsPerCall: 8, fullPerCall: 3, apiPerMinute: 30, marksMax: 2000, dumpPicks: 19,
+};
+var DESK_PHOTO_BAD_ = "That photo couldn’t be used. Try another.";
+var DESK_PHOTO_BIG_ = "That photo is too big even made smaller.";
+var DESK_PHOTO_JPEG_ = [0xff, 0xd8, 0xff];
+
+// One base64 JPEG of at most max characters: "" when it is one, else "bad" or "big".
+function photoB64Fault_(data, max) {
+  if (typeof data !== "string" || data === "") return "bad";
+  if (data.length > max) return "big";
+  if (data.length % 4 !== 0 || !B64_RE_.test(data)) return "bad";
+  var head = b64Head_(data, DESK_PHOTO_JPEG_.length);
+  for (var i = 0; i < DESK_PHOTO_JPEG_.length; i++) if (head[i] !== DESK_PHOTO_JPEG_[i]) return "bad";
+  return "";
+}
+
+// A photo as the phone sends it to addPhoto: { id, frame, w, h, data, thumb }
+// (the id is checked before this, by the action). The sizes are checked
+// before the base64 is read, so a huge one costs nothing.
+function validatePhoto(input) {
+  if (!isObj_(input)) return fail_(DESK_PHOTO_BAD_);
+  if (!wholeIn_(input.frame, 1, 99)) return fail_(DESK_PHOTO_BAD_);
+  if (!wholeIn_(input.w, 1, PHOTO_LIMITS.maxW) || !wholeIn_(input.h, 1, PHOTO_LIMITS.maxH)) return fail_(DESK_PHOTO_BAD_);
+  var d = photoB64Fault_(input.data, PHOTO_LIMITS.maxChars);
+  if (d) return fail_(d === "big" ? DESK_PHOTO_BIG_ : DESK_PHOTO_BAD_);
+  var t = photoB64Fault_(input.thumb, PHOTO_LIMITS.thumbChars);
+  if (t) return fail_(t === "big" ? DESK_PHOTO_BIG_ : DESK_PHOTO_BAD_);
+  return { ok: true, value: { id: input.id, frame: input.frame, w: input.w, h: input.h, data: input.data, thumb: input.thumb } };
+}
+
+// The data book (1 to `books`) the next photo goes in, from how many index rows there are (removed ones too).
+function photoBookFor(indexRows) {
+  return Math.min(PHOTO_LIMITS.books, 1 + Math.floor(Math.max(0, indexRows) / PHOTO_LIMITS.bookRows));
+}
+
+// A data row: the id, then the picture's chunks, padded with "" to 8 cells.
+function photoDataRow(id, data) {
+  var row = [id];
+  for (var i = 0; i < PHOTO_LIMITS.chunks; i++) row.push(data.slice(i * PHOTO_LIMITS.chunk, (i + 1) * PHOTO_LIMITS.chunk));
+  return row;
+}
+
+// The picture back from a data row's cells (as Values.batchGet hands them
+// back): only when cell A is the id and the first `chunks` cells joined are
+// `size` characters long; else null.
+function photoFromData(cells, id, chunks, size) {
+  if (!Array.isArray(cells) || String(cells[0]) !== id) return null;
+  if (!wholeIn_(chunks, 1, PHOTO_LIMITS.chunks)) return null;
+  var parts = [];
+  for (var i = 1; i <= chunks; i++) parts.push(cells[i] === undefined || cells[i] === null ? "" : String(cells[i]));
+  var data = parts.join("");
+  return data.length === size ? data : null;
+}
+
+// The sheet row an append landed on, from its answer (Values.append): only
+// when exactly one row was written and its range starts in column A; else null.
+function photoAppendedRow(res) {
+  var u = res && res.updates;
+  if (!u || u.updatedRows !== 1 || typeof u.updatedRange !== "string") return null;
+  var m = /!\$?A\$?(\d+)(?::|$)/.exec(u.updatedRange);
+  if (!m) return null;
+  var row = Number(m[1]);
+  return row >= 2 ? row : null;
+}
+
+// A cell as text, trimmed ("" for nothing).
+function photoText_(v) {
+  return v === undefined || v === null ? "" : String(v).trim();
+}
+
+// A date cell: "YYYY-MM-DD" typed as text (or a formatted date that starts
+// with one), or a date Sheets hands back as a day number; "" otherwise.
+function photoDate_(v) {
+  if (typeof v === "number" && isFinite(v) && v > 20000 && v < 80000) {
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10);
+  }
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(photoText_(v));
+  return m ? m[1] + "-" + m[2] + "-" + m[3] : "";
+}
+
+// A time of day: "H:MM" or "HH:MM" typed as text (00:00 to 23:59; a time
+// cell read as its formatted string may carry ":SS", dropped), or a
+// time-typed cell handed back as a fraction of a day; "HH:MM", else "".
+function photoClock_(v) {
+  if (typeof v === "number") {
+    if (!isFinite(v) || v < 0 || v >= 1) return "";
+    var m = Math.round(v * 1440);
+    if (m >= 1440) return "";
+    var h = Math.floor(m / 60);
+    var mm = m % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+  var t = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/.exec(photoText_(v));
+  if (!t || Number(t[1]) > 23 || Number(t[2]) > 59) return "";
+  return (t[1].length === 1 ? "0" : "") + t[1] + ":" + t[2];
+}
+
+// The Frames tab (n | date | daily | line | from | to | stop | cue | tip) as
+// rows from row 2: the usable frames, in number order, the first row of a
+// number winning. A frame needs a whole number 1 to 99, a date and its words
+// (at most 300 letters). The rest is optional, each "" when blank or not
+// valid: the window on the frame's date (from and to, kept only together and
+// only when to is later than from), the Stops row's id, the minute it is
+// called out (cue), and a tip of at most 80 letters. A row of the first four
+// columns alone (the tab before migrate) is a frame as before.
+function photoFramesFrom(values) {
+  var out = [];
+  var seen = {};
+  (Array.isArray(values) ? values : []).forEach(function (r) {
+    if (!Array.isArray(r)) return;
+    var n = Number(photoText_(r[0]));
+    var date = photoDate_(r[1]);
+    var line = photoText_(r[3]);
+    if (!wholeIn_(n, 1, 99) || !date || !line || line.length > 300 || seen[n]) return;
+    seen[n] = true;
+    var from = photoClock_(r[4]);
+    var to = photoClock_(r[5]);
+    if (!from || !to || to <= from) from = to = "";
+    var stop = photoText_(r[6]);
+    var tip = photoText_(r[8]);
+    out.push({
+      n: n, date: date, daily: photoText_(r[2]).toLowerCase() === "yes", line: line,
+      from: from, to: to, stop: ID_RE_.test(stop) ? stop : "", cue: photoClock_(r[7]), tip: tip.length > 80 ? "" : tip,
+    });
+  });
+  out.sort(function (a, b) { return a.n - b.n; });
+  return out;
+}
+
+// The Index tab's columns A to K as rows from row 2 (L, the thumbs, is never
+// read with them): { rows, total }. rows: one per photo id, the first row of
+// an id winning, ir its sheet row; total: every index row there is.
+function photoRowsFrom(values) {
+  var list = Array.isArray(values) ? values : [];
+  var rows = [];
+  var seen = {};
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (!Array.isArray(r)) continue;
+    var id = photoText_(r[0]);
+    if (!id || seen[id]) continue;
+    seen[id] = true;
+    rows.push({
+      id: id, frame: Number(r[1]), by: photoText_(r[2]), at: photoText_(r[3]), w: Number(r[4]), h: Number(r[5]),
+      size: Number(r[6]), chunks: Number(r[7]), book: Number(r[8]), row: Number(r[9]), gone: photoText_(r[10]).toLowerCase() === "yes", ir: i + 2,
+    });
+  }
+  return { rows: rows, total: list.length };
+}
+
+// A photo as a phone sees it: never its book, row, size or data.
+function photoPublic(r) {
+  return { id: r.id, frame: r.frame, by: r.by, at: r.at, w: r.w, h: r.h };
+}
+
+// The photos still up, in sheet order, as a phone sees them.
+function photosLive(rows) {
+  return rows.filter(function (r) { return !r.gone; }).map(photoPublic);
+}
+
+// The Picks tab (frame | id | by | kind | at) as rows from row 2, against the
+// live index rows (each { id, frame }): { stars, picks, total }. Rows are only
+// ever appended, so the last row wins: for a star the last per person and
+// frame, for a pick (the owner's) the last per frame. A winner whose id is ""
+// (cleared), is not a live shot, or is a shot on another frame counts for
+// nothing. stars [{ frame, id, by }] by frame, then person; picks
+// [{ frame, id }] by frame; total: every row there is.
+function photoMarksFrom(values, liveRows) {
+  var list = Array.isArray(values) ? values : [];
+  var live = {};
+  (Array.isArray(liveRows) ? liveRows : []).forEach(function (r) {
+    if (r && typeof r.id === "string") live[r.id] = r;
+  });
+  var starAt = {};
+  var pickAt = {};
+  list.forEach(function (r) {
+    if (!Array.isArray(r)) return;
+    var frame = Number(photoText_(r[0]));
+    var id = photoText_(r[1]);
+    var by = photoText_(r[2]);
+    var kind = photoText_(r[3]);
+    if (!wholeIn_(frame, 1, 99)) return;
+    if (kind === "star" && by) starAt[by + "\u0000" + frame] = { frame: frame, id: id, by: by };
+    else if (kind === "pick") pickAt[frame] = { frame: frame, id: id };
+  });
+  var holds = function (m) {
+    return m.id !== "" && Object.prototype.hasOwnProperty.call(live, m.id) && Number(live[m.id].frame) === m.frame;
+  };
+  var values_ = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };
+  var stars = values_(starAt).filter(holds);
+  stars.sort(function (a, b) { return a.frame - b.frame || (a.by < b.by ? -1 : a.by > b.by ? 1 : 0); });
+  var picks = values_(pickAt).filter(holds);
+  picks.sort(function (a, b) { return a.frame - b.frame; });
+  return { stars: stars, picks: picks, total: list.length };
+}
+
+// The Quiet tab (date | from | to | why), typed by hand, as rows from row 2:
+// the times nobody is called out. A row needs a date and a window (to later
+// than from), its why at most 20 letters; rows that fail are left out, and
+// at most the first 60 that pass are kept.
+function photoQuietFrom(values) {
+  var out = [];
+  (Array.isArray(values) ? values : []).forEach(function (r) {
+    if (!Array.isArray(r) || out.length >= 60) return;
+    var date = photoDate_(r[0]);
+    var from = photoClock_(r[1]);
+    var to = photoClock_(r[2]);
+    var why = photoText_(r[3]);
+    if (!date || !from || !to || to <= from || why.length > 20) return;
+    out.push({ date: date, from: from, to: to, why: why });
+  });
+  return out;
+}
+
+// Whether the owner may pick a shot on `frame` into the dump: on a daily
+// frame always (it chooses that day's cell of the grid), on a frame that has
+// a pick already (it is replaced), else while the picks on frames that are
+// not daily number fewer than dumpPicks.
+function photoPickRoom(frames, picks, frame) {
+  var daily = {};
+  var plain = {};
+  (Array.isArray(frames) ? frames : []).forEach(function (f) {
+    if (!f) return;
+    if (f.daily) daily[f.n] = true;
+    else plain[f.n] = true;
+  });
+  if (daily[frame]) return true;
+  var list = Array.isArray(picks) ? picks : [];
+  if (list.some(function (p) { return p.frame === frame; })) return true;
+  return list.filter(function (p) { return plain[p.frame]; }).length < PHOTO_LIMITS.dumpPicks;
+}
+
+// PHOTO_BOOKS (a JSON array of spreadsheet ids): the ids, in order; [] when
+// blank; null when it cannot be read (then nothing is made or used).
+function photoBooksFrom(raw) {
+  if (raw === null || raw === undefined || raw === "") return [];
+  var list;
+  try {
+    list = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!Array.isArray(list) || list.length > PHOTO_LIMITS.books + 1) return null;
+  for (var i = 0; i < list.length; i++) if (typeof list[i] !== "string" || !/^[A-Za-z0-9_-]{20,80}$/.test(list[i])) return null;
+  return list;
+}
+
+// What Sheets.Spreadsheets.create is given for book i (0 the index book,
+// 1 to 9 the data books): its title, and its tabs with their header rows and
+// fixed sheet ids (photoTextFormat then makes every cell of them plain text).
+var PHOTO_INDEX_COLS_ = ["id", "frame", "by", "at", "w", "h", "size", "chunks", "book", "row", "gone", "thumb"];
+var PHOTO_DATA_COLS_ = ["id", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"];
+var PHOTO_FRAME_COLS_ = ["n", "date", "daily", "line", "from", "to", "stop", "cue", "tip"];
+var PHOTO_PICK_COLS_ = ["frame", "id", "by", "kind", "at"];
+var PHOTO_QUIET_COLS_ = ["date", "from", "to", "why"];
+function photoBookSpec(i) {
+  var tab = function (id, title, cols) {
+    return {
+      properties: { sheetId: id, title: title, gridProperties: { rowCount: 50, columnCount: cols.length, frozenRowCount: 1 } },
+      data: [{ startRow: 0, startColumn: 0, rowData: [{ values: cols.map(function (c) { return { userEnteredValue: { stringValue: c } }; }) }] }],
+    };
+  };
+  if (i === 0) {
+    return {
+      properties: { title: "MAT photo desk index" },
+      sheets: [tab(0, "Frames", PHOTO_FRAME_COLS_), tab(1, "Index", PHOTO_INDEX_COLS_), tab(2, "Probe", ["probe", "digits"]), tab(3, "Picks", PHOTO_PICK_COLS_), tab(4, "Quiet", PHOTO_QUIET_COLS_)],
+    };
+  }
+  return { properties: { title: "MAT photo desk " + i }, sheets: [tab(0, "Data", PHOTO_DATA_COLS_)] };
+}
+
+// The batchUpdate that makes every cell of book i's tabs plain text.
+function photoTextFormat(i) {
+  var ids = i === 0 ? [0, 1, 2, 3, 4] : [0];
+  return {
+    requests: ids.map(function (id) {
+      return { repeatCell: { range: { sheetId: id }, cell: { userEnteredFormat: { numberFormat: { type: "TEXT" } } }, fields: "userEnteredFormat.numberFormat" } };
+    }),
+  };
+}
+
+// The self-test's made-up rows (migrate): a data row of an id and eight full
+// chunks whose first characters are "+", "/", "=" and digits, and a probe
+// row of a full-size thumb and a short all-digit cell. Not a picture.
+function photoProbeRows() {
+  var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var block = "";
+  while (block.length < PHOTO_LIMITS.chunk) block += abc;
+  var fill = function (head, n) { return (head + block).slice(0, n); };
+  var heads = ["+", "/", "=", "0", "12", "=+", "9/", "/="];
+  var data = ["photoprobe0000000001"];
+  for (var i = 0; i < PHOTO_LIMITS.chunks; i++) data.push(fill(heads[i], PHOTO_LIMITS.chunk));
+  return { data: data, probe: [fill("=0", PHOTO_LIMITS.thumbChars), "0012"] };
+}
+
+// What the Log keeps of an item: the item, minus what is read from the row
+// each time and never written back (an expense's fromPlanner; a stop's
+// fromPlanner, tkFromPlanner and movedFrom, chi#16).
+var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
+function logSnap_(kind, x) {
+  var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
+  if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;
+  var out = {};
+  Object.keys(x).forEach(function (k) { if (drop.indexOf(k) === -1) out[k] = x[k]; });
+  return out;
+}
+
+// ---- the plan, led by the planner's Plan tab (chi#16; README, Plan sync) ----
 // The planner's Plan tab holds one row per stop: its id, day, time, name,
 // booked and fixed. Its rows are untrusted text: these read them, and work
 // out (planJobs) what a pull would add, change, put back or take off in the
@@ -1999,15 +3324,16 @@ function planJobs(read, tix, current, dayDates, appStops) {
 
 // The fields of a stop a person can change, as a fresh object (Actions.js
 // planFields_ for a stop, which Pure.js cannot reach).
-var STOP_FIELDS_ = ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat"];
+// Kept in step with planKind_("stop").fields (tests/plan-sync.test.cjs checks it).
+var STOP_FIELDS_ = ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride"];
 function stopFields_(s) {
   var out = { id: s.id };
   STOP_FIELDS_.forEach(function (k) { out[k] = s[k]; });
   return out;
 }
 
+
 if (typeof module !== "undefined") {
-  module.exports = { TABS, KINDS, tripMismatch, rateRounded, TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, keyHolder, blankSecrets, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, logSnap_, coordsOf_, pointFromLink, metresBetween_,
-    paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, plannerWhat_,
-    planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
+  module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows,
+    logSnap_, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
 }

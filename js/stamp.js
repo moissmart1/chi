@@ -1,7 +1,6 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The PAID print and the SERVED print (the guest check's time clock), drawn
-// from a stored seed so they look the same on every phone and on every
-// reload. Pure: no DOM, safe to import in Node.
+// The paid stamp (a punch beside PAID), drawn from a stored seed so it looks the same on all
+// three phones and on every reload. Pure: no DOM, safe to import in Node.
 //
 // paidStampSVG returns a string built only from numbers and constants (the
 // seed is read as a whole number first), so it may be set with innerHTML.
@@ -17,7 +16,9 @@ export function rng(seed) {
   };
 }
 
-const PURPLE = "#6B2A8C";
+// The transfer's green print (css/base.css --print), and its narrow face.
+const INK = "#2F4A1E";
+const NARROW = "Archivo Narrow, Arial Narrow, Arial, sans-serif";
 const f1 = (n) => n.toFixed(1);
 const f2 = (n) => n.toFixed(2);
 
@@ -65,57 +66,90 @@ export function wear(id, r, box = 100) {
   return s + "</mask>";
 }
 
-// The cashier's time-clock print that says a payment was made: PAID in a
-// ruled box, and under it the day and time it was stamped (M/D HH:MM on the
-// phone's own clock) when `atMs` is a time. Purple ink, the register face.
-export function paidStampSVG(seed, atMs) {
+// The punch hole: the table seen through the paper, a little shadow on its
+// upper inside edge where the paper's thickness shows (transfer look, pick 4 A).
+// The hole is never worn: only print wears.
+const TABLE = "#1A1614";
+function hole(cx, cy, rad) {
+  return '<circle cx="' + f1(cx) + '" cy="' + f1(cy) + '" r="' + f1(rad) + '" fill="' + TABLE + '"/>' +
+    '<path d="M' + f1(cx - rad * 0.86) + " " + f1(cy - rad * 0.2) + "A" + f1(rad) + " " + f1(rad) + " 0 0 1 " + f1(cx + rad * 0.86) + " " + f1(cy - rad * 0.2) +
+    '" fill="none" stroke="#000" stroke-opacity=".8" stroke-width="' + f1(rad * 0.22) + '" stroke-linecap="round"/>';
+}
+
+// Paid: a round punch through the paper beside the word PAID, letter-spaced in
+// the narrow face. The settle-up moment, and only that, is drawn this way.
+export function paidStampSVG(seed) {
   const n = Number.parseInt(seed, 10);
   const id = n >= 1 && n <= 0xffffffff ? n : 1;
   const r = rng(id);
   const defs = wear(id, r);
-  const ms = typeof atMs === "number" ? atMs : NaN;
-  let when = "";
-  if (isFinite(ms)) {
-    const d = new Date(ms);
-    const two = (v) => String(v).padStart(2, "0");
-    when = d.getMonth() + 1 + "/" + d.getDate() + " " + two(d.getHours()) + ":" + two(d.getMinutes());
-  }
-  // The box squeezes a little ink past its edge on one side.
-  const sx = (r() - 0.5) * 1.6;
-  const sy = (r() - 0.5) * 1.6;
+  // A driver's punch is never quite in the same place twice.
+  const hx = 24 + (r() - 0.5) * 3;
+  const hy = 50 + (r() - 0.5) * 3;
   return '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" +
-    '<g mask="url(#pm' + id + ')" fill="' + PURPLE + '" font-family="VT323, ui-monospace, Courier New, monospace" text-anchor="middle">' +
-    '<rect x="5" y="' + (when ? 22 : 28) + '" width="90" height="' + (when ? 56 : 44) + '" rx="4" fill="none" stroke="' + PURPLE + '" stroke-width="3"/>' +
-    '<rect x="' + f1(4 + sx) + '" y="' + f1((when ? 21 : 27) + sy) + '" width="92" height="' + (when ? 58 : 46) + '" rx="5" fill="none" stroke="' + PURPLE + '" stroke-width="1" opacity=".4" stroke-dasharray="' + f1(30 + r() * 60) + " " + f1(20 + r() * 40) + '"/>' +
-    '<text x="50" y="' + (when ? 55 : 63) + '" font-size="' + (when ? 34 : 38) + '">PAID</text>' +
-    (when ? '<text x="50" y="71" font-size="15">' + when + "</text>" : "") +
+    hole(hx, hy, 15) +
+    '<g mask="url(#pm' + id + ')" fill="' + INK + '">' +
+    '<text x="70" y="58" text-anchor="middle" font-family="' + NARROW + '" font-weight="700" font-size="23" letter-spacing="2.5" textLength="50" lengthAdjust="spacingAndGlyphs">PAID</text>' +
+    "</g></svg>";
+}
+
+// Done (a to-do ticked off): a quiet printed box with DONE in it, never the
+// punch, which belongs to settling up alone.
+export function doneMarkSVG(seed) {
+  const n = Number.parseInt(seed, 10);
+  const id = n >= 1 && n <= 0xffffffff ? n : 1;
+  const r = rng(id);
+  const defs = wear("d" + id, r);
+  return '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" +
+    '<g mask="url(#pmd' + id + ')" fill="' + INK + '">' +
+    '<rect x="14" y="34" width="72" height="32" fill="none" stroke="' + INK + '" stroke-width="3"/>' +
+    '<text x="50" y="58" text-anchor="middle" font-family="' + NARROW + '" font-weight="700" font-size="21" letter-spacing="2.5" textLength="54" lengthAdjust="spacingAndGlyphs">DONE</text>' +
     "</g></svg>";
 }
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ESC[c]);
 
-// The served print on a used day's guest check: the cashier's time clock
-// in purple ink, SERVED, the date, the place and the issuer's mark in a
-// ruled box, speckled where the ink did not take. The same seed draws the
-// same print on every phone. place, date and mark are escaped, so the string
-// may be set with innerHTML.
+// The round green gate stamp on a used day's ticket: the place, the date and
+// the issuer's mark between two rules, speckled where the ink did not take.
+// The same seed draws the same stamp on every phone. place, date and mark are
+// escaped, so the string may be set with innerHTML.
 export function gateStampSVG(seed, place, date, mark) {
   const n = Number.parseInt(seed, 10);
   const id = n >= 1 && n <= 0xffffffff ? n : 1;
   const r = rng(id);
   let speckle = "";
-  for (let i = 0; i < 70; i++) {
-    speckle += '<circle cx="' + f1(r() * 120) + '" cy="' + f1(r() * 80) + '" r="' + f1(0.4 + r() * 1.6) + '" fill="#000" opacity="' + f2(0.35 + r() * 0.55) + '"/>';
+  for (let i = 0; i < 60; i++) {
+    speckle += '<circle cx="' + f1(r() * 100) + '" cy="' + f1(r() * 100) + '" r="' + f1(0.5 + r() * 2.2) + '" fill="#000" opacity="' + f2(0.45 + r() * 0.55) + '"/>';
   }
   const p = String(place);
-  const size = [...p].length > 18 ? 9 : [...p].length > 13 ? 10.5 : 12.5;
-  return '<svg viewBox="0 0 120 80" width="100%" height="100%" aria-hidden="true" focusable="false"><defs>' +
-    '<mask id="gm' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="80"><rect width="120" height="80" fill="#fff"/>' + speckle + "</mask></defs>" +
-    '<g mask="url(#gm' + id + ')" fill="' + PURPLE + '" font-family="VT323, ui-monospace, Courier New, monospace" text-anchor="middle">' +
-    '<rect x="3" y="3" width="114" height="74" rx="5" fill="none" stroke="' + PURPLE + '" stroke-width="2.6"/>' +
-    '<text x="60" y="30" font-size="25">SERVED</text>' +
-    '<text x="60" y="49" font-size="17">' + esc(date) + '</text>' +
-    '<text x="60" y="63" font-size="' + size + '">' + esc(p) + '</text>' +
-    '<text x="60" y="73.5" font-size="10.5">' + esc(String(mark).toUpperCase()) + "</text></g></svg>";
+  const size = [...p].length > 3 ? 13 : 17;
+  return '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false"><defs>' +
+    '<mask id="gm' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/>' + speckle + "</mask></defs>" +
+    '<g mask="url(#gm' + id + ')" fill="' + INK + '" font-family="' + NARROW + '" font-weight="700" text-anchor="middle">' +
+    '<circle cx="50" cy="50" r="45" fill="none" stroke="' + INK + '" stroke-width="3.5"/>' +
+    '<path d="M9 36h82M9 64h82" stroke="' + INK + '" stroke-width="2.5"/>' +
+    '<text x="50" y="29" font-size="' + size + '">' + esc(p) + '</text>' +
+    '<text x="50" y="58" font-size="21">' + esc(date) + '</text>' +
+    '<text x="50" y="82" font-size="13">' + esc(mark) + "</text></g></svg>";
+}
+
+// The seal that lands on a settled slip's head (transfer look, pick 4 A): a
+// punch hole beside PAID, letter-spaced, with "2037.12.19" under the word.
+// `day` is "YYYY-MM-DD"; it is printed only when it is one, so the string is
+// built from digits and constants and may be set with innerHTML. The print's
+// wear has ids with a "b", so the seal never shares a mask with the paid
+// stamp drawn from the same seed. The hole is never worn.
+export function boxSealSVG(seed, day) {
+  const n = Number.parseInt(seed, 10);
+  const id = n >= 1 && n <= 0xffffffff ? n : 1;
+  const r = rng(id);
+  const defs = wear("b" + id, r, 100);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day));
+  const date = m ? m[1] + "." + m[2] + "." + m[3] : "";
+  return '<svg viewBox="0 0 100 46" width="100%" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" +
+    hole(17, 23, 12) +
+    '<g mask="url(#pmb' + id + ')" fill="' + INK + '" text-anchor="middle">' +
+    '<text x="63" y="' + (m ? 27 : 30) + '" font-size="19" font-family="' + NARROW + '" font-weight="700" letter-spacing="3" textLength="52" lengthAdjust="spacingAndGlyphs">PAID</text>' +
+    (m ? '<text x="63" y="38.5" font-size="7.5" font-family="' + NARROW + '" font-weight="600" letter-spacing=".6" textLength="44" lengthAdjust="spacingAndGlyphs">' + date + "</text>" : "") + "</g></svg>";
 }

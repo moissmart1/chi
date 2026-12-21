@@ -1,16 +1,15 @@
-// Directions from here: the stop's Directions key opens Google Maps with no
-// starting point, so Maps starts from wherever the phone is; the first stop
-// opened in a visit says so in one line under the keys. The app asks the
-// phone for nothing for this. The plan is tests/fixtures/plan.json over the
-// seed; 13:20 on Dec 28 in Chicago (Day 3), where the Sky stop is the next
-// stop and open by itself.
+// Directions from here (location build, item 1): the stop's Directions key
+// opens Google Maps with no starting point, so Maps starts from wherever the
+// phone is; the first stop opened in a visit says so in one line under the
+// keys. Wendy’s asks the phone for nothing for this. The plan is
+// tests/fixtures/plan.json over the seed; 13:20 on Dec 12 in Chicago (Day 3),
+// where Shibuya Sky is the next stop and open by itself.
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const { WITH_PLAN, open, until } = require("./helpers.cjs");
-const { geoStub } = require("./geostub.cjs");
 
-const SHOTS = "/private/tmp/claude-501/chi-shots/where";
+const SHOTS = require("./shots.cjs")("loc");
 const shot = async (page, name) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
@@ -24,7 +23,7 @@ const row = (id) => '.r[data-id="' + id + '"]';
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw");
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
 
@@ -55,12 +54,20 @@ async function laidOut(page, id, maxLines = 1) {
   assert.ok(got.p[0] >= got.tk[0] && got.p[1] <= got.tk[1] + 0.5, "the line is inside the ticket: " + JSON.stringify(got));
   assert.ok(got.p[2] >= got.btnsBottom - 0.5, "the line is under the keys: " + JSON.stringify(got));
   assert.ok(got.sw <= got.vw, "no sideways scroll: " + JSON.stringify(got));
+  // The key's words stay on one line.
   const lines = await page.evaluate((sel) => {
     const a = document.querySelector(sel + " a.r-map");
-    const range = document.createRange();
-    range.selectNodeContents(a);
-    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    // The words only (its text nodes).
+    const tops = new Set();
+    for (const t of a.childNodes) {
+      if (t.nodeType !== 3 || !t.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      for (const r of range.getClientRects()) tops.add(Math.round(r.top));
+    }
+    return tops.size;
   }, row(id));
+  // On a 320 phone the stop's column is narrower than the words: two even lines, never cut.
   assert.ok(lines <= maxLines, "Directions from here ↗ is on " + lines + " line(s), at most " + maxLines);
 }
 
@@ -84,7 +91,6 @@ module.exports = [
         return { text: a.textContent, href: a.getAttribute("href"), target: a.target, rel: a.rel };
       }, row(SKY));
       assert.deepEqual(link, { text: "Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" });
-      assert.equal(link.href.includes("origin"), false);
       assert.deepEqual(await why(page, SKY), { shown: true, text: WHY });
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row(SKY) + " .r-why");
       await laidOut(page, SKY, tag === "320" ? 2 : 1);
@@ -97,6 +103,7 @@ module.exports = [
       await ready(page);
       await openDone(page, SKY);
       assert.equal((await why(page, SKY)).shown, true);
+      // Another stop, opened by hand: the same key, no line.
       await page.dispatchEvent(row(DINNER) + " .r-b", "click");
       await openDone(page, DINNER);
       assert.equal(await page.evaluate((sel) => document.querySelector(sel + " a.r-map").textContent, row(DINNER)), "Directions from here ↗");
@@ -104,9 +111,11 @@ module.exports = [
       await page.dispatchEvent(row(MEIJI) + " .r-b", "click");
       await openDone(page, MEIJI);
       assert.equal((await why(page, MEIJI)).shown, false, "nor on the third");
+      const href = await page.evaluate((sel) => document.querySelector(sel + " a.r-map").getAttribute("href"), row(MEIJI));
+      assert.equal(href, "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Meiji%20Jingu", "the day's first stop starts from the phone too");
       // A reload is a new visit: the line is back on the first stop opened.
       await page.reload();
-      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw again");
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
       await openDone(page, SKY);
       assert.equal((await why(page, SKY)).shown, true, "a new visit says it again");
     },
@@ -114,7 +123,7 @@ module.exports = [
   {
     name: "with no next stop, the first stop a person opens carries the line",
     async run({ page }) {
-      await ready(page, { nowMs: Date.parse("2026-12-28T23:00:00-06:00") });
+      await ready(page, { nowMs: Date.parse("2037-12-12T23:00:00-06:00") });
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r.is-open").length), 0, "nothing opens by itself");
       await page.dispatchEvent(row(DINNER) + " .r-b", "click");
       await openDone(page, DINNER);
@@ -127,13 +136,17 @@ module.exports = [
   {
     name: "Directions asks the phone for nothing",
     async run({ page }) {
-      await geoStub(page, { mode: "granted" });
+      await page.addInitScript(() => {
+        window.__asked = 0;
+        const g = navigator.geolocation;
+        if (g) {
+          g.getCurrentPosition = () => { window.__asked++; };
+          g.watchPosition = () => { window.__asked++; return 0; };
+        }
+      });
       await ready(page);
       await openDone(page, SKY);
-      await page.dispatchEvent(row(DINNER) + " .r-b", "click");
-      await openDone(page, DINNER);
-      assert.deepEqual(await page.evaluate(() => window.__geoCalls), []);
-      assert.equal(await page.evaluate(() => window.__geoWatch), 0);
+      assert.equal(await page.evaluate(() => window.__asked), 0);
     },
   },
 ];

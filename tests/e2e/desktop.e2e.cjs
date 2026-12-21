@@ -11,34 +11,29 @@
 // These cases run as a computer: a mouse and a keyboard, no touch.
 
 const assert = require("node:assert/strict");
-const { SEED, WITH_PLAN, NOON28, makeBackend, open, advance, until, visible } = require("./helpers.cjs");
+const { SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible } = require("./helpers.cjs");
 
 const BIG = { width: 1440, height: 900 };
 const LAPTOP = { width: 1280, height: 720 };
 const BETWEEN = { width: 800, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
-const D12 = "2026-12-28";
+const D12 = "2037-12-12";
 const SKY = "planstop1203";
 
 const isOpen = (page, id) => page.evaluate((i) => {
   const el = document.getElementById(i);
   return !!el && el.classList.contains("is-open");
 }, id);
-const waitOpen = (page, id) => until(() => isOpen(page, id), "#" + id + " opens");
-const waitClosed = (page, id) => until(async () => !(await isOpen(page, id)), "#" + id + " closes");
-// Sheets rise over half a second of real time (the page's clock is paused,
-// so this looks twice, 120 ms apart, from here): wait until one stands still.
-const still = (page, id) => until(async () => {
-  const top = () => page.evaluate((i) => document.getElementById(i).getBoundingClientRect().top, id);
-  const a = await top();
-  await page.waitForTimeout(120);
-  return (await isOpen(page, id)) && Math.abs((await top()) - a) < 0.5;
-}, "#" + id + " stands still");
+// Open and at rest: a tap is never aimed at a sheet still sliding up (helpers.cjs atRest).
+const waitOpen = (page, id) => atRest(page, "#" + id);
+const waitClosed = (page, id) => atRest(page, "#" + id, { open: false });
+// Sheets rise over half a second of real time: wait until one stands still.
+const still = (page, id) => atRest(page, "#" + id, { message: "#" + id + " stands still" });
 
 async function both(page, opts = {}) {
-  const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON28, tab: "money", ...opts });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0 && document.querySelectorAll("#rail .pg .tk").length === 7), "both panes draw");
+  const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON12, tab: "money", ...opts });
+  await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0 && document.querySelectorAll("#rail .pg .tk").length === 11), "both panes draw");
   // The views fade in and out over .16 s of real time.
   await until(() => page.evaluate(() => [...document.querySelectorAll(".view")].every((v) => getComputedStyle(v).opacity === (v.classList.contains("is-active") ? "1" : "0"))), "the views have faded");
   return backend;
@@ -117,7 +112,7 @@ for (const size of [BIG, LAPTOP]) {
   const at = " (" + size.width + "x" + size.height + ")";
   cases.push(
     {
-      name: "two panes: both views shown, neither inert, a centred square block, equal panes of at most 500 px, the rail holds You and Ring up" + at,
+      name: "two panes: both views shown, neither inert, a centred square block, equal panes of at most 500 px, the rail holds Tickets (a trip day), Ring up and You" + at,
       viewport: size,
       mobile: false,
       async run({ page }) {
@@ -138,7 +133,8 @@ for (const size of [BIG, LAPTOP]) {
         assert.ok(l.days.right <= l.money.left + 0.5, "Days on the left, Money on the right");
         assert.ok(l.money.right <= l.nav.left + 0.5 && l.nav.right <= l.phone.right + 0.5, "the rail on the right edge");
         assert.ok(l.nav.top <= l.phone.top + 0.5 && l.nav.bottom >= l.phone.bottom - 0.5, "the rail runs the block's height");
-        assert.deepEqual(l.keys, ["youBtn", "ring"], "the rail shows You and Ring up only");
+        // A trip day: Tickets has Before's place (the Days and Money keys are hidden, both panes are there).
+        assert.deepEqual(l.keys, ["tickets", "ring", "youBtn"], "the rail shows Tickets, Ring up and You only");
         await scrollsAlone(page, "vMoney", "vDays");
         // The Days pane scrolls too when its ticket is longer than the window.
         const tall = await page.evaluate(() => { const v = document.getElementById("vDays"); return v.scrollHeight > v.clientHeight; });
@@ -155,6 +151,8 @@ for (const size of [BIG, LAPTOP]) {
         await waitOpen(page, "reg");
         inside(await rect(page, "#reg"), await rect(page, "#vMoney"), "the register");
         assert.equal(await visible(page, "#nav #youBtn"), true, "the rail stays while the register is open");
+        // Dec 12 is a trip day in Chicago, so it opens in US$ (issue #141): the currency key turns it to $.
+        await page.click("#kCur");
         for (const k of ["1", "2", "5", "9", "Backspace", ".", "5"]) await page.keyboard.press(k);
         assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "$125.5", "the keyboard typed the amount");
         await page.click("#xWhat");
@@ -162,7 +160,7 @@ for (const size of [BIG, LAPTOP]) {
         await page.keyboard.press("Enter");
         // As on a phone, the register stays open for the next one, its display cleared.
         await until(() => page.evaluate(() => [...document.querySelectorAll("#rc .rc-row")].some((r) => r.textContent.includes("Desk tea"))), "the line is on the receipt");
-        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "$0");
+        assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "US$0", "the next one starts in US$ again");
         await until(() => backend.fake.tables.Expenses.some((e) => e.title === "Desk tea" && Number(e.amount) === 125.5), "the backend has it");
         const l = await layout(page);
         assert.ok(l.daysShown && l.moneyShown, "the ticket is still beside the receipt");
@@ -236,14 +234,14 @@ for (const size of [BIG, LAPTOP]) {
       async run({ page }) {
         await both(page);
         const day = () => page.textContent("#dayCount span");
-        assert.equal(await day(), "Day 3 of 7");
+        assert.equal(await day(), "Day 3 of 11");
         await page.click("#pager .sq:nth-child(5)");
-        await until(async () => (await day()) === "Day 5 of 7", "a click on the fifth square shows day 5");
+        await until(async () => (await day()) === "Day 5 of 11", "a click on the fifth square shows day 5");
         await page.keyboard.press("ArrowRight");
-        await until(async () => (await day()) === "Day 6 of 7", "the right arrow shows the next day");
+        await until(async () => (await day()) === "Day 6 of 11", "the right arrow shows the next day");
         await page.keyboard.press("ArrowLeft");
         await page.keyboard.press("ArrowLeft");
-        await until(async () => (await day()) === "Day 4 of 7", "the left arrow shows the day before");
+        await until(async () => (await day()) === "Day 4 of 11", "the left arrow shows the day before");
         // The rail follows: the ticket in view is day 4's.
         await until(() => page.evaluate(() => {
           const rail = document.getElementById("rail");
@@ -265,8 +263,8 @@ for (const size of [BIG, LAPTOP]) {
             const a = document.activeElement;
             if (!a || a === document.body) return null;
             const s = getComputedStyle(a);
-            // Look C: one ink, on the paper as on the linen counter.
-            const ink = ["rgb(31, 26, 20)"];
+            // The light print (--text), the green print on buff (--print) and the light green on the table (--go-lt).
+            const ink = ["rgb(237, 228, 207)", "rgb(47, 74, 30)", "rgb(207, 224, 188)"];
             return { tag: a.tagName, id: a.id, ok: a.matches(":focus-visible") && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2 && ink.includes(s.outlineColor), color: s.outlineColor };
           });
           if (f) seen.push(f);
@@ -274,11 +272,11 @@ for (const size of [BIG, LAPTOP]) {
         assert.ok(seen.length >= 20, "Tab reaches the controls: " + seen.length);
         const bad = seen.filter((f) => !f.ok);
         assert.deepEqual(bad, [], "every focused control shows a ring in the app's ink");
-        // On the counter as on paper, the ring is the check's ink.
+        // On paper the ring is the print colour, on the dark ground the light ink.
         await page.focus("#histBtn");
         await page.keyboard.press("Shift+Tab");
         await page.keyboard.press("Tab");
-        assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineColor), "rgb(31, 26, 20)");
+        assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineColor), "rgb(237, 228, 207)");
         // Hover: a key on the rail changes under the mouse.
         const bg = () => page.evaluate(() => getComputedStyle(document.getElementById("youBtn")).backgroundColor);
         const plain = await bg();
@@ -290,6 +288,41 @@ for (const size of [BIG, LAPTOP]) {
 }
 
 cases.push(
+  {
+    name: "Before opens over the Days pane, the Days key in the rail is the way back, and what the app remembers is left alone",
+    viewport: BIG,
+    mobile: false,
+    async run({ page }) {
+      const BHEAD = ["#", "Item", "Who", "Book by", "Status", "Notes", "Booking link"];
+      const CHEAD = ["#", "Date / time", "Agent / session", "Tab", "Cell(s)", "Item", "Old value", "New value", "Why", "Proof / source", "Verified?"];
+      const items = [{ "#": 1, Item: "Rail pass seat reservations", "Book by": "2037-11-14", Status: "Not booked" }, { "#": 2, Item: "Tea ceremony class", "Book by": "2037-11-18", Status: "Pending" }];
+      const nowMs = Date.parse("2037-11-16T19:00:00Z");
+      const backend = makeBackend({ ...WITH_PLAN, plannerId: "fakePlannerSheet_desk", plannerTabs: { "Book Now": [["Before we go: bookings"], BHEAD, ...items.map((o) => BHEAD.map((h) => (o[h] === undefined ? "" : o[h])))], "Change Log": [CHEAD] } }, { now: nowMs - 300000 });
+      assert.equal((await backend.fake({ key: "test-key", actor: "Mika", action: "syncTodos", args: {} })).ok, true);
+      backend.now = nowMs;
+      await open(page, { backend, nowMs, tab: "money" });
+      await until(() => visible(page, "#beforeBtn"), "the Before key is in the rail");
+      assert.deepEqual((await layout(page)).keys, ["before", "ring", "youBtn"], "Before, Ring up and You");
+      await page.click("#beforeBtn");
+      await until(() => visible(page, "#todos"), "the list shows");
+      await until(async () => (await layout(page)).moneyShown, "Money has finished fading in beside Before");
+      const l = await layout(page);
+      const before = await rect(page, "#vBefore");
+      assert.ok(Math.abs(before.left - l.days.left) < 1 && Math.abs(before.width - l.days.width) < 1, "Before stands where the Days pane stands");
+      assert.equal(await page.evaluate(() => document.getElementById("vBefore").inert), false);
+      assert.equal(l.moneyShown && !l.moneyInert, true, "Money is still shown and usable");
+      assert.equal(await page.evaluate(() => document.getElementById("vDays").inert), true, "Days is put away under it");
+      assert.deepEqual(l.keys, ["days", "before", "ring", "youBtn"], "the Days key is the way back");
+      assert.equal(await page.evaluate(() => document.getElementById("beforeBtn").classList.contains("is-active")), true);
+      await page.click('#nav [data-tab="days"]');
+      await until(async () => (await layout(page)).daysShown, "Days is back");
+      assert.deepEqual((await layout(page)).keys, ["before", "ring", "youBtn"]);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tab")), "money", "the remembered tab is left as it was");
+      // A narrow window shows that tab.
+      await page.setViewportSize(PHONE);
+      await until(() => page.evaluate(() => document.querySelector(".view.is-active").id === "vMoney" && !document.getElementById("vDays").classList.contains("is-active")), "the phone shows Money");
+    },
+  },
   {
     name: "between (800x900): one column of at most 560 px, square, the window's height, the bar across its foot",
     viewport: BETWEEN,
@@ -305,7 +338,7 @@ cases.push(
       assert.ok(l.phone.width <= 560 && l.phone.width >= 500, "a column of at most 560 px: " + l.phone.width);
       assert.ok(Math.abs(l.phone.left - (l.innerWidth - l.phone.right)) <= 1, "centred");
       assert.ok(Math.abs(l.nav.bottom - l.phone.bottom) < 1 && Math.abs(l.nav.width - l.phone.width) < 1 && l.nav.height < 120, "the bar across the foot: " + JSON.stringify(l.nav));
-      assert.deepEqual(l.keys, ["days", "money", "youBtn", "ring"], "the same keys as a phone");
+      assert.deepEqual(l.keys, ["days", "tickets", "ring", "money", "youBtn"], "the same keys as a phone (a trip day: Tickets in Before's place)");
       assert.equal(l.moneyShown && !l.daysShown, true, "one view at a time");
     },
   },
@@ -321,15 +354,15 @@ cases.push(
       await page.click("#xWhat");
       await page.keyboard.type("Half typed");
       const amt = () => page.evaluate(() => document.getElementById("xAmt").textContent.replace(/\s+/g, ""));
-      assert.equal(await amt(), "$42");
+      assert.equal(await amt(), "US$42");
       await page.setViewportSize(PHONE);
       await until(async () => (await rect(page, "#phone")).width === 390, "the phone fills the window");
       assert.equal(await isOpen(page, "reg"), true, "still open on the phone");
-      assert.equal(await amt(), "$42");
+      assert.equal(await amt(), "US$42");
       await page.setViewportSize(BIG);
       await until(async () => (await layout(page)).moneyShown && (await layout(page)).daysShown, "two panes again");
       assert.equal(await isOpen(page, "reg"), true, "still open");
-      assert.equal(await amt(), "$42", "the amount is kept");
+      assert.equal(await amt(), "US$42", "the amount is kept");
       assert.equal(await page.inputValue("#xWhat"), "Half typed", "the title is kept");
       inside(await rect(page, "#reg"), await rect(page, "#vMoney"), "the register lands in the Money pane");
     },
@@ -425,7 +458,7 @@ cases.push(
       assert.equal(await page.evaluate(() => matchMedia("(hover:hover)").matches), false, "a touch device, no hover");
       const l = await layout(page);
       assert.ok(l.daysShown && l.moneyShown && !l.daysInert && !l.moneyInert, "both panes in use");
-      assert.deepEqual(l.keys, ["youBtn", "ring"]);
+      assert.deepEqual(l.keys, ["tickets", "ring", "youBtn"]);
       assert.equal((await shapeOf(page)).geo, "WIDE");
     },
   },
@@ -441,7 +474,7 @@ cases.push(
         for (const key of ["7", "0", "Enter"]) document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
       });
       for (const k of ["7", "0", "Enter"]) await page.keyboard.press(k);
-      assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "$0", "nothing typed");
+      assert.equal((await page.textContent("#xAmt")).replace(/\s+/g, ""), "US$0", "nothing typed");
       const n = backend.fake.tables.Expenses.length;
       await page.waitForTimeout(300);
       assert.equal(backend.fake.tables.Expenses.length, n, "nothing rung up");
@@ -459,11 +492,11 @@ cases.push(
       await page.click("#ring");
       await waitOpen(page, "reg");
       for (const k of ["1", "2"]) await page.keyboard.press(k);
-      assert.equal(await amt(), "$12");
+      assert.equal(await amt(), "US$12");
       // From a field: the digit is the field's.
       await page.click("#xWhat");
       await page.keyboard.type("Tea 5");
-      assert.equal(await amt(), "$12", "a digit typed in the title stays in the title");
+      assert.equal(await amt(), "US$12", "a digit typed in the title stays in the title");
       assert.equal(await page.inputValue("#xWhat"), "Tea 5");
       // A conversion being confirmed: Safari sends Enter with keyCode 229.
       await page.evaluate(() => {
@@ -473,7 +506,7 @@ cases.push(
       await page.waitForTimeout(300);
       assert.equal(count(), n, "a confirming Enter rings nothing up");
       assert.equal(await page.evaluate(() => document.activeElement.id), "xWhat", "and the title keeps focus");
-      assert.equal(await amt(), "$12");
+      assert.equal(await amt(), "US$12");
       await page.evaluate(() => {
         document.activeElement.blur();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true }));
@@ -482,13 +515,13 @@ cases.push(
       assert.equal(count(), n, "nor on the page");
       // With a modifier: the browser's, not the register's.
       for (const k of ["Meta+3", "Control+3", "Alt+3"]) await page.keyboard.press(k);
-      assert.equal(await amt(), "$12", "no digit with a modifier");
+      assert.equal(await amt(), "US$12", "no digit with a modifier");
       // Enter on a ticket row opens or closes the row, nothing else.
-      await page.evaluate(() => document.querySelector('#rail .pg[data-date="2026-12-28"] .r[data-id="planstop1204"] .r-b').focus());
+      await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-12"] .r[data-id="planstop1204"] .r-b').focus());
       await page.keyboard.press("Enter");
       await page.waitForTimeout(300);
       assert.equal(count(), n, "Enter on a ticket row rings nothing up");
-      assert.equal(await amt(), "$12");
+      assert.equal(await amt(), "US$12");
     },
   },
   {
@@ -503,27 +536,64 @@ cases.push(
         return Math.round(rail.scrollLeft / (rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0))) + 1;
       });
       await page.click("#pager .sq:nth-child(7)");
-      await until(async () => (await day()) === "Day 7 of 7" && (await shown()) === 7, "day 7");
+      await until(async () => (await day()) === "Day 7 of 11" && (await shown()) === 7, "day 7");
       for (const size of [PHONE, SIDEWAYS, PHONE, BIG]) {
         await page.setViewportSize(size);
         await page.waitForTimeout(400);
-        assert.equal(await day(), "Day 7 of 7", "the count at " + size.width + "x" + size.height);
+        assert.equal(await day(), "Day 7 of 11", "the count at " + size.width + "x" + size.height);
         assert.equal(await shown(), 7, "the ticket in view at " + size.width + "x" + size.height);
       }
     },
   },
+  {
+    name: "WIDE: only a key that shows is marked current, and when Before goes (Tickets takes its place on Day 1) focus lands on a key that shows",
+    viewport: BIG,
+    mobile: false,
+    async run({ page }) {
+      const BHEAD = ["#", "Item", "Who", "Book by", "Status", "Notes", "Booking link"];
+      const CHEAD = ["#", "Date / time", "Agent / session", "Tab", "Cell(s)", "Item", "Old value", "New value", "Why", "Proof / source", "Verified?"];
+      const items = [{ "#": 2, Item: "Tea ceremony class", "Book by": "2037-11-18", Status: "Pending" }, { "#": 5, Item: "Pocket wifi pickup", "Book by": "2037-11-10", Status: "Booked" }];
+      // A minute to midnight before the first day (Dec 10) in Chicago: the last minute Before has its key.
+      const EVE = Date.parse("2037-12-09T23:59:00-06:00");
+      const backend = makeBackend({ ...WITH_PLAN, plannerId: "fakePlannerSheet_desk", plannerTabs: { "Book Now": [["Before we go: bookings"], BHEAD, ...items.map((o) => BHEAD.map((h) => (o[h] === undefined ? "" : o[h])))], "Change Log": [CHEAD] } }, { now: EVE - 300000 });
+      assert.equal((await backend.fake({ key: "test-key", actor: "Mika", action: "syncTodos", args: {} })).ok, true);
+      backend.now = EVE;
+      await open(page, { backend, nowMs: EVE, tab: "money" });
+      await until(() => visible(page, "#beforeBtn"), "the Before key is in the rail");
+      const marked = () => page.evaluate(() => [...document.querySelectorAll("#nav [aria-current]")].map((b) => (b.getBoundingClientRect().width > 0 ? "" : "hidden:") + (b.dataset.tab || b.id)));
+      assert.deepEqual(await marked(), [], "nothing hidden is marked");
+      await page.click("#beforeBtn");
+      await until(() => page.evaluate(() => document.getElementById("vBefore").classList.contains("is-active") && !document.getElementById("todos").hidden), "the list shows");
+      assert.deepEqual(await marked(), ["before"]);
+      await page.focus("#beforeBtn");
+      // Midnight: Day 1. Before gives its place to Tickets while it has focus.
+      await advance(page, backend, 90 * 1000);
+      await until(async () => !(await visible(page, "#beforeBtn")), "the key goes");
+      await until(() => visible(page, "#ticketsBtn"), "Tickets takes its place");
+      const f = await page.evaluate(() => {
+        const a = document.activeElement;
+        return { body: a === document.body, shows: !!a && a.getBoundingClientRect().width > 0 };
+      });
+      assert.deepEqual(f, { body: false, shows: true }, "focus is on something that shows");
+      assert.deepEqual(await marked(), [], "nothing hidden is marked");
+      // Tickets in the rail is marked current once it is the tab.
+      await page.click("#ticketsBtn");
+      assert.deepEqual(await marked(), ["tickets"]);
+    },
+  },
 );
 
-// The two phone shapes compute what they did before this task.
+// The two phone shapes compute what they did before this task (the views' end
+// padding since raised to stand above the back-to-top circle, iPhone audit Dec 12).
 for (const [size, want] of [
-  [PHONE, { phone: [0, 0, 390, 844], radius: "0px", shadow: "none", views: [0, 0, 390, 844], nav: [0, 762, 390, 82], pad: "96px" }],
-  [SIDEWAYS, { phone: [90, 0, 664, 390], radius: "0px", shadow: "none", views: [90, 0, 560, 390], nav: [650, 0, 104, 390], pad: "24px" }],
+  [PHONE, { phone: [0, 0, 390, 844], radius: "0px", shadow: "none", views: [0, 0, 390, 844], nav: [0, 762, 390, 82], pad: "150px" }],
+  [SIDEWAYS, { phone: [90, 0, 664, 390], radius: "0px", shadow: "none", views: [90, 0, 560, 390], nav: [650, 0, 104, 390], pad: "70px" }],
 ]) {
   cases.push({
     name: "a phone at " + size.width + "x" + size.height + " is laid out as before",
     viewport: size,
     async run({ page }) {
-      await open(page, { seed: SEED, nowMs: NOON28 });
+      await open(page, { seed: SEED, nowMs: NOON12 });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
       const got = await page.evaluate(() => {
         const R = (e) => {

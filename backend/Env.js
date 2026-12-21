@@ -9,6 +9,15 @@ function setProp_(key, value) {
   PropertiesService.getScriptProperties().setProperty(key, String(value));
 }
 
+// Several Script Properties in one read, as { key: value or null }, so a
+// pair written together (setProps_) is never seen half old, half new.
+function getProps_(keys) {
+  var all = PropertiesService.getScriptProperties().getProperties() || {};
+  var out = {};
+  keys.forEach(function (k) { out[k] = Object.prototype.hasOwnProperty.call(all, k) ? all[k] : null; });
+  return out;
+}
+
 function delProp_(key) {
   PropertiesService.getScriptProperties().deleteProperty(key);
 }
@@ -44,28 +53,14 @@ function newPersonKey_() {
   return Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
 }
 
-// A JSON body POSTed to an address (mailLinks, Setup.js: the mail desk), and
-// its JSON answer; null when there is no usable answer. An Apps Script web app
-// answers a POST with a redirect to its output, fetched as a GET
-// (followRedirects). Nothing here is logged: the body holds a link.
-function postJson_(url, body) {
-  try {
-    var res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify(body),
-      muteHttpExceptions: true, followRedirects: true });
-    if (res.getResponseCode() !== 200) return null;
-    return JSON.parse(res.getContentText());
-  } catch (e) {
-    return null;
-  }
-}
-
-// Runs fn under the script lock. If the lock is not free within 8 seconds,
-// returns the busy envelope instead (handle_ adds rev). Sheet writes are
+// Runs fn under the script lock. If the lock is not free within 8 seconds
+// (waitMs, when given: the plan look of issue 155 waits one), returns the
+// busy envelope instead (handle_ adds rev). Sheet writes are
 // buffered: they are flushed before the lock is let go, so the next request
 // never reads the Sheet without them.
-function withLock_(fn) {
+function withLock_(fn, waitMs) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(8000)) {
+  if (!lock.tryLock(typeof waitMs === "number" && waitMs > 0 ? waitMs : 8000)) {
     return { ok: false, error: "busy", message: "Someone else is saving right now. Try again in a moment." };
   }
   try {
@@ -76,21 +71,6 @@ function withLock_(fn) {
     } finally {
       lock.releaseLock();
     }
-  }
-}
-
-// Runs fn under the user lock, so two of the owner's mailLinks runs never
-// overlap (Setup.js). It is not the script lock (withLock_) that phones use:
-// holding it for a whole run never makes a phone wait. True when fn ran,
-// false when another run holds it.
-function withOwnerRunLock_(fn) {
-  var lock = LockService.getUserLock();
-  if (!lock.tryLock(1000)) return false;
-  try {
-    fn();
-    return true;
-  } finally {
-    lock.releaseLock();
   }
 }
 
@@ -158,13 +138,14 @@ function ensureClaudeToken_() {
   setProp_("CLAUDE_TOKEN", Utilities.getUuid().replace(/-/g, ""));
 }
 
-// The planner sheet (R39, R45): Mo's own spreadsheet. The app reads it, and
+// The planner sheet (R39, R45): the owner's own spreadsheet. The app reads it, and
 // writes only what a "Before we go" tick needs (one Status cell, one Change
 // Log row: Actions.js). Its id is kept only in PLANNER_ID: never logged,
 // never in a reply.
 function plannerId_() {
   return getProp_("PLANNER_ID") || null;
 }
+
 
 // A tab's name as an A1 range prefix: 'Book Now'!
 function plannerA1_(tab) {
@@ -246,7 +227,65 @@ function plannerAppendRow_(tab, headerRow, firstCol, values) {
   Sheets.Spreadsheets.Values.append({ values: [values] }, plannerId_(), range, { valueInputOption: "RAW", insertDataOption: "INSERT_ROWS" });
 }
 
+// The day ("YYYY-MM-DD") at the ISO instant `iso` in the zone `tz`; "" when
+// either cannot be read. Reads nothing (the owner's roll call, issue 96).
+function dayIn_(iso, tz) {
+  var ms = Date.parse(iso);
+  if (typeof iso !== "string" || !isFinite(ms)) return "";
+  try {
+    return Utilities.formatDate(new Date(ms), tz, "yyyy-MM-dd");
+  } catch (e) {
+    return "";
+  }
+}
+
 // Now in Toronto, as the planner's Change Log writes it: "YYYY-MM-DD HH:MM ET".
 function torontoNow_() {
-  return Utilities.formatDate(new Date(), "America/Toronto", "yyyy-MM-dd HH:mm") + " ET";
+  return Utilities.formatDate(new Date(), HOME_TZ_, "yyyy-MM-dd HH:mm") + " ET";
 }
+
+// ---- the ticket shelf: the newsletter desk, another script of the owner's (auto-add) ----
+// The desk can read Drive; this script cannot (and must not gain the
+// permission). Its address is the Script Property TICKET_DESK_URL and the key
+// it answers to TICKET_DESK_KEY (made by ticketDeskKey, Setup.js; the desk
+// keeps only its SHA-256). The key travels in the body, never in the address,
+// and is never logged. -> the desk's answer as an object; null when the desk
+// is not set up, can't be reached, or answers something that is not JSON.
+// UrlFetchApp needs only script.external_request, which this script has.
+function deskPost_(payload) {
+  var url = getProp_("TICKET_DESK_URL");
+  var key = getProp_("TICKET_DESK_KEY");
+  if (!url || !key || !/^https:\/\/script\.google\.com\//.test(url)) return null;
+  var body = {};
+  Object.keys(payload).forEach(function (k) { body[k] = payload[k]; });
+  body.k = key;
+  try {
+    var res = UrlFetchApp.fetch(url, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() !== 200) return null;
+    var got = JSON.parse(res.getContentText("UTF-8"));
+    return got && typeof got === "object" ? got : null;
+  } catch (e) {
+    // Never rethrown: an error's text could hold the address.
+    return null;
+  }
+}
+
+// Whether the desk is set up here (both properties there; never their values).
+function deskReady_() {
+  return !!getProp_("TICKET_DESK_URL") && !!getProp_("TICKET_DESK_KEY");
+}
+
+// The script cache, for the desk's list of files between two looks (auto-add).
+function cacheGet_(key) {
+  return CacheService.getScriptCache().get(key);
+}
+
+function cachePut_(key, value, seconds) {
+  CacheService.getScriptCache().put(key, value, seconds);
+}
+
+// Drops one entry of the script cache (the Photo Desk's index, Photos.js).
+function cacheDrop_(key) {
+  CacheService.getScriptCache().remove(key);
+}
+

@@ -9,39 +9,25 @@
 const fs = require("fs");
 const path = require("path");
 const { createFakeBackend } = require("../fake-backend.cjs");
+const steps = require("./steps.cjs");
 
 // MAT_PORT picks the port (default 4173). Two checkouts testing at once need two ports:
 // on one port the second run would be served the first one's files.
 const PORT = Number(process.env.MAT_PORT) || 4173;
 const ORIGIN = "http://localhost:" + PORT;
 const SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "seed.json"), "utf8"));
-// The same lines among three people (Mo, Izzah and Sam), for the cases that
-// need a third person: Simplify routing, more than one debt on the slip.
-// Sam paid what Izzah paid on the first day and the dinner, and shares
-// everything the two share (and the taxi with Izzah).
-const THREE = (() => {
-  const t = JSON.parse(JSON.stringify(SEED));
-  t.addPeople = [{ name: "Sam", initials: "SA" }];
-  for (const e of t.expenses) {
-    if (e.split.length === 2) e.split = ["Mo", "Izzah", "Sam"];
-    else if (e.split.length === 1) e.split = ["Izzah", "Sam"];
-    if (e.id === "seedexp003" || e.id === "seedexp006") e.paidBy = e.addedBy = "Sam";
-  }
-  return t;
-})();
 // A small plan (days, stops, stays) to lay over the seed: WITH_PLAN.
 const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "plan.json"), "utf8"));
 const WITH_PLAN = { ...SEED, ...PLAN };
-// 2026-12-28 13:20 in Chicago.
-const NOON28 = Date.parse("2026-12-28T13:20:00-06:00");
+// 2037-12-12 13:20 in Chicago (the trip's zone, UTC−6 all December).
+const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 // When seed items without an addedAt / stampedAt were made: before the trip,
-// so they are never "new" to a viewer who has looked since. 09:00 on Dec 6
-// in Chicago.
-const SEEDED_AT = "2026-12-06T15:00:00.000Z";
+// so they are never "new" to a viewer who has looked since.
+const SEEDED_AT = "2037-11-20T00:00:00.000Z";
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
-// "YYYY-MM-DD" in Chicago (the trip's zone) at this instant.
+// "YYYY-MM-DD" in the trip's zone (Chicago) at this instant.
 const tripDate = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 
 // backend = { handle(body) -> Promise<envelope>, fake, requests, failWith, now }.
@@ -80,51 +66,83 @@ function makeBackend(seed, { clock, now = Date.now() } = {}) {
 //   leaves it unset. how defaults to "1" (the how-this-works lines already
 //   seen), so only first-open tests see them.
 // - storage: more localStorage keys. Every key is only written when not set
-//   already, so a reload keeps whatever the app stored.
+//   already, so a reload keeps whatever the app stored. "chi.where": "off"
+//   means Location Off chosen in You, so its You mark (chi.whereOff "you",
+//   #138) goes with it; pass "chi.whereOff": null for the old Not now's plain
+//   off (asked again on its next day).
 // - hash: appended to the address (for example "#k=test-key").
 // - own: a person's name: the phone opens on that person's own link (a
 //   personal key made on the backend, kept as backend.ownKeys[name], so two
 //   pages on one backend share it) in place of the shared key; me is then
 //   theirs (security, 2026-11-18).
+// - chi.arrived is seeded as ["off"] (the arrival board never plays, js/app.js moments); a case about it passes "chi.arrived": "" in storage.
+// - chi.punch is seeded as "off" (the new-day punch never plays, js/app.js moments); a case about it passes "chi.punch": "" in storage.
+// - chi.readyOnce is set by default (a phone that has been ready once, #184 B: no notice at the head of Days); pass null in storage for a first open.
 // - tab: the screen the app last showed, put into localStorage as chi.tab,
-//   with chi.tabDay the Chicago date of nowMs (as if it was shown today), so
+//   with chi.tabDay the trip (Chicago) date of nowMs (as if it was shown today), so
 //   the app opens on it. Default "money"; "days" for the Days screen; null
 //   writes neither (the app then decides, from whatever `storage` holds).
 // Time: the page's clock is installed and paused at nowMs, and a backend
 // built here starts its clock (backend.now) at nowMs too. Neither moves on
 // its own: call advance(page, backend, ms) to move both together, so the
 // backend never dates a write ahead of (or behind) what the page shows.
-async function open(page, { seed = SEED, key = "test-key", me = "Mo", how = "1", nowMs = NOON28, storage = {}, backend, hash = "", tab = "money", own = null } = {}) {
+// - shell: true (the default) tells the page it can open with no signal, as an
+//   installed phone can (MAT_TEST_SHELL, read by js/views/ready.js only beside
+//   the fake backend): the line "This phone" (issue 84) then reads as on a
+//   real phone (green when every picture is kept) instead of "Setting up",
+//   since the runner blocks the service worker. false: the real answer (no
+//   worker: Setting up), for the cases that test those states.
+// - tips: false (the default) keeps the paper tags (#97, js/views/tips.js) from coming up
+//   (MAT_TEST_NOTIPS, read by js/app.js only beside the fake backend), so no other case meets them;
+//   tips.e2e.cjs passes tips: true.
+// - pop: false (the default) keeps the stamp that comes up on open (stamp zero, each day's stamp)
+//   from coming up (MAT_TEST_NOPOP, read by js/app.js only beside the fake backend);
+//   true turns it on, for the cases that are about it.
+// - viewer: a name: the phone opens on that name's look-only link (issue 103, viewerKey below), no chi.me.
+async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1", nowMs = NOON12, storage = {}, backend, hash = "", tab = "money", own = null, viewer = null, shell = true, pop = false, tips = false } = {}) {
   const be = backend || makeBackend(seed, { now: nowMs });
   if (own) {
     key = ownKey(be, own);
     me = own;
   }
+  if (viewer) {
+    key = viewerKey(be, viewer);
+    me = null;
+  }
 
-  await page.exposeFunction("__matBridge", async (body) => {
+  const log = steps.logOf(page);
+  // Each step is written down for the failure message (tests/e2e/steps.cjs) and has a limit of its own.
+  const step = (name, work, ms = steps.STEP_MS) => steps.step(log, name, work, ms);
+  if (shell) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_SHELL = true)));
+  // The stamp that comes up on open (js/app.js popBusy, only beside the fake backend) is off by default,
+  // so no other case meets it; stamppop.e2e.cjs passes pop: true.
+  if (!pop) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_NOPOP = true)));
+  if (!tips) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_NOTIPS = true)));
+  await step("exposeFunction", () => page.exposeFunction("__matBridge", async (body) => {
     try {
       return { env: await be.handle(body) };
     } catch {
       return { network: true };
     }
-  });
-  await page.addInitScript(() => {
+  }));
+  await step("init", () => page.addInitScript(() => {
     globalThis.MAT_FAKE_API = async (body) => {
       const r = await globalThis.__matBridge(body);
       if (!r || r.network) throw new Error("No signal");
       return r.env;
     };
-  });
+  }));
 
-  const kept = { "chi.key": key, "chi.me": me, "chi.how": how, "chi.tab": tab, "chi.tabDay": tab === null ? null : tripDate(nowMs) };
-  const entries = Object.entries({ ...kept, ...storage })
+  const kept = { "chi.key": key, "chi.me": me, "chi.how": how, "chi.tab": tab, "chi.tabDay": tab === null ? null : tripDate(nowMs), "chi.readyOnce": "1", "chi.arrived": '["off"]', "chi.punch": "off" };
+  const youOff = storage["chi.where"] === "off" && !("chi.whereOff" in storage) ? { "chi.whereOff": "you" } : {};
+  const entries = Object.entries({ ...kept, ...youOff, ...storage })
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => [k, String(v)]);
   // Seeded once per tab (a sessionStorage mark): a reload after the app took
   // the trip off the phone (a refused key, Forget this phone) must not put
   // the key back.
   const mark = "e2e.seeded." + ++seedCount;
-  await page.addInitScript(([pairs, mark]) => {
+  await step("init", () => page.addInitScript(([pairs, mark]) => {
     try {
       if (sessionStorage.getItem(mark) !== null) return;
       sessionStorage.setItem(mark, "1");
@@ -136,12 +154,43 @@ async function open(page, { seed = SEED, key = "test-key", me = "Mo", how = "1",
     } catch {
       // about:blank and the like have no storage
     }
-  }, [entries, mark]);
+  }, [entries, mark]));
 
-  await page.clock.install({ time: nowMs });
-  await page.clock.pauseAt(nowMs);
-  await page.goto(ORIGIN + "/" + hash);
+  // Install a minute early, then pause at nowMs: install starts the clock
+  // running in real time, so installing at nowMs itself lets a slow machine
+  // tick past nowMs before pauseAt and Playwright throws "Cannot fast-forward
+  // to the past". The margin makes the order impossible to reverse.
+  await step("clock.install", () => page.clock.install({ time: nowMs - 60000 }));
+  await step("clock.pauseAt", () => page.clock.pauseAt(nowMs));
+  // Each step has a limit of its own and says which one ran out (review I5,
+  // 2026-11-29): a load that hangs would otherwise end as the case's own
+  // 30-second time-out, with nothing to say where it stopped.
+  try {
+    await step("goto", () => page.goto(ORIGIN + "/" + hash, { timeout: GOTO_MS }), 0);
+  } catch (e) {
+    throw new Error("the app did not load within " + GOTO_MS / 1000 + " s: " + e.message.split("\n")[0]);
+  }
+  // Initial geometry is measured with the faces the page has requested.
+  await step("fonts.ready", () => stepLimit(page.evaluate(() => document.fonts.ready.then(() => true)), FONTS_MS, "the fonts did not settle within " + FONTS_MS / 1000 + " s"), 0);
+  // MAT_E2E_STEPS: the page's own times since its navigation began (first paint, the app's first draw).
+  if (log && process.env.MAT_E2E_STEPS) {
+    const t = await page.evaluate(() => {
+      if (!globalThis.__matPaint) return null;
+      const [paints, navs] = globalThis.__matPaint();
+      const paint = paints.find((e) => e.name === "first-contentful-paint");
+      const nav = navs[0];
+      return { fcp: paint ? Math.round(paint.startTime) : null, dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : null, load: nav ? Math.round(nav.loadEventEnd) : null };
+    }).catch(() => null);
+    if (t) log.steps.push({ name: "page: fcp " + t.fcp + " ms, DOM ready " + t.dcl + " ms, load " + t.load + " ms", at: Date.now() - log.t0, ms: 0, mark: true });
+  }
   return be;
+}
+const GOTO_MS = 15000;
+const FONTS_MS = 10000;
+// A promise, or an error naming the step once ms have passed (Node's own timer, whatever the page's clock does).
+function stepLimit(promise, ms, message) {
+  let t;
+  return Promise.race([promise, new Promise((_, reject) => (t = setTimeout(() => reject(new Error(message)), ms)))]).finally(() => clearTimeout(t));
 }
 
 let seedCount = 0;
@@ -151,6 +200,21 @@ function ownKey(backend, name) {
   backend.ownKeys = backend.ownKeys || {};
   if (!backend.ownKeys[name]) backend.ownKeys[name] = backend.fake.personKey(name);
   return backend.ownKeys[name];
+}
+
+// `name`'s look-only link on this backend (issue 103; made once, as the owner's phone would).
+function viewerKey(backend, name) {
+  backend.viewerKeys = backend.viewerKeys || {};
+  if (!backend.viewerKeys[name]) backend.viewerKeys[name] = backend.fake.viewerKey(name);
+  return backend.viewerKeys[name];
+}
+
+// The first refusal of a key that opened the trip on this phone is doubted
+// for a minute (2026-12-10, KEY_DOUBTED in js/store.js); a case about what a
+// believed refusal does starts from a first one a minute ago, on the page's
+// clock, so the next refusal is believed at once.
+async function refusedAMinuteAgo(page) {
+  await page.evaluate(() => localStorage.setItem("chi.keyDoubt", String(Date.now() - 60000)));
 }
 
 // Moves the page's clock (running any timers due) and the backend's clock
@@ -176,6 +240,58 @@ async function until(check, message, timeout = 5000) {
     if (Date.now() > end) throw new Error(message + (last ? " (" + last.message + ")" : ""));
     await new Promise((r) => setTimeout(r, 40));
   }
+}
+
+// Waits until a sheet or panel (any element that slides in and out on a class)
+// has come to rest: its class says open (or shut, with open: false), nothing
+// on it or inside it is still running a finite transition or animation on
+// the page's own timeline, and its box is the same on two looks in a row.
+// Waiting for the class alone is not enough: the class goes on as the slide
+// starts, and a tap aimed then lands where the control was, not where it is
+// (the hotel card's Done was 415 px below where it comes to rest, under the
+// screen; CI 2026-11-21, and the register's keys in line.e2e before that).
+// Infinite animations and scroll-driven ones (the Days rail's fan) never end
+// and are not the slide, so they are left out.
+// An element that is not there at all counts as shut. message: what the
+// failure says (default: the selector opens or closes and comes to rest).
+async function atRest(page, selector, { open: isOpen = true, cls = "is-open", timeout = 5000, message } = {}) {
+  let last = null;
+  await until(async () => {
+    const now = await page.evaluate(([sel, cls, isOpen]) => {
+      const el = document.querySelector(sel);
+      if (!el) return isOpen ? null : "gone";
+      if (el.classList.contains(cls) !== isOpen) return null;
+      const moving = el.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity);
+      if (moving) return null;
+      const b = el.getBoundingClientRect();
+      return [b.left, b.top, b.width, b.height].join(",");
+    }, [selector, cls, isOpen]);
+    const same = now !== null && now === last;
+    last = now;
+    return same;
+  }, (message || selector + (isOpen ? " opens" : " closes")) + " (and comes to rest)", timeout);
+}
+
+// Waits until the strip of tickets (#rail) stands on `day` (1-based): the
+// counter says that day and the strip has glided all the way onto its ticket.
+// A square or an arrow starts a smooth glide, and the counter changes before
+// it ends. A click aimed at the arriving ticket during the glide races it:
+// Playwright passes the moment the target holds still for one frame and
+// scrolls it into view itself, and a scroll of the strip in the glide's first
+// half can cut the glide short and snap the strip back to the day it left. The
+// click then lands on a neighbour, which only selects that day (stay.e2e, CI
+// 2026-11-28, run 46118348947). A test that means to race the glide does so
+// on purpose, in one page.evaluate (stay.e2e's "a click on the day a square
+// is gliding to").
+async function railOn(page, day, timeout = 5000) {
+  await until(() => page.evaluate((d) => {
+    const rail = document.getElementById("rail");
+    const count = document.getElementById("dayCount");
+    const pages = rail ? rail.querySelectorAll(".pg") : [];
+    if (!pages[d - 1] || pages.length < 2 || !count || !count.textContent.startsWith("Day " + d + " ")) return false;
+    const step = pages[1].offsetLeft - pages[0].offsetLeft;
+    return step > 0 && Math.abs(rail.scrollLeft - (d - 1) * step) <= 1;
+  }, day), "the strip comes to rest on day " + day, timeout);
 }
 
 // The trimmed textContent of the first match, or null when there is none.
@@ -207,4 +323,9 @@ function visible(page, selector) {
   }, selector);
 }
 
-module.exports = { PORT, ORIGIN, SEED, THREE, PLAN, WITH_PLAN, NOON28, SEEDED_AT, makeBackend, open, ownKey, advance, until, text, expectText, visible };
+// The key that moves focus to the next control. Safari's Tab skips buttons and
+// links unless "Press Tab to highlight each item" is on; Option-Tab reaches them,
+// as a Safari keyboard user presses it. Chrome's Tab reaches them by itself.
+const tabKey = (page) => (page.context().browser().browserType().name() === "webkit" ? "Alt+Tab" : "Tab");
+
+module.exports = { tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, railOn, text, expectText, visible };
