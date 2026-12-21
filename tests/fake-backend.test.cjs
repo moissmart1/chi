@@ -1,28 +1,33 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+// migrate also answers the Photo Desk set-up (backend/Photos.js, tests/backend-photos.test.cjs): left out here.
+const noDesk = (d) => { const { photoDesk, ...rest } = d || {}; return rest; };
 const path = require("node:path");
 const fs = require("node:fs");
 const { createFakeBackend } = require("./fake-backend.cjs");
 const { TABS } = require("../backend/Pure.js");
 
 const KEY = "test-key";
-const ALL = ["Mo", "Izzah"];
+const ALL = ["Mika", "Aron", "Tess"];
 const SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "seed.json"), "utf8"));
 
-// A caller bound to one fake: call(action, args, extra) sends { key, actor: "Mo", action, args, ...extra }.
+// A caller bound to one fake: call(action, args, extra) sends { key, actor: "Mika", action, args, ...extra }.
 function client(seed, opts) {
   const fake = createFakeBackend(seed, opts);
-  const call = (action, args = {}, extra = {}) => fake({ key: KEY, actor: "Mo", action, args, ...extra });
+  const call = (action, args = {}, extra = {}) => fake({ key: KEY, actor: "Mika", action, args, ...extra });
   call.fake = fake;
   return call;
 }
 
 function ramen(over = {}) {
-  return { id: "exp0000001", day: "2026-12-26", title: "Ramen", amount: 4200, currency: "USD", paidBy: "Mo", split: ALL.slice(), ...over };
+  return { id: "exp0000001", day: "2037-12-10", title: "Ramen", amount: 4200, currency: "USD", paidBy: "Mika", split: ALL.slice(), ...over };
 }
 
+// Aron owes Mika $1,500 (#164: a payment is never more than is owed now).
+const OWES = [{ id: "exp0000d01", day: "2037-12-10", title: "Lodge", amount: 3000, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"] }];
+
 function stampOf(over = {}) {
-  return { id: "pay0000001", from: "Izzah", to: "Mo", cad: 25, seed: 3, rot: -2.5, ...over };
+  return { id: "pay0000001", from: "Aron", to: "Mika", cad: 25, seed: 3, rot: -2.5, ...over };
 }
 
 // A request on person `name`'s own link (a personal key, security 2026-11-18).
@@ -41,14 +46,14 @@ async function historyAll(call, args = {}) {
 
 // ---------- the brief's contract tests ----------
 
-test("load returns the trip, two people with Simplify on and no email, no expenses, the rate and seven days", async () => {
+test("load returns the trip, three people with Simplify on and no email, no expenses, the rate and eleven days", async () => {
   const call = client();
   const r = await call("load");
   assert.equal(r.ok, true);
   assert.equal(r.rev, 0);
   const d = r.data;
-  assert.deepEqual(d.trip, { name: "Chicago 2026", start: "2026-12-26", end: "2027-01-01", home: "CAD", currency: "USD", tz: "America/Chicago" });
-  assert.equal(d.people.length, 2);
+  assert.deepEqual(d.trip, { name: "Japan 2037", start: "2037-12-10", end: "2037-12-20", home: "CAD", currency: "USD", tz: "America/Chicago" });
+  assert.equal(d.people.length, 3);
   assert.deepEqual(d.people.map((p) => p.name), ALL);
   for (const p of d.people) {
     assert.equal(p.simplify, true);
@@ -59,34 +64,20 @@ test("load returns the trip, two people with Simplify on and no email, no expens
   assert.deepEqual(d.stops, []);
   assert.deepEqual(d.stays, []);
   assert.equal(d.rateToday, 0.72);
-  assert.equal(d.sheetUrl, "https://example.test/sheet");
-  assert.equal(d.days.length, 7);
-  assert.equal(d.days[0].date, "2026-12-26");
-  assert.equal(d.days[6].date, "2027-01-01");
-  assert.deepEqual([d.days[0].city, d.days[0].title], ["Chicago", ""]);
-});
-
-test("load refuses a Trip tab whose zone or currency is not the app's, saying what to put back", async () => {
-  const fake = createFakeBackend();
-  const call = (action) => fake({ key: "test-key", actor: "Mo", via: "app", action, args: {} });
-  fake.tables.Trip.find((r) => r.key === "currency").value = "JPY";
-  const r = await call("load");
-  assert.equal(r.ok, false);
-  assert.equal(r.error, "wrong_trip");
-  assert.equal(r.message, "The Trip tab doesn’t match this app (currency is JPY, not USD). This app’s zone and currencies are fixed in its code: put the Trip tab back as it was.");
-  assert.equal("data" in r, false);
-  fake.tables.Trip.find((r) => r.key === "currency").value = "USD";
-  assert.equal((await call("load")).ok, true);
+  assert.equal(d.sheetUrl, "", "the shared key is not the owner: no Sheet address (issue 101)");
+  assert.equal(d.days.length, 11);
+  assert.equal(d.days[0].date, "2037-12-10");
+  assert.equal(d.days[10].date, "2037-12-20");
 });
 
 test("a wrong or missing key is refused with bad_key and no data", async () => {
   const fake = createFakeBackend();
   const bodies = [
-    { key: "nope", actor: "Mo", action: "load", args: {} },
-    { actor: "Mo", action: "load", args: {} },
-    { key: "", actor: "Mo", action: "rev", args: {} },
-    { key: "nope", actor: "Mo", action: "addExpense", args: { expense: ramen() } },
-    { key: null, actor: "Mo", action: "history", args: {} },
+    { key: "nope", actor: "Mika", action: "load", args: {} },
+    { actor: "Mika", action: "load", args: {} },
+    { key: "", actor: "Mika", action: "rev", args: {} },
+    { key: "nope", actor: "Mika", action: "addExpense", args: { expense: ramen() } },
+    { key: null, actor: "Mika", action: "history", args: {} },
   ];
   for (const body of bodies) {
     const r = await fake(body);
@@ -100,18 +91,18 @@ test("a wrong or missing key is refused with bad_key and no data", async () => {
 });
 
 test("addExpense stamps the rate and the actor, is live, gets a numeric logId and bumps rev by one", async () => {
-  const call = client(undefined, { clock: () => "2026-12-26T05:00:00.000Z" });
+  const call = client(undefined, { clock: () => "2037-12-10T05:00:00.000Z" });
   const before = (await call("rev")).rev;
-  const r = await call("addExpense", { expense: ramen() }, { actor: "Izzah" });
+  const r = await call("addExpense", { expense: ramen() }, { actor: "Aron" });
   assert.equal(r.ok, true);
   const e = r.data.expense;
   assert.equal(e.rate, 0.72);
-  assert.equal(e.addedBy, "Izzah");
-  assert.equal(e.addedAt, "2026-12-26T05:00:00.000Z");
+  assert.equal(e.addedBy, "Aron");
+  assert.equal(e.addedAt, "2037-12-10T05:00:00.000Z");
   assert.equal(e.deleted, false);
   assert.equal(e.title, "Ramen");
   assert.equal(e.amount, 4200);
-  assert.equal(e.paidBy, "Mo");
+  assert.equal(e.paidBy, "Mika");
   assert.equal(typeof r.data.logId, "number");
   assert.equal(r.rev, before + 1);
 });
@@ -182,34 +173,34 @@ test("deleteExpense then restoreExpense toggles deleted and logs both; an unknow
 });
 
 test("addPayment, removePayment, restorePayment toggle removed and log stamp, unstamp, restamp; a repeat add is recorded once", async () => {
-  const call = client();
-  const a = await call("addPayment", { payment: stampOf() }, { actor: "Izzah" });
+  const call = client({ expenses: OWES });
+  const a = await call("addPayment", { payment: stampOf() }, { actor: "Aron" });
   assert.equal(a.ok, true);
   assert.equal(a.data.payment.removed, false);
-  assert.equal(a.data.payment.stampedBy, "Izzah");
+  assert.equal(a.data.payment.stampedBy, "Aron");
   assert.equal(a.data.payment.seed, 3);
   assert.equal(a.data.payment.rot, -2.5);
-  const again = await call("addPayment", { payment: stampOf() }, { actor: "Izzah" });
+  const again = await call("addPayment", { payment: stampOf() }, { actor: "Aron" });
   assert.deepEqual(again.data, a.data);
   const rm = await call("removePayment", { id: "pay0000001" });
   assert.equal(rm.data.payment.removed, true);
   const back = await call("restorePayment", { id: "pay0000001" });
   assert.equal(back.data.payment.removed, false);
   const hist = await historyAll(call);
-  assert.deepEqual(hist.map((e) => e.action), ["restamp", "unstamp", "stamp"]);
-  assert.equal(hist[2].summary, "stamped Izzah → Mo $25.00");
+  assert.deepEqual(hist.map((e) => e.action), ["restamp", "unstamp", "stamp", "add"], "after the seeded line");
+  assert.equal(hist[2].summary, "stamped Aron → Mika $25.00");
   assert.equal((await call("load")).data.payments.length, 1);
   assert.equal((await call("removePayment", { id: "nosuchpay1" })).error, "not_found");
 });
 
-test("setPerson turns Simplify off for Izzah, load shows it, rev rises and history gains nothing", async () => {
+test("setPerson turns Simplify off for Mika, the owner, load shows it, rev rises and history gains nothing", async () => {
   const call = client();
-  const r = await call("setPerson", { name: "Izzah", patch: { simplify: false } });
+  const r = await asOwn(call, "Mika")("setPerson", { name: "Mika", patch: { simplify: false } });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.data.person, { name: "Izzah", initials: "IZ", etransfer: "", simplify: false, photo: "" });
+  assert.deepEqual(r.data.person, { name: "Mika", initials: "MI", etransfer: "", simplify: false, photo: "" });
   assert.equal(r.rev, 1);
   const load = await call("load");
-  assert.equal(load.data.people.find((p) => p.name === "Izzah").simplify, false);
+  assert.equal(load.data.people.find((p) => p.name === "Mika").simplify, false);
   assert.equal(load.rev, 1);
   assert.equal((await historyAll(call)).length, 0);
 });
@@ -265,17 +256,17 @@ test("undo the undo brings the line back", async () => {
 });
 
 test("undo an edit puts the amount back and keeps the rate, adder and time it was added", async () => {
-  const added = { rate: 98, addedBy: "Izzah", addedAt: "2026-12-25T01:00:00.000Z" };
-  const call = client({ expenses: [ramen(added)] }, { clock: () => "2026-12-26T05:00:00.000Z" });
-  const ed = await call("updateExpense", { id: "exp0000001", patch: { amount: 4500 } }, { actor: "Izzah" });
+  const added = { rate: 98, addedBy: "Tess", addedAt: "2037-12-09T01:00:00.000Z" };
+  const call = client({ expenses: [ramen(added)] }, { clock: () => "2037-12-10T05:00:00.000Z" });
+  const ed = await call("updateExpense", { id: "exp0000001", patch: { amount: 4500 } }, { actor: "Aron" });
   assert.equal(ed.data.expense.amount, 4500);
-  const u = await call("undo", { logId: ed.data.logId }, { actor: "Izzah" });
+  const u = await call("undo", { logId: ed.data.logId }, { actor: "Aron" });
   assert.equal(u.ok, true);
   for (const e of [u.data.expense, (await call("load")).data.expenses[0]]) {
     assert.equal(e.amount, 4200);
     assert.equal(e.rate, 98);
-    assert.equal(e.addedBy, "Izzah");
-    assert.equal(e.addedAt, "2026-12-25T01:00:00.000Z");
+    assert.equal(e.addedBy, "Tess");
+    assert.equal(e.addedAt, "2037-12-09T01:00:00.000Z");
   }
 });
 
@@ -283,11 +274,11 @@ test("a repeat add with the same id but different content returns the first line
   const call = client();
   const first = await call("addExpense", { expense: ramen() });
   const logLen = call.fake.tables.Log.length;
-  const again = await call("addExpense", { expense: ramen({ title: "Different", amount: 999, paidBy: "Izzah" }) }, { actor: "Izzah" });
+  const again = await call("addExpense", { expense: ramen({ title: "Different", amount: 999, paidBy: "Aron" }) }, { actor: "Tess" });
   assert.equal(again.ok, true);
   assert.deepEqual(again.data.expense, first.data.expense);
   assert.equal(again.data.expense.title, "Ramen");
-  assert.equal(again.data.expense.addedBy, "Mo");
+  assert.equal(again.data.expense.addedBy, "Mika");
   assert.equal(again.data.logId, first.data.logId);
   assert.equal(again.rev, first.rev);
   assert.equal(call.fake.tables.Log.length, logLen);
@@ -296,7 +287,7 @@ test("a repeat add with the same id but different content returns the first line
 
 test("undoing an edit to an exact split restores the equal split and payer, and undoing that brings the exact split back", async () => {
   const call = client({ expenses: [ramen()] });
-  const ed = await call("updateExpense", { id: "exp0000001", patch: { splitMode: "exact", splitVals: [2000, 2200], paidBy: "Izzah" } });
+  const ed = await call("updateExpense", { id: "exp0000001", patch: { splitMode: "exact", splitVals: [2000, 1200, 1000], paidBy: "Aron" } });
   assert.equal(ed.ok, true);
   assert.equal(ed.data.expense.splitMode, "exact");
   const u1 = await call("undo", { logId: ed.data.logId });
@@ -304,20 +295,20 @@ test("undoing an edit to an exact split restores the equal split and payer, and 
   for (const e of [u1.data.expense, (await call("load")).data.expenses[0]]) {
     assert.equal(e.splitMode, "equal");
     assert.deepEqual(e.splitVals, []);
-    assert.equal(e.paidBy, "Mo");
+    assert.equal(e.paidBy, "Mika");
     assert.deepEqual(e.split, ALL);
   }
   const u2 = await call("undo", { logId: u1.data.logId });
   assert.equal(u2.ok, true);
   for (const e of [u2.data.expense, (await call("load")).data.expenses[0]]) {
     assert.equal(e.splitMode, "exact");
-    assert.deepEqual(e.splitVals, [2000, 2200]);
-    assert.equal(e.paidBy, "Izzah");
+    assert.deepEqual(e.splitVals, [2000, 1200, 1000]);
+    assert.equal(e.paidBy, "Aron");
   }
 });
 
 test("undo a stamp removes the payment", async () => {
-  const call = client();
+  const call = client({ expenses: OWES });
   const a = await call("addPayment", { payment: stampOf() });
   const u = await call("undo", { logId: a.data.logId });
   assert.equal(u.ok, true);
@@ -355,13 +346,14 @@ test("a fake built from the seed fixture has nine expenses, one deleted, and ten
   assert.equal(load.data.expenses.filter((e) => e.deleted).length, 1);
   assert.equal(load.data.expenses.find((e) => e.deleted).id, "seedexp005");
   const live = load.data.expenses.filter((e) => !e.deleted);
-  assert.equal(live.reduce((s, e) => s + Math.round(e.amount * 100), 0), 285000); // US$2,850.00
+  // In whole cents: US$2,850.00 (no floating-point sum).
+  assert.equal(live.reduce((s, e) => s + Math.round(e.amount * 100), 0), 285000);
   const lodge = load.data.expenses.find((e) => e.id === "seedexp001");
   assert.equal(lodge.note, "ref NK-4471");
   assert.equal(lodge.kind, "stay");
   assert.equal(lodge.rate, 0.72);
-  assert.equal(lodge.addedBy, "Mo");
-  assert.deepEqual(load.data.expenses.find((e) => e.id === "seedexp008").split, ["Izzah"]);
+  assert.equal(lodge.addedBy, "Mika");
+  assert.deepEqual(load.data.expenses.find((e) => e.id === "seedexp008").split, ["Aron", "Tess"]);
   const hist = await historyAll(call);
   assert.equal(hist.length, 10);
   const five = await historyAll(call, { ref: "seedexp005" });
@@ -374,7 +366,7 @@ test("a fake built from the seed fixture has nine expenses, one deleted, and ten
 
 test("updateExpense refuses patch keys it does not allow", async () => {
   const call = client({ expenses: [ramen()] });
-  for (const patch of [{ rate: 1 }, { addedBy: "Izzah" }, { deleted: true }, { id: "other00001" }, { amount: 10, color: "red" }]) {
+  for (const patch of [{ rate: 1 }, { addedBy: "Aron" }, { deleted: true }, { id: "other00001" }, { amount: 10, color: "red" }]) {
     const r = await call("updateExpense", { id: "exp0000001", patch });
     assert.equal(r.ok, false, JSON.stringify(patch));
     assert.equal(r.error, "bad_input");
@@ -436,10 +428,10 @@ test("every write needs an actor who is on the trip", async () => {
     ["updateExpense", { id: "exp0000009", patch: { amount: 10 } }],
     ["deleteExpense", { id: "exp0000009" }],
     ["addPayment", { payment: stampOf() }],
-    ["setPerson", { name: "Mo", patch: { simplify: false } }],
+    ["setPerson", { name: "Mika", patch: { simplify: false } }],
     ["undo", { logId: 1 }],
   ];
-  for (const actor of ["Nobody", "", undefined, "mo"]) {
+  for (const actor of ["Nobody", "", undefined, "mika"]) {
     for (const [action, args] of writes) {
       const r = await call(action, args, { actor });
       assert.equal(r.ok, false, action + " " + actor);
@@ -450,7 +442,7 @@ test("every write needs an actor who is on the trip", async () => {
   assert.equal((await call("load", {}, { actor: undefined })).ok, true);
 });
 
-test("via is claude only on the connector's own path; a phone saying so is ignored (security)", async () => {
+test("via is claude only on the connector's own path; a phone saying so is ignored (security fix round)", async () => {
   const call = client();
   await call("addExpense", { expense: ramen({ id: "exp0000004" }) }, { via: "claude" });
   await call("addExpense", { expense: ramen({ id: "exp0000001" }) }, { via: "Claude" });
@@ -517,7 +509,7 @@ test("odd request bodies are refused with bad_input and a message", async () => 
     assert.equal(typeof r.message, "string");
   }
   const call = client();
-  for (const [action, args] of [["nonsense", {}], ["load", "x"], ["addExpense", { expense: null }], ["undo", { logId: "abc" }], ["undo", {}], ["setPerson", { name: "Izzah", patch: { initials: "XX" } }], ["history", { ref: 5 }], ["deleteExpense", { id: 7 }]]) {
+  for (const [action, args] of [["nonsense", {}], ["load", "x"], ["addExpense", { expense: null }], ["undo", { logId: "abc" }], ["undo", {}], ["setPerson", { name: "Tess", patch: { initials: "XX" } }], ["history", { ref: 5 }], ["deleteExpense", { id: 7 }]]) {
     const r = await call(action, args);
     assert.equal(r.ok, false, action + " " + JSON.stringify(args));
     assert.equal(r.error, "bad_input", action + " " + JSON.stringify(args));
@@ -528,7 +520,7 @@ test("odd request bodies are refused with bad_input and a message", async () => 
 
 test("undo of a Log row with no before and no after is stale, never a crash", async () => {
   const call = client({ expenses: [ramen()] });
-  call.fake.tables.Log.push({ id: 2, at: "2026-12-26T00:00:00.000Z", who: "Mo", via: "app", action: "edit", kind: "expense", ref: "exp0000001", summary: "x", before: "", after: "", undoes: "", undone_by: "" });
+  call.fake.tables.Log.push({ id: 2, at: "2037-12-10T00:00:00.000Z", who: "Mika", via: "app", action: "edit", kind: "expense", ref: "exp0000001", summary: "x", before: "", after: "", undoes: "", undone_by: "" });
   const r = await call("undo", { logId: 2 });
   assert.equal(r.ok, false);
   assert.equal(r.error, "stale");
@@ -570,7 +562,7 @@ for (const keepsApostrophe of [false, true]) {
 
 test("the fake keeps every request, and requests and answers are copies", async () => {
   const fake = createFakeBackend();
-  const body = { key: KEY, actor: "Mo", action: "addExpense", args: { expense: ramen() } };
+  const body = { key: KEY, actor: "Mika", action: "addExpense", args: { expense: ramen() } };
   const r = await fake(body);
   body.args.expense.title = "Changed after sending";
   r.data.expense.title = "Changed after answering";
@@ -583,24 +575,24 @@ test("the fake keeps every request, and requests and answers are copies", async 
 
 test("seed people and days are applied as patches, and seeded log rows use the seeded who and when", async () => {
   const call = client({
-    people: { Izzah: { simplify: false, etransfer: "tr@example.com" } },
-    days: { "2026-12-27": { city: "Tokyo", title: "Shibuya" } },
-    expenses: [ramen({ addedBy: "Izzah", addedAt: "2026-12-26T03:00:00.000Z" })],
-    payments: [stampOf({ stampedAt: "2026-12-28T03:00:00.000Z" })],
+    people: { Tess: { simplify: false, etransfer: "te@example.com" } },
+    days: { "2037-12-11": { city: "Tokyo", title: "Shibuya" } },
+    expenses: [ramen({ addedBy: "Aron", addedAt: "2037-12-10T03:00:00.000Z" })],
+    payments: [stampOf({ stampedAt: "2037-12-12T03:00:00.000Z" })],
   });
   const d = (await call("load")).data;
-  assert.deepEqual(d.people[1], { name: "Izzah", initials: "IZ", etransfer: "tr@example.com", simplify: false, photo: "" });
-  const day = d.days.find((x) => x.date === "2026-12-27");
+  assert.deepEqual(d.people[2], { name: "Tess", initials: "TE", etransfer: "te@example.com", simplify: false, photo: "" });
+  const day = d.days.find((x) => x.date === "2037-12-11");
   assert.equal(day.city, "Tokyo");
   assert.equal(day.title, "Shibuya");
-  assert.equal(d.days.find((x) => x.date === "2026-12-26").city, "Chicago");
-  assert.equal(d.expenses[0].addedBy, "Izzah");
-  assert.equal(d.payments[0].stampedBy, "Izzah");
+  assert.equal(d.days.find((x) => x.date === "2037-12-10").city, "");
+  assert.equal(d.expenses[0].addedBy, "Aron");
+  assert.equal(d.payments[0].stampedBy, "Aron");
   assert.equal(d.payments[0].seed, 3);
   const hist = await historyAll(call);
   assert.deepEqual(hist.map((e) => [e.action, e.who, e.at]), [
-    ["stamp", "Izzah", "2026-12-28T03:00:00.000Z"],
-    ["add", "Izzah", "2026-12-26T03:00:00.000Z"],
+    ["stamp", "Aron", "2037-12-12T03:00:00.000Z"],
+    ["add", "Aron", "2037-12-10T03:00:00.000Z"],
   ]);
   const next = await call("addExpense", { expense: ramen({ id: "exp0000002" }) });
   assert.equal(next.data.logId, 3);
@@ -649,12 +641,12 @@ test("text that looks like a date or a number comes back exactly as typed", asyn
 test("the in-memory sheet hands cells back the way Sheets does under the column formats", () => {
   const fake = createFakeBackend();
   const p = fake.primitives;
-  p.appendObj_("Expenses", { id: "exp0000001", title: 12, note: true, amount: "0012", rate: "0.7234", split_vals: 3 });
+  p.appendObj_("Expenses", { id: "exp0000001", title: 12, note: true, amount: "0012", rate: "111.5", split_vals: 3 });
   const row = p.readTable_("Expenses")[0];
   assert.equal(row.title, "12");
   assert.equal(row.note, "TRUE");
   assert.equal(row.amount, 12);
-  assert.equal(row.rate, 0.7234);
+  assert.equal(row.rate, 111.5);
   assert.equal(row.split_vals, "3");
   p.appendObj_("Log", { id: "5", undoes: "2", summary: 7 });
   const log = p.readTable_("Log")[0];
@@ -688,11 +680,11 @@ test("log ids and rev carry on after Script Properties are wiped", async () => {
 test("a write that cannot get the lock answers busy, writes nothing and leaves rev alone", async () => {
   let locked = false;
   const fake = createFakeBackend({ expenses: [ramen({ id: "exp0000009" })] }, { lockFails: () => locked });
-  const send = (action, args) => fake({ key: KEY, actor: "Mo", action, args });
+  const send = (action, args) => fake({ key: KEY, actor: "Mika", action, args });
   await send("deleteExpense", { id: "exp0000009" });
   const before = JSON.stringify(fake.tables);
   locked = true;
-  for (const [action, args] of [["addExpense", { expense: ramen() }], ["restoreExpense", { id: "exp0000009" }], ["setPerson", { name: "Mo", patch: { simplify: false } }], ["undo", { logId: 2 }]]) {
+  for (const [action, args] of [["addExpense", { expense: ramen() }], ["restoreExpense", { id: "exp0000009" }], ["setPerson", { name: "Mika", patch: { simplify: false } }], ["undo", { logId: 2 }]]) {
     const r = await send(action, args);
     assert.equal(r.ok, false, action);
     assert.equal(r.error, "busy");
@@ -716,60 +708,69 @@ test("load says where today's rate came from: live by default, or what the fake 
   const r = await call("load");
   assert.equal(r.data.rateToday, 0.72);
   assert.equal(r.data.rateSource, "fallback");
-  call.fake.setRate(109.5, "last");
-  assert.deepEqual([(await call("load")).data.rateToday, (await call("load")).data.rateSource], [109.5, "last"]);
-  assert.equal((await call("addExpense", { expense: ramen() })).data.expense.rate, 109.5, "an add takes the same rate");
+  call.fake.setRate(0.7312, "last");
+  assert.deepEqual([(await call("load")).data.rateToday, (await call("load")).data.rateSource], [0.7312, "last"]);
+  assert.equal((await call("addExpense", { expense: ramen() })).data.expense.rate, 0.7312, "an add takes the same rate");
+});
+
+test("load's rate is US dollars per Canadian dollar, and there is no second rate (the trip's currency is the US dollar)", async () => {
+  const call = client();
+  const d = (await call("load")).data;
+  assert.equal(d.rateToday, 0.72);
+  assert.equal("usdToday" in d, false);
 });
 
 test("changing an e-Transfer address is logged without the address; a Simplify flip alone is not (F9)", async () => {
   const base = client();
-  const call = asOwn(base, "Izzah");
-  const r = await call("setPerson", { name: "Izzah", patch: { etransfer: "t@example.com" } });
+  const call = asOwn(base, "Tess");
+  const r = await call("setPerson", { name: "Tess", patch: { etransfer: "t@example.com" } });
   assert.equal(r.ok, true);
   assert.equal(r.rev, 1);
   const [entry] = await historyAll(base);
   assert.deepEqual(
     { action: entry.action, kind: entry.kind, ref: entry.ref, who: entry.who, summary: entry.summary, canUndo: entry.canUndo },
-    { action: "edit", kind: "person", ref: "Izzah", who: "Izzah", summary: "changed Izzah’s e-Transfer address", canUndo: false },
+    { action: "edit", kind: "person", ref: "Tess", who: "Tess", summary: "changed Tess’s e-Transfer address", canUndo: false },
   );
   assert.equal(JSON.stringify(entry).includes("t@example.com"), false, "the address is not in what history returns");
   const row = base.fake.tables.Log[0];
-  assert.deepEqual(JSON.parse(row.before), { name: "Izzah", etransfer: "" });
-  assert.deepEqual(JSON.parse(row.after), { name: "Izzah", etransfer: "t@example.com" });
+  assert.deepEqual(JSON.parse(row.before), { name: "Tess", etransfer: "" });
+  assert.deepEqual(JSON.parse(row.after), { name: "Tess", etransfer: "t@example.com" });
 
-  await call("setPerson", { name: "Izzah", patch: { simplify: false } });
-  await call("setPerson", { name: "Izzah", patch: { etransfer: "t@example.com", simplify: true } }); // same address
+  // Simplify is the owner's alone (#165): Mika's flips.
+  const owner = asOwn(base, "Mika");
+  await owner("setPerson", { name: "Mika", patch: { simplify: false } });
+  await owner("setPerson", { name: "Mika", patch: { etransfer: "", simplify: true } }); // same address
   assert.equal((await historyAll(base)).length, 1, "a Simplify flip writes no Log row");
 
-  await call("setPerson", { name: "Izzah", patch: { etransfer: "new@example.com", simplify: false } });
+  await call("setPerson", { name: "Tess", patch: { etransfer: "new@example.com" } });
   assert.equal((await historyAll(base)).length, 2);
 });
 
 test("a person entry can never be undone: undo answers stale and changes nothing (F9)", async () => {
   const call = client();
-  await asOwn(call, "Izzah")("setPerson", { name: "Izzah", patch: { etransfer: "a@example.com" } });
+  await asOwn(call, "Aron")("setPerson", { name: "Aron", patch: { etransfer: "a@example.com" } });
   const [entry] = await historyAll(call);
   const r = await call("undo", { logId: entry.id });
   assert.equal(r.ok, false);
   assert.equal(r.error, "stale");
   assert.equal(r.message, "That change can’t be undone.");
   const load = await call("load");
-  assert.equal(load.data.people.find((p) => p.name === "Izzah").etransfer, "a@example.com");
+  assert.equal(load.data.people.find((p) => p.name === "Aron").etransfer, "a@example.com");
   assert.equal(call.fake.tables.Log.length, 1);
 });
 
 test("history for an expense is not mixed with a person of the same name (F9)", async () => {
   const call = client();
   await call("addExpense", { expense: ramen() });
-  await call("setPerson", { name: "Mo", patch: { etransfer: "m@example.com" } });
+  await call("setPerson", { name: "Mika", patch: { etransfer: "m@example.com" } });
   const forLine = await historyAll(call, { ref: "exp0000001" });
   assert.deepEqual(forLine.map((e) => e.kind), ["expense"]);
 });
 
-test("the key check compares whole keys and reads the shared key from Script Properties on every request (F12, superseded by the security release)", async () => {
+test("the key check compares whole keys and reads the shared key from Script Properties on every request (F12, superseded by the security fix round)", async () => {
   const fake = createFakeBackend();
   for (const key of ["test-key", "test-kez", "test-ke", "test-key2", ""]) {
-    const r = await fake({ key, actor: "Mo", action: "rev", args: {} });
+    const r = await fake({ key, actor: "Mika", action: "rev", args: {} });
     assert.equal(r.ok, key === "test-key", key);
   }
   // The empty key is refused before anything is read; the other four each read it afresh.
@@ -782,15 +783,15 @@ const AS = (actor) => ({ actor });
 
 test("a stop: add, repeat, edit, delete, restore, each logged", async () => {
   const call = client({});
-  const stop = { id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky", time: "14:00" };
+  const stop = { id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky", time: "14:00" };
   const a = await call("addStop", { stop });
   assert.equal(a.data.stop.title, "Shibuya Sky");
-  const again = await call("addStop", { stop }, AS("Izzah"));
+  const again = await call("addStop", { stop }, AS("Aron"));
   assert.equal(again.data.logId, a.data.logId);
   assert.equal(call.fake.tables.Stops.length, 1);
-  const e = await call("updateStop", { id: stop.id, patch: { time: "15:30" } }, AS("Izzah"));
+  const e = await call("updateStop", { id: stop.id, patch: { time: "15:30" } }, AS("Aron"));
   assert.equal(e.data.stop.time, "15:30");
-  assert.equal((await call("updateStop", { id: stop.id, patch: { time: "15:30" } }, AS("Izzah"))).data.logId, null);
+  assert.equal((await call("updateStop", { id: stop.id, patch: { time: "15:30" } }, AS("Aron"))).data.logId, null);
   assert.equal((await call("updateStop", { id: stop.id, patch: { time: "nope" } })).error, "bad_input");
   assert.equal((await call("updateStop", { id: stop.id, patch: { id: "other000001" } })).error, "bad_input");
   const d = await call("deleteStop", { id: stop.id });
@@ -798,13 +799,115 @@ test("a stop: add, repeat, edit, delete, restore, each logged", async () => {
   assert.equal((await call("updateStop", { id: stop.id, patch: { time: "16:00" } })).message, "Bring it back first.");
   assert.equal((await call("restoreStop", { id: stop.id })).data.stop.deleted, false);
   const h = await call("history", {});
-  assert.deepEqual(h.data.entries.map((x) => x.summary), ["put back Shibuya Sky on Mon Dec 28", "removed Shibuya Sky from Mon Dec 28", "moved Shibuya Sky to Mon Dec 28 15:30", "added Shibuya Sky to Mon Dec 28"]);
+  assert.deepEqual(h.data.entries.map((x) => x.summary), ["put back Shibuya Sky on Sat Dec 12", "removed Shibuya Sky from Sat Dec 12", "moved Shibuya Sky to Sat Dec 12 15:30", "added Shibuya Sky to Sat Dec 12"]);
+});
+
+test("a stop's Japanese for a taxi driver (#95): added, changed alone, logged in History's words", async () => {
+  const call = client({});
+  const stop = { id: "stopAAAA0001", date: "2037-12-12", title: "Dinner, Torihana", time: "19:00", nameJp: "炭火焼鳥 鳥花 湖畔店", addressJp: "架空県湖畔市港町9-9-9 みどりビル3階" };
+  const a = await call("addStop", { stop });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.deepEqual([a.data.stop.nameJp, a.data.stop.addressJp], [stop.nameJp, stop.addressJp]);
+  const row = call.fake.tables.Stops[0];
+  assert.deepEqual([row.name_jp, row.address_jp], [stop.nameJp, stop.addressJp]);
+  // A patch with only the address: the name stays.
+  const e = await call("updateStop", { id: stop.id, patch: { addressJp: "架空県湖畔市港町1-2-3" } });
+  assert.deepEqual([e.data.stop.nameJp, e.data.stop.addressJp], [stop.nameJp, "架空県湖畔市港町1-2-3"]);
+  const l = await call("load", {});
+  assert.deepEqual([l.data.stops[0].nameJp, l.data.stops[0].addressJp], [stop.nameJp, "架空県湖畔市港町1-2-3"]);
+  const h = await call("history", {});
+  assert.equal(h.data.entries[0].summary, "changed Dinner, Torihana: Japanese address");
+  assert.equal((await call("undo", { logId: e.data.logId })).data.stop.addressJp, stop.addressJp);
+});
+
+test("#6: a refusal that sends you to the owner names the trip's first person by order, never a fixed name", async () => {
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky", time: "14:00" }], missingColumns: ["Stops.name_jp", "Stops.address_jp"] });
+  const asks = async () => {
+    const out = [
+      await call("updateStop", { id: "stopAAAA0001", patch: { nameJp: "鳥花" } }),
+      await call("syncPayments"),
+    ];
+    delete call.fake.props.CLAUDE_TOKEN;
+    const owner = call.fake.tables.People.slice().sort((a, b) => Number(a.order) - Number(b.order))[0].name;
+    out.push(await call("claudeLink", {}, { key: ownKey(call, owner) }));
+    return out.map((r) => r.message);
+  };
+  const said = (who) => ["The trip sheet needs updating first. Ask " + who + " to run migrate.", "No planner sheet is linked yet. Ask " + who + " to link it.", "The Claude link isn’t set up yet. Ask " + who + " to run migrate."];
+  assert.deepEqual(await asks(), said(call.fake.tables.People[0].name));
+  // Another person first in the order: that name, whatever the tab's own order.
+  call.fake.tables.People[1].order = 0;
+  assert.deepEqual(await asks(), said(call.fake.tables.People[1].name));
+});
+
+test("#6: the owner's name in a refusal: regular-expression signs are only text, nobody or an unreadable People tab is the organiser, anything else is left alone", () => {
+  const { fake } = client();
+  const said = (people) => {
+    const env = { ok: false, error: "x", message: "Ask {owner} to link it." };
+    fake.world.ownerSaid_(env, people);
+    return env.message;
+  };
+  assert.equal(said([{ name: "Riko" }, { name: "Sora" }]), "Ask Riko to link it.");
+  assert.equal(said([{ name: "$& $1" }]), "Ask $& $1 to link it.");
+  // Each of the five, whole.
+  const whole = (k) => {
+    const env = { ok: false, error: "x", message: fake.world.MSG_[k] };
+    fake.world.ownerSaid_(env, [{ name: "Riko" }]);
+    return env.message;
+  };
+  assert.deepEqual(["noClaude", "noPlanner", "plannerUnreadable", "needsMigrate", "noDesk"].map(whole), [
+    "The Claude link isn’t set up yet. Ask Riko to run migrate.",
+    "No planner sheet is linked yet. Ask Riko to link it.",
+    "Couldn’t read the planner sheet. Ask Riko to check its permission.",
+    "The trip sheet needs updating first. Ask Riko to run migrate.",
+    "The list’s ticket files aren’t set up yet. Ask Riko to set up the ticket shelf.",
+  ]);
+  assert.equal(said([]), "Ask the organiser to link it.");
+  assert.equal(said(null), "Ask " + fake.tables.People[0].name + " to link it.");
+  fake.world.peopleNames_ = () => { throw new Error("People: gone"); };
+  assert.equal(said(null), "Ask the organiser to link it.");
+  const good = { ok: true, message: "{owner}" };
+  fake.world.ownerSaid_(good, []);
+  assert.equal(good.message, "{owner}");
+  for (const env of [null, { ok: false }, { ok: false, message: 3 }]) assert.doesNotThrow(() => fake.world.ownerSaid_(env, []));
+});
+
+test("an older Sheet with no Stops.name_jp or address_jp: stops load with both empty, a stop without them saves, one with them says migrate", async () => {
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky", time: "14:00" }], missingColumns: ["Stops.name_jp", "Stops.address_jp"] });
+  const l = await call("load", {});
+  assert.deepEqual([l.data.stops[0].nameJp, l.data.stops[0].addressJp], ["", ""]);
+  const logs = call.fake.tables.Log.length;
+  for (const patch of [{ nameJp: "鳥花" }, { addressJp: "架空県湖畔市1-2-3" }]) {
+    const r = await call("updateStop", { id: "stopAAAA0001", patch });
+    assert.deepEqual([r.ok, r.error, r.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mika to run migrate."], JSON.stringify(patch));
+  }
+  const early = await call("addStop", { stop: { id: "stopAAAA0002", date: "2037-12-12", title: "Dinner", addressJp: "架空県湖畔市1-2-3" } });
+  assert.equal(early.error, "needs_migrate");
+  assert.equal(call.fake.tables.Log.length, logs, "nothing logged, nothing half-saved");
+  assert.equal(call.fake.tables.Stops.length, 1);
+  // Both empty: saved as today, on add and on change.
+  assert.equal((await call("updateStop", { id: "stopAAAA0001", patch: { note: "x", nameJp: "", addressJp: "" } })).ok, true);
+  assert.equal((await call("addStop", { stop: { id: "stopAAAA0003", date: "2037-12-12", title: "Lunch", nameJp: "", addressJp: "" } })).ok, true);
+  // migrate adds the two headers at the end of Stops, then the address saves.
+  const m = await call("migrate", {}, AS(undefined));
+  assert.deepEqual(m.data.added, ["Stops.name_jp", "Stops.address_jp"]);
+  assert.deepEqual(TABS.Stops.slice(-11, -9), ["name_jp", "address_jp"], "then tk_later (version 50), boards (#140), tk_how, tk_manage, tz and ride after them");
+  const after = await call("updateStop", { id: "stopAAAA0001", patch: { addressJp: "架空県湖畔市1-2-3" } });
+  assert.equal(after.ok, true, JSON.stringify(after));
+  assert.equal(after.data.stop.addressJp, "架空県湖畔市1-2-3");
+});
+
+test("review M1 (#95): a Sheet with address_jp but no name_jp (a header added by hand) still says migrate, so a name is never dropped", async () => {
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky" }], missingColumns: ["Stops.name_jp"] });
+  for (const patch of [{ nameJp: "鳥花" }, { addressJp: "架空県湖畔市1-2-3" }]) {
+    assert.equal((await call("updateStop", { id: "stopAAAA0001", patch })).error, "needs_migrate", JSON.stringify(patch));
+  }
+  assert.equal((await call("updateStop", { id: "stopAAAA0001", patch: { note: "x" } })).ok, true);
 });
 
 test("undo puts a stop back, and refuses once it changed again", async () => {
-  const call = client({ stops: [{ id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky", time: "14:00" }] });
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky", time: "14:00" }] });
   const e1 = await call("updateStop", { id: "stopAAAA0001", patch: { time: "15:30" } });
-  const e2 = await call("updateStop", { id: "stopAAAA0001", patch: { title: "Sky deck" } }, AS("Izzah"));
+  const e2 = await call("updateStop", { id: "stopAAAA0001", patch: { title: "Sky deck" } }, AS("Aron"));
   assert.equal((await call("undo", { logId: e1.data.logId })).error, "stale");
   const u = await call("undo", { logId: e2.data.logId });
   assert.equal(u.data.stop.title, "Shibuya Sky");
@@ -813,7 +916,7 @@ test("undo puts a stop back, and refuses once it changed again", async () => {
 
 test("undoing an added stop marks it deleted; nothing is erased", async () => {
   const call = client({});
-  const a = await call("addStop", { stop: { id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky" } });
+  const a = await call("addStop", { stop: { id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky" } });
   const u = await call("undo", { logId: a.data.logId });
   assert.equal(u.data.stop.deleted, true);
   assert.equal(call.fake.tables.Stops.length, 1);
@@ -821,7 +924,7 @@ test("undoing an added stop marks it deleted; nothing is erased", async () => {
 
 test("a stay: saved, changed, removed, undone", async () => {
   const call = client({});
-  const stay = { id: "stayAAAA0001", name: "Asakusa hotel", firstNight: "2026-12-26", lastNight: "2026-12-28" };
+  const stay = { id: "stayAAAA0001", name: "Asakusa hotel", firstNight: "2037-12-10", lastNight: "2037-12-12" };
   assert.equal((await call("saveStay", { stay })).data.stay.name, "Asakusa hotel");
   const e = await call("saveStay", { stay: { ...stay, nameJp: "浅草ホテル" } });
   assert.equal(e.data.stay.nameJp, "浅草ホテル");
@@ -832,10 +935,10 @@ test("a stay: saved, changed, removed, undone", async () => {
 
 test("a day header: set, logged, undone; an unknown day is refused", async () => {
   const call = client({});
-  const s = await call("setDay", { date: "2026-12-28", patch: { city: "Tokyo", lineColour: "#9ACD32" } });
+  const s = await call("setDay", { date: "2037-12-12", patch: { city: "Tokyo", lineColour: "#9ACD32" } });
   assert.equal(s.data.day.city, "Tokyo");
-  assert.equal((await call("undo", { logId: s.data.logId })).data.day.city, "Chicago");
-  assert.equal((await call("setDay", { date: "2027-01-05", patch: { city: "x" } })).error, "not_found");
+  assert.equal((await call("undo", { logId: s.data.logId })).data.day.city, "");
+  assert.equal((await call("setDay", { date: "2037-12-25", patch: { city: "x" } })).error, "not_found");
 });
 
 test("load returns the typed plan, and migrate is safe to repeat", async () => {
@@ -844,23 +947,24 @@ test("load returns the typed plan, and migrate is safe to repeat", async () => {
   const l = await call("load", {});
   const sky = l.data.stops.find((s) => s.id === "planstop1203");
   assert.deepEqual([sky.travelMin, sky.fixed, sky.signJp, sky.deleted], [30, true, "渋谷", false]);
-  assert.equal(l.data.days.find((d) => d.date === "2026-12-28").lineJp, "山手線");
-  assert.equal(l.data.stays[0].firstNight, "2026-12-26");
-  assert.deepEqual((await call("migrate", {}, AS(undefined))).data, { added: [], stamp: "" });
-  assert.deepEqual((await call("migrate", {}, AS(undefined))).data, { added: [], stamp: "" });
+  assert.equal(l.data.days.find((d) => d.date === "2037-12-12").lineJp, "山手線");
+  assert.equal(l.data.stays[0].firstNight, "2037-12-10");
+  // The fixture's first stay has its address only in address_jp: the first migrate copies it (review I1), once.
+  assert.deepEqual(noDesk((await call("migrate", {}, AS(undefined))).data), { added: [], addresses: 1, stamp: "" });
+  assert.deepEqual(noDesk((await call("migrate", {}, AS(undefined))).data), { added: [], stamp: "" });
 });
 
 test("every new write needs a known actor; nothing is written without one", async () => {
-  const call = client({ stops: [{ id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky" }], stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31" }] });
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky" }], stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15" }] });
   const writes = [
-    ["addStop", { stop: { id: "stopAAAA0002", date: "2026-12-28", title: "Lunch" } }],
+    ["addStop", { stop: { id: "stopAAAA0002", date: "2037-12-12", title: "Lunch" } }],
     ["updateStop", { id: "stopAAAA0001", patch: { time: "10:00" } }],
     ["deleteStop", { id: "stopAAAA0001" }],
     ["restoreStop", { id: "stopAAAA0001" }],
-    ["saveStay", { stay: { id: "stayAAAA0002", name: "Hotel", firstNight: "2026-12-26", lastNight: "2026-12-28" } }],
+    ["saveStay", { stay: { id: "stayAAAA0002", name: "Hotel", firstNight: "2037-12-10", lastNight: "2037-12-12" } }],
     ["deleteStay", { id: "stayAAAA0001" }],
     ["restoreStay", { id: "stayAAAA0001" }],
-    ["setDay", { date: "2026-12-28", patch: { city: "Tokyo" } }],
+    ["setDay", { date: "2037-12-12", patch: { city: "Tokyo" } }],
   ];
   const logBefore = call.fake.tables.Log.length;
   for (const [action, args] of writes) {
@@ -877,7 +981,7 @@ test("every new write needs a known actor; nothing is written without one", asyn
 
 test("a stop written by Claude is logged with via claude", async () => {
   const call = client({});
-  await call.fake.claude("addStop", { stop: { id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky" } });
+  await call.fake.claude("addStop", { stop: { id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky" } });
   const [entry] = await historyAll(call);
   assert.equal(entry.via, "claude");
   assert.equal(entry.kind, "stop");
@@ -891,7 +995,7 @@ test("plan writes that find nothing answer not_found with their own words", asyn
     ["restoreStop", { id: "stopZZZZ0001" }, "That stop isn’t there any more."],
     ["deleteStay", { id: "stayZZZZ0001" }, "That stay isn’t there any more."],
     ["restoreStay", { id: "stayZZZZ0001" }, "That stay isn’t there any more."],
-    ["setDay", { date: "2027-01-05", patch: { city: "x" } }, "That day isn’t on this trip."],
+    ["setDay", { date: "2037-12-25", patch: { city: "x" } }, "That day isn’t on this trip."],
   ]) {
     const r = await call(action, args);
     assert.equal(r.error, "not_found", action);
@@ -901,55 +1005,55 @@ test("plan writes that find nothing answer not_found with their own words", asyn
 
 test("a stop or stay write that changes nothing logs nothing and keeps rev", async () => {
   const call = client({});
-  const stay = { id: "stayAAAA0001", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31" };
+  const stay = { id: "stayAAAA0001", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15" };
   await call("saveStay", { stay });
-  await call("addStop", { stop: { id: "stopAAAA0001", date: "2026-12-28", title: "Sky" } });
+  await call("addStop", { stop: { id: "stopAAAA0001", date: "2037-12-12", title: "Sky" } });
   const before = await call("rev");
   const logs = call.fake.tables.Log.length;
   assert.equal((await call("saveStay", { stay })).data.logId, null);
   assert.equal((await call("deleteStop", { id: "stopAAAA0001" })).ok, true);
   assert.equal((await call("deleteStop", { id: "stopAAAA0001" })).data.logId, null);
-  assert.equal((await call("setDay", { date: "2026-12-28", patch: { city: "Chicago" } })).data.logId, null);
+  assert.equal((await call("setDay", { date: "2037-12-12", patch: { city: "" } })).data.logId, null);
   assert.equal(call.fake.tables.Log.length, logs + 1);
   assert.equal((await call("rev")).rev, before.rev + 1);
 });
 
 test("saveStay without merge replaces the whole stay, as the app sends it", async () => {
   const call = client({});
-  const full = { id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2026-12-30", lastNight: "2026-12-31", note: "late", place: "Gion", link: "https://example.test/r" };
+  const full = { id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2037-12-14", lastNight: "2037-12-15", note: "late", place: "Gion", link: "https://example.test/r" };
   await call("saveStay", { stay: full });
-  const r = await call("saveStay", { stay: { id: full.id, name: "Ryokan", firstNight: "2026-12-30", lastNight: "2027-01-01" } });
-  assert.deepEqual(r.data.stay, { id: full.id, name: "Ryokan", nameJp: "", addressJp: "", firstNight: "2026-12-30", lastNight: "2027-01-01", note: "", place: "", link: "", photo: "", deleted: false, lat: "", lng: "" });
-  const fresh = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2026-12-31", lastNight: "2026-12-31" } });
+  const r = await call("saveStay", { stay: { id: full.id, name: "Ryokan", firstNight: "2037-12-14", lastNight: "2037-12-16" } });
+  assert.deepEqual(r.data.stay, { id: full.id, name: "Ryokan", nameJp: "", addressJp: "", firstNight: "2037-12-14", lastNight: "2037-12-16", note: "", place: "", link: "", photo: "", deleted: false, lat: "", lng: "", tkRef: "", tkName: "", tkPeople: "", tkRoom: "", addressEn: "", phone: "", selfCheckin: false, entry: "" });
+  const fresh = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2037-12-17", lastNight: "2037-12-17" } });
   assert.equal(fresh.data.stay.id, "stayAAAA0002", "an unknown id is a new stay");
-  assert.equal((await call("saveStay", { stay: { id: full.id, name: "Ryokan", firstNight: "2027-01-01", lastNight: "2026-12-30" } })).message, "The last night can’t be before the first.");
+  assert.equal((await call("saveStay", { stay: { id: full.id, name: "Ryokan", firstNight: "2037-12-16", lastNight: "2037-12-14" } })).message, "The last night can’t be before the first.");
 });
 
 test("saveStay with merge: true lays the given fields over the row as it is under the lock", async () => {
   const call = client({});
-  const full = { id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2026-12-30", lastNight: "2026-12-31", note: "orig", place: "Gion", link: "https://example.test/r" };
+  const full = { id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2037-12-14", lastNight: "2037-12-15", note: "orig", place: "Gion", link: "https://example.test/r" };
   await call("saveStay", { stay: full });
-  await call("saveStay", { stay: { ...full, note: "phone B edit" } }, AS("Izzah")); // just before Claude's call
-  const m = await call("saveStay", { stay: { id: full.id, lastNight: "2027-01-01" }, merge: true });
+  await call("saveStay", { stay: { ...full, note: "phone B edit" } }, AS("Aron")); // just before Claude's call
+  const m = await call("saveStay", { stay: { id: full.id, lastNight: "2037-12-16" }, merge: true });
   assert.equal(m.ok, true, JSON.stringify(m));
-  assert.deepEqual(m.data.stay, { ...full, photo: "", note: "phone B edit", lastNight: "2027-01-01", deleted: false, lat: "", lng: "" });
+  assert.deepEqual(m.data.stay, { ...full, photo: "", note: "phone B edit", lastNight: "2037-12-16", deleted: false, lat: "", lng: "", tkRef: "", tkName: "", tkPeople: "", tkRoom: "", addressEn: "", phone: "", selfCheckin: false, entry: "" });
   const log = call.fake.tables.Log.at(-1);
   const before = JSON.parse(log.before), after = JSON.parse(log.after);
   assert.deepEqual(Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])), ["lastNight"]);
-  assert.deepEqual(call.fake.tables.Stays.map((r) => [r.note, r.last_night]), [["phone B edit", "2027-01-01"]]);
+  assert.deepEqual(call.fake.tables.Stays.map((r) => [r.note, r.last_night]), [["phone B edit", "2037-12-16"]]);
   // A resend changes nothing; undo puts back only the date.
-  assert.equal((await call("saveStay", { stay: { id: full.id, lastNight: "2027-01-01" }, merge: true })).data.logId, null);
+  assert.equal((await call("saveStay", { stay: { id: full.id, lastNight: "2037-12-16" }, merge: true })).data.logId, null);
   const u = await call("undo", { logId: m.data.logId });
-  assert.deepEqual([u.data.stay.lastNight, u.data.stay.note], ["2026-12-31", "phone B edit"]);
+  assert.deepEqual([u.data.stay.lastNight, u.data.stay.note], ["2037-12-15", "phone B edit"]);
   // "" clears; the merged stay is validated whole.
   assert.equal((await call("saveStay", { stay: { id: full.id, note: "" }, merge: true })).data.stay.note, "");
-  assert.equal((await call("saveStay", { stay: { id: full.id, lastNight: "2026-12-17" }, merge: true })).message, "The last night can’t be before the first.");
+  assert.equal((await call("saveStay", { stay: { id: full.id, lastNight: "2037-12-01" }, merge: true })).message, "The last night can’t be before the first.");
   assert.equal((await call("saveStay", { stay: { id: full.id, link: "javascript:1" }, merge: true })).message, "That link has to start with https://.");
 });
 
 const SPIC = "https://example.org/a.jpg";
 const SPIC2 = "https://example.org/b.jpg";
-const stayFull = () => ({ id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2026-12-30", lastNight: "2026-12-31", note: "orig", place: "Gion", link: "https://example.test/r" });
+const stayFull = () => ({ id: "stayAAAA0001", name: "Ryokan", nameJp: "旅館", addressJp: "京都", firstNight: "2037-12-14", lastNight: "2037-12-15", note: "orig", place: "Gion", link: "https://example.test/r" });
 const stayPhoto = async (call) => (await call("load")).data.stays[0].photo;
 
 test("a stay saved with a photo carries it through load", async () => {
@@ -967,7 +1071,7 @@ test("saveStay merge keeps, sets and clears the photo", async () => {
   assert.equal(keep.ok, true, JSON.stringify(keep));
   assert.equal(keep.data.stay.photo, SPIC, "a merge without photo keeps it");
   const set = await call("saveStay", { stay: { id: "stayAAAA0001", photo: SPIC2 }, merge: true });
-  assert.deepEqual(set.data.stay, { ...stayFull(), link: "https://example.test/other", photo: SPIC2, deleted: false, lat: "", lng: "" });
+  assert.deepEqual(set.data.stay, { ...stayFull(), link: "https://example.test/other", photo: SPIC2, deleted: false, lat: "", lng: "", tkRef: "", tkName: "", tkPeople: "", tkRoom: "", addressEn: "", phone: "", selfCheckin: false, entry: "" });
   const clear = await call("saveStay", { stay: { id: "stayAAAA0001", photo: "" }, merge: true });
   assert.equal(clear.data.stay.photo, "");
   assert.equal(await stayPhoto(call), "");
@@ -1005,7 +1109,7 @@ test("an older Sheet with no Stays.photo: stays load with no photo, a photo is r
   assert.equal(await stayPhoto(call), "");
   const logs = call.fake.tables.Log.length;
   const early = await call("saveStay", { stay: { ...stayFull(), photo: SPIC } });
-  assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mo to run migrate."]);
+  assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mika to run migrate."]);
   const earlyMerge = await call("saveStay", { stay: { id: "stayAAAA0001", photo: SPIC }, merge: true });
   assert.equal(earlyMerge.error, "needs_migrate");
   const earlyNew = await call("saveStay", { stay: { ...stayFull(), id: "stayAAAA0002", photo: SPIC } });
@@ -1014,41 +1118,41 @@ test("an older Sheet with no Stays.photo: stays load with no photo, a photo is r
   assert.equal(call.fake.tables.Stays.length, 1);
   assert.equal((await call("saveStay", { stay: { ...stayFull(), note: "edited" } })).ok, true, "a save without a photo keeps working");
   assert.equal((await call("saveStay", { stay: { ...stayFull(), photo: "" , note: "again" } })).ok, true, "an empty photo is not a photo");
-  assert.deepEqual((await call.fake({ key: KEY, action: "migrate", args: {} })).data, { added: ["Stays.photo"], stamp: "" });
+  assert.deepEqual(noDesk((await call.fake({ key: KEY, action: "migrate", args: {} })).data), { added: ["Stays.photo"], addresses: 1, stamp: "" });
   assert.equal((await call("saveStay", { stay: { ...stayFull(), note: "again", photo: SPIC } })).ok, true);
   assert.equal(await stayPhoto(call), SPIC);
 });
 
 test("saveStay with merge: true never makes or revives a stay, and merge must be true or false", async () => {
-  const call = client({ stays: [{ id: "stayAAAA0009", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31", deleted: true }] });
-  const none = await call("saveStay", { stay: { id: "stayAAAA0001", name: "Inn", firstNight: "2026-12-30", lastNight: "2026-12-30" }, merge: true });
+  const call = client({ stays: [{ id: "stayAAAA0009", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15", deleted: true }] });
+  const none = await call("saveStay", { stay: { id: "stayAAAA0001", name: "Inn", firstNight: "2037-12-14", lastNight: "2037-12-14" }, merge: true });
   assert.deepEqual([none.error, none.message], ["not_found", "That stay isn’t there any more."]);
   assert.equal(call.fake.tables.Stays.length, 1);
   const dead = await call("saveStay", { stay: { id: "stayAAAA0009", note: "x" }, merge: true });
   assert.deepEqual([dead.error, dead.message], ["bad_input", "Bring it back first."]);
   for (const merge of ["yes", 1, null, {}]) {
-    const r = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2026-12-30", lastNight: "2026-12-30" }, merge });
+    const r = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2037-12-14", lastNight: "2037-12-14" }, merge });
     assert.deepEqual([r.error, r.message], ["bad_input", "That request didn’t come through properly."], JSON.stringify(merge));
   }
   assert.equal(call.fake.tables.Stays.length, 1);
-  const off = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2026-12-30", lastNight: "2026-12-30" }, merge: false });
+  const off = await call("saveStay", { stay: { id: "stayAAAA0002", name: "Inn", firstNight: "2037-12-14", lastNight: "2037-12-14" }, merge: false });
   assert.equal(off.data.stay.id, "stayAAAA0002", "merge: false is the plain save");
-  for (const bad of [{ lastNight: "2027-01-01" }, "x", null]) {
+  for (const bad of [{ lastNight: "2037-12-16" }, "x", null]) {
     assert.equal((await call("saveStay", { stay: bad, merge: true })).ok, false, JSON.stringify(bad));
   }
 });
 
 test("saving a removed stay is refused until it is brought back", async () => {
-  const call = client({ stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31", deleted: true }] });
-  const r = await call("saveStay", { stay: { id: "stayAAAA0001", name: "Lodge 2", firstNight: "2026-12-29", lastNight: "2026-12-31" } });
+  const call = client({ stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15", deleted: true }] });
+  const r = await call("saveStay", { stay: { id: "stayAAAA0001", name: "Lodge 2", firstNight: "2037-12-13", lastNight: "2037-12-15" } });
   assert.equal(r.error, "bad_input");
   assert.equal(r.message, "Bring it back first.");
   assert.equal((await call("restoreStay", { id: "stayAAAA0001" })).data.stay.deleted, false);
 });
 
 test("undoing a day edit writes back every header field, blanks included", async () => {
-  const call = client({ days: { "2026-12-28": { city: "Tokyo", line_jp: "山手線" } } });
-  const s = await call("setDay", { date: "2026-12-28", patch: { city: "Kyoto", title: "Temples", lineJp: "", lineColour: "#9ACD32" } });
+  const call = client({ days: { "2037-12-12": { city: "Tokyo", line_jp: "山手線" } } });
+  const s = await call("setDay", { date: "2037-12-12", patch: { city: "Kyoto", title: "Temples", lineJp: "", lineColour: "#9ACD32" } });
   assert.equal(s.data.day.title, "Temples");
   const u = await call("undo", { logId: s.data.logId });
   assert.equal(u.ok, true);
@@ -1057,19 +1161,19 @@ test("undoing a day edit writes back every header field, blanks included", async
     ["Tokyo", "", "山手線", ""],
   );
   assert.equal(u.data.entry.kind, "day");
-  assert.equal(u.data.entry.ref, "2026-12-28");
+  assert.equal(u.data.entry.ref, "2037-12-12");
 });
 
 test("a seeded stop or stay comes with its add in History", async () => {
-  const call = client({ stops: [{ id: "stopAAAA0001", date: "2026-12-28", title: "Sky" }], stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31" }] });
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Sky" }], stays: [{ id: "stayAAAA0001", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15" }] });
   const entries = await historyAll(call);
-  assert.deepEqual(entries.map((e) => [e.who, e.action, e.kind]).sort(), [["Mo", "add", "stay"], ["Mo", "add", "stop"]]);
+  assert.deepEqual(entries.map((e) => [e.who, e.action, e.kind]).sort(), [["Mika", "add", "stay"], ["Mika", "add", "stop"]]);
 });
 
 // ---------- fix round 1: a plan edit writes only the columns it changes ----------
 
 test("a hand-typed time and link survive a stop edit and its undo; changed and blanked fields are written", async () => {
-  const call = client({ stops: [{ id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky", note: "Bring cash", detail: "Floor 14" }] });
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky", note: "Bring cash", detail: "Floor 14" }] });
   const row = call.fake.tables.Stops[0];
   row.time = "9:30"; // typed into the Sheet by hand
   row.link = "www.booking.com/x";
@@ -1082,7 +1186,7 @@ test("a hand-typed time and link survive a stop edit and its undo; changed and b
 });
 
 test("I5: a stop typed 9:30 with 12.5 minutes by hand reads 09:30 and 13; editing another field succeeds and leaves both cells as typed", async () => {
-  const call = client({ stops: [{ id: "stopAAAA0001", date: "2026-12-28", title: "Shibuya Sky" }] });
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Shibuya Sky" }] });
   const row = call.fake.tables.Stops[0];
   row.time = "9:30";
   row.travel_min = 12.5;
@@ -1095,9 +1199,9 @@ test("I5: a stop typed 9:30 with 12.5 minutes by hand reads 09:30 and 13; editin
 });
 
 test("a hand-typed day colour survives a day edit and its undo; changed and blanked fields are written", async () => {
-  const call = client({ days: { "2026-12-28": { city: "Tokyo", title: "Shrines", line_colour: "orange" } } });
-  const row = call.fake.tables.Days.find((r) => r.date === "2026-12-28");
-  const s = await call("setDay", { date: "2026-12-28", patch: { city: "Kyoto", title: "" } });
+  const call = client({ days: { "2037-12-12": { city: "Tokyo", title: "Shrines", line_colour: "orange" } } });
+  const row = call.fake.tables.Days.find((r) => r.date === "2037-12-12");
+  const s = await call("setDay", { date: "2037-12-12", patch: { city: "Kyoto", title: "" } });
   assert.deepEqual([row.city, row.title, row.line_colour], ["Kyoto", "", "orange"]);
   const u = await call("undo", { logId: s.data.logId });
   assert.equal(u.ok, true);
@@ -1105,7 +1209,7 @@ test("a hand-typed day colour survives a day edit and its undo; changed and blan
 });
 
 test("a hand-typed stay link survives a name change", async () => {
-  const stay = { id: "stayAAAA0001", name: "Lodge", firstNight: "2026-12-29", lastNight: "2026-12-31", note: "Late check-in" };
+  const stay = { id: "stayAAAA0001", name: "Lodge", firstNight: "2037-12-13", lastNight: "2037-12-15", note: "Late check-in" };
   const call = client({ stays: [stay] });
   const row = call.fake.tables.Stays[0];
   row.link = "www.booking.com/x";
@@ -1114,47 +1218,45 @@ test("a hand-typed stay link survives a name change", async () => {
   assert.deepEqual([row.name, row.note, row.link], ["Niseko lodge", "", "www.booking.com/x"]);
 });
 
-// ---------- pinned: the expense writes, column by column ----------
+// ---------- pinned before the planner pull shared their code (Task 12) ----------
 
-test("pinned: addExpense and updateExpense answer, store and log exactly as before", async () => {
-  const call = client(undefined, { clock: () => "2026-12-27T02:00:00.000Z" });
-  const added = { id: "pinexp0001", day: "2026-12-27", title: "Udon", amount: 980, currency: "USD", rate: 0.72, paidBy: "Mo", split: ALL, splitMode: "equal", splitVals: [], note: "hot", kind: "food", addedBy: "Izzah", addedAt: "2026-12-27T02:00:00.000Z", deleted: false };
-  const a = await call("addExpense", { expense: { id: "pinexp0001", day: "2026-12-27", title: " Udon ", amount: 980.004, currency: "USD", paidBy: "Mo", split: ALL, note: " hot ", kind: "food" } }, { actor: "Izzah" });
-  // Stage 2: the reply says fromPlanner; the Log (below) keeps the line exactly as before.
+test("pinned: addExpense and updateExpense answer, store and log exactly as before (the answer also says fromPlanner; the Log never keeps it)", async () => {
+  const call = client(undefined, { clock: () => "2037-12-11T02:00:00.000Z" });
+  const added = { id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 980.4, currency: "USD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: "hot", kind: "food", addedBy: "Aron", addedAt: "2037-12-11T02:00:00.000Z", deleted: false };
+  const a = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: " Udon ", amount: 980.4, currency: "USD", paidBy: "Mika", split: ALL, note: " hot ", kind: "food" } }, { actor: "Aron" });
   assert.deepEqual(a, { ok: true, rev: 1, data: { expense: { ...added, fromPlanner: false }, logId: 1 } });
-  const again = await call("addExpense", { expense: { id: "pinexp0001", day: "2026-12-27", title: "Other", amount: 1, currency: "USD", paidBy: "Mo", split: ALL } }, { actor: "Izzah" });
+  const again = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: "Other", amount: 1, currency: "USD", paidBy: "Mika", split: ALL } }, { actor: "Aron" });
   assert.deepEqual(again, a, "a repeated add answers the first");
   // A hand-typed split cell: the app's own edit writes every editable column, so it is rewritten.
-  call.fake.tables.Expenses[0].split = "Mo, Izzah";
+  call.fake.tables.Expenses[0].split = "Mika, Aron, Tess";
   const edited = { ...added, amount: 1200 };
   const u = await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } });
   assert.deepEqual(u, { ok: true, rev: 2, data: { expense: { ...edited, fromPlanner: false }, logId: 2 } });
   assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } }), { ok: true, rev: 2, data: { expense: { ...edited, fromPlanner: false }, logId: null } });
   assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: -1 } }), { ok: false, error: "bad_input", message: "The amount has to be more than zero.", rev: 2 });
-  assert.deepEqual(call.fake.tables.Expenses, [{ id: "pinexp0001", day: "2026-12-27", title: "Udon", amount: 1200, currency: "USD", rate: 0.72, paid_by: "Mo", split: "Mo,Izzah", split_mode: "equal", split_vals: "", note: "hot", kind: "food", receipt: "", added_by: "Izzah", added_at: "2026-12-27T02:00:00.000Z", deleted_at: "", planner_id: "" }], "R40 adds the planner_id column; the app's own writes leave it empty");
+  assert.deepEqual(call.fake.tables.Expenses, [{ id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 1200, currency: "USD", rate: 0.72, paid_by: "Mika", split: "Mika,Aron,Tess", split_mode: "equal", split_vals: "", note: "hot", kind: "food", receipt: "", added_by: "Aron", added_at: "2037-12-11T02:00:00.000Z", deleted_at: "", planner_id: "" }], "R40 adds the planner_id column; the app's own writes leave it empty");
   assert.deepEqual(call.fake.tables.Log, [
-    { id: 1, at: "2026-12-27T02:00:00.000Z", who: "Izzah", via: "app", action: "add", kind: "expense", ref: "pinexp0001", summary: "rang up Udon US$980.00", before: "", after: JSON.stringify(added), undoes: "", undone_by: "" },
-    { id: 2, at: "2026-12-27T02:00:00.000Z", who: "Mo", via: "app", action: "edit", kind: "expense", ref: "pinexp0001", summary: "changed Udon US$980.00 → US$1,200.00", before: JSON.stringify(added), after: JSON.stringify(edited), undoes: "", undone_by: "" },
+    { id: 1, at: "2037-12-11T02:00:00.000Z", who: "Aron", via: "app", action: "add", kind: "expense", ref: "pinexp0001", summary: "rang up Udon US$980.40", before: "", after: JSON.stringify(added), undoes: "", undone_by: "" },
+    { id: 2, at: "2037-12-11T02:00:00.000Z", who: "Mika", via: "app", action: "edit", kind: "expense", ref: "pinexp0001", summary: "changed Udon US$980.40 → US$1,200.00", before: JSON.stringify(added), after: JSON.stringify(edited), undoes: "", undone_by: "" },
   ]);
 });
 
-// ---------- payments from the planner sheet (R39, R40; ported from the Japan app) ----------
+// ---------- payments from the planner sheet (Task 12, R39, R40) ----------
 // Every planner value here is made up: ids, vendors, refs and amounts.
 
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
 const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
 const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
-const PX7 = { payment_id: "X7", date_paid: "2026-12-27", payer: "Mo", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 247.5, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mo, Izzah", split_type: "equal", include_in_split: "yes" };
-// Q3: the amount as text with its sign, as a hand-typed cell can hold it.
-const PQ3 = { payment_id: "Q3", date_paid: "2026-12-28", payer: "izzah", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: "US$36.00", currency: "USD", split_between: "Mo, Izzah", split_type: "equal", include_in_split: "Yes" };
+const PX7 = { payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 24750, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" };
+const PQ3 = { payment_id: "Q3", date_paid: "2037-12-12", payer: "aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: "US$3,600.00", currency: "USD", split_between: "Mika, Aron", split_type: "equal", include_in_split: "Yes" };
 const PZ1 = { ...PX7, payment_id: "Z1", description: "Later tickets", include_in_split: "no (until charged)" };
 const PP5 = { ...PX7, payment_id: "P5", description: "Own souvenir", split_type: "personal" };
 const PU2 = { ...PX7, payment_id: "U2", payer: "Nadia" };
 const PLANNER = [PHEAD, prow(PX7), [], prow(PQ3), prow(PZ1), prow(PP5), prow(PU2)];
-const NOTE_X7 = "X7 · North Rail · ref AB12 · US$247.50 charged";
+const NOTE_X7 = "X7 · North Rail · ref AB12 · US$24,750.00 charged";
 
 function linked(over = {}, rows = PLANNER, opts = {}) {
-  return client({ ...over, planner: rows, plannerId: PLANNER_ID }, { clock: () => "2026-12-28T03:00:00.000Z", ...opts });
+  return client({ ...over, planner: rows, plannerId: PLANNER_ID }, { clock: () => "2037-12-12T03:00:00.000Z", ...opts });
 }
 // The Sheet's Expenses rows tied to payment pid by their planner_id.
 const byPayment = (call, pid) => call.fake.primitives.readTable_("Expenses").filter((r) => r.planner_id === pid);
@@ -1165,27 +1267,27 @@ const PROBLEMS = [
   { id: "P5", message: "Only payments split equally can be brought in.", row: 6, what: "Own souvenir" },
   { id: "U2", message: "The payer isn’t one of the people on this trip.", row: 7, what: "Rail pass" },
 ];
-const HAND = { id: "handexp0001", day: "pre", title: "Rail pass", amount: 221.52, currency: "CAD", paidBy: "Mo", split: ["Izzah", "Mo"], note: NOTE_X7, kind: "" };
+const HAND = { id: "handexp0001", day: "pre", title: "Rail pass", amount: 221.52, currency: "CAD", paidBy: "Mika", split: ["Tess", "Mika", "Aron"], note: NOTE_X7, kind: "" };
 
 test("a first pull adds each included payment as an expense, as addExpense would, tied by planner_id, logged as from the planner", async () => {
   const call = linked();
   const rev = (await call("rev")).rev;
-  const r = await call("syncPayments", {}, { actor: "Izzah" });
+  const r = await call("syncPayments", {}, { actor: "Tess" });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.data, reply({ added: 2, problems: PROBLEMS }));
   assert.equal(r.rev, rev + 2);
   const exps = (await call("load")).data.expenses;
   const x7 = exps.find((e) => e.note === NOTE_X7);
   assert.match(x7.id, /^[A-Za-z0-9]{20}$/);
-  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2026-12-27", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 0.72, paidBy: "Mo", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mo", addedAt: "2026-12-28T03:00:00.000Z", deleted: false, fromPlanner: true }); // credited to who paid; stage 2: from the planner
+  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2037-12-11", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mika", addedAt: "2037-12-12T03:00:00.000Z", deleted: false, fromPlanner: true }); // credited to who paid
   assert.equal(stored(call, x7.id).planner_id, "X7");
   const q3 = exps.find((e) => e.note === "Q3 · Ramen Ya");
   assert.equal(stored(call, q3.id).planner_id, "Q3");
-  assert.deepEqual([q3.title, q3.amount, q3.currency, q3.paidBy, q3.split, q3.day, q3.kind], ["Noodle bar", 36, "USD", "Izzah", ["Mo", "Izzah"], "2026-12-28", "food"]);
+  assert.deepEqual([q3.title, q3.amount, q3.currency, q3.paidBy, q3.split, q3.day, q3.kind], ["Noodle bar", 3600, "USD", "Aron", ["Mika", "Aron"], "2037-12-12", "food"]);
   assert.equal(exps.length, 2, "nothing for the personal, the unknown payer or the not-included rows");
   const log = call.fake.tables.Log;
-  assert.deepEqual(log.map((l) => [l.who, l.via, l.action, l.kind]), [["Mo", "planner", "add", "expense"], ["Izzah", "planner", "add", "expense"]]);
-  assert.deepEqual(log.map((l) => l.summary), ["rang up Rail pass $221.52", "rang up Noodle bar US$36.00"]);
+  assert.deepEqual(log.map((l) => [l.who, l.via, l.action, l.kind]), [["Mika", "planner", "add", "expense"], ["Aron", "planner", "add", "expense"]]);
+  assert.deepEqual(log.map((l) => l.summary), ["rang up Rail pass $221.52", "rang up Noodle bar US$3,600.00"]);
   const hist = await historyAll(call);
   assert.deepEqual(hist.map((e) => e.via), ["planner", "planner"]);
   const u = await call("undo", { logId: hist[0].id });
@@ -1219,7 +1321,7 @@ test("fix 1 (the review's probe): a note edited in the app keeps the expense tie
   const call = linked();
   await call("syncPayments");
   const id = byPayment(call, "X7")[0].id;
-  await call("updateExpense", { id, patch: { note: "paid on Mo’s card" } });
+  await call("updateExpense", { id, patch: { note: "paid on Mika’s card" } });
   assert.equal(stored(call, id).planner_id, "X7", "an app edit leaves planner_id alone");
   const r = await call("syncPayments");
   assert.equal(r.data.added, 0);
@@ -1234,20 +1336,20 @@ test("a changed amount_cad changes that one expense: one edit, before/after diff
   const call = linked();
   await call("syncPayments");
   const id = byPayment(call, "X7")[0].id;
-  stored(call, id).split = "Mo, Izzah"; // typed by hand: left as it is
+  stored(call, id).split = "Mika, Aron, Tess"; // typed by hand: left as it is
   const logs = call.fake.tables.Log.length;
   call.fake.planner.rows = [PHEAD, prow({ ...PX7, amount_cad: 230.1 }), prow(PQ3)];
-  const r = await call("syncPayments", {}, { actor: "Izzah" });
+  const r = await call("syncPayments", {}, { actor: "Aron" });
   assert.deepEqual(r.data, reply({ changed: 1, same: 1 }));
   assert.equal(call.fake.tables.Log.length, logs + 1);
   const edit = call.fake.tables.Log.at(-1);
-  assert.deepEqual([edit.who, edit.via, edit.action, edit.ref, edit.summary], ["Mo", "planner", "edit", id, "changed Rail pass $221.52 → $230.10"] /* who paid, not the phone that asked */);
+  assert.deepEqual([edit.who, edit.via, edit.action, edit.ref, edit.summary], ["Mika", "planner", "edit", id, "changed Rail pass $221.52 → $230.10"] /* who paid, not the phone that asked */);
   const before = JSON.parse(edit.before);
   const after = JSON.parse(edit.after);
   assert.deepEqual(Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])), ["amount"]);
   assert.deepEqual([before.amount, after.amount], [221.52, 230.1]);
   assert.equal(stored(call, id).amount, 230.1);
-  assert.equal(stored(call, id).split, "Mo, Izzah", "a column the pull did not change is not written");
+  assert.equal(stored(call, id).split, "Mika, Aron, Tess", "a column the pull did not change is not written");
   const u = await call("undo", { logId: edit.id });
   assert.equal(u.ok, true, JSON.stringify(u));
   assert.equal(u.data.expense.amount, 221.52);
@@ -1257,12 +1359,12 @@ test("each planner-owned field that differs is changed; day and kind are the app
   const call = linked();
   await call("syncPayments");
   const id = byPayment(call, "X7")[0].id;
-  await call("updateExpense", { id, patch: { day: "2026-12-29", kind: "activity" } });
-  call.fake.planner.rows = [PHEAD, prow({ ...PX7, description: "Rail pass (7 days)", payer: "Izzah", split_between: "Izzah, Mo", vendor: "North Rail Co", date_paid: "2026-12-26", category: "food" }), prow(PQ3)];
+  await call("updateExpense", { id, patch: { day: "2037-12-13", kind: "activity" } });
+  call.fake.planner.rows = [PHEAD, prow({ ...PX7, description: "Rail pass (7 days)", payer: "Aron", split_between: "Tess, Mika, Aron", vendor: "North Rail Co", date_paid: "2037-12-10", category: "food" }), prow(PQ3)];
   const r = await call("syncPayments");
   assert.equal(r.data.changed, 1);
   const e = (await call("load")).data.expenses.find((x) => x.id === id);
-  assert.deepEqual([e.title, e.paidBy, e.split, e.note, e.day, e.kind], ["Rail pass (7 days)", "Izzah", ALL, "X7 · North Rail Co · ref AB12 · US$247.50 charged", "2026-12-29", "activity"]);
+  assert.deepEqual([e.title, e.paidBy, e.split, e.note, e.day, e.kind], ["Rail pass (7 days)", "Aron", ALL, "X7 · North Rail Co · ref AB12 · US$24,750.00 charged", "2037-12-13", "activity"]);
   assert.deepEqual(JSON.parse(call.fake.tables.Log.at(-1).after).split, ALL, "the same people in another order is the same split");
 });
 
@@ -1270,18 +1372,18 @@ test("fix 9: a line set to exact amounts or shares is put back to an equal split
   const call = linked();
   await call("syncPayments");
   const id = byPayment(call, "X7")[0].id;
-  await call("updateExpense", { id, patch: { splitMode: "exact", splitVals: [200, 21.52] } });
+  await call("updateExpense", { id, patch: { splitMode: "exact", splitVals: [100, 100, 21.52] } });
   let r = await call("syncPayments");
   assert.equal(r.data.changed, 1, JSON.stringify(r.data));
   let e = (await call("load")).data.expenses.find((x) => x.id === id);
   assert.deepEqual([e.splitMode, e.splitVals, e.split], ["equal", [], ALL]);
 
-  await call("updateExpense", { id, patch: { splitMode: "parts", splitVals: [1, 2] } });
-  call.fake.planner.rows = [PHEAD, prow({ ...PX7, split_between: "Mo" }), prow(PQ3)];
+  await call("updateExpense", { id, patch: { splitMode: "parts", splitVals: [1, 2, 3] } });
+  call.fake.planner.rows = [PHEAD, prow({ ...PX7, split_between: "Mika, Aron" }), prow(PQ3)];
   r = await call("syncPayments");
   assert.deepEqual(r.data.problems, []);
   e = (await call("load")).data.expenses.find((x) => x.id === id);
-  assert.deepEqual([e.splitMode, e.splitVals, e.split], ["equal", [], ["Mo"]]);
+  assert.deepEqual([e.splitMode, e.splitVals, e.split], ["equal", [], ["Mika", "Aron"]]);
 });
 
 test("an expense deleted in the app is not brought back, nor changed, and counts as removed", async () => {
@@ -1364,7 +1466,7 @@ test("fix 4: a planner cannot be relinked from outside, and no problem repeats a
   assert.deepEqual(await call.fake({ key: KEY, action: "linkPlanner", args: { id: other } }), { ok: false, error: "bad_input", message: "The app asked for something the trip sheet doesn’t know how to do.", rev: 0 });
   assert.equal(call.fake.props.PLANNER_ID, PLANNER_ID);
 
-  call.fake.planner.rows = [PHEAD, prow({ ...PX7, payer: "Secretname" }), prow({ ...PX7, payment_id: "Q4", split_between: "Mo, Othername" }), prow({ ...PX7, payment_id: "Has Space Hidden" }), prow({ ...PX7, payment_id: "W1", split_type: "Privatetype" })];
+  call.fake.planner.rows = [PHEAD, prow({ ...PX7, payer: "Secretname" }), prow({ ...PX7, payment_id: "Q4", split_between: "Mika, Othername" }), prow({ ...PX7, payment_id: "Has Space Hidden" }), prow({ ...PX7, payment_id: "W1", split_type: "Privatetype" })];
   const r = await call("syncPayments");
   const text = JSON.stringify(r);
   for (const cell of ["Secretname", "Othername", "Has Space", "Hidden", "Privatetype"]) assert.equal(text.includes(cell), false, cell);
@@ -1417,16 +1519,16 @@ test("fix 6: a tab with a missing column, an empty tab or none is refused as pla
 
 test("R40 migrate: an older Sheet gets Expenses.planner_id; until then a pull is refused rather than add untied lines", async () => {
   const call = linked({ missingColumns: ["Expenses.planner_id"] });
-  assert.deepEqual(await call("syncPayments"), { ok: false, error: "needs_migrate", message: "The trip sheet needs updating first. Ask Mo to run migrate.", rev: 0 });
+  assert.deepEqual(await call("syncPayments"), { ok: false, error: "needs_migrate", message: "The trip sheet needs updating first. Ask Mika to run migrate.", rev: 0 });
   assert.equal(call.fake.tables.Expenses.length, 0);
   const m = await call.fake({ key: KEY, action: "migrate", args: {} });
-  assert.deepEqual(m.data, { added: ["Expenses.planner_id"], stamp: "" });
+  assert.deepEqual(noDesk(m.data), { added: ["Expenses.planner_id"], stamp: "" });
   assert.equal((await call("syncPayments")).data.added, 2);
   assert.equal(byPayment(call, "X7").length, 1);
 });
 
 test("a row the app's validation refuses is a problem, never stored, and the other rows still come in", async () => {
-  const call = linked({}, [PHEAD, prow({ ...PX7, amount_cad: 20000000 }), prow({ ...PQ3, split_between: "Mo, mo" }), prow({ ...PX7, payment_id: "F1", description: "=SUM(1)", amount_cad: 12 })]);
+  const call = linked({}, [PHEAD, prow({ ...PX7, amount_cad: 20000000 }), prow({ ...PQ3, split_between: "Mika, mika" }), prow({ ...PX7, payment_id: "F1", description: "=SUM(1)", amount_cad: 12 })]);
   const r = await call("syncPayments");
   assert.deepEqual(r.data, reply({ added: 1, problems: [{ id: "X7", message: "That amount is too big.", row: 2, what: "Rail pass" }, { id: "Q3", message: "Someone is in the split twice.", row: 3, what: "Noodle bar" }] }));
   const f1 = byPayment(call, "F1")[0];
@@ -1437,19 +1539,19 @@ test("a row the app's validation refuses is a problem, never stored, and the oth
 
 test("syncPayments: not linked, unreadable, no actor, the lock busy", async () => {
   const none = client({ planner: PLANNER });
-  assert.deepEqual(await none("syncPayments"), { ok: false, error: "no_planner", message: "No planner sheet is linked yet. Ask Mo to link it.", rev: 0 });
+  assert.deepEqual(await none("syncPayments"), { ok: false, error: "no_planner", message: "No planner sheet is linked yet. Ask Mika to link it.", rev: 0 });
 
   const call = linked();
   call.fake.planner.fails = true;
   const r = await call("syncPayments");
-  assert.deepEqual(r, { ok: false, error: "planner_unreadable", message: "Couldn’t read the planner sheet. Ask Mo to check its permission.", rev: 0 });
+  assert.deepEqual(r, { ok: false, error: "planner_unreadable", message: "Couldn’t read the planner sheet. Ask Mika to check its permission.", rev: 0 });
   assert.equal(JSON.stringify(r).includes(PLANNER_ID), false);
   assert.equal(JSON.stringify(r).includes("boom"), false, "no exception text");
   assert.equal(call.fake.tables.Expenses.length, 0);
   call.fake.planner.fails = false;
 
   assert.equal((await call.fake({ key: KEY, action: "syncPayments", args: {} })).message, "Pick who you are first.");
-  assert.equal((await call.fake({ key: "nope", actor: "Mo", action: "syncPayments", args: {} })).error, "bad_key");
+  assert.equal((await call.fake({ key: "nope", actor: "Mika", action: "syncPayments", args: {} })).error, "bad_key");
 
   let busy = true;
   const locked = client({ planner: PLANNER, plannerId: PLANNER_ID }, { lockFails: () => busy });
@@ -1474,8 +1576,8 @@ test("Log rows from a pull say planner whoever started it; an app body cannot cl
 
 test("linkPlanner is gone (security): no key can set PLANNER_ID; the owner sets it in Script Properties", async () => {
   const call = client();
-  for (const key of [KEY, ownKey(call, "Mo"), call.fake.CHECK_KEY]) {
-    const r = await call.fake({ key, actor: "Mo", action: "linkPlanner", args: { id: PLANNER_ID } });
+  for (const key of [KEY, ownKey(call, "Mika"), call.fake.CHECK_KEY]) {
+    const r = await call.fake({ key, actor: "Mika", action: "linkPlanner", args: { id: PLANNER_ID } });
     assert.equal(r.ok, false);
     assert.equal(r.error, "bad_input");
   }
@@ -1499,29 +1601,139 @@ test("the planner id is never in a reply, a Log row or a History sentence", asyn
   assert.equal(JSON.stringify(call.fake.tables).includes(PLANNER_ID), false);
 });
 
+// ---------- Task 16: a picture in each person's seal ----------
 
-// ---------- payments pulled on their own (Mo, 2026-11-17: "needs to be updated more often") ----------
+const JPEG = require("./fixtures/picture.json").jpeg;
+const JPEG2 = JPEG.replace(/.{4}$/, "AAA="); // a second, different address of the same shape
+
+test("migrate adds People.photo to an older Sheet once; until then a picture is refused, not lost", async () => {
+  const call = client({ missingColumns: ["People.photo"] });
+  assert.equal((await call("load")).data.people[0].photo, "");
+  const early = await call("setPerson", { name: "Mika", patch: { photo: JPEG } });
+  assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mika to run migrate."]);
+  assert.equal(call.fake.tables.Log.length, 0);
+  assert.equal((await asOwn(call, "Mika")("setPerson", { name: "Mika", patch: { etransfer: "m@example.com" } })).ok, true, "other details still change");
+  assert.deepEqual(noDesk((await call.fake({ key: KEY, action: "migrate", args: {} })).data), { added: ["People.photo"], stamp: "" });
+  assert.deepEqual(noDesk((await call.fake({ key: KEY, action: "migrate", args: {} })).data), { added: [], stamp: "" });
+  assert.equal((await call("setPerson", { name: "Mika", patch: { photo: JPEG } })).ok, true);
+  assert.equal((await call("load")).data.people[0].photo, JPEG);
+});
+
+test("each person sets, changes and removes their own picture: one History sentence each, load carries it", async () => {
+  for (const name of ALL) {
+    const call = client();
+    const as = { actor: name };
+    const set = await call("setPerson", { name, patch: { photo: JPEG } }, as);
+    assert.equal(set.ok, true, JSON.stringify(set));
+    assert.equal(set.data.person.photo, JPEG);
+    assert.equal((await call("load")).data.people.find((p) => p.name === name).photo, JPEG);
+    assert.equal((await call("setPerson", { name, patch: { photo: JPEG } }, as)).rev, 1, "the same picture again changes nothing");
+    await call("setPerson", { name, patch: { photo: JPEG2 } }, as);
+    await call("setPerson", { name, patch: { photo: "" } }, as);
+    assert.equal((await call("load")).data.people.find((p) => p.name === name).photo, "");
+    const h = await historyAll(call);
+    assert.deepEqual(h.map((e) => [e.who, e.kind, e.ref, e.summary, e.canUndo]), [
+      [name, "picture", name, "removed the picture", true],
+      [name, "picture", name, "changed the picture", false],
+      [name, "picture", name, "set a picture", false],
+    ]);
+    assert.equal(JSON.stringify(h).includes("data:image"), false, "history never carries the picture");
+    const log = call.fake.tables.Log;
+    assert.deepEqual(JSON.parse(log[0].before), { name, photo: "" });
+    assert.deepEqual(JSON.parse(log[0].after), { name, photo: JPEG });
+    assert.equal(call.fake.tables.People.find((p) => p.name === name).photo, "", "the cell is emptied, the row kept");
+  }
+});
+
+test("nobody sets another person's picture; a name not on the trip is refused; a bad picture is refused", async () => {
+  const call = client();
+  const other = await call("setPerson", { name: "Aron", patch: { photo: JPEG } });
+  assert.deepEqual([other.ok, other.error, other.message], [false, "bad_input", "You can only change your own picture."]);
+  const both = await call("setPerson", { name: "Aron", patch: { etransfer: "a@example.com", photo: "" } });
+  assert.equal(both.ok, false, "not even alongside an address");
+  assert.equal((await call("setPerson", { name: "Nobody", patch: { photo: JPEG } }, { actor: "Nobody" })).error, "bad_input", "an actor not on the trip");
+  const png = await call("setPerson", { name: "Mika", patch: { photo: "data:image/png;base64,iVBORw0KGgo=" } });
+  assert.deepEqual([png.ok, png.error, png.message], [false, "bad_input", "That picture couldn’t be used. Try another."]);
+  assert.equal(call.fake.tables.Log.length, 0);
+  assert.ok(call.fake.tables.People.every((p) => !p.photo));
+});
+
+test("undo of a picture puts back what was there: none, the earlier picture, or the removed one", async () => {
+  const call = client();
+  const photoOf = async () => (await call("load")).data.people.find((p) => p.name === "Mika").photo;
+  const top = async () => (await historyAll(call))[0];
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG } });
+  let u = await call("undo", { logId: (await top()).id });
+  assert.equal(u.ok, true, JSON.stringify(u));
+  assert.equal(u.data.person.photo, "");
+  assert.equal(u.data.entry.summary, "undid: set a picture");
+  assert.equal(await photoOf(), "");
+
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG } });
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG2 } });
+  u = await call("undo", { logId: (await top()).id });
+  assert.equal(u.data.person.photo, JPEG, "change undone: the earlier picture");
+  assert.equal(await photoOf(), JPEG);
+
+  await call("setPerson", { name: "Mika", patch: { photo: "" } });
+  u = await call("undo", { logId: (await top()).id });
+  assert.equal(await photoOf(), JPEG, "removal undone: the picture is back");
+  assert.equal((await top()).canUndo, true, "and that undo can itself be undone");
+  assert.equal(JSON.stringify(u).includes("undid: removed the picture"), true);
+});
+
+test("undo refuses to put back a picture a hand in the Log has spoiled", async () => {
+  const call = client();
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG } });
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG2 } });
+  const log = call.fake.tables.Log;
+  const row = log[log.length - 1];
+  for (const spoiled of ["javascript:alert(1)", "data:image/png;base64,iVBORw0KGgo=", "data:image/jpeg;base64,A", 12]) {
+    row.before = JSON.stringify({ name: "Mika", photo: spoiled });
+    const u = await call("undo", { logId: row.id });
+    assert.deepEqual([u.ok, u.error, u.message], [false, "stale", "That change can’t be undone."], String(spoiled));
+    assert.equal((await call("load")).data.people.find((p) => p.name === "Mika").photo, JPEG2, "the picture is left as it was");
+  }
+  row.before = JSON.stringify({ name: "Mika", photo: "" });
+  const none = await call("undo", { logId: row.id });
+  assert.equal(none.ok, true, "an empty picture can be put back: " + JSON.stringify(none));
+  assert.equal((await call("load")).data.people.find((p) => p.name === "Mika").photo, "");
+});
+
+test("an older picture change cannot be undone over a newer one, and only its owner can undo it", async () => {
+  const call = client();
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG } });
+  const first = (await historyAll(call))[0];
+  await call("setPerson", { name: "Mika", patch: { photo: JPEG2 } });
+  assert.equal((await call("undo", { logId: first.id })).error, "stale");
+  const last = (await historyAll(call))[0];
+  const theirs = await call("undo", { logId: last.id }, { actor: "Aron" });
+  assert.deepEqual([theirs.ok, theirs.message], [false, "You can only change your own picture."]);
+  assert.equal((await call("load")).data.people.find((p) => p.name === "Mika").photo, JPEG2);
+});
+
+// ---------- payments pulled on their own (the owner, 2026-11-17: "needs to be updated more often") ----------
 // A phone asks with { auto: true } when it opens and every so often. Within 10
 // minutes of the last pull the planner is not read again; the Fetch button and
 // the connector (no auto) always read it.
 
 test("auto pull: reads the planner, records when, and load says when", async () => {
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const call = linked({}, PLANNER, { clock: () => at.now });
   assert.equal((await call("load")).data.paymentsPulledAt, "", "never pulled");
   const r = await call("syncPayments", { auto: true });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.data, reply({ added: 2, problems: PROBLEMS }));
-  assert.equal((await call("load")).data.paymentsPulledAt, "2026-12-28T03:00:00.000Z");
+  assert.equal((await call("load")).data.paymentsPulledAt, "2037-12-12T03:00:00.000Z");
 });
 
 test("auto pull within 10 minutes of the last pull: the planner is not read, nothing is written, and the answer says skipped", async () => {
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const call = linked({}, PLANNER, { clock: () => at.now });
   await call("syncPayments");
   const rev = (await call("rev")).rev;
   const reads = call.fake.planner.reads;
-  at.now = "2026-12-28T03:09:59.000Z";
+  at.now = "2037-12-12T03:09:59.000Z";
   // A new payment in the planner is not seen yet.
   call.fake.planner.rows.push(prow({ ...PX7, payment_id: "N9", description: "Late add" }));
   const r = await call("syncPayments", { auto: true });
@@ -1530,34 +1742,34 @@ test("auto pull within 10 minutes of the last pull: the planner is not read, not
   assert.equal(r.rev, rev, "nothing written");
   assert.equal(live(call).length, 2);
   assert.equal(call.fake.planner.reads, reads, "the planner was not read");
-  assert.equal((await call("load")).data.paymentsPulledAt, "2026-12-28T03:00:00.000Z", "the time is the last real pull");
+  assert.equal((await call("load")).data.paymentsPulledAt, "2037-12-12T03:00:00.000Z", "the time is the last real pull");
   // Ten minutes on, it reads again and brings the new one in.
-  at.now = "2026-12-28T03:10:00.000Z";
+  at.now = "2037-12-12T03:10:00.000Z";
   const again = await call("syncPayments", { auto: true });
   assert.equal(again.data.added, 1);
   assert.equal(again.data.skipped, undefined, "a real pull has no skipped field");
-  assert.equal((await call("load")).data.paymentsPulledAt, "2026-12-28T03:10:00.000Z");
+  assert.equal((await call("load")).data.paymentsPulledAt, "2037-12-12T03:10:00.000Z");
 });
 
 test("Fetch (no auto) always reads the planner, even a minute after a pull", async () => {
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const call = linked({}, PLANNER, { clock: () => at.now });
   await call("syncPayments", { auto: true });
-  at.now = "2026-12-28T03:01:00.000Z";
+  at.now = "2037-12-12T03:01:00.000Z";
   call.fake.planner.rows.push(prow({ ...PX7, payment_id: "N9", description: "Late add" }));
   const r = await call("syncPayments");
   assert.equal(r.data.added, 1);
-  assert.equal((await call("load")).data.paymentsPulledAt, "2026-12-28T03:01:00.000Z");
+  assert.equal((await call("load")).data.paymentsPulledAt, "2037-12-12T03:01:00.000Z");
 });
 
 test("a pull that fails does not count as a pull: the next auto pull reads again", async () => {
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const call = linked({}, [["payment_id"]], { clock: () => at.now });
   const bad = await call("syncPayments", { auto: true });
   assert.equal(bad.ok, false, "the planner is missing columns");
   assert.equal((await call("load")).data.paymentsPulledAt, "");
   const reads = call.fake.planner.reads;
-  at.now = "2026-12-28T03:01:00.000Z";
+  at.now = "2037-12-12T03:01:00.000Z";
   await call("syncPayments", { auto: true });
   assert.equal(call.fake.planner.reads, reads + 1, "a minute later it reads the planner again");
 });
@@ -1574,57 +1786,57 @@ test("auto has to be true or false", async () => {
 
 test("a planner line is credited to who paid, not to whichever phone asked", async () => {
   const call = linked();
-  const r = await call("syncPayments", { auto: true }, { actor: "Izzah" });
+  const r = await call("syncPayments", { auto: true }, { actor: "Tess" });
   assert.equal(r.data.added, 2);
   const exps = (await call("load")).data.expenses;
-  assert.equal(exps.find((e) => e.title === "Rail pass").addedBy, "Mo", "X7 was paid by Mo");
-  assert.equal(exps.find((e) => e.title === "Noodle bar").addedBy, "Izzah", "Q3 was paid by Izzah");
-  assert.deepEqual(call.fake.tables.Log.map((l) => [l.who, l.via]), [["Mo", "planner"], ["Izzah", "planner"]]);
+  assert.equal(exps.find((e) => e.title === "Rail pass").addedBy, "Mika", "X7 was paid by Mika");
+  assert.equal(exps.find((e) => e.title === "Noodle bar").addedBy, "Aron", "Q3 was paid by Aron");
+  assert.deepEqual(call.fake.tables.Log.map((l) => [l.who, l.via]), [["Mika", "planner"], ["Aron", "planner"]]);
 });
 
 test("a planner change is credited to who paid", async () => {
   const call = linked();
-  await call("syncPayments", {}, { actor: "Izzah" });
+  await call("syncPayments", {}, { actor: "Tess" });
   call.fake.planner.rows[1] = prow({ ...PX7, amount_cad: 230 });
-  const r = await call("syncPayments", {}, { actor: "Izzah" });
+  const r = await call("syncPayments", {}, { actor: "Aron" });
   assert.equal(r.data.changed, 1);
   const last = call.fake.tables.Log[call.fake.tables.Log.length - 1];
-  assert.deepEqual([last.who, last.via, last.action], ["Mo", "planner", "edit"]);
+  assert.deepEqual([last.who, last.via, last.action], ["Mika", "planner", "edit"]);
 });
 
 test("a pull cut short does not count as done: the next auto pull carries on at once", async () => {
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const many = [PHEAD];
   for (let i = 1; i <= 14; i++) many.push(prow({ ...PX7, payment_id: "M" + i, description: "Thing " + i }));
   const call = linked({}, many, { clock: () => at.now });
   const first = await call("syncPayments", { auto: true });
   assert.deepEqual([first.data.added, first.data.more], [10, true]);
   assert.equal((await call("load")).data.paymentsPulledAt, "", "not recorded while more remain");
-  at.now = "2026-12-28T03:00:20.000Z";
+  at.now = "2037-12-12T03:00:20.000Z";
   const second = await call("syncPayments", { auto: true });
   assert.deepEqual([second.data.added, second.data.more, second.data.skipped], [4, false, undefined]);
-  assert.equal((await call("load")).data.paymentsPulledAt, "2026-12-28T03:00:20.000Z");
+  assert.equal((await call("load")).data.paymentsPulledAt, "2037-12-12T03:00:20.000Z");
 });
 
 test("a pull whose read is older than one that already landed writes nothing", async () => {
   // Pull A read the planner at 03:00:04; before A got the lock, pull B (read at 03:00:05) landed.
-  const at = { now: "2026-12-28T03:00:00.000Z" };
+  const at = { now: "2037-12-12T03:00:00.000Z" };
   const call = linked({}, PLANNER, { clock: () => at.now });
   await call("syncPayments");
   const logged = call.fake.tables.Log.length;
   call.fake.planner.rows[1] = prow({ ...PX7, amount_cad: 199 }); // what A read: the old value
-  call.fake.props.PAYMENTS_READ_AT = "2026-12-28T03:00:05.000Z"; // B has landed
-  at.now = "2026-12-28T03:00:04.000Z";
-  const a = await call("syncPayments", {}, { actor: "Izzah" });
+  call.fake.props.PAYMENTS_READ_AT = "2037-12-12T03:00:05.000Z"; // B has landed
+  at.now = "2037-12-12T03:00:04.000Z";
+  const a = await call("syncPayments", {}, { actor: "Tess" });
   assert.equal(a.ok, true);
   assert.equal(a.data.skipped, true, "A's older read is dropped");
   assert.equal(call.fake.tables.Log.length, logged, "nothing written");
-  assert.equal(call.fake.props.PAYMENTS_READ_AT, "2026-12-28T03:00:05.000Z");
+  assert.equal(call.fake.props.PAYMENTS_READ_AT, "2037-12-12T03:00:05.000Z");
   // A read made after B's goes through.
-  at.now = "2026-12-28T03:00:06.000Z";
-  const c = await call("syncPayments", {}, { actor: "Izzah" });
+  at.now = "2037-12-12T03:00:06.000Z";
+  const c = await call("syncPayments", {}, { actor: "Tess" });
   assert.equal(c.data.changed, 1);
-  assert.equal(call.fake.props.PAYMENTS_READ_AT, "2026-12-28T03:00:06.000Z");
+  assert.equal(call.fake.props.PAYMENTS_READ_AT, "2037-12-12T03:00:06.000Z");
 });
 
 
@@ -1642,19 +1854,19 @@ const badRows = (n) => {
 test("a pull with one bad row stores it, and load hands it to any phone", async () => {
   const call = linked({}, [PHEAD, prow(PX7), prow({ ...PX7, payment_id: "U9", description: "Hotel   deposit", payer: "Nadia" })]);
   assert.deepEqual((await call("load")).data.paymentProblems, NOPROB, "never pulled");
-  await call("syncPayments", {}, { actor: "Izzah" });
-  const want = { at: "2026-12-28T03:00:00.000Z", list: [{ id: "U9", message: "The payer isn’t one of the people on this trip.", row: 3, what: "Hotel deposit" }], more: 0 };
-  assert.deepEqual((await call("load", {}, { actor: "Izzah" })).data.paymentProblems, want);
+  await call("syncPayments", {}, { actor: "Tess" });
+  const want = { at: "2037-12-12T03:00:00.000Z", list: [{ id: "U9", message: "The payer isn’t one of the people on this trip.", row: 3, what: "Hotel deposit" }], more: 0 };
+  assert.deepEqual((await call("load", {}, { actor: "Aron" })).data.paymentProblems, want);
   assert.deepEqual(JSON.parse(call.fake.props.PAYMENT_PROBLEMS), want);
 });
 
 test("a later clean pull stores an empty list, which clears the old one", async () => {
-  let t = "2026-12-28T03:00:00.000Z";
+  let t = "2037-12-12T03:00:00.000Z";
   const call = linked({}, badRows(1), { clock: () => t });
   await call("syncPayments");
   assert.equal((await call("load")).data.paymentProblems.list.length, 1);
   call.fake.planner.rows = [PHEAD, prow(PX7)];
-  t = "2026-12-28T04:00:00.000Z";
+  t = "2037-12-12T04:00:00.000Z";
   await call("syncPayments");
   assert.deepEqual((await call("load")).data.paymentProblems, { at: t, list: [], more: 0 });
 });
@@ -1702,7 +1914,7 @@ test("garbage in PAYMENT_PROBLEMS loads as the empty shape and never throws", as
 });
 
 test("a seeded paymentProblems comes back from load", async () => {
-  const seeded = { at: "2026-12-28T01:00:00.000Z", list: [{ id: "Q1", message: "Why.", row: 9, what: "Thing" }], more: 2 };
+  const seeded = { at: "2037-12-12T01:00:00.000Z", list: [{ id: "Q1", message: "Why.", row: 9, what: "Thing" }], more: 2 };
   const call = linked({ paymentProblems: seeded });
   assert.deepEqual((await call("load")).data.paymentProblems, seeded);
 });
@@ -1720,164 +1932,199 @@ test("an add writes no row onto the expense, and the problem list is not in the 
   assert.equal(JSON.stringify(call.fake.tables.Log).includes('"row"'), false);
 });
 
-// ---------- Task 16: a picture in each person's seal ----------
+// ---------- a day in its own zone, and the eve (Dec 9 brief) ----------
+// tests/fixtures/dec9.json: invented places, flights and hotel.
 
-const JPEG = require("./fixtures/picture.json").jpeg;
-const JPEG2 = JPEG.replace(/.{4}$/, "AAA="); // a second, different address of the same shape
+const DEC9 = require("./fixtures/dec9.json");
+const daysRow = (call, date) => call.fake.tables.Days.find((r) => r.date === date);
 
-test("migrate adds People.photo to an older Sheet once; until then a picture is refused, not lost", async () => {
-  const call = client({ missingColumns: ["People.photo"] });
-  assert.equal((await call("load")).data.people[0].photo, "");
-  const early = await call("setPerson", { name: "Mo", patch: { photo: JPEG } });
-  assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mo to run migrate."]);
-  assert.equal(call.fake.tables.Log.length, 0);
-  assert.equal((await asOwn(call, "Mo")("setPerson", { name: "Mo", patch: { etransfer: "m@example.com" } })).ok, true, "other details still change");
-  assert.deepEqual((await call.fake({ key: KEY, action: "migrate", args: {} })).data, { added: ["People.photo"], stamp: "" });
-  assert.deepEqual((await call.fake({ key: KEY, action: "migrate", args: {} })).data, { added: [], stamp: "" });
-  assert.equal((await call("setPerson", { name: "Mo", patch: { photo: JPEG } })).ok, true);
-  assert.equal((await call("load")).data.people[0].photo, JPEG);
+test("load gives each day its tz and kind; the eve and Dec 9 come first, in row order", async () => {
+  const call = client(DEC9);
+  const l = (await call("load")).data;
+  assert.equal(l.trip.start, "2037-12-09");
+  assert.deepEqual(l.days.slice(0, 3).map((d) => [d.date, d.tz, d.kind]), [["2037-12-08", "America/New_York", "eve"], ["2037-12-09", "America/New_York", ""], ["2037-12-10", "", ""]]);
+  assert.equal(l.days.length, 13);
 });
 
-test("each person sets, changes and removes their own picture: one History sentence each, load carries it", async () => {
-  for (const name of ALL) {
-    const call = client();
-    const as = { actor: name };
-    const set = await call("setPerson", { name, patch: { photo: JPEG } }, as);
-    assert.equal(set.ok, true, JSON.stringify(set));
-    assert.equal(set.data.person.photo, JPEG);
-    assert.equal((await call("load")).data.people.find((p) => p.name === name).photo, JPEG);
-    assert.equal((await call("setPerson", { name, patch: { photo: JPEG } }, as)).rev, 1, "the same picture again changes nothing");
-    await call("setPerson", { name, patch: { photo: JPEG2 } }, as);
-    await call("setPerson", { name, patch: { photo: "" } }, as);
-    assert.equal((await call("load")).data.people.find((p) => p.name === name).photo, "");
-    const h = await historyAll(call);
-    assert.deepEqual(h.map((e) => [e.who, e.kind, e.ref, e.summary, e.canUndo]), [
-      [name, "picture", name, "removed the picture", true],
-      [name, "picture", name, "changed the picture", false],
-      [name, "picture", name, "set a picture", false],
-    ]);
-    assert.equal(JSON.stringify(h).includes("data:image"), false, "history never carries the picture");
-    const log = call.fake.tables.Log;
-    assert.deepEqual(JSON.parse(log[0].before), { name, photo: "" });
-    assert.deepEqual(JSON.parse(log[0].after), { name, photo: JPEG });
-    assert.equal(call.fake.tables.People.find((p) => p.name === name).photo, "", "the cell is emptied, the row kept");
-  }
-});
-
-test("nobody sets another person's picture; a name not on the trip is refused; a bad picture is refused", async () => {
-  const call = client();
-  const other = await call("setPerson", { name: "Izzah", patch: { photo: JPEG } });
-  assert.deepEqual([other.ok, other.error, other.message], [false, "bad_input", "You can only change your own picture."]);
-  const both = await call("setPerson", { name: "Izzah", patch: { etransfer: "a@example.com", photo: "" } });
-  assert.equal(both.ok, false, "not even alongside an address");
-  assert.equal((await call("setPerson", { name: "Nobody", patch: { photo: JPEG } }, { actor: "Nobody" })).error, "bad_input", "an actor not on the trip");
-  const png = await call("setPerson", { name: "Mo", patch: { photo: "data:image/png;base64,iVBORw0KGgo=" } });
-  assert.deepEqual([png.ok, png.error, png.message], [false, "bad_input", "That picture couldn’t be used. Try another."]);
-  assert.equal(call.fake.tables.Log.length, 0);
-  assert.ok(call.fake.tables.People.every((p) => !p.photo));
-});
-
-test("undo of a picture puts back what was there: none, the earlier picture, or the removed one", async () => {
-  const call = client();
-  const photoOf = async () => (await call("load")).data.people.find((p) => p.name === "Mo").photo;
-  const top = async () => (await historyAll(call))[0];
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG } });
-  let u = await call("undo", { logId: (await top()).id });
+test("set_day and its undo on a day with a tz leave the tz and kind cells as they were", async () => {
+  const call = client(DEC9);
+  const before = { ...daysRow(call, "2037-12-09") };
+  const s = await call("setDay", { date: "2037-12-09", patch: { title: "Out by air", city: "Port Kiri" } });
+  assert.equal(s.ok, true, JSON.stringify(s));
+  assert.deepEqual([s.data.day.tz, s.data.day.kind], ["America/New_York", ""]);
+  assert.deepEqual([daysRow(call, "2037-12-09").tz, daysRow(call, "2037-12-09").kind], ["America/New_York", ""]);
+  const u = await call("undo", { logId: s.data.logId });
   assert.equal(u.ok, true, JSON.stringify(u));
-  assert.equal(u.data.person.photo, "");
-  assert.equal(u.data.entry.summary, "undid: set a picture");
-  assert.equal(await photoOf(), "");
-
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG } });
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG2 } });
-  u = await call("undo", { logId: (await top()).id });
-  assert.equal(u.data.person.photo, JPEG, "change undone: the earlier picture");
-  assert.equal(await photoOf(), JPEG);
-
-  await call("setPerson", { name: "Mo", patch: { photo: "" } });
-  u = await call("undo", { logId: (await top()).id });
-  assert.equal(await photoOf(), JPEG, "removal undone: the picture is back");
-  assert.equal((await top()).canUndo, true, "and that undo can itself be undone");
-  assert.equal(JSON.stringify(u).includes("undid: removed the picture"), true);
+  assert.deepEqual(daysRow(call, "2037-12-09"), before, "the row is as it was");
+  // The eve's own row: a change and its undo keep the eve an eve.
+  const eve = { ...daysRow(call, "2037-12-08") };
+  const e = await call("setDay", { date: "2037-12-08", patch: { city: "Lakeport" } });
+  assert.deepEqual([daysRow(call, "2037-12-08").tz, daysRow(call, "2037-12-08").kind], ["America/New_York", "eve"]);
+  await call("undo", { logId: e.data.logId });
+  assert.deepEqual(daysRow(call, "2037-12-08"), eve);
+  assert.equal((await call("setDay", { date: "2037-12-09", patch: { tz: "Asia/Tokyo" } })).error, "bad_input");
+  assert.equal((await call("setDay", { date: "2037-12-08", patch: { kind: "" } })).error, "bad_input");
 });
 
-test("undo refuses to put back a picture a hand in the Log has spoiled", async () => {
-  const call = client();
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG } });
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG2 } });
-  const log = call.fake.tables.Log;
-  const row = log[log.length - 1];
-  for (const spoiled of ["javascript:alert(1)", "data:image/png;base64,iVBORw0KGgo=", "data:image/jpeg;base64,A", 12]) {
-    row.before = JSON.stringify({ name: "Mo", photo: spoiled });
-    const u = await call("undo", { logId: row.id });
-    assert.deepEqual([u.ok, u.error, u.message], [false, "stale", "That change can’t be undone."], String(spoiled));
-    assert.equal((await call("load")).data.people.find((p) => p.name === "Mo").photo, JPEG2, "the picture is left as it was");
+test("a Sheet without Days.tz and Days.kind loads as now; migrate adds them", async () => {
+  const call = client({ missingColumns: ["Days.tz", "Days.kind"] });
+  const l = (await call("load")).data;
+  assert.equal(l.days.length, 11);
+  assert.ok(l.days.every((d) => d.tz === "" && d.kind === ""));
+  const s = await call("setDay", { date: "2037-12-12", patch: { title: "Busy" } });
+  assert.equal(s.ok, true, "a day change needs neither column");
+  assert.deepEqual(noDesk((await call("migrate", {}, { actor: undefined })).data), { added: ["Days.tz", "Days.kind"], stamp: "" });
+  assert.deepEqual(noDesk((await call("migrate", {}, { actor: undefined })).data), { added: [], stamp: "" });
+});
+
+const EVE_PAY = { ...PX7, payment_id: "E8", date_paid: "2037-12-08", description: "Evening train" };
+const D9_PAY = { ...PX7, payment_id: "N9", date_paid: "2037-12-09", description: "Shuttle tip" };
+
+test("a payment dated on the eve comes in as pre; one dated Dec 9 on Dec 9", async () => {
+  const call = linked(DEC9, [PHEAD, prow(EVE_PAY), prow(D9_PAY)]);
+  const r = await call("syncPayments");
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.data.added, 2);
+  const day = (pid) => call.fake.primitives.readTable_("Expenses").find((x) => x.planner_id === pid).day;
+  assert.equal(day("E8"), "pre", "the eve is not a money day");
+  assert.equal(day("N9"), "2037-12-09");
+});
+
+test("lines already pulled as pre stay pre once Dec 9 becomes a day (the pull never moves a line's day)", async () => {
+  const call = linked({}, [PHEAD, prow(EVE_PAY), prow(D9_PAY)]);
+  await call("syncPayments");
+  const day = (pid) => call.fake.primitives.readTable_("Expenses").find((x) => x.planner_id === pid).day;
+  assert.deepEqual([day("E8"), day("N9")], ["pre", "pre"], "the 11-day trip: both before it");
+  // The coordinator adds the eve and Dec 9 to the Sheet.
+  for (const o of DEC9.daysBefore) call.fake.primitives.appendObj_("Days", o);
+  const r = await call("syncPayments");
+  assert.deepEqual([r.data.added, r.data.changed, r.data.same], [0, 0, 2]);
+  assert.deepEqual([day("E8"), day("N9")], ["pre", "pre"]);
+});
+
+test("#119: an edit gives a US dollar line saved with no rate today's rate, once; a line with a rate keeps its own", async () => {
+  const call = client({ expenses: [ramen({ rate: 0.7 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
+  call.fake.tables.Expenses[1].rate = "";
+  call.fake.setRate(0.74, "live");
+  const kept = await call("updateExpense", { id: "exp0000001", patch: { note: "late" } });
+  assert.equal(kept.ok, true);
+  assert.equal(kept.data.expense.rate, 0.7, "an old line is never re-rated");
+  const given = await call("updateExpense", { id: "exp0000002", patch: {} });
+  assert.equal(given.ok, true);
+  assert.equal(given.data.expense.rate, 0.74);
+  assert.equal(call.fake.tables.Expenses[1].rate, 0.74);
+  call.fake.setRate(0.76, "live");
+  const again = await call("updateExpense", { id: "exp0000002", patch: { note: "x" } });
+  assert.equal(again.data.expense.rate, 0.74, "given once, then kept");
+  const h = await historyAll(call, { ref: "exp0000002" });
+  assert.deepEqual(h.map((e) => e.summary).slice(0, 2), ["changed Onsen entry: note", "changed Onsen entry: rate"]);
+});
+
+// ---------- #100: a payment handed over in US dollars ----------
+
+test("#100: a payment with usd and rate is stored, loaded and logged with its US dollars; cad is what counts", async () => {
+  const call = client({ expenses: OWES });
+  // US$170.00 at 0.7234 is 17000 / 0.7234 = 23500.1 cents: $235.00.
+  const a = await call("addPayment", { payment: stampOf({ cad: 235, usd: 170, rate: 0.7234 }) }, { actor: "Aron" });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.deepEqual([a.data.payment.cad, a.data.payment.usd, a.data.payment.rate], [235, 170, 0.7234]);
+  const row = call.fake.tables.Settlements[0];
+  assert.deepEqual([Number(row.cad), Number(row.usd), Number(row.rate)], [235, 170, 0.7234]);
+  const load = await call("load");
+  assert.deepEqual([load.data.payments[0].usd, load.data.payments[0].rate], [170, 0.7234]);
+  const hist = await historyAll(call);
+  assert.equal(hist[0].summary, "stamped Aron → Mika $235.00 (US$170.00 at US$0.7234)");
+  // US$0.01 at 0.72 is a cent.
+  const one = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 0.01, usd: 0.01, rate: 0.72 }) });
+  assert.equal(one.ok, true);
+  // A rate with more figures: shown to four places, checked in full (17000 / 0.723456 = 23498.3 cents).
+  const odd = await call("addPayment", { payment: stampOf({ id: "pay0000003", cad: 234.98, usd: 170, rate: 0.723456 }) });
+  assert.equal(odd.ok, true);
+  assert.match((await historyAll(call))[0].summary, /\(US\$170\.00 at US\$0\.7235\)$/);
+});
+
+test("#100: US dollars that don't match their Canadian dollars, or one without the other, are refused; nothing is saved", async () => {
+  const call = client({ expenses: OWES });
+  const refused = "That US dollar amount doesn’t match its Canadian dollars.";
+  for (const bad of [
+    { cad: 235.02, usd: 170, rate: 0.7234 },
+    { cad: 235, usd: 170 },
+    { cad: 235, rate: 0.7234 },
+    { cad: 235, usd: 170.005, rate: 0.7234 },
+    { cad: 235, usd: "170", rate: 0.7234 },
+    { cad: 235, usd: 0, rate: 0.7234 },
+    { cad: 235, usd: 170, rate: 0 },
+    { cad: 235, usd: 170, rate: -0.7234 },
+  ]) {
+    const r = await call("addPayment", { payment: stampOf(bad) });
+    assert.deepEqual([r.ok, r.error, r.message], [false, "bad_input", refused], JSON.stringify(bad));
   }
-  row.before = JSON.stringify({ name: "Mo", photo: "" });
-  const none = await call("undo", { logId: row.id });
-  assert.equal(none.ok, true, "an empty picture can be put back: " + JSON.stringify(none));
-  assert.equal((await call("load")).data.people.find((p) => p.name === "Mo").photo, "");
+  // A cent either way of the exact figure is the rounding, and is taken.
+  assert.equal((await call("addPayment", { payment: stampOf({ cad: 234.99, usd: 170, rate: 0.7234 }) })).ok, true);
+  assert.equal(call.fake.tables.Settlements.length, 1);
 });
 
-test("an older picture change cannot be undone over a newer one, and only its owner can undo it", async () => {
-  const call = client();
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG } });
-  const first = (await historyAll(call))[0];
-  await call("setPerson", { name: "Mo", patch: { photo: JPEG2 } });
-  assert.equal((await call("undo", { logId: first.id })).error, "stale");
-  const last = (await historyAll(call))[0];
-  const theirs = await call("undo", { logId: last.id }, { actor: "Izzah" });
-  assert.deepEqual([theirs.ok, theirs.message], [false, "You can only change your own picture."]);
-  assert.equal((await call("load")).data.people.find((p) => p.name === "Mo").photo, JPEG2);
+test("#100: the Chicago Sheet, with no usd or rate on Settlements: a US dollar payment says migrate, a Canadian dollar payment works as before", async () => {
+  const call = client({ expenses: OWES, missingColumns: ["Settlements.usd", "Settlements.rate"] });
+  const early = await call("addPayment", { payment: stampOf({ cad: 235, usd: 170, rate: 0.7234 }) });
+  assert.deepEqual([early.ok, early.error, early.message], [false, "needs_migrate", "The trip sheet needs updating first. Ask Mika to run migrate."]);
+  assert.equal(call.fake.tables.Settlements.length, 0);
+  assert.equal(call.fake.tables.Log.length, 1, "the seeded line only");
+  const plain = await call("addPayment", { payment: stampOf() });
+  assert.equal(plain.ok, true);
+  assert.equal("usd" in plain.data.payment, false);
+  assert.equal("rate" in plain.data.payment, false);
+  assert.equal((await historyAll(call))[0].summary, "stamped Aron → Mika $25.00");
+  // migrate adds the two headers at the end of Settlements (no column that
+  // holds the Sheet's payments is renamed), then the US dollar payment saves.
+  const m = await call("migrate", {}, AS(undefined));
+  assert.deepEqual(m.data.added, ["Settlements.usd", "Settlements.rate"]);
+  assert.deepEqual(TABS.Settlements.slice(0, 9), ["id", "from", "to", "cad", "stamped_by", "stamped_at", "seed", "rot", "removed_at"], "the Chicago Sheet's own columns, as they were");
+  assert.deepEqual(TABS.Settlements.slice(-2), ["usd", "rate"]);
+  const after = await call("addPayment", { payment: stampOf({ id: "pay0000002", cad: 235, usd: 170, rate: 0.7234 }) });
+  assert.equal(after.ok, true, JSON.stringify(after));
+  assert.equal(after.data.payment.usd, 170);
+  // The Canadian dollar payment from before still reads with no US dollars.
+  assert.equal("usd" in (await call("load")).data.payments.find((p) => p.id === "pay0000001"), false);
 });
 
-// ---------- stage 2 of the Before screens: fromPlanner on an expense ----------
-
-test("stage 2: load says fromPlanner per expense: true for a pulled line and a hand line tied by its note, false for the app's own", async () => {
-  const call = linked({ expenses: [{ ...HAND }, { ...ramen({ id: "handexp0002", title: "Coffee", note: "" }) }] });
-  await call("syncPayments");
-  const exps = (await call("load")).data.expenses;
-  const of = (f) => exps.filter(f).map((e) => e.fromPlanner);
-  assert.deepEqual(of((e) => e.id === "handexp0001"), [true], "tied by its note on the first pull");
-  assert.deepEqual(of((e) => e.id === "handexp0002"), [false]);
-  assert.deepEqual(of((e) => e.note === "Q3 · Ramen Ya"), [true], "added by the pull");
-  assert.ok(exps.every((e) => typeof e.fromPlanner === "boolean"));
-  assert.equal(/planner_?[iI]d/.test(JSON.stringify(exps)), false, "the tie itself never leaves");
+test("#119 fix round 1: undo of the edit that gave a line its rate blanks it; undoing that undo gives it back; other undos never touch a rate", async () => {
+  const call = client({ expenses: [ramen({ rate: 0.7 }), ramen({ id: "exp0000002", title: "Onsen entry", amount: 3000 })] });
+  call.fake.tables.Expenses[1].rate = "";
+  call.fake.setRate(0.74, "live");
+  const given = await call("updateExpense", { id: "exp0000002", patch: { amount: 4000 } });
+  assert.equal(given.data.expense.rate, 0.74);
+  const back = await call("undo", { logId: given.data.logId });
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.deepEqual([back.data.expense.amount, back.data.expense.rate], [3000, 0]);
+  assert.equal(call.fake.tables.Expenses[1].rate, "");
+  const again = await call("undo", { logId: back.data.logId });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual([again.data.expense.amount, again.data.expense.rate], [4000, 0.74]);
+  // A line with its own rate: an edit and its undo leave the rate as it is.
+  call.fake.setRate(0.76, "live");
+  const edit = await call("updateExpense", { id: "exp0000001", patch: { amount: 5000 } });
+  const undone = await call("undo", { logId: edit.data.logId });
+  assert.deepEqual([undone.data.expense.amount, undone.data.expense.rate], [4200, 0.7]);
+  // A held line changed to Canadian dollars takes a rate too, so its US dollars are not US$0.00.
+  const cad = client({ expenses: [ramen({ id: "exp0000003", title: "Bus", amount: 500 })] });
+  cad.fake.tables.Expenses[0].rate = "";
+  const toCad = await cad("updateExpense", { id: "exp0000003", patch: { currency: "CAD", amount: 27 } });
+  assert.deepEqual([toCad.data.expense.currency, toCad.data.expense.rate], ["CAD", 0.72]);
 });
 
-test("stage 2: fromPlanner is never written to the Sheet (no column, not in a Log row) and never taken from a request", async () => {
-  const call = linked();
-  await call("syncPayments");
-  const x7 = byPayment(call, "X7")[0].id;
-  // A phone (or the connector) claiming fromPlanner changes nothing.
-  const add = await call("addExpense", { expense: { ...ramen(), fromPlanner: true } });
-  assert.equal(add.ok, true, JSON.stringify(add));
-  assert.equal(add.data.expense.fromPlanner, false);
-  assert.equal(stored(call, "exp0000001").planner_id, "");
-  const bad = await call("updateExpense", { id: "exp0000001", patch: { fromPlanner: true } });
-  assert.equal(bad.ok, false);
-  assert.equal(bad.error, "bad_input");
-  const off = await call("updateExpense", { id: x7, patch: { fromPlanner: false } });
-  assert.equal(off.ok, false);
-  assert.equal(stored(call, x7).planner_id, "X7");
-  await call.fake.claude("addExpense", { expense: ramen({ id: "exp0000002", title: "Coffee", fromPlanner: true }) });
-  assert.equal(stored(call, "exp0000002").planner_id, "");
-  // Edits, deletes and undos of a planner line keep the tie and write no such column.
-  const e = await call("updateExpense", { id: x7, patch: { kind: "food" } });
-  assert.equal(e.data.expense.fromPlanner, true);
-  const d = await call("deleteExpense", { id: x7 });
-  assert.equal(d.data.expense.fromPlanner, true);
-  const u = await call("undo", { logId: d.data.logId });
-  assert.equal(u.data.expense.fromPlanner, true);
-  assert.equal(stored(call, x7).planner_id, "X7");
-  for (const r of call.fake.tables.Expenses) assert.equal(Object.keys(r).some((k) => /from_?planner/i.test(k)), false);
-  assert.equal(/fromPlanner|from_planner/.test(JSON.stringify(call.fake.tables.Log)), false, "not in a Log row's before or after");
-  assert.equal(/fromPlanner/.test(JSON.stringify((await call("history")).data)), false, "nor in History");
-});
+test("Stops.tz: a stop in its own zone loads with it; an edit from the app leaves the cell as typed; an older Sheet loads with none and migrate adds the column", async () => {
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-20", title: "Connection", time: "16:45" }] });
+  const row = call.fake.tables.Stops[0];
+  row.tz = "America/New_York"; // typed into the Sheet by hand
+  assert.equal((await call("load")).data.stops[0].tz, "America/New_York");
+  const e = await call("updateStop", { id: "stopAAAA0001", patch: { note: "Gate on the screen" } });
+  assert.equal(e.ok, true, JSON.stringify(e));
+  assert.equal(row.tz, "America/New_York", "the edit leaves the zone as typed");
+  assert.equal((await call("load")).data.stops[0].tz, "America/New_York");
 
-test("stage 2: the fake seeds a line from the planner with plannerId", async () => {
-  const call = client({ expenses: [ramen({ plannerId: "X7" }), ramen({ id: "exp0000002" })] });
-  const exps = (await call("load")).data.expenses;
-  assert.deepEqual(exps.map((e) => [e.id, e.fromPlanner]), [["exp0000001", true], ["exp0000002", false]]);
-  assert.equal(stored(call, "exp0000001").planner_id, "X7");
+  const old = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-20", title: "Connection", time: "16:45" }], missingColumns: ["Stops.tz"] });
+  assert.equal((await old("load")).data.stops[0].tz, "");
+  assert.equal((await old("updateStop", { id: "stopAAAA0001", patch: { note: "x" } })).ok, true, "a stop still saves before migrate");
+  assert.deepEqual((await old("migrate", {}, AS(undefined))).data.added, ["Stops.tz"]);
 });

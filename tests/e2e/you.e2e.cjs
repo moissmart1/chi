@@ -1,21 +1,28 @@
-// Settings (Task 12): the "You" sheet.
+// Settings (Task 12): the Settings sheet.
 
 const assert = require("node:assert/strict");
-const { ORIGIN, SEED, NOON28, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { ORIGIN, SEED, NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
+// A made-up planner sheet: its id and Payments tab (Task 12).
+const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
+// As if a phone pulled a moment ago, so opening the app does not pull on its own and Fetch is what brings payments in.
+const JUST_PULLED = new Date(NOON12).toISOString();
+const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
+const prow = (o) => PHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
+const PLANNER = [
+  PHEAD,
+  prow({ payment_id: "X7", date_paid: "2037-12-11", payer: "Mika", description: "Rail pass", category: "transport", vendor: "North Rail", booking_ref: "AB12", amount: 159.5, currency: "USD", amount_cad: 221.52, cad_is_exact: "yes", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: "yes" }),
+  prow({ payment_id: "Q3", date_paid: "2037-12-12", payer: "Aron", description: "Noodle bar", category: "food", vendor: "Ramen Ya", amount: 27, currency: "USD", split_between: "Mika, Aron", split_type: "equal", include_in_split: "yes" }),
+  // Read fine but can't be brought in (a personal payment): it needs a look in the planner.
+  prow({ payment_id: "P5", payer: "Mika", description: "Own souvenir", amount: 9, currency: "USD", split_between: "Mika", split_type: "personal", include_in_split: "yes" }),
+];
+
 const isOpen = (page) => page.evaluate(() => document.getElementById("you").classList.contains("is-open"));
 // Open, and risen all the way (the sheet slides up over 500 ms).
-const waitYou = (page) =>
-  until(
-    () => page.evaluate(() => {
-      const s = document.getElementById("you");
-      return s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-    }),
-    "the settings sheet opens",
-  );
-const waitYouClosed = (page) => until(async () => !(await isOpen(page)), "the settings sheet closes");
+const waitYou = (page) => atRest(page, "#you", { message: "the settings sheet opens" });
+const waitYouClosed = (page) => atRest(page, "#you", { open: false, message: "the settings sheet closes" });
 const loads = (backend) => backend.requests.filter((r) => r.action === "load").length;
 const setPersonRequests = (backend) => backend.requests.filter((r) => r.action === "setPerson").length;
 const people = (backend) => backend.fake.primitives.readTable_("People");
@@ -26,7 +33,7 @@ const storage = (page, k) => page.evaluate((key) => localStorage.getItem(key), k
 const waitMail = (page, v) => until(async () => (await mailValue(page)) === v, "the address field reads " + JSON.stringify(v));
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   return backend;
 }
@@ -43,7 +50,7 @@ async function pick(page, name) {
 
 module.exports = [
   {
-    name: "You opens the sheet, titled You, a dialog with focus inside, rows in order; Done, the scrim and Escape close it and focus returns to You",
+    name: "You opens the sheet, titled Settings, a dialog with focus inside, rows in order; Done, the scrim and Escape close it and focus returns to You",
     async run({ page }) {
       await ready(page);
       assert.equal(await isOpen(page), false);
@@ -51,10 +58,10 @@ module.exports = [
       await openYou(page);
       assert.equal(await page.getAttribute("#you", "role"), "dialog");
       assert.equal(await page.getAttribute("#you", "aria-modal"), "true");
-      assert.equal(await text(page, "#you .sheet-top span"), "You");
+      assert.equal(await text(page, "#you .sheet-top span"), "Settings");
       assert.equal(await page.evaluate(() => document.getElementById("you").contains(document.activeElement)), true, "focus moves into the sheet");
       const order = await page.evaluate(() => {
-        const ids = ["setWho", "setMail", "setSound", "setHist", "setFresh", "setDemo", "setHow", "setInstall", "setInvite", "setClaude", "setSheet", "setReport", "setForget"];
+        const ids = ["setWho", "setMail", "setSound", "setHist", "setFresh", "setDemo", "setHow", "setInstall", "setInvite", "setClaude", "setPlanner", "setSheet", "setReport", "setForget"];
         const all = [...document.querySelectorAll("#you *")];
         return ids.map((id) => all.indexOf(document.getElementById(id)));
       });
@@ -108,27 +115,27 @@ module.exports = [
   {
     name: "on the shared link: switching person stores chi.me and #say follows; each person's address shows read-only, with the line to open your own link (security)",
     async run({ page }) {
-      const backend = await ready(page, { seed: { ...SEED, people: { Mo: { etransfer: "mo@example.test" }, Izzah: { etransfer: "izzah@example.test" } } } });
-      await expectText(page, "#say", "Izzah owes you $694.72.");
+      const backend = await ready(page, { seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" }, Aron: { etransfer: "aron@example.test" } } } });
+      await expectText(page, "#say", "You’re owed $1,349.01.");
       await openYou(page);
       assert.equal(await text(page, "#setWhoH"), "Which one are you?");
-      assert.equal(await page.locator("#setWho [data-me]").count(), 2);
-      assert.equal(await page.getAttribute('#setWho [data-me="Mo"]', "aria-pressed"), "true");
-      await waitMail(page, "mo@example.test");
+      assert.equal(await page.locator("#setWho [data-me]").count(), 3);
+      assert.equal(await page.getAttribute('#setWho [data-me="Mika"]', "aria-pressed"), "true");
+      await waitMail(page, "mika@example.test");
       assert.equal(await page.isDisabled("#setMail"), true, "read-only on the shared link");
       assert.equal(await page.isDisabled("#setMailSave"), true);
       assert.equal(await text(page, "#setMailS"), "Open your own link to change this.");
 
-      await pick(page, "Izzah");
-      await expectText(page, "#say", "You owe Mo $694.72.");
-      assert.equal(await page.getAttribute('#setWho [data-me="Izzah"]', "aria-pressed"), "true");
-      assert.equal(await page.getAttribute('#setWho [data-me="Mo"]', "aria-pressed"), "false");
-      await waitMail(page, "izzah@example.test");
+      await pick(page, "Aron");
+      await expectText(page, "#say", "You owe Mika $224.72.");
+      assert.equal(await page.getAttribute('#setWho [data-me="Aron"]', "aria-pressed"), "true");
+      assert.equal(await page.getAttribute('#setWho [data-me="Mika"]', "aria-pressed"), "false");
+      await waitMail(page, "aron@example.test");
       assert.equal(await page.isDisabled("#setMail"), true);
       // Even a request made by hand is refused by the backend.
-      const r = await backend.handle({ key: "test-key", actor: "Izzah", action: "setPerson", args: { name: "Izzah", patch: { etransfer: "x@example.test" } } });
+      const r = await backend.handle({ key: "test-key", actor: "Aron", action: "setPerson", args: { name: "Aron", patch: { etransfer: "x@example.test" } } });
       assert.equal(r.ok, false);
-      assert.equal(addressOf(backend, "Izzah"), "izzah@example.test");
+      assert.equal(addressOf(backend, "Aron"), "aron@example.test");
       assert.equal(setPersonRequests(backend), 1, "the phone sent nothing itself");
       assert.equal(await visible(page, "#setInvite"), true, "the shared link still has its invite row");
       assert.equal(await visible(page, "#setClaude"), false, "the Claude link is only on the owner's own link");
@@ -137,36 +144,36 @@ module.exports = [
   {
     name: "on your own link: You shows only you, with no choice; your own address is editable; the backend refuses anyone else's (security)",
     async run({ page }) {
-      const backend = await ready(page, { own: "Izzah", seed: { ...SEED, people: { Mo: { etransfer: "mo@example.test" } } } });
-      await expectText(page, "#say", "You owe Mo $694.72.");
+      const backend = await ready(page, { own: "Aron", seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" } } } });
+      await expectText(page, "#say", "You owe Mika $224.72.");
       await openYou(page);
       assert.equal(await text(page, "#setWhoH"), "This phone is");
       assert.equal(await page.locator("#setWho [data-me]").count(), 1);
-      assert.equal(await page.getAttribute("#setWho [data-me]", "data-me"), "Izzah");
+      assert.equal(await page.getAttribute("#setWho [data-me]", "data-me"), "Aron");
       assert.equal(await page.isDisabled("#setWho [data-me]"), true, "no choice");
       assert.equal(await visible(page, "#first"), false, "and no chooser on top");
       assert.equal(await text(page, "#setMailS"), "The others see it when they owe you money");
       assert.equal(await page.isDisabled("#setMail"), false);
-      await page.fill("#setMail", "izzah@example.test");
+      await page.fill("#setMail", "aron@example.test");
       await page.click("#setMailSave");
-      await until(() => addressOf(backend, "Izzah") === "izzah@example.test", "Izzah's address saved");
-      assert.equal(addressOf(backend, "Mo"), "mo@example.test", "Mo's is untouched");
+      await until(() => addressOf(backend, "Aron") === "aron@example.test", "Aron's address saved");
+      assert.equal(addressOf(backend, "Mika"), "mika@example.test", "Mika's is untouched");
       const sent = backend.requests.filter((r) => r.action === "setPerson");
       assert.equal(sent.at(-1).actor, undefined, "no name is sent on your own link");
-      const other = await backend.handle({ key: backend.ownKeys.Izzah, action: "setPerson", args: { name: "Mo", patch: { etransfer: "x@example.test" } } });
+      const other = await backend.handle({ key: backend.ownKeys.Aron, action: "setPerson", args: { name: "Mika", patch: { etransfer: "x@example.test" } } });
       assert.deepEqual([other.ok, other.message], [false, "You can only change your own settings."]);
-      assert.equal(await visible(page, "#setInvite"), false, "your own link is not for inviting the other");
+      assert.equal(await visible(page, "#setInvite"), false, "your own link is not for inviting others");
       assert.equal(await visible(page, "#setClaude"), false, "the Claude link is the owner's only");
       // A reload keeps you, from the saved trip.
       await page.reload();
       await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.personal === true), "still on the own link");
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.me")), "Izzah");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.me")), "Aron");
     },
   },
   {
     name: "e-Transfer: the field is built for an address, an unchanged save sends nothing, a save is kept after reopening, a failed one keeps what was typed",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       const attrs = await page.$eval("#setMail", (i) => ({
         maxlength: i.getAttribute("maxlength"),
@@ -183,7 +190,7 @@ module.exports = [
       const odd = "<b>x</b>@example.test";
       await page.fill("#setMail", odd);
       await page.click("#setMailSave");
-      await until(() => addressOf(backend, "Mo") === odd, "saved as typed");
+      await until(() => addressOf(backend, "Mika") === odd, "saved as typed");
       assert.equal(await page.locator("#you b", { hasText: "x" }).count(), 0, "no element made from the address");
       assert.equal(await mailValue(page), odd);
 
@@ -206,11 +213,11 @@ module.exports = [
       await page.click("#setMailSave");
       await page.evaluate(() => globalThis.__matTest.store.idle());
       assert.equal(await mailValue(page), "new@example.test", "what was typed is kept");
-      assert.equal(addressOf(backend, "Mo"), odd);
+      assert.equal(addressOf(backend, "Mika"), odd);
       assert.equal(await page.isDisabled("#setMailSave"), false, "Save can be tapped again");
       backend.failWith = null;
       await page.click("#setMailSave");
-      await until(() => addressOf(backend, "Mo") === "new@example.test", "saved once the signal is back");
+      await until(() => addressOf(backend, "Mika") === "new@example.test", "saved once the signal is back");
       assert.equal(await mailValue(page), "new@example.test");
     },
   },
@@ -240,7 +247,7 @@ module.exports = [
       await openYou(page);
       await page.click("#setHist");
       await waitYouClosed(page);
-      await until(() => page.evaluate(() => document.getElementById("hist").classList.contains("is-open")), "the tape opens");
+      await atRest(page, "#hist", { message: "the tape opens" });
       await until(() => page.evaluate(() => document.querySelectorAll("#tape .tp-row").length > 0), "entries arrive");
     },
   },
@@ -273,7 +280,7 @@ module.exports = [
       const lines = await page.$$eval("#setHowLines .how-l", (els) => els.map((e) => e.textContent));
       const { HOW_LINES } = await import("../../js/views/first.js");
       assert.deepEqual(lines, HOW_LINES);
-      assert.deepEqual(lines, ["Ring up what you paid.", "The slip says who pays whom.", "Stamp it the moment you send."]);
+      assert.deepEqual(lines, ["Add what you paid.", "The slip says who pays whom.", "Stamp it the moment you send."]);
       await page.click("#setHow");
       assert.equal(await visible(page, "#setHowLines"), false);
     },
@@ -332,11 +339,8 @@ module.exports = [
     },
   },
   {
-    name: "Add to Home Screen is hidden when the app already runs from the Home Screen",
-    async run({ page, newPhone }) {
-      // This Chrome cannot emulate display-mode, so the page is told it runs
-      // standalone the two ways a phone says so: the media query, and iOS's
-      // navigator.standalone.
+    name: "Add to Home Screen is hidden in standalone display mode",
+    async run({ page }) {
       await page.addInitScript(() => {
         const real = window.matchMedia.bind(window);
         window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { ...real(q), matches: true, media: q } : real(q));
@@ -346,19 +350,22 @@ module.exports = [
       await openYou(page);
       assert.equal(await visible(page, "#setInstall"), false);
       assert.ok(await visible(page, "#setInvite"));
-      assert.equal(await text(page, "#setInviteFor"), "For Izzah. Keep it between you.");
-
-      const ios = await newPhone();
-      await ios.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }));
-      await ready(ios);
-      await openYou(ios);
-      assert.equal(await visible(ios, "#setInstall"), false, "hidden on an iPhone Home Screen app too");
     },
   },
   {
-    name: "Google Sheet is a real link that opens in a new tab; with no sheet address the row is hidden",
+    name: "Add to Home Screen is hidden with iOS standalone",
     async run({ page }) {
-      const backend = await ready(page);
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }));
+      await ready(page);
+      await openYou(page);
+      assert.equal(await visible(page, "#setInstall"), false, "hidden on an iPhone Home Screen app too");
+      assert.ok(await visible(page, "#setInvite"));
+    },
+  },
+  {
+    name: "Google Sheet is a real link that opens in a new tab on the owner's own link; with no sheet address the row is hidden",
+    async run({ page }) {
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       assert.equal(await page.getAttribute("#setSheet", "href"), "https://example.test/sheet");
       assert.equal(await page.getAttribute("#setSheet", "target"), "_blank");
@@ -383,15 +390,16 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await openYou(page);
+      await expectText(page, "#setReportS", "Copies a short note to paste to Mika or Claude");
       await page.click("#setReport");
-      await expectText(page, "#ubarT", "Copied. Paste it to Mo or Claude.");
+      await expectText(page, "#ubarT", "Copied. Paste it to Mika or Claude.");
       const note = await clipboard(page);
       const { APP_VERSION } = await import("../../js/config.js");
-      assert.match(note, /^Who: Mo$/m);
+      assert.match(note, /^Who: Mika$/m);
       assert.match(note, /^Screen: Money$/m);
       assert.ok(note.includes("App version: " + APP_VERSION));
-      assert.match(note, /^Time: Mon Dec 28, 13:20$/m);
-      const entries = await backend.handle({ key: "test-key", actor: "Mo", via: "app", action: "history", args: {} });
+      assert.match(note, /^Time: Sat Dec 12, 13:20$/m);
+      const entries = await backend.handle({ key: "test-key", actor: "Mika", via: "app", action: "history", args: {} });
       const newest = entries.data.entries.slice(0, 5).map((e) => e.who + " " + e.summary + (e.via === "claude" ? " (through Claude)" : ""));
       assert.equal(newest.length, 5);
       assert.deepEqual(note.split("\n").filter((l) => l.startsWith("- ")), newest.map((x) => "- " + x));
@@ -410,11 +418,11 @@ module.exports = [
       await openYou(page);
       backend.failWith = "network";
       await page.click("#setReport");
-      await expectText(page, "#ubarT", "Copied. Paste it to Mo or Claude.");
+      await expectText(page, "#ubarT", "Copied. Paste it to Mika or Claude.");
       const note = await clipboard(page);
       assert.match(note, /^Latest changes: history unavailable$/m);
       assert.equal(note.split("\n").some((l) => l.startsWith("- ")), false);
-      assert.match(note, /^Who: Mo$/m);
+      assert.match(note, /^Who: Mika$/m);
       backend.failWith = null;
     },
   },
@@ -436,7 +444,7 @@ module.exports = [
   {
     name: "Claude link copies the connector address (the owner, on his own link)",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       assert.equal(await page.evaluate(() => document.querySelector("#setClaude > span").firstChild.textContent), "Claude link");
       assert.equal(await text(page, "#setClaude small"), "Lets your Claude add stops and expenses. Keep it to yourself.");
@@ -444,8 +452,8 @@ module.exports = [
       await page.click("#setClaude");
       await expectText(page, "#ubarT", "Claude link copied.");
       const { API_URL } = await import("../../js/config.js");
-      assert.equal(await clipboard(page), API_URL + "?t=claude-token&as=Mo");
-      assert.match(await clipboard(page), /\?t=claude-token&as=Mo$/);
+      assert.equal(await clipboard(page), API_URL + "?t=claude-token&as=Mika");
+      assert.match(await clipboard(page), /\?t=claude-token&as=Mika$/);
       const seen = await page.evaluate(() => [document.body.innerText, document.body.innerHTML, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage }), location.href].join("|"));
       assert.equal(seen.includes("claude-token"), false, "the token is not drawn, stored or in the address");
       assert.equal(backend.requests.filter((r) => r.action === "claudeLink").length, 1);
@@ -473,20 +481,20 @@ module.exports = [
       assert.equal(inTap, 1, "clipboard.write is called before the tap's handler returns");
       await expectText(page, "#ubarT", "Claude link copied.");
       assert.deepEqual(await page.evaluate(() => globalThis.__clip), { write: 1, writeText: 0 });
-      assert.match(await clipboard(page), /\?t=claude-token&as=Mo$/);
+      assert.match(await clipboard(page), /\?t=claude-token&as=Mika$/);
     },
   },
   {
-    name: "Claude link: only the owner's own link has the row; each tap asks again; the other person's link and the shared link have none (security)",
+    name: "Claude link: only the owner's own link has the row; each tap asks again; another person's link and the shared link have none (security)",
     async run({ page, newPhone }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       await page.click("#setClaude");
       await expectText(page, "#ubarT", "Claude link copied.");
       await page.evaluate(() => globalThis.__matTest.store.clearNotice());
       await page.click("#setClaude");
       await until(async () => backend.requests.filter((r) => r.action === "claudeLink").length === 2, "the token is not kept between taps");
-      for (const opts of [{ own: "Izzah" }, { me: "Mo" }]) {
+      for (const opts of [{ own: "Aron" }, { me: "Mika" }]) {
         const other = await newPhone();
         await ready(other, { backend, ...opts });
         await openYou(other);
@@ -498,7 +506,7 @@ module.exports = [
   {
     name: "Claude link with no signal says so and copies nothing",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       await page.evaluate(() => navigator.clipboard.writeText("before"));
       backend.failWith = "network";
@@ -512,12 +520,12 @@ module.exports = [
   {
     name: "Claude link: a trip with no token yet gives the backend's sentence; closing Settings while it is on its way copies nothing",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       await page.evaluate(() => navigator.clipboard.writeText("before"));
       delete backend.fake.props.CLAUDE_TOKEN;
       await page.click("#setClaude");
-      await expectText(page, "#ubarT", "The Claude link isn’t set up yet. Ask Mo to run migrate.");
+      await expectText(page, "#ubarT", "The Claude link isn’t set up yet. Ask Mika to run migrate.");
       assert.equal(await clipboard(page), "before");
 
       backend.fake.props.CLAUDE_TOKEN = "claude-token";
@@ -541,6 +549,126 @@ module.exports = [
       await until(async () => !(await page.isDisabled("#setClaude")), "the tap has finished");
       assert.equal(await clipboard(page), "before", "nothing was copied after Settings closed");
       assert.notEqual(await text(page, "#ubarT"), "Claude link copied.");
+    },
+  },
+  {
+    name: "Planner payments: no row while no planner sheet is linked",
+    async run({ page }) {
+      await ready(page);
+      await openYou(page);
+      assert.equal(await page.evaluate(() => document.getElementById("setPlanner").hidden), true, "the row is there, hidden");
+      assert.equal(await page.isHidden("#setPlanner"), true);
+    },
+  },
+  {
+    name: "Issue 101: on a friend's own link neither Planner payments nor Google Sheet is in the sheet, and no Sheet address is on the phone; on the owner's both are, at 320 wide",
+    viewport: { width: 320, height: 640 },
+    async run({ page, newPhone }) {
+      const seed = { ...SEED, planner: PLANNER, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED };
+      const backend = await ready(page, { own: "Aron", seed });
+      await openYou(page);
+      const rowState = (p) => p.evaluate(() => ["setPlanner", "setPlannerP", "setSheet"].map((id) => {
+        const n = document.getElementById(id);
+        return [id, n.hidden, getComputedStyle(n).display, n.getAttribute("href")];
+      }));
+      assert.deepEqual(await rowState(page), [["setPlanner", true, "none", null], ["setPlannerP", true, "none", null], ["setSheet", true, "none", null]]);
+      // Out of the tab order: Tab from Report a problem backwards never lands on them.
+      const reachable = await page.evaluate(() => [...document.querySelectorAll("#you button, #you a[href], #you input")].filter((n) => n.offsetParent !== null).map((n) => n.id));
+      assert.equal(reachable.includes("setPlanner") || reachable.includes("setSheet"), false, "neither can take focus: " + reachable);
+      const ids = await page.$$eval("#you .set-r", (els) => els.filter((e) => !e.hidden).map((e) => e.id));
+      assert.deepEqual(ids.slice(-3), ["setInstall", "setReport", "setForget"], "a friend's list ends Add to Home Screen, Report a problem, Forget this phone");
+      const onPhone = await page.evaluate(() => [document.documentElement.outerHTML, JSON.stringify({ ...localStorage }), JSON.stringify(globalThis.__matTest.store.state)].join("|"));
+      assert.equal(onPhone.includes("example.test/sheet"), false, "the Sheet's address is nowhere on a friend's phone");
+      const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      assert.ok(w[0] <= w[1], "no sideways scroll at 320: " + w);
+
+      // The owner, on the same trip, has both, and both work.
+      const mika = await newPhone();
+      await ready(mika, { own: "Mika", backend });
+      await openYou(mika);
+      assert.equal(await mika.isVisible("#setPlanner"), true);
+      assert.equal(await mika.isVisible("#setSheet"), true);
+      assert.equal(await mika.getAttribute("#setSheet", "href"), "https://example.test/sheet");
+      await mika.click("#setPlanner");
+      await expectText(mika, "#setPlanner b", "Added 2");
+    },
+  },
+  {
+    name: "Planner payments: a tap brings the planner's payments onto the receipt and says so; a second tap finds nothing new; History says from the planner",
+    async run({ page }) {
+      const backend = await ready(page, { own: "Mika", seed: { ...SEED, planner: PLANNER, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED } });
+      await openYou(page);
+      assert.equal(await page.isVisible("#setPlanner"), true);
+      assert.equal(await page.evaluate(() => document.querySelector("#setPlanner > span").firstChild.textContent), "Planner payments");
+      assert.equal(await text(page, "#setPlanner small"), "Brings in what’s been paid from the planner sheet");
+      assert.equal(await text(page, "#setPlanner b"), "Import");
+
+      // While the pull runs: Fetching…, and a second tap does nothing.
+      let release;
+      const gate = new Promise((r) => (release = r));
+      const handle = backend.handle;
+      backend.handle = async (body) => {
+        if (body.action === "syncPayments") await gate;
+        return handle(body);
+      };
+      await page.click("#setPlanner");
+      await expectText(page, "#setPlanner b", "Importing…");
+      await page.evaluate(() => document.getElementById("setPlanner").click());
+      release();
+      await expectText(page, "#ubarT", "Added 2 payments from the planner. 1 payment needs a look in the planner. See Settings for which.");
+      await expectText(page, "#setPlanner b", "Added 2");
+      assert.equal(backend.requests.filter((r) => r.action === "syncPayments").length, 1, "one pull for two taps");
+      backend.handle = handle;
+
+      await page.click("#youDone");
+      await waitYouClosed(page);
+      const titles = () => page.$$eval("#rc .rc-row .rc-t", (els) => els.map((e) => e.firstChild.textContent));
+      await until(async () => (await titles()).includes("Rail pass") && (await titles()).includes("Noodle bar"), "the payments are on the receipt");
+
+      await page.evaluate(() => globalThis.__matTest.store.clearNotice());
+      await openYou(page);
+      await page.click("#setPlanner");
+      await expectText(page, "#ubarT", "Nothing new in the planner. 1 payment needs a look in the planner. See Settings for which.");
+      assert.equal(backend.fake.primitives.readTable_("Expenses").filter((e) => e.note.startsWith("X7 · ")).length, 1, "nothing added twice");
+
+      await page.click("#youDone");
+      await waitYouClosed(page);
+      await page.evaluate(() => document.getElementById("histBtn").click());
+      await until(
+        () => page.$$eval("#tape .tp-row .tp-s", (els) => els.some((e) => e.textContent === "Mika rang up Rail pass $221.52 (from the planner)")),
+        "History says the line came from the planner",
+      );
+      const seen = await page.evaluate(() => [document.body.innerHTML, JSON.stringify({ ...localStorage })].join("|"));
+      assert.equal(seen.includes(PLANNER_ID), false, "the planner's id is never on the phone");
+    },
+  },
+  {
+    name: "Planner payments: ten a tap; the notice says when there is more, and the next tap brings the rest",
+    async run({ page }) {
+      const rows = [PHEAD];
+      for (let i = 1; i <= 12; i++) rows.push(prow({ payment_id: "R" + i, date_paid: "2037-12-11", payer: "Mika", description: "Ticket " + i, category: "activity", amount: 10 + i, currency: "USD", split_between: "Mika, Aron, Tess", split_type: "equal", include_in_split: true }));
+      const backend = await ready(page, { own: "Mika", seed: { ...SEED, planner: rows, plannerId: PLANNER_ID, paymentsPulledAt: JUST_PULLED } });
+      await openYou(page);
+      await page.click("#setPlanner");
+      await expectText(page, "#ubarT", "Added 10 payments from the planner. More to bring in: tap Import again.");
+      await expectText(page, "#setPlanner b", "Added 10");
+      await advance(page, backend, 4000);
+      await expectText(page, "#setPlanner b", "Import");
+      await page.evaluate(() => globalThis.__matTest.store.clearNotice());
+      await page.click("#setPlanner");
+      await expectText(page, "#ubarT", "Added 2 payments from the planner.");
+      assert.equal(backend.fake.primitives.readTable_("Expenses").filter((e) => /^R\d+$/.test(e.planner_id)).length, 12);
+    },
+  },
+  {
+    name: "This phone row: with no ticket pictures on the trip it says the trip works with no signal, Ready, between Trip check and Ticket pictures",
+    async run({ page }) {
+      await ready(page);
+      await openYou(page);
+      await expectText(page, "#setPhone", "This phoneWorks with no signal: the tripReady");
+      assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
+      const ids = await page.$$eval("#you .set-r", (els) => els.map((e) => e.id));
+      assert.ok(ids.indexOf("setPhone") > ids.indexOf("setCheck") && ids.indexOf("setPhone") < ids.indexOf("setTix"), "its place in the list");
     },
   },
 ];

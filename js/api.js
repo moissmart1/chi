@@ -4,7 +4,7 @@
 // person (a line queued earlier is sent as whoever rang it up).
 // Rejects with an Error whose .code is the backend's error code, "network"
 // when the request itself fails, or "server" when the reply is not an
-// envelope. A "network" error also has .notSent when the request provably
+// envelope; a refusal that carries more (#164) has it as .detail. A "network" error also has .notSent when the request provably
 // never left the phone (no address to send to, or the phone says it has no
 // network). The trip key travels only in the request body: never in the URL,
 // an error message or a log line.
@@ -21,12 +21,14 @@ const phoneOnline = () => !(globalThis.navigator && globalThis.navigator.onLine 
 // How long one request may take, reply included, before it counts as no
 // signal. Weak signal must not leave requests piling up.
 export const API_TIMEOUT_MS = 30000;
+// A caller may give one request a shorter timeout (timeoutMs in the options):
+// js/store.js confirmSignal does, CONFIRM_TIMEOUT_MS.
 const BAD_REPLY = "The trip sheet sent back something unexpected.";
 
 export function createApi({ url, getKey, getActor, fetchImpl, timeoutMs = API_TIMEOUT_MS, isOnline = phoneOnline }) {
   // key: another key than the phone's own, for one request (a key that came
   // in the address is tried this way before it is kept: js/store.js boot).
-  return async function api(action, args = {}, { actor, key } = {}) {
+  return async function api(action, args = {}, { actor, key, timeoutMs: oneTimeout } = {}) {
     const body = { key: key || getKey(), actor: actor || getActor(), via: "app", action, args };
     if (!isOnline()) throw fail("network", UNREACHABLE, true);
     let env;
@@ -48,7 +50,7 @@ export function createApi({ url, getKey, getActor, fetchImpl, timeoutMs = API_TI
         timer = setTimeout(() => {
           if (abort) abort.abort();
           reject(new Error("timeout"));
-        }, timeoutMs);
+        }, oneTimeout || timeoutMs);
         // Under Node (the unit tests) a pending request must not hold the process open.
         if (timer && typeof timer.unref === "function") timer.unref();
       });
@@ -76,7 +78,12 @@ export function createApi({ url, getKey, getActor, fetchImpl, timeoutMs = API_TI
       }
     }
     if (!env || typeof env !== "object" || typeof env.ok !== "boolean") throw fail("server", BAD_REPLY);
-    if (!env.ok) throw fail(typeof env.error === "string" ? env.error : "server", typeof env.message === "string" ? env.message : BAD_REPLY);
+    if (!env.ok) {
+      const err = fail(typeof env.error === "string" ? env.error : "server", typeof env.message === "string" ? env.message : BAD_REPLY);
+      // What a refusal says beyond its sentence (#164: who stamped a payment and when), for the phone to say in its own words.
+      if (env.detail && typeof env.detail === "object" && !Array.isArray(env.detail)) err.detail = env.detail;
+      throw err;
+    }
     return { rev: env.rev, data: env.data };
   };
 }

@@ -1,15 +1,17 @@
 // The next stop in view (final review I3 b and c): on a long day the open
-// next stop is brought on screen when Days opens and on a deliberate jump,
-// never on a minute tick or a sync; a swipe to a short day after scrolling
-// down a long one shows the new ticket's top, not blank ground.
-// Dec 28 has ten stops; at 13:20 in Chicago the next is the 8th (13:30).
-// Dec 27 has two.
+// next stop is brought on screen when Days opens and on a jump that names the
+// day (picked from the list), never on a minute tick or a sync. Moving through
+// the days (a swipe, a square) keeps the reader's place (the owner, 2026-11-28): a
+// swipe to a short day after scrolling down a long one shows the end of the
+// new ticket, not blank ground and not its top, and back is the long day's end.
+// Dec 12 has ten stops; at 13:20 in Chicago the next is the 8th (13:30).
+// Dec 11 has two.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, open, advance, until, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, open, advance, until, atRest, expectText } = require("./helpers.cjs");
 
-const D11 = "2026-12-27";
-const D12 = "2026-12-28";
+const D11 = "2037-12-11";
+const D12 = "2037-12-12";
 const TIMES = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:30", "15:00", "17:00"];
 const TEN = TIMES.map((time, i) => ({
   id: "tenstop" + String(i + 1).padStart(5, "0"),
@@ -25,7 +27,7 @@ const LONG_DAY = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => s.date
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: LONG_DAY, tab: "days", ...opts });
-  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 7), "the tickets draw");
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
 
@@ -45,6 +47,18 @@ const readable = (page, id) =>
   }, id);
 const scrollTop = (page) => page.evaluate(() => document.getElementById("vDays").scrollTop);
 const setScroll = (page, y) => page.evaluate((v) => { document.getElementById("vDays").scrollTop = v; }, y);
+// A day picked from the list (All days): a jump that names the day.
+async function pickDay(page, i) {
+  await page.click("#dayCount");
+  await atRest(page, "#allDays", { message: "the list opens" });
+  await page.click('#allDays .ad-row[data-i="' + i + '"]');
+}
+// The view has stopped moving up and down.
+const stopped = (page) => until(async () => {
+  const a = await scrollTop(page);
+  await page.waitForTimeout(120);
+  return a === (await scrollTop(page));
+}, "the view stops moving");
 // The rail has stopped and every row has finished sliding open or shut.
 const still = (page) =>
   until(() => page.evaluate(() => [...document.querySelectorAll("#rail .r[data-id]")].every((x) => {
@@ -57,7 +71,7 @@ module.exports = [
     name: "on open, the next stop (the 8th of ten) is on screen and open",
     async run({ page }) {
       await ready(page);
-      await expectText(page, "#dayCount", /^Day 3 of 7 ?today$/);
+      await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await until(() => page.evaluate((i) => document.querySelector('.r[data-id="' + i + '"]').classList.contains("is-open"), NEXT), "the next stop is open");
       await still(page);
       let got;
@@ -73,7 +87,7 @@ module.exports = [
       await setScroll(page, 0);
       await advance(page, backend, 15000);
       assert.equal(await scrollTop(page), 0, "not on the tick");
-      const env = await backend.handle({ key: "test-key", actor: "Izzah", via: "app", action: "updateStop", args: { id: TEN[2].id, patch: { detail: "Changed on another phone" } } });
+      const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "updateStop", args: { id: TEN[2].id, patch: { detail: "Changed on another phone" } } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
       await expectText(page, '.r[data-id="' + TEN[2].id + '"] .r-s', /Changed on another phone/);
@@ -81,46 +95,53 @@ module.exports = [
     },
   },
   {
-    name: "a square tap back to today brings the next stop on screen",
+    name: "today picked from the list brings the next stop on screen",
     async run({ page }) {
       await ready(page);
       await still(page);
       await page.click('#pager .sq[data-i="1"]');
-      await expectText(page, "#dayCount", /^Day 2 of 7/);
+      await expectText(page, "#dayCount", /^Day 2 of 11/);
       await setScroll(page, 0);
-      await page.click('#pager .sq[data-i="2"]');
-      await expectText(page, "#dayCount", /^Day 3 of 7/);
+      await pickDay(page, 2);
+      await expectText(page, "#dayCount", /^Day 3 of 11/);
       await still(page);
       let got;
       await until(async () => (got = await readable(page, NEXT)) === "ok", "").catch(() => { throw new Error("the next stop is not on screen: " + got); });
     },
   },
   {
-    name: "scrolled to the bottom of the long day, a swipe to a two-stop day shows that ticket's top",
+    name: "scrolled to the bottom of the long day, a swipe to a two-stop day shows that ticket, and back keeps the place",
     async run({ page }) {
       await ready(page);
       await still(page);
       await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });
+      await stopped(page);
+      const end = await scrollTop(page);
       await page.evaluate(() => {
         const rail = document.getElementById("rail");
         rail.scrollBy({ left: -rail.querySelector(".pg").offsetWidth, behavior: "instant" });
       });
-      await expectText(page, "#dayCount", /^Day 2 of 7/);
+      await expectText(page, "#dayCount", /^Day 2 of 11/);
       await until(() => page.evaluate((d) => {
         const v = document.getElementById("vDays");
         const tk = document.querySelector('#rail .pg[data-date="' + d + '"] .tk').getBoundingClientRect();
         const top = v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop);
         return tk.top >= top - 0.5 && tk.top < innerHeight;
       }, D11), "the two-stop ticket's top is in view");
-      // And a swipe back to today brings the next stop on screen.
+      // And a swipe back to today goes back to its end, where the reader was
+      // (the next stop is not pulled into view).
+      await stopped(page);
       await page.evaluate(() => {
         const rail = document.getElementById("rail");
         rail.scrollBy({ left: rail.querySelector(".pg").offsetWidth, behavior: "instant" });
       });
-      await expectText(page, "#dayCount", /^Day 3 of 7/);
+      await expectText(page, "#dayCount", /^Day 3 of 11/);
       await still(page);
+      // The view's glide may start a few frames after the rail rests (a slow machine): wait for the place.
       let got;
-      await until(async () => (got = await readable(page, NEXT)) === "ok", "").catch(() => { throw new Error("the next stop is not on screen: " + got); });
+      await until(async () => Math.abs((got = await scrollTop(page)) - end) <= 1, "").catch(() => { throw new Error("back at the end of today: " + got + " for " + end); });
+      await stopped(page);
+      assert.ok(Math.abs((await scrollTop(page)) - end) <= 1, "still at the end of today");
     },
   },
   {
@@ -128,18 +149,15 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await page.click("#youBtn");
-      await until(() => page.evaluate(() => {
-        const s = document.getElementById("you");
-        return s.classList.contains("is-open") && Math.abs(s.getBoundingClientRect().bottom - innerHeight) < 1;
-      }), "Settings opens");
+      await atRest(page, "#you", { message: "Settings opens" });
       await page.click("#setDemo");
       await page.click('#setDemoDays button[data-date="' + D12 + '"]');
-      await expectText(page, "#demo", /^Pretending it’s Mon Dec 28, 07:00/);
+      await expectText(page, "#demo", /^Pretending it’s Sat Dec 12, 07:00/);
       await advance(page, backend, 190000); // 380 trip minutes: 13:20
       await expectText(page, "#demo", /13:20/);
       await still(page);
       await setScroll(page, 0);
-      await page.click('#pager .sq[data-i="2"]');
+      await pickDay(page, 2);
       await still(page);
       let got;
       await until(async () => (got = await readable(page, NEXT)) === "ok", "").catch(() => { throw new Error("the next stop is not on screen: " + got); });

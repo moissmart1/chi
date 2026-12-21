@@ -1,9 +1,8 @@
-// git's pre-push check (scripts/hooks/pre-push; `npm run hooks` turns it on).
-// A push goes out only when it is main, the commit has the gate's receipt,
-// and the live backend is already that commit's backend. `npm run ship` does
-// those in order; this is what stops a push made any other way.
+// Local pre-push hook. Feature and CI branches need a clean, scanned tree.
+// Release branches require a gate receipt and matching live backend.
 
-import { askUntil, config, git, judgePush, liveStamp, readReceipt, stampIn } from "./release-lib.mjs";
+import { config, git, isReleaseRef, judgePush, liveStampUntil, readReceipt, stampIn } from "./release-lib.mjs";
+import { scanTree, scanOutgoing } from "./scan.mjs";
 
 const here = process.cwd();
 let input = "";
@@ -18,20 +17,43 @@ const show = (sha, path) => {
 };
 
 for (const line of input.split("\n").filter(Boolean)) {
-  const [, localSha, remoteRef] = line.split(" ");
+  const [, localSha, remoteRef, remoteSha] = line.split(" ");
   const zero = /^0+$/.test(localSha);
+  if (!isReleaseRef(remoteRef)) {
+    // The scan reads the files of this checkout, so they must be the commit.
+    let scan = null;
+    if (!zero && remoteRef.startsWith("refs/heads/")) {
+      const atHead = git(["rev-parse", "HEAD"], here) === localSha;
+      const clean = git(["status", "--porcelain"], here) === "";
+      let found = null;
+      if (atHead && clean) {
+        try {
+          found = scanTree(here).length || scanOutgoing(here, localSha, remoteSha);
+        } catch {
+          console.error("Push refused: could not scan the complete outgoing history. Check the private list and fetch the remote history.");
+          process.exit(1);
+        }
+      }
+      scan = { atHead, clean, found };
+    }
+    const why = judgePush({ remoteRef, localSha, scan });
+    if (why) {
+      console.error("\npush refused: " + why + "\n");
+      process.exit(1);
+    }
+    continue;
+  }
   const commitStamp = zero ? "" : stampIn(show(localSha, "backend/Stamp.js"));
-  const why = judgePush({
+  const receipt = zero ? null : readReceipt(git(["rev-parse", localSha + "^{tree}"], here), here);
+  // Everything but the live backend first (no receipt, a failing receipt): a
+  // push refused anyway is refused at once, without asking the live backend
+  // for its stamp (which can take 30 seconds).
+  const why = judgePush({ remoteRef, localSha, receipt, commitStamp: "", live: "" }) || judgePush({
     remoteRef,
     localSha,
-    receipt: zero ? null : readReceipt(git(["rev-parse", localSha + "^{tree}"], here), here),
+    receipt,
     commitStamp,
-    // Right after ship deploys, a request can still land on the previous
-    // version (chi#28), so the stamp is asked again for about 30 seconds
-    // before the push is refused. The rule itself is unchanged.
-    live: commitStamp
-      ? await askUntil(() => liveStamp(config(show(localSha, "js/config.js")).apiUrl), (s) => s === commitStamp)
-      : "",
+    live: commitStamp ? await liveStampUntil(config(show(localSha, "js/config.js")).apiUrl, commitStamp) : "",
   });
   if (why) {
     console.error("\npush refused: " + why + "\n");
