@@ -27,7 +27,7 @@
 //   started, not stopped, not a viewer, online, visible, not busy and the index
 //   is QUIET_ASK_MS old or more; the refresh's promise, else null.
 //
-// Kept apart from everything else: the desk has its own keep (mat-photos)
+// Kept apart from everything else: the desk has its own keep (chi-photos)
 // and its own one-at-a-time chain. It never enters the store's unsent queue or its
 // ops, never calls a store method that writes and never sets the store's
 // notice. A shot waits while isBusy() (the store has anything waiting or on
@@ -43,6 +43,7 @@
 // not come) or "failed" (it went and did not land: message says why, Retry
 // sends it now; it also tries again by itself).
 
+import { CACHE_PREFIX } from "./config.js";
 import { newId } from "./time.js";
 import { letGoUrls } from "./tickets.js";
 
@@ -664,7 +665,7 @@ export function createPhotoDesk({
     }
     let got = false;
     try {
-      await locks.request("mat-photo-pump", { ifAvailable: true }, async (lock) => {
+      await locks.request(CACHE_PREFIX + "photo-pump", { ifAvailable: true }, async (lock) => {
         if (!lock) return;
         got = true;
         await fn();

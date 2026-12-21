@@ -260,7 +260,7 @@ module.exports = [
       await page.click("#stDone");
       await waitSheetClosed(page);
       backend.failWith = null;
-      const firstId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1)));
+      const firstId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1)));
       assert.equal(firstId.length, 1);
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
@@ -277,13 +277,13 @@ module.exports = [
       await openAdd(page);
       assert.equal(await value(page, "#stWhat"), "", "nothing comes back after Discard draft");
       assert.equal(await visible(page, "#stDiscard"), false);
-      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).length);
       assert.equal(left, 0, "no draft is left on the phone");
       // Typed again, closed, and saved on the next opening: one stop, with the kept id.
       await page.fill("#stWhat", "Walk");
       await page.click("#stDone");
       await waitSheetClosed(page);
-      const keptId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1))[0]);
+      const keptId = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).map((k) => JSON.parse(k.slice(14)).at(-1))[0]);
       await openAdd(page);
       assert.equal(await value(page, "#stWhat"), "Walk");
       await page.click("#stSave");
@@ -293,7 +293,7 @@ module.exports = [
       assert.equal(sent.length, 1);
       assert.equal(sent[0].args.stop.id, keptId, "the retry reuses the draft's id");
       assert.equal((await rowTitles(page, D12)).filter((t) => t === "Walk").length, 1);
-      const after = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      const after = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).length);
       assert.equal(after, 0, "a saved stop leaves no draft");
     },
   },
@@ -311,10 +311,10 @@ module.exports = [
       backend.failWith = null;
       // As if that save had landed after all: the draft's id is a stop on the trip.
       const planted = await page.evaluate((id) => {
-        const k = Object.keys(localStorage).find((x) => x.startsWith("mat.stopDraft."));
+        const k = Object.keys(localStorage).find((x) => x.startsWith("chi.stopDraft."));
         const scope = JSON.parse(k.slice(14));
         scope[scope.length - 1] = id;
-        localStorage.setItem("mat.stopDraft." + JSON.stringify(scope), localStorage.getItem(k));
+        localStorage.setItem("chi.stopDraft." + JSON.stringify(scope), localStorage.getItem(k));
         localStorage.removeItem(k);
         return scope.length;
       }, SKY);
@@ -325,7 +325,7 @@ module.exports = [
       assert.equal(await value(page, "#stWhat"), "", "the sheet opens blank");
       assert.equal(await visible(page, "#stBack"), false, "no brought-back line");
       assert.equal(await visible(page, "#stDiscard"), false);
-      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).length);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).length);
       assert.equal(left, 0, "the draft is gone from the phone");
       await page.fill("#stWhat", "Fresh walk");
       await page.click("#stSave");
@@ -351,17 +351,17 @@ module.exports = [
       }
       // An older orphan from before (another try's id) on the same day, and one on a day the trip doesn't have.
       await page.evaluate(([day]) => {
-        const keys = Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft."));
+        const keys = Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft."));
         const scope = JSON.parse(keys[0].slice(14));
-        localStorage.setItem("mat.stopDraft." + JSON.stringify([...scope.slice(0, 4), day, "orphan001"]), JSON.stringify({ fields: { stWhat: "Old" }, base: { stWhat: "" }, savedAt: 1 }));
-        localStorage.setItem("mat.stopDraft." + JSON.stringify([...scope.slice(0, 4), "2025-01-01", "orphan002"]), JSON.stringify({ fields: { stWhat: "Gone day" }, base: { stWhat: "" }, savedAt: 2 }));
+        localStorage.setItem("chi.stopDraft." + JSON.stringify([...scope.slice(0, 4), day, "orphan001"]), JSON.stringify({ fields: { stWhat: "Old" }, base: { stWhat: "" }, savedAt: 1 }));
+        localStorage.setItem("chi.stopDraft." + JSON.stringify([...scope.slice(0, 4), "2025-01-01", "orphan002"]), JSON.stringify({ fields: { stWhat: "Gone day" }, base: { stWhat: "" }, savedAt: 2 }));
       }, [D12]);
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
       await until(() => page.evaluate(() => !Object.keys(localStorage).some((k) => k.includes("orphan002"))), "the draft on a day the trip doesn't have is pruned at load");
       await openAdd(page);
       assert.equal(await value(page, "#stWhat"), "Lunch", "the newest draft comes back");
-      const drafts = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat.stopDraft.")).map((k) => JSON.parse(localStorage.getItem(k)).fields.stWhat));
+      const drafts = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.stopDraft.")).map((k) => JSON.parse(localStorage.getItem(k)).fields.stWhat));
       assert.deepEqual(drafts, ["Lunch"], "one draft for the day: the older ones are gone");
     },
   },

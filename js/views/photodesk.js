@@ -19,6 +19,7 @@
 // - Every frame line, name and message goes in with textContent; the only
 //   markup set is the constants below.
 
+import { APP_NAME, STORAGE_PREFIX, CACHE_PREFIX } from "../config.js";
 import { deskDates, dayOrder, shotsOn, roomOn, two, frameState, leadShot, dumpOf, shortLine, nowFrame, clockMin } from "../photos.js";
 import { fillSeal } from "../picture.js";
 import { japanClock } from "../stampbook.js";
@@ -28,7 +29,7 @@ const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const Wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const Mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const HOW_KEY = "mat.pdHow";
+const HOW_KEY = STORAGE_PREFIX + "pdHow";
 const DAY_MS = 86400000;
 // A thumb asked for and not come is asked again after this long, never in a loop.
 const ASK_AGAIN_MS = 20000;
@@ -91,7 +92,7 @@ export const WORDS = {
   roll: "The whole roll",
   dump: "What this is for",
   grid: (k) => "The daily grid, " + k + " of 9",
-  stock: "MAT 400",
+  stock: APP_NAME + " 400",
   rollEdge: (n) => "ROLL 01 · " + n + " EXP",
   day: (n) => "DAY " + n,
   today: "TODAY",
@@ -137,13 +138,13 @@ export const WORDS = {
   // only with no signal; online it is uploading, waiting its turn, or it
   // failed (why, with Retry).
   sending: "Uploading…",
-  sendingKeep: "Uploading. Keep MAT open.",
+  sendingKeep: "Uploading. Keep " + APP_NAME + " open.",
   waiting: "Waiting for signal.",
   queued: "Waiting to upload",
   failed: (m) => "Upload failed. " + m,
   failedShort: "Upload failed",
   safe: "Safe on this phone.",
-  keepOpen: "Keep MAT open.",
+  keepOpen: "Keep " + APP_NAME + " open.",
   notAdded: (m) => "Not added: " + m,
   skipped: (n) => (n === 1 ? "1 photo wasn’t taken: a frame holds 3 of yours." : n + " photos weren’t taken: a frame holds 3 of yours."),
 };
@@ -855,7 +856,8 @@ export function mountPhotoDesk(root, store, { getDesk = () => null, now = () => 
       }
     }
     const initial = p && p.by ? p.by.slice(0, 1).toLowerCase().replace(/[^a-z0-9]/g, "") || "x" : "x";
-    const name = "mat-" + two(p ? p.frame : 0) + "-" + initial + ".jpg";
+    // The file is named for the app in short (CACHE_PREFIX), as before.
+    const name = CACHE_PREFIX + two(p ? p.frame : 0) + "-" + initial + ".jpg";
     try {
       // From the data address itself (fetch of a data: address is not allowed by the page's rules).
       const raw = atob(url.slice(url.indexOf(",") + 1));

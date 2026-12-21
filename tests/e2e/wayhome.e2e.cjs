@@ -96,7 +96,7 @@ const MOMENTS = [
 
 async function check(page, who, [name, nowMs, want]) {
   const backend = await backendAt(nowMs);
-  await open(page, { backend, nowMs, tab: "days", own: who, storage: { "mat.where": "off" } });
+  await open(page, { backend, nowMs, tab: "days", own: who, storage: { "chi.where": "off" } });
   const say = who + " at " + name + ": ";
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), say + "the eleven tickets draw", 15000);
   // Days stays on the last day (not the trip over, not an empty day after it).

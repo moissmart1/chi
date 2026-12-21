@@ -24,6 +24,7 @@
 // - skipsOf({ base, picks, outs, extras }) -> what Add remembers as left out
 //   or kept on this phone: { items: [item keys], cards: [file card keys], keeps: [list card keys] }.
 
+import { APP_NAME } from "./config.js";
 import { detailKey } from "./autoadd.js";
 import { placeKey, placeOf, stopLabel, dayMark, spanOf, monthDay, nightsOf } from "./bulk.js";
 import { LIMITS } from "./tickets.js";
@@ -185,7 +186,7 @@ function fileQuestion(card, rows, state) {
     }
     case "newstay":
       picker = false;
-      title = "no stay in MAT has that night";
+      title = "no stay in " + APP_NAME + " has that night";
       break;
     default:
       title = "which stop is it for?";

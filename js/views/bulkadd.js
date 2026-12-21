@@ -36,7 +36,7 @@
 // adds them through the same path, each with its tie (`from`), and takes off
 // the old pictures a card said to (store.removeTicket: soft, undoable). What
 // the list brings is held in memory only and wiped with the rest. A line
-// left out is remembered on this phone (mat.listSkip: ties only).
+// left out is remembered on this phone (chi.listSkip: ties only).
 //
 // A stay's booking (S2 鍵札): a lodging line goes on its stay (js/bulk.js);
 // sorted, the stays come first in the untied list under 宿泊, each with the
@@ -55,6 +55,7 @@
 // (js/bulkbatch.js, js/takeback.js), here and from History. Adding by hand
 // keeps its own screens.
 
+import { APP_NAME, STORAGE_PREFIX } from "../config.js";
 import { LIMITS, sniff, shrink, shrinkCanvas, pdfPages, keptOrLate, letGoUrls } from "../tickets.js";
 import { parseList, sortFiles, viewerLoad, factsFor, stayFactsFor, seatFor, stopLabel, placeKey, placeOf, spanOf, monthDay, nightsOf } from "../bulk.js";
 import { newId } from "../time.js";
@@ -89,7 +90,7 @@ async function hashOf(blob) {
 
 const NOTHING_SENT = "Nothing is sent until you press Add.";
 
-const SKIP_KEY = "mat.listSkip";
+const SKIP_KEY = STORAGE_PREFIX + "listSkip";
 const LIST_GAP_MS = 10 * 60 * 1000;
 const LIST_FILE_MAX = 4000000;
 const fromB64 = (data, mime) => {
@@ -1009,9 +1010,9 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     const nodes = [];
     if (phase === "adding") {
       // Fix round 1 (I2): until every picture is kept on this phone, MAT must stay open; after that nothing confirmed is lost.
-      if (a.step === "making") nodes.push(progress("Making pictures: " + a.made + " of " + a.total, "Keep MAT open until they are all added. Nothing is sent yet.", a.made, a.total));
+      if (a.step === "making") nodes.push(progress("Making pictures: " + a.made + " of " + a.total, "Keep " + APP_NAME + " open until they are all added. Nothing is sent yet.", a.made, a.total));
       else if (a.step === "off") nodes.push(progress("Taking pictures off: " + a.off, "The old ones, as you said. They can be put back from History.", a.off, a.off + 1));
-      else if (a.step === "sending") nodes.push(progress("While adding: " + a.settled + " of " + plural(a.pics, "picture", "pictures"), "Keep MAT open until they are all added. One that can’t go up now is kept on this phone and goes up when MAT next has signal.", a.settled, a.pics));
+      else if (a.step === "sending") nodes.push(progress("While adding: " + a.settled + " of " + plural(a.pics, "picture", "pictures"), ("Keep " + APP_NAME + " open until they are all added. One that can’t go up now is kept on this phone and goes up when " + APP_NAME + " next has signal."), a.settled, a.pics));
       else if (a.step === "stay") nodes.push(progress("Adding the stay…", "A stay from the list, so its booking has a card to go on.", 0, 1));
       else if (a.step === "stop") nodes.push(progress("Adding the stop…", "A stop from the list, so its ticket has somewhere to go.", 0, 1));
       else nodes.push(progress("Filling in the stops’ details…", "From the list, only where a stop’s field is empty.", 1, 1));
@@ -1030,8 +1031,8 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
       for (const s of a.stopsMade || []) nodes.push(el("p", "ba-done-s", "Added the stop " + s.title + (s.day ? " on Day " + s.day : "") + "."));
       if (ok.length) {
         const s = el("p", "ba-done-s");
-        s.append(el("b", "", plural(pics, "picture", "pictures")), ", kept in the trip. Every phone shows them on its stubs the next time it opens MAT with signal.");
-        if (waiting && a.unkept) s.append(" Keep MAT open until " + (waiting === 1 ? "it goes" : "they go") + " up.");
+        s.append(el("b", "", plural(pics, "picture", "pictures")), ", kept in the trip. Every phone shows them on its stubs the next time it opens " + APP_NAME + " with signal.");
+        if (waiting && a.unkept) s.append(" Keep " + APP_NAME + " open until " + (waiting === 1 ? "it goes" : "they go") + " up.");
         else if (waiting) s.append(" " + (waiting === pics ? "They wait" : waiting + " wait") + " on this phone" + (a.busy && a.busy === waiting ? " and go up in a moment." : " and go up when there is signal."));
         nodes.push(s);
         const sure = ok.filter((i) => i.from === "sure").length;
@@ -1060,7 +1061,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
         for (const it of waitingNow) {
           const d = el("div");
           const lab = placeLabel(it);
-          d.append(el("span", "", [it.rowIds.join(" ") || it.file.name, lab.there ? lab.title : ""].filter(Boolean).join(" · ")), el("i", "", (it.waiting === it.saved + it.waiting ? "" : it.waiting + " of " + (it.saved + it.waiting) + " ") + (a.unkept ? "not on this phone yet, keep MAT open" : "on this phone, goes up " + (it.busy === it.waiting ? "in a moment" : "when there is signal"))));
+          d.append(el("span", "", [it.rowIds.join(" ") || it.file.name, lab.there ? lab.title : ""].filter(Boolean).join(" · ")), el("i", "", (it.waiting === it.saved + it.waiting ? "" : it.waiting + " of " + (it.saved + it.waiting) + " ") + (a.unkept ? "not on this phone yet, keep " + APP_NAME + " open" : "on this phone, goes up " + (it.busy === it.waiting ? "in a moment" : "when there is signal"))));
           box.append(d);
         }
         nodes.push(box);
@@ -1340,7 +1341,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
   // 2. Then the pictures are handed to store.addTicket one at a time (fix
   //    round 2, R1), each one's outcome awaited before the next, as the
   //    single add does; each is put in the keep right before its own add
-  //    (fix round 3, R2). One with no signal waits on the phone (in mat.queue,
+  //    (fix round 3, R2). One with no signal waits on the phone (in chi.queue,
   //    its data in the keep) and goes up later through the store's flush,
   //    which is one at a time, after a reload too.
   // 3. Then the stops' facts, each worked out as it is sent (I1).

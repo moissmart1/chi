@@ -16,7 +16,7 @@
 // currency, and a half-typed entry keeps its currency when put away and reopened.
 // Ring it up on whole dollars of $500 or more on a day in Japan, the ¥/$ key
 // untouched, asks "Yen or dollars?" once first (issue #90, yenAsk).
-// storage is only used to clear the old mat.cur memory once.
+// storage is only used to clear the old chi.cur memory once.
 // The dollar is Canadian and says so, C$ (issue #144). On a day not in
 // Japan's zone, with a US dollar rate known (usdToday from the backend), the
 // currency key also offers US$: C$ → US$ → ¥. A US$ amount is saved as a C$
@@ -28,6 +28,7 @@
 // (issue #148). A chip on a typed name only sets the kind (issue #147).
 
 
+import { STORAGE_PREFIX } from "../config.js";
 import { defaultRingDay, newId } from "../time.js";
 import { tripNow, zoneOf } from "../plan.js";
 import { yen, dollars, usd, typed, pt, dayShort, whoWords } from "../format.js";
@@ -348,7 +349,7 @@ export function mountRegister(root, store, { now = () => Date.now(), storage = d
   // Older versions remembered the last currency here; a new expense now starts
   // by the day (openCur), so the leftover is cleared once.
   try {
-    if (storage) storage.removeItem("mat.cur");
+    if (storage) storage.removeItem(STORAGE_PREFIX + "cur");
   } catch {
     // storage missing or blocked: nothing to clear
   }

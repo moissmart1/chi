@@ -1,3 +1,4 @@
+import { STORAGE_PREFIX } from "../config.js";
 import { dayHead } from "../format.js";
 import { diffKey, moreLine, proposal } from "../plantake.js";
 
@@ -33,7 +34,7 @@ export function mountPlanTake(entry, panel, store, storage) {
   let showLeft = false, left = new Set();
   const taken = new Map();
   const owner = () => store.state.personal && store.state.me && store.state.people[0]?.name === store.state.me;
-  const pref = "mat.plannerLeft";
+  const pref = STORAGE_PREFIX + "plannerLeft";
   const toggle = (open) => {
     entry.setAttribute("aria-expanded", String(open));
     entry.lastElementChild.textContent = open ? "Close" : "Open";

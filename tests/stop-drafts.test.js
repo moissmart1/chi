@@ -41,7 +41,7 @@ function memory() {
     get length() { return data.size; },
   };
 }
-const draftKey = (scope) => "mat.stopDraft." + JSON.stringify(scope);
+const draftKey = (scope) => "chi.stopDraft." + JSON.stringify(scope);
 
 test("a draft field comes back only while its baseline still matches the stop (another phone's change wins)", async () => {
   const { draftToRestore } = await import("../js/views/stopsheet.js");
@@ -66,7 +66,7 @@ test("a new stop's newest draft on a day is found with its id, and older ones on
   s.setItem(draftKey(["Trip", "2030-01-01", "A", "add", "2030-01-03", "other003"]), JSON.stringify({ fields: { stWhat: "Other day" }, savedAt: 300 }));
   s.setItem(draftKey(["Trip", "2030-01-01", "B", "add", "2030-01-02", "bdraft04"]), JSON.stringify({ fields: { stWhat: "B's" }, savedAt: 400 }));
   s.setItem(draftKey(["Trip", "2030-01-01", "A", "edit", "stop0005"]), JSON.stringify({ fields: { stWhat: "Edit" }, savedAt: 500 }));
-  s.setItem("mat.other", "kept");
+  s.setItem("chi.other", "kept");
   assert.equal(newestAddDraft(s, day), "new00002");
   assert.equal(s.getItem(draftKey([...day, "old00001"])), null, "the older orphan is gone");
   assert.ok(s.getItem(draftKey([...day, "new00002"])));
@@ -86,7 +86,7 @@ test("new-stop drafts on a day the trip no longer has are pruned at load", async
   s.setItem(draftKey(["Trip", "2030-01-01", "B", "add", "2029-12-31", "bkeep003"]), "{}");
   s.setItem(draftKey([...who, "edit", "stop0004"]), "{}");
   pruneAddDrafts(s, who, ["2030-01-02", "2030-01-03"]);
-  assert.deepEqual([...s.data.keys()].map((k) => JSON.parse(k.slice("mat.stopDraft.".length)).at(-1)).sort(), ["bkeep003", "keep0001", "stop0004"]);
+  assert.deepEqual([...s.data.keys()].map((k) => JSON.parse(k.slice("chi.stopDraft.".length)).at(-1)).sort(), ["bkeep003", "keep0001", "stop0004"]);
 });
 
 test("dropAddDraft takes one new-stop draft off the phone and nothing else", async () => {

@@ -146,11 +146,11 @@ test("no IndexedDB: kept in memory for this visit, said so (lasting false), noth
   assert.equal(hung.lasting, false);
 });
 
-test("Forget this phone deletes mat-photos with the other mat-* databases", async () => {
-  assert.equal(PHOTO_DB, "mat-photos");
+test("Forget this phone deletes chi-photos with the other chi-* databases", async () => {
+  assert.equal(PHOTO_DB, "chi-photos");
   const deleted = [];
   const indexedDB = {
-    databases: async () => [{ name: "mat-tickets" }, { name: "mat-photos" }, { name: "other-app" }],
+    databases: async () => [{ name: "chi-tickets" }, { name: "chi-photos" }, { name: "other-app" }],
     deleteDatabase(name) {
       deleted.push(name);
       const r = { onsuccess: null, onerror: null, onblocked: null };
@@ -159,17 +159,17 @@ test("Forget this phone deletes mat-photos with the other mat-* databases", asyn
     },
   };
   await forgetPhone({ storages: [], indexedDB, waitMs: 200 });
-  assert.ok(deleted.includes("mat-photos"));
+  assert.ok(deleted.includes("chi-photos"));
   assert.ok(!deleted.includes("other-app"));
 });
 
 test("structure: the photo files never name the store's queue or cache, nor the ticket or plan keeps", () => {
   for (const f of ["js/photos.js", "js/photokeep.js", "js/views/photodesk.js"]) {
     const src = readFileSync(new URL("../" + f, import.meta.url), "utf8");
-    for (const word of ["mat.queue", "mat.cache", "mat-tickets", "mat-plan", "localStorage"]) assert.equal(src.indexOf(word), -1, f + " names " + word);
+    for (const word of ["chi.queue", "chi.cache", "chi-tickets", "chi-plan", "localStorage"]) assert.equal(src.indexOf(word), -1, f + " names " + word);
   }
   const store = readFileSync(new URL("../js/store.js", import.meta.url), "utf8");
-  for (const word of ["addPhoto", "photokeep", "mat-photos", "photoDesk"]) assert.equal(store.indexOf(word), -1, "js/store.js names " + word);
+  for (const word of ["addPhoto", "photokeep", "chi-photos", "photoDesk"]) assert.equal(store.indexOf(word), -1, "js/store.js names " + word);
   // What a load carries into the store is as it was before the desk: no photo key.
   assert.match(store, /const DATA_KEYS = \["trip", "people", "days", "stops", "stays", "expenses", "payments", "rateToday", "rateSource", "usdToday", "sheetUrl", "plannerLinked", "todos", "todosPulledAt", "paymentsPulledAt", "stampDefs", "stamps", "paymentProblems", "todoProblems", "tickets", "ticketList", "roll", "papers", "links", "flights", "flightUse", "meals", "bags"\];/);
 });

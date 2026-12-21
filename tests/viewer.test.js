@@ -38,7 +38,7 @@ function phone(fake, storage) {
     const env = await fake(body);
     return { ok: true, status: 200, text: async () => JSON.stringify(env) };
   };
-  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("mat.key"), getActor: () => storage.getItem("mat.me"), fetchImpl, isOnline: () => true });
+  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("chi.key"), getActor: () => storage.getItem("chi.me"), fetchImpl, isOnline: () => true });
   const store = createStore({ api, storage, now: () => Date.UTC(2037, 11, 11, 3), wait: async () => {} });
   return { store, net, storage };
 }
@@ -47,7 +47,7 @@ function trip() {
   return { fake, mika: fake.personKey("Mika"), nana: fake.viewerKey("Nana") };
 }
 async function opened(w, key, { candidate } = {}) {
-  const p = phone(w.fake, memStorage({ "mat.key": key }));
+  const p = phone(w.fake, memStorage({ "chi.key": key }));
   await p.store.boot(candidate ? { candidate } : {});
   await p.store.idle();
   return p;
@@ -98,7 +98,7 @@ test("nothing but load and rev leaves a look-only phone: every other call is ref
 test("a look-only link in the address of a phone on its own link: not stored, the phone says why", async () => {
   const w = trip();
   const p = await opened(w, w.mika, { candidate: w.nana });
-  assert.equal(p.storage.getItem("mat.key"), w.mika);
+  assert.equal(p.storage.getItem("chi.key"), w.mika);
   assert.equal(p.store.state.viewer, false);
   assert.equal(p.store.state.me, "Mika");
   assert.equal(p.store.state.notice, LOOK_ONLY_NOTICE);
@@ -107,7 +107,7 @@ test("a look-only link in the address of a phone on its own link: not stored, th
 test("a look-only phone given a personal link becomes that person; given a new look-only link, takes it", async () => {
   const w = trip();
   const p = await opened(w, w.nana, { candidate: w.mika });
-  assert.equal(p.storage.getItem("mat.key"), w.mika);
+  assert.equal(p.storage.getItem("chi.key"), w.mika);
   assert.equal(p.store.state.viewer, false);
   assert.equal(p.store.state.me, "Mika");
   // Nana's link replaced: her phone opened with the new one takes it.
@@ -116,7 +116,7 @@ test("a look-only phone given a personal link becomes that person; given a new l
   const again = phone(w.fake, v.storage);
   await again.store.boot({ candidate: fresh });
   await again.store.idle();
-  assert.equal(again.storage.getItem("mat.key"), fresh);
+  assert.equal(again.storage.getItem("chi.key"), fresh);
   assert.equal(again.store.state.viewer, true);
 });
 

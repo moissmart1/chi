@@ -179,7 +179,7 @@ cases.push({
     });
     assert.deepEqual(k, ["56px", "10px", "900", true, "9px"]);
     // Leaving the app on Tickets: it is not what it opens on next time.
-    assert.notEqual(await page.evaluate(() => localStorage.getItem("mat.tab")), "tickets");
+    assert.notEqual(await page.evaluate(() => localStorage.getItem("chi.tab")), "tickets");
   },
 });
 
@@ -578,7 +578,7 @@ cases.push({
     await page.click('#nav [data-tab="days"]');
     await until(() => page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), "Days is back");
     assert.deepEqual(await keys(page), ["tickets", "ring", "youBtn"]);
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.tab")), "money", "what the app remembers is left alone");
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.tab")), "money", "what the app remembers is left alone");
   },
 });
 
@@ -663,7 +663,7 @@ cases.push({
     await expectText(page, "#ticketsN", "3");
     await expectText(page, "#pcWin .pc-tk.is-later .pc-title", "Flight ZZ 204 to Sapporo");
     await expectText(page, "#pcWin .pc-kind", "搭乗券Boarding pass14:00");
-    await expectText(page, "#pcWin .pc-st", "券Not in MAT. It’s in the airline’s app");
+    await expectText(page, "#pcWin .pc-st", "券Not in Wendy’s. It’s in the airline’s app");
     await expectText(page, "#pcWin .pc-th0", "航空会社アプリAirline’s app");
     await expectText(page, "#pcWin .wh-name b", "YOURS");
     const win = await page.evaluate(() => {
@@ -672,7 +672,7 @@ cases.push({
       return { w: r.width, h: r.height, border: getComputedStyle(w).borderTopStyle, img: !!document.querySelector("#pcWin img"), dash: document.querySelector("#pcWin .pc-kb").classList.contains("is-dash") };
     });
     assert.deepEqual(win, { w: 84, h: 84, border: "dashed", img: false, dash: true });
-    assert.equal(await page.getAttribute("#pcWin .pc-tk", "aria-label"), "Boarding pass, not in MAT: Flight ZZ 204 to Sapporo, 14:00. It is in the airline’s app. Booking ref TEST-Q7RM");
+    assert.equal(await page.getAttribute("#pcWin .pc-tk", "aria-label"), "Boarding pass, not in Wendy’s: Flight ZZ 204 to Sapporo, 14:00. It is in the airline’s app. Booking ref TEST-Q7RM");
     // Where Show ticket stands: the reference and Copy; the line under it.
     await expectText(page, "#pcShow.is-ref0", "予約番号 Booking refTEST-Q7RMCopy");
     await expectText(page, ".pc-say", "Check in with it in the airline’s app. Your boarding pass shows there. Add a screenshot here ›");
@@ -685,9 +685,9 @@ cases.push({
     // The pocket: the counter's ticket and the one not come yet, dashed slots with their lines.
     const slot = (id) => '.pc-pk[data-id="' + id + '"]';
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-pocket="today"] .pc-pk')].map((b) => [b.dataset.id, b.classList.contains("is-needs")])), [[TEA, true], [DINNER, true]]);
-    await expectText(page, slot(TEA) + " .pc-st", "券Not in MAT. You collect it there");
-    await expectText(page, slot(DINNER) + " .pc-st", "券Not in MAT yet");
-    assert.equal(await page.getAttribute(slot(TEA), "aria-label"), "Ticket to collect, not in MAT: Tea ceremony, 17:00. You collect it at the counter. Booking ref TEST-TEA7");
+    await expectText(page, slot(TEA) + " .pc-st", "券Not in Wendy’s. You collect it there");
+    await expectText(page, slot(DINNER) + " .pc-st", "券Not in Wendy’s yet");
+    assert.equal(await page.getAttribute(slot(TEA), "aria-label"), "Ticket to collect, not in Wendy’s: Tea ceremony, 17:00. You collect it at the counter. Booking ref TEST-TEA7");
     // The window opens the stub with no signal: where the real one is, the reference, nothing to scan.
     backend.failWith = "network";
     await page.context().setOffline(true);
@@ -725,7 +725,7 @@ cases.push({
     // 17:31: dinner's ticket, not come yet, no reference: Show booking opens the booking sheet.
     await advance(page, backend, 180 * 60 * 1000);
     await expectText(page, "#pcWin .pc-kind", "切符Ticket19:00");
-    await expectText(page, "#pcWin .pc-st", "券Not in MAT yet");
+    await expectText(page, "#pcWin .pc-st", "券Not in Wendy’s yet");
     await expectText(page, "#pcWin .pc-th0", "まだNot yet");
     await expectText(page, "#pcShow", "予約票Show booking");
     await expectText(page, ".pc-say", "Add it here ›");

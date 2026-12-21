@@ -110,7 +110,7 @@ const slipUp = (page) => until(() => page.evaluate(() => !!document.querySelecto
 const added = (page) => until(() => page.evaluate(() => !!document.querySelector("#bulk .ba-done-h")), "added", 30000);
 const key = (page) => text(page, "#bulkPunch");
 const texts = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.replace(/\s+/g, " ").trim()), sel);
-const skipNow = (page) => page.evaluate(() => localStorage.getItem("mat.listSkip"));
+const skipNow = (page) => page.evaluate(() => localStorage.getItem("chi.listSkip"));
 const noSideways = (page) => page.evaluate(() => {
   const s = document.getElementById("bulk");
   const over = [...s.querySelectorAll("*")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className || e.tagName);
@@ -260,7 +260,7 @@ cases.push({
     // The added screen.
     await expectText(page, "#bulk .sheet-top", "Add ticketsaddedDone");
     await expectText(page, "#bulk .ba-done-h", "10 tickets added to 8 stops.");
-    assert.deepEqual(await texts(page, "#bulk .ba-done-s"), ["2 old pictures taken off. History puts them back.", "Added the stop Lantern boat on Day 7.", "10 pictures, kept in the trip. Every phone shows them on its stubs the next time it opens MAT with signal."]);
+    assert.deepEqual(await texts(page, "#bulk .ba-done-s"), ["2 old pictures taken off. History puts them back.", "Added the stop Lantern boat on Day 7.", "10 pictures, kept in the trip. Every phone shows them on its stubs the next time it opens Wendy’s with signal."]);
     await expectText(page, "#bulk .sl.is-done .sl-hd", /^From the planner’s listadded at \d\d:\d\d$/);
     await expectText(page, "#bulk .sl.is-done .sl-h", "Added · 10 ticketson 8 stops");
     const cells = await texts(page, "#bulk .sl.is-done .sl-c");
@@ -270,7 +270,7 @@ cases.push({
     assert.equal(await page.evaluate(() => document.querySelectorAll("#bulk .sl.is-done button, #bulk .sl.is-done .sl-dot.off").length), 0);
     await expectText(page, "#bulk .sl-batch", /^\d\d:\d\d10 tickets from the listalso in HistoryUndo all$/);
     await expectText(page, "#bulkOpenDay", "Open Day 2 · see the stubs");
-    const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("mat.bulkBatch")));
+    const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("chi.bulkBatch")));
     assert.equal(stored.length, 1);
     assert.equal(stored[0].items.length, 10, "ten tickets, one list of picture ids each");
     assert.ok(stored[0].items.every((one) => one.length === 1));
@@ -344,7 +344,7 @@ cases.push({
     await expectText(page, "#bulk .ba-done-h", "No ticket was added.");
     assert.match(await text(page, "#bulk .ba-next.is-flat"), /already on this stop/);
     assert.equal(await page.evaluate(() => !!document.querySelector("#bulk .sl-batch")), false, "nothing added: no batch row");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.bulkBatch")), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.bulkBatch")), null);
     // A second press: nothing new on the list.
     await page.dispatchEvent("#bulkTop", "click");
     await page.evaluate(() => globalThis.__matTest.store.checkRev());
@@ -389,7 +389,7 @@ cases.push({
     // the phone offline after signal is back and keep the picture waiting).
     await until(() => page.evaluate(() => globalThis.__matTest.store.state.online === false), "the reload's load meets no signal", 10000);
     await page.evaluate(() => globalThis.__matTest.store.idle());
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue") || "[]").filter((o) => o.ticket).length), 1, "the picture still waits on the phone");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]").filter((o) => o.ticket).length), 1, "the picture still waits on the phone");
     backend.failWith = null;
     await page.evaluate(() => globalThis.__matTest.store.checkRev());
     await page.evaluate(() => globalThis.__matTest.store.idle());
@@ -398,10 +398,10 @@ cases.push({
       await until(() => live(backend).some((r) => r.planner_id === "T004:aaaaaaaaaa04"), "the waiting picture goes up", 20000);
     } catch (err) {
       // Say what the phone and the backend saw, so a failure can be read (not rerun).
-      const phone = await page.evaluate(() => { const s = globalThis.__matTest.store; return { online: s.state.online, status: s.state.status, notice: s.state.notice, unsent: s.outbox(), queue: JSON.parse(localStorage.getItem("mat.queue") || "[]").map((o) => Object.keys(o).join("+") + (o.ticket ? ":" + o.ticket.id + ":" + ("data" in o.ticket) : "") + (o.sent === false ? ":unsent" : "")) }; });
+      const phone = await page.evaluate(() => { const s = globalThis.__matTest.store; return { online: s.state.online, status: s.state.status, notice: s.state.notice, unsent: s.outbox(), queue: JSON.parse(localStorage.getItem("chi.queue") || "[]").map((o) => Object.keys(o).join("+") + (o.ticket ? ":" + o.ticket.id + ":" + ("data" in o.ticket) : "") + (o.sent === false ? ":unsent" : "")) }; });
       throw new Error(err.message + " " + JSON.stringify({ phone, sent: backend.requests.slice(since).map((b) => b.action + (b.action === "addTicket" ? ":" + b.args.ticket.id : "")) }));
     }
-    await until(() => page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue") || "[]").filter((o) => o.ticket).length === 0), "nothing waits any more", 10000);
+    await until(() => page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]").filter((o) => o.ticket).length === 0), "nothing waits any more", 10000);
     assert.equal(live(backend).some((r) => r.planner_id === "T010:aaaaaaaaaa10"), false);
   },
 });
@@ -490,12 +490,12 @@ cases.push({
     await page.click("#bulkPunch");
     await added(page);
     const said = await texts(page, "#bulk .ba-done-s");
-    assert.ok(said.some((t) => t.endsWith("Keep MAT open until it goes up.")), JSON.stringify(said));
+    assert.ok(said.some((t) => t.endsWith("Keep Wendy’s open until it goes up.")), JSON.stringify(said));
     assert.ok(!said.some((t) => /on this phone/.test(t)), JSON.stringify(said));
-    await expectText(page, "#bulk .ba-wait", "T004 · Aonami Museumnot on this phone yet, keep MAT open");
+    await expectText(page, "#bulk .ba-wait", "T004 · Aonami Museumnot on this phone yet, keep Wendy’s open");
     backend.failWith = null;
     await page.evaluate(() => globalThis.__matTest.store.checkRev());
-    await until(() => live(backend).some((r) => r.planner_id === "T004:aaaaaaaaaa04"), "it goes up while MAT is open", 15000);
+    await until(() => live(backend).some((r) => r.planner_id === "T004:aaaaaaaaaa04"), "it goes up while Wendy’s is open", 15000);
   },
 });
 
@@ -528,7 +528,7 @@ cases.push({
     assert.deepEqual(live(backend).map((r) => r.id).sort(), ["oldlunch0001", "oldlunch0002"]);
     // The museum tapped out: remembered on this phone only now. Ferry lunch kept its
     // pictures only because its dot opened there: not remembered, it asks again (fix round 1).
-    const skip = JSON.parse(await page.evaluate(() => localStorage.getItem("mat.listSkip")));
+    const skip = JSON.parse(await page.evaluate(() => localStorage.getItem("chi.listSkip")));
     assert.deepEqual(skip, ["T004:aaaaaaaaaa04"]);
   },
 });

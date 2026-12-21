@@ -317,13 +317,13 @@ test("M6: what is sent says nothing of an old link to someone who had none", asy
   w.not("stopped working");
   w.tap("Send to Riko");
   await settle();
-  assert.match(w.shared[0].text, /^Here’s your link for MAT\. Open it in Safari on your phone\.\nhttps:\/\/example\.test\/mat\/#k=[0-9a-f]{64}$/);
+  assert.match(w.shared[0].text, /^Here’s your link for Wendy’s\. Open it in Safari on your phone\.\nhttps:\/\/example\.test\/mat\/#k=[0-9a-f]{64}$/);
   w.tap("Done");
   await w.open();
   await w.make("Aron");
   w.tap("Send to Aron");
   await settle();
-  assert.match(w.shared[1].text, /^Here’s your new link for MAT\. The old one doesn’t work any more\./);
+  assert.match(w.shared[1].text, /^Here’s your new link for Wendy’s\. The old one doesn’t work any more\./);
   assert.deepEqual(Object.keys(w.shared[1]), ["text"]);
 });
 

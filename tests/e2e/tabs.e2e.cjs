@@ -72,42 +72,42 @@ module.exports = [
       await showing(page, "#vMoney");
       assert.equal(await isActive(page, '[data-tab="money"]'), true);
       await until(() => visible(page, "#say"), "the sentence shows");
-      assert.equal(await stored(page, "mat.tab"), "money");
-      assert.equal(await stored(page, "mat.tabDay"), "2037-12-12");
+      assert.equal(await stored(page, "chi.tab"), "money");
+      assert.equal(await stored(page, "chi.tabDay"), "2037-12-12");
       await page.click('[data-tab="days"]');
       await showing(page, "#vDays");
       await until(() => visible(page, "#rail"), "the rail shows");
-      assert.equal(await stored(page, "mat.tab"), "days");
+      assert.equal(await stored(page, "chi.tab"), "days");
     },
   },
   {
     name: "returns to the last screen",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, tab: null, storage: { "mat.tab": "money", "mat.tabDay": "2037-12-12" } });
+      await open(page, { seed: WITH_PLAN, tab: null, storage: { "chi.tab": "money", "chi.tabDay": "2037-12-12" } });
       await showing(page, "#vMoney");
     },
   },
   {
     name: "a new day during the trip opens on the ticket",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, tab: null, storage: { "mat.tab": "money", "mat.tabDay": "2037-12-11" } });
+      await open(page, { seed: WITH_PLAN, tab: null, storage: { "chi.tab": "money", "chi.tabDay": "2037-12-11" } });
       await showing(page, "#vDays");
     },
   },
   {
     name: "before the trip the last screen wins",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, nowMs: NOV15, tab: null, storage: { "mat.tab": "money", "mat.tabDay": "2037-11-14" } });
+      await open(page, { seed: WITH_PLAN, nowMs: NOV15, tab: null, storage: { "chi.tab": "money", "chi.tabDay": "2037-11-14" } });
       await showing(page, "#vMoney");
     },
   },
   {
     name: "#99 after the last day, money still open and Days kept: opens on Money, Days stays the one kept; a tap on Days is respected",
     async run({ page }) {
-      const backend = await open(page, { seed: WITH_PLAN, nowMs: DEC21, tab: null, storage: { "mat.tab": "days", "mat.tabDay": "2037-12-21" } });
+      const backend = await open(page, { seed: WITH_PLAN, nowMs: DEC21, tab: null, storage: { "chi.tab": "days", "chi.tabDay": "2037-12-21" } });
       await showing(page, "#vMoney");
       await until(() => visible(page, "#say"), "the sentence shows");
-      assert.equal(await stored(page, "mat.tab"), "days", "Money for what is left is not kept as the choice");
+      assert.equal(await stored(page, "chi.tab"), "days", "Money for what is left is not kept as the choice");
       await page.click('[data-tab="days"]');
       await showing(page, "#vDays");
       // A sync and the minute go by: it stays on Days for this visit.
@@ -119,14 +119,14 @@ module.exports = [
   {
     name: "#99 after the last day, all settled: opens on the screen kept, Days",
     async run({ page }) {
-      await open(page, { seed: { ...WITH_PLAN, expenses: [], payments: [] }, nowMs: DEC21, tab: null, storage: { "mat.tab": "days", "mat.tabDay": "2037-12-21" } });
+      await open(page, { seed: { ...WITH_PLAN, expenses: [], payments: [] }, nowMs: DEC21, tab: null, storage: { "chi.tab": "days", "chi.tabDay": "2037-12-21" } });
       await showing(page, "#vDays");
     },
   },
   {
     name: "#99 the last day itself with money open: opens on the screen kept, Days",
     async run({ page }) {
-      await open(page, { seed: WITH_PLAN, nowMs: Date.parse("2037-12-20T12:00:00+09:00"), tab: null, storage: { "mat.tab": "days", "mat.tabDay": "2037-12-20" } });
+      await open(page, { seed: WITH_PLAN, nowMs: Date.parse("2037-12-20T12:00:00+09:00"), tab: null, storage: { "chi.tab": "days", "chi.tabDay": "2037-12-20" } });
       await showing(page, "#vDays");
     },
   },
@@ -148,11 +148,11 @@ module.exports = [
       await page.click("#ring");
       await atRest(page, "#reg", { message: "the register opens" });
       await showing(page, "#vMoney");
-      assert.equal(await stored(page, "mat.tab"), "days");
+      assert.equal(await stored(page, "chi.tab"), "days");
       await page.click("#regDone");
       await atRest(page, "#reg", { open: false, message: "the register closes" });
       await showing(page, "#vDays");
-      assert.equal(await stored(page, "mat.tab"), "days");
+      assert.equal(await stored(page, "chi.tab"), "days");
     },
   },
   {

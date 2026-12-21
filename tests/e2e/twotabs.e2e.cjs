@@ -49,7 +49,7 @@ module.exports = [
     async run(ctx) {
       const page1 = ctx.page;
       await geoStub(page1, { mode: "refused", permission: "prompt" });
-      const backend = await open(page1, { seed: WITH_PLAN, nowMs: NOON12, tab: "days", storage: { "mat.where": "on" } });
+      const backend = await open(page1, { seed: WITH_PLAN, nowMs: NOON12, tab: "days", storage: { "chi.where": "on" } });
       await started(page1, "tab 1");
       const page2 = await ctx.context.newPage();
       await geoStub(page2, { mode: "refused", permission: "prompt" });
@@ -138,11 +138,11 @@ module.exports = [
       const { page1, page2, backend, id } = await offlineWithALine(ctx);
       await page2.evaluate(() => (window.__oldPage = true));
       const aron = ownKey(backend, "Aron");
-      // Tab 1: Forget (everything mat.* goes), then another person's link is kept.
+      // Tab 1: Forget (everything chi.* goes), then another person's link is kept.
       await page1.evaluate((k) => {
         for (const key of Object.keys(localStorage)) if (key.startsWith("mat.")) localStorage.removeItem(key);
-        localStorage.setItem("mat.key", k);
-        localStorage.setItem("mat.me", "Aron");
+        localStorage.setItem("chi.key", k);
+        localStorage.setItem("chi.me", "Aron");
       }, aron);
       backend.failWith = null;
       await until(() => page2.evaluate(() => window.__oldPage !== true).catch(() => false), "tab 2 reloaded");

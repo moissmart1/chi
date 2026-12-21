@@ -92,12 +92,12 @@ function fakeIndexedDB({ hangs = false, fails = false, full = false } = {}) {
   return idb;
 }
 
-test("plan keep: put then get gives the whole text back, in a database named mat-plan; drop removes it", async () => {
+test("plan keep: put then get gives the whole text back, in a database named chi-plan; drop removes it", async () => {
   const idb = fakeIndexedDB();
   const pk = createPlanKeep({ indexedDB: idb });
   const big = JSON.stringify({ data: { stops: ["x".repeat(200000)] }, rev: 7 });
   assert.equal(await pk.put(big), true);
-  assert.deepEqual([...idb.dbs.keys()], ["mat-plan"]);
+  assert.deepEqual([...idb.dbs.keys()], ["chi-plan"]);
   assert.equal(await pk.get(), big);
   // Another start (a new keep on the same IndexedDB) reads it too.
   assert.equal(await createPlanKeep({ indexedDB: idb }).get(), big);
@@ -141,7 +141,7 @@ test("plan keep: wipe deletes the database and refuses everything until restart;
   const pk = createPlanKeep({ indexedDB: idb });
   assert.equal(await pk.put("{\"rev\":1}"), true);
   await pk.wipe();
-  assert.deepEqual(idb.deleted, ["mat-plan"]);
+  assert.deepEqual(idb.deleted, ["chi-plan"]);
   assert.equal(idb.dbs.size, 0);
   assert.equal(await pk.put("{}"), false, "refused while wiped");
   assert.equal(await pk.get(), null);
@@ -152,8 +152,8 @@ test("plan keep: wipe deletes the database and refuses everything until restart;
   // Heard from another tab: the connection closed, nothing deleted by this one.
   const conns = idb.conns.length;
   await pk.wipe({ memoryOnly: true });
-  assert.deepEqual(idb.deleted, ["mat-plan"]);
-  assert.equal(idb.dbs.get("mat-plan").get("plan").text, "{\"rev\":2}");
+  assert.deepEqual(idb.deleted, ["chi-plan"]);
+  assert.equal(idb.dbs.get("chi-plan").get("plan").text, "{\"rev\":2}");
   assert.ok(idb.conns.slice(0, conns).every((c) => c.closed));
 });
 
@@ -170,7 +170,7 @@ test("plan keep: the database deleted elsewhere (Forget in another tab): the con
   const idb = fakeIndexedDB();
   const pk = createPlanKeep({ indexedDB: idb });
   assert.equal(await pk.put("{\"rev\":1}"), true);
-  idb.deleteDatabase("mat-plan");
+  idb.deleteDatabase("chi-plan");
   assert.equal(idb.conns[0].closed, true);
   assert.equal(await pk.put("{\"rev\":2}"), true);
   assert.equal(idb.opens, 2);
@@ -189,5 +189,5 @@ test("plan keep (review I1, I2): a put never replaces a newer revision; a drop n
   await pk.drop(6);
   assert.equal(await pk.get(), null);
   await pk.drop(6); // nothing there: fine
-  assert.deepEqual(idb.dbs.get("mat-plan").get("plan"), undefined);
+  assert.deepEqual(idb.dbs.get("chi-plan").get("plan"), undefined);
 });

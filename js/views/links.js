@@ -28,6 +28,7 @@
 // An answer that comes after the key was dropped is not drawn (turn).
 // Every word is set with textContent.
 
+import { APP_NAME } from "../config.js";
 import { ownerOf, shortDay, stampDay } from "../check.js";
 import { groupDay } from "../stampbook.js";
 import { clock as timeOf, localDay } from "../format.js";
@@ -37,8 +38,8 @@ import { newLinkKey, hashOfKey, linkFor, tailOf } from "../linkkey.js";
 const HOLD_MS = 10 * 60 * 1000;
 // The owner mails himself the six steps (README.md, "MAT: if my phone is lost"): then this says so.
 const RUNBOOK_MAILED = false;
-const SHARE_TEXT = "Here’s your new link for MAT. The old one doesn’t work any more. Open it in Safari on your phone.";
-const SHARE_FIRST = "Here’s your link for MAT. Open it in Safari on your phone."; // they had none
+const SHARE_TEXT = "Here’s your new link for " + APP_NAME + ". The old one doesn’t work any more. Open it in Safari on your phone.";
+const SHARE_FIRST = "Here’s your link for " + APP_NAME + ". Open it in Safari on your phone."; // they had none
 // A tap this soon after a question is drawn is a second tap meant for what stood there before.
 const SETTLE_MS = 500;
 const GONE = "That link is gone from this phone. Make another.";
@@ -344,7 +345,7 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     if (homeRoom > 0) homeRows.append(addRow());
     else out.push(el("p", "lk-foot", HOME_FULL));
     out.push(foot);
-    if (RUNBOOK_MAILED) out.push(el("p", "lk-foot", "If this phone is the lost one, the six steps are in your mail: “MAT: if my phone is lost”."));
+    if (RUNBOOK_MAILED) out.push(el("p", "lk-foot", "If this phone is the lost one, the six steps are in your mail: “" + APP_NAME + ": if my phone is lost”."));
     body.replaceChildren(...out);
   }
 

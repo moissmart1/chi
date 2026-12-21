@@ -12,6 +12,7 @@
 //   予約メール Booking email key (data-ride-email).
 // The change coupon is a button (data-ride-open = the next ride's stop id).
 
+import { APP_NAME } from "../config.js";
 import { dayHead } from "../format.js";
 
 function el(tag, cls, text) {
@@ -203,7 +204,7 @@ export function rideFace(card, { tkSeat = "", email = null } = {}) {
 
   // 9. The foot.
   const foot = el("div", "rd-foot");
-  foot.append(el("span", "", "MAT"));
+  foot.append(el("span", "", APP_NAME));
   if (email) {
     const e = el("button", "rd-email");
     e.type = "button";

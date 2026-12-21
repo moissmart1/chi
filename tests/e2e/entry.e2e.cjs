@@ -90,7 +90,7 @@ module.exports = [
       assert.deepEqual(await box(page), {
         cls: "en-box is-none",
         head: "入室方法 How to get inSelf check-in · tonight",
-        big: "Entry code: not in MAT",
+        big: "Entry code: not in Wendy’s",
         how: "See the host’s message in the booking app.",
         foot: "Not typed in yet.Enter code",
         key: "Enter code",
@@ -125,7 +125,7 @@ module.exports = [
       assert.deepEqual(await box(page), {
         cls: "en-box is-none is-low",
         head: "入室方法 How to get inSelf check-in · from Sun Dec 13",
-        big: "Entry code not in MAT yet",
+        big: "Entry code not in Wendy’s yet",
         how: null,
         foot: "Not typed in yet.Enter code",
         key: "Enter code",
@@ -155,7 +155,7 @@ module.exports = [
       await page.clock.resume();
       await openCard(page);
       const b = await box(page);
-      assert.equal(b.big, "Entry code: not in MAT");
+      assert.equal(b.big, "Entry code: not in Wendy’s");
       assert.equal(b.key, null);
       assert.equal(b.foot, "Not typed in yet.");
       await page.evaluate(() => document.querySelector("#stay .r-edit").scrollIntoView({ block: "center" }));
@@ -186,7 +186,7 @@ module.exports = [
       await page.evaluate(() => document.getElementById("syEntryPart").scrollIntoView({ block: "center" }));
       await page.click("#sySelf");
       assert.equal(await page.isVisible("#syEntry"), true);
-      await expectText(page, "#syEntryHint", "The first line is printed large on the card. Empty, the card says the code is not in MAT yet.");
+      await expectText(page, "#syEntryHint", "The first line is printed large on the card. Empty, the card says the code is not in Wendy’s yet.");
       assert.equal(await page.getAttribute("#syEntry", "maxlength"), "200");
       await page.fill("#syEntry", CODE + "\n" + HOW);
       await shot(page, "136-edit-390");
@@ -264,7 +264,7 @@ module.exports = [
       await atRest(page, "#check");
       const row = '#ckRows .ck-r[data-id="entry:planstay0002"]';
       await until(() => page.evaluate((sel) => !!document.querySelector(sel), row), "the entry line is listed");
-      assert.equal((await text(page, row)).includes("No entry code in MAT yet"), true, await text(page, row));
+      assert.equal((await text(page, row)).includes("No entry code in Wendy’s yet"), true, await text(page, row));
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row);
       await page.click(row);
       await atRest(page, "#check", { open: false });

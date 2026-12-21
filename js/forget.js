@@ -1,11 +1,12 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // Taking the trip off this phone (security, 2026-11-18).
 //
-// clearTrip(storage, { queue, keepSettings }): removes every mat.* key from a
-//   storage (localStorage, sessionStorage, or anything with length / key(i) /
-//   removeItem): the saved trip (mat.cache, which holds the pictures too),
+// clearTrip(storage, { queue, keepSettings }): removes every key of this app
+//   (those that start with STORAGE_PREFIX, chi.) from a storage
+//   (localStorage, sessionStorage, or anything with length / key(i) /
+//   removeItem): the saved trip (chi.cache, which holds the pictures too),
 //   the key, who you are, the unsent queue and every small setting. queue,
-//   when given, is written back as mat.queue afterwards (a refused key keeps
+//   when given, is written back as chi.queue afterwards (a refused key keeps
 //   the person's own unsent lines). keepSettings (a refused key, wave C2):
 //   the small settings that say nothing of the trip stay (SETTINGS: sound,
 //   the how-to seen, the tips seen, which pictures are fetched). The Location choice is not
@@ -14,19 +15,22 @@
 //   Never throws.
 // forgetPhone({ storages, indexedDB, caches, serviceWorker, scope, waitMs }):
 //   clearTrip on each storage, then deletes only this app's own things: caches
-//   named mat-*, the service worker registrations whose scope is exactly
+//   named chi-* (CACHE_PREFIX), the service worker registrations whose scope is exactly
 //   `scope` (this app's base URL, with the trailing slash), then IndexedDB
-//   databases named mat-* or mat.* (the ticket pictures' mat-tickets, and
-//   mat-plan, the plan when it did not fit in mat.cache: issue #133). A sibling app on the same host (another
-//   path) keeps its databases, caches and worker. No scope: no worker is
+//   databases named chi-* or chi.* (the ticket pictures' chi-tickets, and
+//   chi-plan, the plan when it did not fit in chi.cache: issue #133). A sibling app on the same host (another
+//   path, such as the Japan app, whose names start "mat" rather than "chi")
+//   keeps its keys, databases, caches and worker. No scope: no worker is
 //   touched. Each step is best effort: resolves when all have been tried.
 //   Every step is waited on at most waitMs (FORGET_WAIT_MS): IndexedDB can
 //   fail to answer at all (a known WebKit fault), and so can the caches or
 //   the worker, so Forget always ends within a few times that (wave C2, and
 //   its fix round 1, I3).
 
-const PREFIX = "mat.";
-export const SETTINGS = ["mat.sound", "mat.how", "mat.tixFetch", "mat.tips"];
+import { CACHE_PREFIX, STORAGE_PREFIX } from "./config.js";
+
+const PREFIX = STORAGE_PREFIX;
+export const SETTINGS = ["sound", "how", "tixFetch", "tips"].map((k) => PREFIX + k);
 export const FORGET_WAIT_MS = 3000;
 
 function keysOf(storage) {
@@ -56,14 +60,14 @@ export function clearTrip(storage, { queue = null, keepSettings = false } = {}) 
   }
   if (queue !== null) {
     try {
-      storage.setItem("mat.queue", queue);
+      storage.setItem(PREFIX + "queue", queue);
     } catch {
       // it could not be kept
     }
   }
 }
 
-const isOurs = (name) => typeof name === "string" && (name.startsWith("mat-") || name.startsWith("mat."));
+const isOurs = (name) => typeof name === "string" && (name.startsWith(CACHE_PREFIX) || name.startsWith(PREFIX));
 
 // p, or null once ms have passed without it settling (or when it rejects).
 function within(p, ms) {
@@ -86,7 +90,7 @@ export async function forgetPhone({ storages = [], indexedDB = null, caches = nu
   for (const s of storages) clearTrip(s);
   const tries = [];
   try {
-    if (caches && typeof caches.keys === "function") for (const name of (await within(caches.keys(), waitMs)) || []) if (typeof name === "string" && name.startsWith("mat-")) tries.push(within(caches.delete(name), waitMs));
+    if (caches && typeof caches.keys === "function") for (const name of (await within(caches.keys(), waitMs)) || []) if (typeof name === "string" && name.startsWith(CACHE_PREFIX)) tries.push(within(caches.delete(name), waitMs));
   } catch {
     // no caches here
   }

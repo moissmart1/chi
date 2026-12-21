@@ -22,7 +22,7 @@ async function ready(page, opts = {}) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
-const choice = (page) => page.evaluate(() => localStorage.getItem("mat.where"));
+const choice = (page) => page.evaluate(() => localStorage.getItem("chi.where"));
 const calls = (page) => page.evaluate(() => window.__geoCalls.length);
 const askShown = (page) => page.evaluate((sel) => !!document.querySelector(sel + " .r-hereoff"), D12);
 async function openYou(page) {
@@ -144,7 +144,7 @@ module.exports = [
     name: "refused: Safari shows the Settings line; the Home Screen app says to go to Safari instead",
     async run({ page }) {
       await geoStub(page, { mode: "refused", permission: "denied" });
-      await ready(page, { storage: { "mat.where": "refused" } });
+      await ready(page, { storage: { "chi.where": "refused" } });
       await openYou(page);
       assert.equal(await text(page, "#setWhereS"), "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.");
     },
@@ -154,7 +154,7 @@ module.exports = [
     async run({ page }) {
       await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
       await geoStub(page, { mode: "refused", permission: "denied" });
-      await ready(page, { storage: { "mat.where": "refused" } });
+      await ready(page, { storage: { "chi.where": "refused" } });
       await openYou(page);
       assert.equal(await text(page, "#setWhereV"), "Phone said no");
       assert.equal(
@@ -167,7 +167,7 @@ module.exports = [
     name: "refused, then allowed in Settings: tapping the row tries again and turns it On; coming back on screen alone never prompts",
     async run({ page }) {
       await geoStub(page, { mode: "refused", permission: "denied" });
-      await ready(page, { storage: { "mat.where": "refused" } });
+      await ready(page, { storage: { "chi.where": "refused" } });
       await openYou(page);
       assert.equal(await text(page, "#setWhereV"), "Phone said no");
       assert.equal(await text(page, "#setWhereS"), "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.");
@@ -206,7 +206,7 @@ module.exports = [
     name: "refused, then allowed in Settings (granted): coming back on screen turns it On without a tap",
     async run({ page }) {
       await geoStub(page, { mode: "granted", permission: "denied" });
-      await ready(page, { storage: { "mat.where": "refused" } });
+      await ready(page, { storage: { "chi.where": "refused" } });
       await until(async () => (await choice(page)) === "refused", "still refused at start");
       await page.evaluate(() => window.__geoSet({ permission: "granted" }));
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -220,7 +220,7 @@ module.exports = [
       await geoStub(page);
       const seed = JSON.parse(JSON.stringify(WITH_PLAN));
       seed.stops = [...seed.stops, { id: "planstop1301", date: "2037-12-13", time: "10:00", title: "Made-up gondola", place: "Somewhere" }];
-      const backend = await ready(page, { seed, storage: { "mat.where": "notnow", "mat.whereDay": "2037-12-12" } });
+      const backend = await ready(page, { seed, storage: { "chi.where": "notnow", "chi.whereDay": "2037-12-12" } });
       await until(() => askShown(page), "today's Not now from before: still asks");
       assert.equal(await calls(page), 0, "nothing asked of the phone by itself");
       assert.equal(await choice(page), "notnow", "reading it changes nothing");
@@ -239,7 +239,7 @@ module.exports = [
       await page.click("#setWhere");
       await until(async () => (await text(page, "#setWhereV")) === "Off", "Off again");
       assert.equal(await choice(page), "off");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.whereOff")), "you", "Off in You carries its mark");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.whereOff")), "you", "Off in You carries its mark");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r-hereoff").length), 0, "Off in You takes the line away");
     },
   },
@@ -247,7 +247,7 @@ module.exports = [
     name: "(Q4 C) Location On: the line gives way to the 現在地 distance line; no ask is left",
     async run({ page }) {
       await geoStub(page);
-      await ready(page, { storage: { "mat.where": "on" } });
+      await ready(page, { storage: { "chi.where": "on" } });
       assert.equal(await askShown(page), false);
     },
   },
@@ -255,7 +255,7 @@ module.exports = [
     name: "(#138, fix round 1 I1) a plain off from before #138 is never asked again and You says Off; Off in You neither",
     async run({ page, newPhone }) {
       await geoStub(page);
-      await ready(page, { storage: { "mat.where": "off", "mat.whereOff": null } });
+      await ready(page, { storage: { "chi.where": "off", "chi.whereOff": null } });
       // Drawn with the tickets (ready waited for them): no wait needed to see it is absent.
       assert.equal(await askShown(page), false, "never asked again (#109)");
       await openYou(page);
@@ -263,7 +263,7 @@ module.exports = [
       assert.equal(await choice(page), "off");
       const other = await newPhone();
       await geoStub(other);
-      await ready(other, { storage: { "mat.where": "off", "mat.whereOff": "you" } });
+      await ready(other, { storage: { "chi.where": "off", "chi.whereOff": "you" } });
       assert.equal(await askShown(other), false, "Off in You stays off");
       assert.equal(await other.evaluate(() => window.__geoCalls.length), 0);
     },
@@ -272,7 +272,7 @@ module.exports = [
     name: "(#138) never asked with no signal: the line goes when the phone loses signal and comes back with it",
     async run({ page }) {
       await geoStub(page);
-      const backend = await ready(page, { storage: { "mat.where": "notnow", "mat.whereDay": "2037-12-11" } });
+      const backend = await ready(page, { storage: { "chi.where": "notnow", "chi.whereDay": "2037-12-11" } });
       await until(() => askShown(page), "asked with signal");
       backend.failWith = "network";
       await page.evaluate(() => globalThis.__matTest.store.checkRev().catch(() => {}));
@@ -288,7 +288,7 @@ module.exports = [
     name: "(#138) opened with no signal: not asked",
     async run({ page }) {
       await geoStub(page);
-      const backend = await ready(page, { storage: { "mat.where": "notnow", "mat.whereDay": "2037-12-11" } });
+      const backend = await ready(page, { storage: { "chi.where": "notnow", "chi.whereDay": "2037-12-11" } });
       await until(() => askShown(page), "asked with signal");
       backend.failWith = "network";
       await page.reload();
@@ -302,7 +302,7 @@ module.exports = [
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await geoStub(page);
-      await ready(page, { storage: { "mat.where": "refused" } });
+      await ready(page, { storage: { "chi.where": "refused" } });
       await openYou(page);
       const fit = await page.evaluate(() => {
         const r = document.getElementById("setWhere");
@@ -318,7 +318,7 @@ module.exports = [
     name: "on: asked at most every 2 minutes, never while the app is hidden",
     async run({ page }) {
       await geoStub(page);
-      const backend = await ready(page, { storage: { "mat.where": "on" } });
+      const backend = await ready(page, { storage: { "chi.where": "on" } });
       await until(async () => (await calls(page)) === 1, "asked once on opening");
       await advance(page, backend, 60000);
       assert.equal(await calls(page), 1, "not within 2 minutes");
@@ -357,7 +357,7 @@ module.exports = [
       const plain = await page.evaluate(() => [...document.querySelectorAll("#rail .tk")].map((t) => t.outerHTML));
       const other = await newPhone();
       await geoStub(other);
-      await ready(other, { storage: { "mat.where": "off" } });
+      await ready(other, { storage: { "chi.where": "off" } });
       const off = await other.evaluate(() => [...document.querySelectorAll("#rail .tk")].map((t) => t.outerHTML));
       assert.equal(off.length, plain.length);
       off.forEach((h, i) => assert.equal(h, plain[i], "ticket " + (i + 1) + " is the same"));

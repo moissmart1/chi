@@ -16,8 +16,8 @@
 //   (whether or not the tag was up): ended for good. The tag closes by itself,
 //   not ended, when its anchor goes away (a sheet shut, another screen).
 // - It takes no focus and traps none. Reduce Motion: no slide (css).
-// - reset(): clears mat.tips (the row "Show the tips again" in You).
-// storage: where mat.tips is kept; read on every use, so a reset shows at once.
+// - reset(): clears chi.tips (the row "Show the tips again" in You).
+// storage: where chi.tips is kept; read on every use, so a reset shows at once.
 
 import { KEY, TIPS, parseKept, due, shown, finish } from "../tips.js";
 

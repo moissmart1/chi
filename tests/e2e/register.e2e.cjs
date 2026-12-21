@@ -291,12 +291,12 @@ module.exports = [
     },
   },
   {
-    name: "on a day in Japan a new expense opens in yen; an old mat.cur is cleared; editing keeps the line's own currency (#141)",
+    name: "on a day in Japan a new expense opens in yen; an old chi.cur is cleared; editing keeps the line's own currency (#141)",
     async run({ page }) {
       // The old memory said dollars: it is cleared and plays no part.
-      const backend = await open(page, { seed: SEED, nowMs: NOON12, storage: { "mat.cur": "CAD" } });
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, storage: { "chi.cur": "CAD" } });
       await waitRows(page, 8);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.cur")), null, "the old memory is gone");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.cur")), null, "the old memory is gone");
       await ringOpen(page);
       await expectText(page, "#xAmt", "¥0");
       await expectText(page, "#kCur", "¥ → C$");
@@ -319,7 +319,7 @@ module.exports = [
       await expectText(page, "#kCur", "¥ → C$");
       await page.click("#regDone");
       await waitClosed(page);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.cur")), null, "the key never writes it");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.cur")), null, "the key never writes it");
       const noodles = await until(() => savedTitled(backend, "Noodles")[0], "Noodles saved");
       await page.evaluate((id) => globalThis.__matTest.register.edit(id), noodles.id);
       await waitOpen(page);

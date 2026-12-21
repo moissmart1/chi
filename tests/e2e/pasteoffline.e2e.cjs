@@ -9,14 +9,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ORIGIN, SEED, NOON12, open, advance, until, expectText, visible } = require("./helpers.cjs");
 
-const KEPT = "Your link is kept. MAT opens by itself when signal is back.";
-const NO_KEY_SAFARI = "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.";
-const NO_KEY_HOME = "The Home Screen app keeps its own sign-in. Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.";
+const KEPT = "Your link is kept. Wendy’s opens by itself when signal is back.";
+const NO_KEY_SAFARI = "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.";
+const NO_KEY_HOME = "The Home Screen app keeps its own sign-in. Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.";
 const REFUSED = "That trip link didn’t work. Ask for the current one.";
-const REFUSED_HOME = "That link no longer works here. Find the email with your own MAT link, press and hold the link, tap Copy Link, then paste it here.";
+const REFUSED_HOME = "That link no longer works here. Find the email with your own Wendy’s link, press and hold the link, tap Copy Link, then paste it here.";
 const CHECK_MS = 20000;
 const CHECKING = "Checking your link…";
-const KEPT_SHEET = "Your link is kept. The trip sheet isn’t answering yet. MAT keeps trying.";
+const KEPT_SHEET = "Your link is kept. The trip sheet isn’t answering yet. Wendy’s keeps trying.";
 const OTHER = "Use a different link";
 const SAY_MS = 8000;
 
@@ -61,7 +61,7 @@ async function pasteWithNoSignal(page, backend, link, before) {
   assert.equal(await page.textContent("#keyOther"), OTHER);
   assert.ok(await visible(page, "#keyOther"), "a way to another link");
   await until(() => visible(page, "#net"), "the No signal strip");
-  assert.equal(await page.evaluate(() => localStorage.getItem("mat.key") !== null), true, "the key is kept");
+  assert.equal(await page.evaluate(() => localStorage.getItem("chi.key") !== null), true, "the key is kept");
   assert.equal(await page.evaluate(() => document.body.innerText.includes("test-key")), false, "the key is not drawn");
   assert.equal(await rowCount(page), 0);
 }
@@ -111,7 +111,7 @@ module.exports = [
       await page.fill("#keyPaste", ORIGIN + "/#k=test-key");
       await page.click("#keyGo");
       await waitRows(page, 8);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
     },
   },
   {
@@ -133,7 +133,7 @@ module.exports = [
       await page.evaluate(() => globalThis.__matTest.store.idle());
       assert.equal(await visible(page, "#gate"), false);
       assert.equal(await rowCount(page), 8);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.keyRefused), false);
     },
   },
@@ -174,11 +174,11 @@ module.exports = [
     name: "#85 M3: signal coming back while a link is kept loads first; a waiting line goes out only after the load",
     async run({ page }) {
       // A line made with no signal and kept on this phone after an earlier
-      // link was refused: in mat.queue, no key, no trip.
+      // link was refused: in chi.queue, no key, no trip.
       const line = { id: "queuedtaxi01", day: "2037-12-12", title: "Queued taxi", amount: 3000, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" };
       const queue = JSON.stringify([{ expense: line, addedAt: new Date(NOON12 - 60000).toISOString(), rate: 111, addedBy: "Mika", failed: false, sent: false }]);
       const other = page;
-      const backend = await open(other, { seed: SEED, nowMs: NOON12, key: null, storage: { "mat.queue": queue } });
+      const backend = await open(other, { seed: SEED, nowMs: NOON12, key: null, storage: { "chi.queue": queue } });
       await pasteWithNoSignal(other, backend, ORIGIN + "/#k=test-key", NO_KEY_SAFARI);
       const from = backend.requests.length;
       backend.failWith = null;
@@ -250,7 +250,7 @@ module.exports = [
       assert.ok(await visible(page, "#gate"));
       assert.equal(await visible(page, "#keyPaste"), false);
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.linkKept), true);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.cache")), null, "no trip has loaded here");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.cache")), null, "no trip has loaded here");
       assert.equal(await rowCount(page), 0);
       await shot(page, "pasteoffline-" + (home ? "home" : "safari") + "-relaunch-kept.png");
       // A check still without signal: unchanged.
@@ -284,7 +284,7 @@ module.exports = [
       await advance(page, backend, CHECK_MS);
       await expectText(page, "#gate p", REFUSED);
       assert.ok(await visible(page, "#keyPaste"), "the field is back for the right link");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), null, "the refused key comes off");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), null, "the refused key comes off");
       assert.equal(await rowCount(page), 0);
       // Opened again with no signal after the refusal: the plain no-key screen, never kept.
       backend.failWith = "network";

@@ -39,7 +39,7 @@ const STOPS = [
 const seed = (over = {}) => ({ ...WITH_PLAN, stops: [...PLAN.stops, ...STOPS].map((x) => ({ ...x })), meals: MEALS, ...over });
 
 async function ready(page, nowMs, opts = {}) {
-  const backend = await open(page, { seed: opts.seed || seed(), tab: "days", nowMs, own: "Mika", storage: { "mat.where": "off" }, ...opts });
+  const backend = await open(page, { seed: opts.seed || seed(), tab: "days", nowMs, own: "Mika", storage: { "chi.where": "off" }, ...opts });
   await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.status === "ready" && document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }

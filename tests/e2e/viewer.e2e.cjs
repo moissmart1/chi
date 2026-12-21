@@ -31,7 +31,7 @@ const ready = (page) => until(() => page.evaluate(() => globalThis.__matTest && 
 // A viewer's phone; tips and the stamp pop-up are left on, so they would come up if anything let them.
 async function viewer(page, { backend, nowMs = NOON12, storage = {} } = {}) {
   const be = backend || makeBackend(MARKED, { now: nowMs });
-  await open(page, { seed: MARKED, backend: be, viewer: "Nana", nowMs, tab: "money", pop: true, tips: true, storage: { "mat.readyOnce": null, ...storage } });
+  await open(page, { seed: MARKED, backend: be, viewer: "Nana", nowMs, tab: "money", pop: true, tips: true, storage: { "chi.readyOnce": null, ...storage } });
   await ready(page);
   return be;
 }
@@ -148,7 +148,7 @@ cases.push({
 });
 async function viewerOn(p, nowMs) {
   const be = makeBackend(MARKED, { now: nowMs });
-  await open(p, { seed: MARKED, backend: be, viewer: "Nana", nowMs, tab: "days", pop: true, tips: true, storage: { "mat.arrived": "", "mat.punch": "", "mat.readyOnce": null } });
+  await open(p, { seed: MARKED, backend: be, viewer: "Nana", nowMs, tab: "days", pop: true, tips: true, storage: { "chi.arrived": "", "chi.punch": "", "chi.readyOnce": null } });
   await until(() => p.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.status === "ready" && document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return { page: p, be };
 }
@@ -226,7 +226,7 @@ cases.push({
     await nana.evaluate(() => globalThis.__matTest.store.checkRev());
     await until(() => visible(nana, "#gate"), "the refused screen");
     assert.match(await text(nana, "#gate p"), /^That trip link didn’t work\. Ask for the current one\. The trip was taken off this phone\./);
-    assert.equal(await nana.evaluate(() => localStorage.getItem("mat.cache")), null, "no trip kept");
+    assert.equal(await nana.evaluate(() => localStorage.getItem("chi.cache")), null, "no trip kept");
   },
 });
 
@@ -240,7 +240,7 @@ cases.push({
     await page.goto(ORIGIN + "/#k=" + nanaKey);
     await ready(page);
     await expectText(page, "#ubarT", LOOK_ONLY);
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), ownKey(be, "Mika"));
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), ownKey(be, "Mika"));
     assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.viewer), false);
     for (const sel of ["#ring", "#youBtn", '#nav [data-tab="money"]', '#nav [data-tab="days"]']) assert.equal(await visible(page, sel), true, sel);
     assert.equal(await visible(page, "#vwLine"), false);

@@ -29,6 +29,7 @@
 // hotel card again then. A close the app makes itself (another sheet, the
 // trip taken off this phone) says nothing.
 
+import { APP_NAME } from "../config.js";
 import { dayHead } from "../format.js";
 import { staySpan, nightOf } from "../plan.js";
 import { mountTicketPart } from "./ticketpart.js";
@@ -51,7 +52,7 @@ const MARKUP = `
     <div class="st-sec"><b aria-hidden="true">入室</b>Getting in<i>Only people on this trip see it</i></div>
     <div class="en-pick" role="group" aria-label="Getting in"><button type="button" id="syDesk" aria-pressed="true">Front desk</button><button type="button" id="sySelf" aria-pressed="false">Self check-in</button></div>
     <label class="st-f" id="syEntryF"><span>Entry: the door code first, then how to get in</span><textarea id="syEntry" rows="3" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
-    <p class="en-hint" id="syEntryHint">The first line is printed large on the card. Empty, the card says the code is not in MAT yet.</p>
+    <p class="en-hint" id="syEntryHint">The first line is printed large on the card. Empty, the card says the code is not in ${APP_NAME} yet.</p>
   </div>
   <label class="st-f"><span>Address in Latin letters</span><input id="syAddrEn" maxlength="160" autocomplete="off" placeholder="As you’d write it on a form"></label>
   <label class="st-f"><span>Phone</span><input id="syPhone" type="tel" inputmode="tel" maxlength="24" autocomplete="off"></label>

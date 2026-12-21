@@ -10,7 +10,7 @@ const { WITH_PLAN, NOON12, open, advance, until, text, expectText, visible } = r
 const STOP = "Meiji Shrine";
 const DOUBTED = "The trip didn’t recognise this phone just now; trying again.";
 const drawn = (page) => page.evaluate((t) => document.body.innerText.includes(t), STOP);
-const kept = (page) => page.evaluate(() => [localStorage.getItem("mat.key") !== null, localStorage.getItem("mat.cache") !== null]);
+const kept = (page) => page.evaluate(() => [localStorage.getItem("chi.key") !== null, localStorage.getItem("chi.cache") !== null]);
 const state = (page) => page.evaluate(() => [globalThis.__matTest.store.state.status, globalThis.__matTest.store.state.keyRefused]);
 
 async function ready(page) {
@@ -52,10 +52,10 @@ module.exports = [
       backend.failWith = "bad_key";
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await expectText(page, "#ubarT", DOUBTED);
-      assert.notEqual(await page.evaluate(() => localStorage.getItem("mat.keyDoubt")), null);
+      assert.notEqual(await page.evaluate(() => localStorage.getItem("chi.keyDoubt")), null);
       backend.failWith = null;
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.keyDoubt")), null, "the answer ended the doubt");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.keyDoubt")), null, "the answer ended the doubt");
       await advance(page, backend, 61000);
       assert.deepEqual(await state(page), ["ready", false]);
       assert.equal(await visible(page, "#gate"), false);

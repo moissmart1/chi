@@ -673,7 +673,7 @@ function memStorage(init = {}) {
 }
 function phone({ fake, storage, ticketData = async () => null, afterLoad } = {}) {
   fake = fake || createFakeBackend({ ...PLAN });
-  storage = storage || memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  storage = storage || memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const net = { offline: false, sent: [], override: null, lose: new Set() };
   const fetchImpl = async (url, init) => {
     const body = JSON.parse(init.body);
@@ -683,7 +683,7 @@ function phone({ fake, storage, ticketData = async () => null, afterLoad } = {})
     if (net.lose.has(body.action)) throw new TypeError("Load failed");
     return { ok: true, status: 200, text: async () => JSON.stringify(env) };
   };
-  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("mat.key"), getActor: () => storage.getItem("mat.me"), fetchImpl });
+  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("chi.key"), getActor: () => storage.getItem("chi.me"), fetchImpl });
   const store = createStore({ api, storage, now: () => NOW12, wait: async () => {}, ticketData, afterLoad });
   return { fake, storage, net, store };
 }
@@ -728,7 +728,7 @@ test("store: addTicket shows it at once, sends it, and says how it went", async 
   assert.equal(p.fake.tables.Tickets[0].who, "Aron");
 });
 
-test("store: with no signal a picture waits on the phone; mat.queue never holds its data; it is sent later from the keep", async () => {
+test("store: with no signal a picture waits on the phone; chi.queue never holds its data; it is sent later from the keep", async () => {
   const kept = new Map();
   const p = phone({ ticketData: async (id) => kept.get(id) || null });
   await p.store.boot();
@@ -740,7 +740,7 @@ test("store: with no signal a picture waits on the phone; mat.queue never holds 
   const out = await p.store.ticketOutcome(token);
   assert.equal(out.saved, false);
   assert.equal(out.reason, "queued");
-  const q = p.storage.getItem("mat.queue");
+  const q = p.storage.getItem("chi.queue");
   assert.ok(q.includes(id));
   assert.equal(q.includes(pngData), false);
   // The app is closed and opened again, with signal: the queue sends it, data from the keep.
@@ -749,7 +749,7 @@ test("store: with no signal a picture waits on the phone; mat.queue never holds 
   await again.store.idle();
   assert.equal(again.fake.tables.Tickets.length, 1);
   assert.equal((await again.fake({ key: KEY, action: "ticket", args: { id } })).data.data, pngData);
-  assert.equal(JSON.parse(again.storage.getItem("mat.queue")).length, 0);
+  assert.equal(JSON.parse(again.storage.getItem("chi.queue")).length, 0);
 });
 
 test("store: a queued picture whose data the phone lost is dropped with a sentence, not sent empty", async () => {
@@ -788,7 +788,7 @@ async function addKept(p, keep) {
   await new Promise((r) => setTimeout(r, 0));
   return id;
 }
-const queued = (storage) => JSON.parse(storage.getItem("mat.queue") || "[]").filter((q) => q.ticket);
+const queued = (storage) => JSON.parse(storage.getItem("chi.queue") || "[]").filter((q) => q.ticket);
 
 test("store: a waiting picture that reached a lasting keep is not lost when the keep does not open at the next start: it waits, the rest still go, and it goes up once the keep answers", async () => {
   const disk = hangable();
@@ -799,7 +799,7 @@ test("store: a waiting picture that reached a lasting keep is not lost when the 
   p.net.offline = true;
   await p.store.checkRev();
   const id = await addKept(p, first);
-  assert.deepEqual(queued(p.storage).map((q) => [q.ticket.id, q.kept]), [[id, true]], "noted as kept in mat.queue");
+  assert.deepEqual(queued(p.storage).map((q) => [q.ticket.id, q.kept]), [[id, true]], "noted as kept in chi.queue");
   p.store.addExpense(dinner);
   // The next start: signal, but the keep's open never answers.
   disk.hang = true;
@@ -812,7 +812,7 @@ test("store: a waiting picture that reached a lasting keep is not lost when the 
   assert.equal(again.net.sent.some((b) => b.action === "addTicket"), false);
   assert.equal(again.store.state.notice, null, "not said to be lost");
   assert.ok(again.store.state.tickets.some((x) => x.id === id && x.pending), "still waiting on the screen");
-  assert.equal(queued(again.storage).length, 1, "still in mat.queue");
+  assert.equal(queued(again.storage).length, 1, "still in chi.queue");
   assert.ok(again.fake.tables.Expenses.some((e) => e.title === "Dinner"), "the line queued after it still went up");
   // The keep answers again (past the reopen pause): the next contact sends it with its picture.
   disk.hang = false;
@@ -851,7 +851,7 @@ test("store: a waiting picture that only ever was in memory (an IndexedDB that n
   assert.equal(again.store.state.notice, null);
 });
 
-test("store: a waiting picture queued before kept was noted (no kept in mat.queue) is read as kept: it waits for a keep that does not open", async () => {
+test("store: a waiting picture queued before kept was noted (no kept in chi.queue) is read as kept: it waits for a keep that does not open", async () => {
   const disk = hangable();
   const first = createKeep({ indexedDB: disk.idb });
   await first.ready;
@@ -860,12 +860,12 @@ test("store: a waiting picture queued before kept was noted (no kept in mat.queu
   p.net.offline = true;
   await p.store.checkRev();
   const id = await addKept(p, first);
-  const old = JSON.parse(p.storage.getItem("mat.queue")).map((q) => {
+  const old = JSON.parse(p.storage.getItem("chi.queue")).map((q) => {
     const c = { ...q };
     delete c.kept;
     return c;
   });
-  p.storage.setItem("mat.queue", JSON.stringify(old));
+  p.storage.setItem("chi.queue", JSON.stringify(old));
   disk.hang = true;
   const keep = createKeep({ indexedDB: disk.idb, openWaitMs: 20 });
   const again = phone({ fake: p.fake, storage: p.storage, ticketData: readKept(keep) });
@@ -961,7 +961,7 @@ test("store: a picture added as a booking page is sent so, and survives the queu
   kept.set(id, pngData);
   assert.equal(p.store.state.tickets[0].role, "booking", "shown at once as a booking");
   assert.equal((await p.store.ticketOutcome(token)).reason, "queued");
-  assert.equal(JSON.parse(p.storage.getItem("mat.queue"))[0].ticket.role, "booking", "the queue keeps the kind");
+  assert.equal(JSON.parse(p.storage.getItem("chi.queue"))[0].ticket.role, "booking", "the queue keeps the kind");
   const again = phone({ fake: p.fake, storage: p.storage, ticketData: async (i) => kept.get(i) || null });
   await again.store.boot();
   assert.equal(again.store.state.tickets.find((t) => t.id === id).role, "booking", "after a reload, before it is sent");
@@ -1142,22 +1142,22 @@ test("I3 (merged here): an IndexedDB that never answers is given up on; pictures
   assert.equal(keep.have("a"), false);
 });
 
-test("store: a refused key takes every waiting picture out of mat.queue, and keeps the person's own lines", async () => {
+test("store: a refused key takes every waiting picture out of chi.queue, and keeps the person's own lines", async () => {
   const p = phone();
   await p.store.boot();
   p.net.offline = true;
   await p.store.checkRev();
   p.store.addTicket(picture());
   p.store.addExpense({ day: "2037-12-12", title: "Tea", amount: 500, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] });
-  const q0 = JSON.parse(p.storage.getItem("mat.queue"));
+  const q0 = JSON.parse(p.storage.getItem("chi.queue"));
   assert.equal(q0.length, 2);
   p.fake.props.TRIP_KEY = "another-key";
   p.net.offline = false;
   // A refusal is believed a minute after the first (KEY_DOUBTED): the first came a minute ago.
-  p.storage.setItem("mat.keyDoubt", String(NOW12 - KEY_DOUBT_MS));
+  p.storage.setItem("chi.keyDoubt", String(NOW12 - KEY_DOUBT_MS));
   await p.store.checkRev();
   assert.equal(p.store.state.status, "nokey");
-  const q = JSON.parse(p.storage.getItem("mat.queue") || "[]");
+  const q = JSON.parse(p.storage.getItem("chi.queue") || "[]");
   assert.equal(q.some((e) => e.ticket), false, "no picture is kept");
   assert.equal(q.some((e) => e.expense), true, "the person's own line is kept");
   assert.deepEqual(p.store.state.tickets, []);
@@ -1168,9 +1168,9 @@ test("the You setting: every picture by default, only when opened on a choice; a
   assert.equal(fetchMode(mem), "all");
   assert.equal(fetchesAll(mem), true);
   setFetchMode("open", mem);
-  assert.equal(mem.getItem("mat.tixFetch"), "open");
+  assert.equal(mem.getItem("chi.tixFetch"), "open");
   assert.equal(fetchesAll(mem), false);
-  mem.setItem("mat.tixFetch", "sometimes");
+  mem.setItem("chi.tixFetch", "sometimes");
   assert.equal(fetchMode(mem), "all");
   const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   assert.equal(fetchMode(broken), "all");
@@ -1194,7 +1194,7 @@ test("I1: a waiting picture that meets a busy trip sheet stays waiting, and goes
   await p.store.idle();
   assert.equal(p.store.state.tickets.length, 1, "still on the screen");
   assert.equal(p.store.state.tickets[0].pending, true);
-  assert.ok(p.storage.getItem("mat.queue").includes(id), "still waiting on the phone");
+  assert.ok(p.storage.getItem("chi.queue").includes(id), "still waiting on the phone");
   assert.equal(p.fake.tables.Tickets.length, 0);
   p.net.override = null;
   await p.store.flush();
@@ -1232,7 +1232,7 @@ test("I5: a picture whose reply was lost, with its data gone from the phone, is 
   assert.equal("data" in sent[0].args.ticket, false, "resent without data");
   assert.equal(again.store.state.notice, null, "not said lost: it is on the trip");
   assert.deepEqual(again.store.state.tickets.map((t) => t.id), [id]);
-  assert.equal(JSON.parse(again.storage.getItem("mat.queue")).length, 0);
+  assert.equal(JSON.parse(again.storage.getItem("chi.queue")).length, 0);
 });
 test("I5: undoing a picture whose reply was lost, with its data gone, still undoes it on the trip sheet", async () => {
   const p = phone({ ticketData: async () => null });
@@ -1367,9 +1367,9 @@ test("N4: a picture that meets a busy trip sheet says so, and does not blame the
   assert.equal(waitingSentence({ waiting: 2, busy: 1 }), "Saved on this phone. It goes up in a moment, or when there is signal.");
   assert.equal(waitingSentence({ waiting: 1, busy: 0 }), "Saved on this phone. It goes up when there is signal.");
   // Not kept on this phone (keptOrLate false): never "Saved on this phone".
-  assert.equal(waitingSentence({ waiting: 1, busy: 0, unkept: true }), "Keep MAT open until it goes up.");
-  assert.equal(waitingSentence({ waiting: 2, busy: 1, unkept: true }), "Keep MAT open until it goes up.");
-  assert.equal(waitingSentence({ waiting: 1, busy: 1, unkept: true }), "The trip sheet is busy. It will go up in a moment. Keep MAT open until it goes up.");
+  assert.equal(waitingSentence({ waiting: 1, busy: 0, unkept: true }), "Keep Wendy’s open until it goes up.");
+  assert.equal(waitingSentence({ waiting: 2, busy: 1, unkept: true }), "Keep Wendy’s open until it goes up.");
+  assert.equal(waitingSentence({ waiting: 1, busy: 1, unkept: true }), "The trip sheet is busy. It will go up in a moment. Keep Wendy’s open until it goes up.");
 });
 
 // ---------- a stay's booking (S2 鍵札) ----------

@@ -220,7 +220,7 @@ test("lodging: a line with no stay starting that night offers to add the stay (n
   assert.equal(out.items.length, 0);
   assert.equal(out.cards[0].kind, "newstay");
   assert.equal(out.cards[0].ask, "A stay with no card yet: add it?");
-  assert.equal(out.cards[0].hint, "The list dates it Dec 13, 3 nights. No stay in MAT has that night.");
+  assert.equal(out.cards[0].hint, "The list dates it Dec 13, 3 nights. No stay in Wendy’s has that night.");
   assert.deepEqual(out.cards[0].choices.map((c) => c.newStay), [{ name: "Mizuumi lodge", firstNight: "2037-12-13", lastNight: "2037-12-15" }]);
   assert.equal(out.cards[0].choices[0].stop, undefined);
 });
@@ -481,7 +481,7 @@ test("lodging: two stays start that night; the name settles it, else a card offe
 test("lodging outside the trip's days and a removed stay: the add-it card, one night; no name or date offers nothing", () => {
   const out = sortFiles({ files: [png("f", "T030 airport-inn.pdf")], rows: [L({ ticket_id: "T030", start_date: "2037-12-08", end_date: "2037-12-09", title: "Lakeside Airport Inn" })], state: state({ stays: STAYS }) });
   assert.equal(out.cards[0].kind, "newstay");
-  assert.equal(out.cards[0].hint, "The list dates it Dec 8, one night. No stay in MAT has that night.");
+  assert.equal(out.cards[0].hint, "The list dates it Dec 8, one night. No stay in Wendy’s has that night.");
   assert.deepEqual(out.cards[0].choices[0].newStay, { name: "Lakeside Airport Inn", firstNight: "2037-12-08", lastNight: "2037-12-08" });
   const removed = sortFiles({ files: [png("f", "T031 x.png")], rows: [L({ ticket_id: "T031", start_date: "2037-12-15", title: "Removed inn" })], state: state({ stays: STAYS }) });
   assert.equal(removed.cards[0].kind, "newstay", "a removed stay is never matched");

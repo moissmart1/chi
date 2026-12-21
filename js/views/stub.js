@@ -75,6 +75,7 @@
 // opens Photos on that frame. A line that comes or goes while the ticket is up is put in or taken out in
 // place: nothing else is drawn again, so an enlarged picture and the page in view stay.
 
+import { APP_NAME } from "../config.js";
 import { header, nightOf, staySpan, stubUsed, tripNow } from "../plan.js";
 import { bagsFor, hasBags, cutoffs, ladderAt, ladderNow, flightNoOf as flightNo } from "../flightbags.js";
 import { fillSeal } from "../picture.js";
@@ -144,7 +145,7 @@ export function missNode(saving, until = UNTIL_BELOW) {
   if (saving) {
     m.append("Saving to this phone", el("div", "bar-p"), el("span", "", "Once, then it works with no signal."));
   } else {
-    m.append("The picture is not on this phone yet.", el("span", "", "It saves the first time this phone opens MAT with signal." + until));
+    m.append("The picture is not on this phone yet.", el("span", "", "It saves the first time this phone opens " + APP_NAME + " with signal." + until));
   }
   return m;
 }
@@ -907,7 +908,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const ov = el("div", "ov oa");
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
-    ov.setAttribute("aria-label", w.kind[1] + ", not in MAT: " + str(stop.title));
+    ov.setAttribute("aria-label", w.kind[1] + (", not in " + APP_NAME + ": ") + str(stop.title));
     const stub = el("div", "tstub is-later" + (again ? " is-up" : ""));
     const p = el("div", "stub-p");
     const box = el("div", "stub-else");

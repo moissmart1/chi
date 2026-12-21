@@ -318,7 +318,7 @@ module.exports = [
     name: "with the sound off, the seal makes none",
     async run({ page }) {
       await countThuds(page);
-      const backend = await ready(page, { storage: { "mat.sound": "off" } });
+      const backend = await ready(page, { storage: { "chi.sound": "off" } });
       await stampLast(page);
       await sealStarts(page, backend);
       await advance(page, backend, IMPACT_MS + 100);

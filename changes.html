@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1A1614">
 <meta name="robots" content="noindex">
-<title>MAT: what changed since June</title>
+<title>Wendy’s: what changed since June</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
@@ -85,13 +85,15 @@ footer{color:var(--dim);font-size:13.5px;margin-top:18px}
     </ul>
   </section>
 
-  <a class="back" href="./">Open MAT</a>
+  <a class="back" href="./">Open Wendy’s</a>
   <footer>If something here doesn’t match what you see in the app, tell <span id="owner">the organiser</span>.</footer>
 </main>
 <script>
 // The owner's name from the trip kept on this phone, when there is one.
+// "chi." is js/config.js STORAGE_PREFIX (this plain script cannot import it):
+// never the Japan app's keys on the same origin.
 try {
-  var p = JSON.parse(localStorage.getItem("mat.cache")).data.people[0].name;
+  var p = JSON.parse(localStorage.getItem("chi.cache")).data.people[0].name;
   if (typeof p === "string" && p.trim()) document.getElementById("owner").textContent = p;
 } catch (e) { /* no trip here */ }
 </script>

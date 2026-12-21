@@ -252,7 +252,7 @@ test("the questions word for word: every other kind", () => {
   const two = q({ kind: "stays", key: "k#0", rowIds: ["T004"], choices: [{ stay: "y-1" }, { stay: "y-1" }], short: "2 stays start Dec 10", file: { name: "T004.png" } });
   assert.equal(two.title, "Mizuumi lodge: two stays start that night");
   const ns = q({ kind: "newstay", key: "k#0", rowIds: ["T004"], choices: [{ newStay: { name: "Lakeside Inn", firstNight: "2037-12-14", lastNight: "2037-12-14" } }], short: "a stay with no card", file: { name: "T004.png" } });
-  assert.equal(ns.title, "Mizuumi lodge: no stay in MAT has that night");
+  assert.equal(ns.title, "Mizuumi lodge: no stay in Wendy’s has that night");
   assert.deepEqual(ns.options.map((o) => [o.label, o.small]), [["Add the stay and its booking", "Lakeside Inn · night of Dec 14"], ["Skip", "nothing is added for T004"]]);
   const ns2 = q({ kind: "newstay", key: "k#0", rowIds: ["T004"], choices: [{ newStay: { name: "Lakeside Inn", firstNight: "2037-12-13", lastNight: "2037-12-14" } }], short: "", file: { name: "T004.png" } });
   assert.equal(ns2.options[0].small, "Lakeside Inn · Dec 13 to 15");

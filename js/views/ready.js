@@ -24,6 +24,7 @@
 //   for starts ("Fetching 9 ticket pictures") and how it ended.
 // Every word is set with textContent.
 
+import { STORAGE_PREFIX, CACHE_PREFIX } from "../config.js";
 import { phoneReady, sheetFor, slipLine, track, KEY_JP, refillAfter, refillTick, REFILL_START } from "../ready.js";
 import { aheadPictures, fetchMode, isFetching } from "../tickets.js";
 import { standalone } from "./first.js";
@@ -43,7 +44,7 @@ const DECIDE_MS = 4000;
 // Rule 4: the app itself opens with no signal. A controller alone is not
 // enough: a page keeps its controller for its whole life, even after Forget
 // this phone unregisters the worker and deletes the kept shell (fix round C1).
-// So: a registration with an active worker AND a mat-shell- cache. Asked
+// So: a registration with an active worker AND a chi-shell- cache. Asked
 // asynchronously; the answer is kept and the line reads it. A click-through
 // test with no worker can stand in for it (MAT_TEST_SHELL, only beside the
 // fake backend).
@@ -62,9 +63,9 @@ async function shellKept() {
     const app = new URL("js/app.js", reg.scope).href;
     // caches.match with cacheName, never caches.open: open makes the cache when it is not there,
     // so a look that lands just after the worker deleted a refill that failed would leave an
-    // empty mat-shell- cache behind (the phoneready flake of run 46096048563).
+    // empty chi-shell- cache behind (the phoneready flake of run 46096048563).
     for (const name of await caches.keys()) {
-      if (!name.startsWith("mat-shell-")) continue;
+      if (!name.startsWith(CACHE_PREFIX + "shell-")) continue;
       if ((await caches.match(page, { cacheName: name })) && (await caches.match(app, { cacheName: name }))) return true;
     }
     return false;
@@ -132,9 +133,9 @@ export function mountReady(phone, store, { keep, clock, storage, durable = true,
   let asked = false; // the pass running was asked for by a person (Fetch now)
   let passing = false; // a pass that has sent a request is running (fix round I2)
   let keepSettled = false; // the keep has answered once (fix round I1): nothing is said before
-  // #184: this phone has never been ready (mat.readyOnce unset). Read once at the start, so the
+  // #184: this phone has never been ready (chi.readyOnce unset). Read once at the start, so the
   // notice at the head of Days stays for the rest of this open and is not drawn on a later one.
-  let firstHere = read("mat.readyOnce") === null;
+  let firstHere = read(STORAGE_PREFIX + "readyOnce") === null;
   let slipOn = false; // the notice has been drawn in this open: it stays, with its last words
   const subs = new Set(); // what the line says changed (the strip, the store, the trip check)
   const env = () => ({
@@ -142,11 +143,11 @@ export function mountReady(phone, store, { keep, clock, storage, durable = true,
     lasting: keep.lasting === true,
     mode: fetchMode(storage),
     shell,
-    // The plan is saved in mat.cache, or (too big for it, issue #133) in IndexedDB, as mat.cacheIn says.
-    kept: durable && read("mat.key") !== null && (read("mat.cache") !== null || read("mat.cacheIn") !== null),
+    // The plan is saved in chi.cache, or (too big for it, issue #133) in IndexedDB, as chi.cacheIn says.
+    kept: durable && read(STORAGE_PREFIX + "key") !== null && (read(STORAGE_PREFIX + "cache") !== null || read(STORAGE_PREFIX + "cacheIn") !== null),
     // Unsent changes this phone could not save (review round 4, R4-2): never "everything is on this phone".
     queueFailed: store.state.queueStorageFailed === true,
-    // The plan as shown could not be saved here (issue #126): mat.cache is an older copy.
+    // The plan as shown could not be saved here (issue #126): chi.cache is an older copy.
     cacheFailed: store.state.cacheStorageFailed === true,
     noStore: !durable || keep.none === true,
     standalone: standalone(),
@@ -262,9 +263,9 @@ export function mountReady(phone, store, { keep, clock, storage, durable = true,
     }
     if (m && m.n === 0) failed = false;
     // The first time this phone is ready is written down (only the key, no word of the trip).
-    if (m && (m.kind === "ready" || m.kind === "ready-off") && read("mat.readyOnce") === null) {
+    if (m && (m.kind === "ready" || m.kind === "ready-off") && read(STORAGE_PREFIX + "readyOnce") === null) {
       try {
-        if (storage) storage.setItem("mat.readyOnce", "1");
+        if (storage) storage.setItem(STORAGE_PREFIX + "readyOnce", "1");
       } catch {
         // private mode: it is shown again next open
       }

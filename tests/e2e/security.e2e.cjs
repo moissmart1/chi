@@ -32,23 +32,23 @@ module.exports = [
     name: "a refused key takes the saved trip off the phone and shows the no-key screen; a reload shows nothing of the trip",
     async run({ page }) {
       const backend = await ready(page, { own: "Aron" });
-      assert.ok((await matKeys(page)).includes("mat.cache"));
+      assert.ok((await matKeys(page)).includes("chi.cache"));
       assert.equal(await drawsTrip(page), true);
       backend.fake.world.cancelLinkForPerson2(); // Aron is the second person
       await refusedAMinuteAgo(page);
       await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
       assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask for the current one. The trip was taken off this phone.");
-      assert.deepEqual(await matKeys(page), ["mat.how"], "the saved trip, the key and every setting are gone, but the how-to seen (wave C2, R1-10)");
+      assert.deepEqual(await matKeys(page), ["chi.how"], "the saved trip, the key and every setting are gone, but the how-to seen (wave C2, R1-10)");
       await until(async () => !(await drawsTrip(page)), "nothing of the trip is drawn");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rc .rc-row").length), 0);
 
       await page.reload();
       await until(() => visible(page, "#gate"), "the no-key screen after a reload");
-      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.equal(await drawsTrip(page), false);
       assert.equal(await store(page, () => globalThis.__matTest.store.state.expenses.length), 0);
-      assert.deepEqual(await matKeys(page), ["mat.how"]);
+      assert.deepEqual(await matKeys(page), ["chi.how"]);
     },
   },
   {
@@ -61,7 +61,7 @@ module.exports = [
       await refusedAMinuteAgo(page);
       await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
-      assert.deepEqual(await matKeys(page), ["mat.how"]);
+      assert.deepEqual(await matKeys(page), ["chi.how"]);
       assert.equal(await drawsTrip(page), false);
     },
   },
@@ -77,11 +77,11 @@ module.exports = [
       await page.dispatchEvent("#setForget", "click");
       assert.equal(await text(page, "#setForgetV"), "Confirm");
       assert.equal(await text(page, "#setForgetS"), "Tap again to take everything off this phone");
-      assert.ok((await matKeys(page)).includes("mat.key"), "nothing is forgotten on the first tap");
+      assert.ok((await matKeys(page)).includes("chi.key"), "nothing is forgotten on the first tap");
       // Left alone, the row goes back to how it was.
       await page.clock.fastForward(5100);
       assert.equal(await text(page, "#setForgetV"), "Sign out");
-      assert.ok((await matKeys(page)).includes("mat.cache"));
+      assert.ok((await matKeys(page)).includes("chi.cache"));
 
       await page.dispatchEvent("#setForget", "click");
       await page.dispatchEvent("#setForget", "click");
@@ -89,7 +89,7 @@ module.exports = [
       // The no-key screen (over everything) shows at once; Settings closes once
       // the pictures, the offline copy and the worker are gone, the end of Forget.
       await atRest(page, "#you", { open: false, message: "Settings closed" });
-      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.deepEqual(await matKeys(page), []);
       assert.equal(await drawsTrip(page), false);
       await page.reload();
@@ -107,7 +107,7 @@ module.exports = [
         s.addExpense({ day: "2037-12-12", title: "Queued taxi", amount: 3000, currency: "JPY", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
-      assert.equal(await store(page, () => JSON.parse(localStorage.getItem("mat.queue") || "[]").length), 1);
+      assert.equal(await store(page, () => JSON.parse(localStorage.getItem("chi.queue") || "[]").length), 1);
       backend.failWith = null;
       backend.fake.logged.length = 0;
       backend.fake.world.newLinkForPerson2();
@@ -117,7 +117,7 @@ module.exports = [
       await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
       assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask for the current one. The trip was taken off this phone. Your unsent line is kept: it goes out once you open your new link.");
-      assert.deepEqual(await matKeys(page), ["mat.how", "mat.queue"]);
+      assert.deepEqual(await matKeys(page), ["chi.how", "chi.queue"]);
       assert.equal(backend.fake.tables.Expenses.some((e) => e.title === "Queued taxi"), false);
 
       await page.fill("#keyPaste", "https://example.test/mat/#k=" + fresh);
@@ -126,7 +126,7 @@ module.exports = [
       assert.equal(backend.fake.tables.Expenses.find((e) => e.title === "Queued taxi").added_by, "Aron");
       await until(() => page.evaluate(() => globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Aron"), "the phone is Aron again");
       await until(async () => !(await visible(page, "#gate")), "the trip is back");
-      assert.equal(await page.evaluate(() => (localStorage.getItem("mat.key") || "").length), 64);
+      assert.equal(await page.evaluate(() => (localStorage.getItem("chi.key") || "").length), 64);
     },
   },
   {
@@ -146,10 +146,10 @@ module.exports = [
       const own = backend.ownKeys.Aron;
       const onOwn = async (why) => {
         await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Aron"), why);
-        assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), own, why + ": the stored key is unchanged");
+        assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), own, why + ": the stored key is unchanged");
         assert.equal(await page.evaluate(() => location.hash), "", why + ": the address key is taken out");
         assert.equal(await visible(page, "#gate"), false, why);
-        assert.ok((await matKeys(page)).includes("mat.cache"), why + ": nothing wiped");
+        assert.ok((await matKeys(page)).includes("chi.cache"), why + ": nothing wiped");
       };
       await onOwn("first open");
       for (let i = 0; i < 2; i++) {
@@ -200,7 +200,7 @@ module.exports = [
       const fresh = backend.fake.personKey("Mika");
       await page.fill("#keyPaste", "https://example.test/mat/#k=" + fresh);
       await page.dispatchEvent("#keyGo", "click");
-      assert.equal(await store(page, () => localStorage.getItem("mat.key")), null, "not kept while Forget is still clearing");
+      assert.equal(await store(page, () => localStorage.getItem("chi.key")), null, "not kept while Forget is still clearing");
       // The listing is given up on after 3 seconds; then the pasted link is kept and opens.
       // (The page's clock is paused: moved on in steps until Forget's own limit has passed.)
       let moved = 0;
@@ -213,8 +213,8 @@ module.exports = [
       assert.ok(moved >= 3000, "it waited for the listing up to its limit: " + moved);
       await atRest(page, "#you", { open: false, message: "Forget ended and Settings closed" });
       await until(async () => !(await visible(page, "#gate")), "the trip opens on the pasted link");
-      assert.equal(await store(page, () => localStorage.getItem("mat.key")), fresh, "the pasted link stays on the phone");
-      assert.ok((await matKeys(page)).includes("mat.cache"));
+      assert.equal(await store(page, () => localStorage.getItem("chi.key")), fresh, "the pasted link stays on the phone");
+      assert.ok((await matKeys(page)).includes("chi.cache"));
       assert.equal(await text(page, "#setForgetV"), "Sign out");
     },
   },
@@ -222,11 +222,11 @@ module.exports = [
     name: "wave C2 V-4: a start with no key deletes ticket pictures left on the phone",
     async run({ page }) {
       await ready(page);
-      const has = () => page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === "mat-tickets"));
+      const has = () => page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === "chi-tickets"));
       await until(has, "the ticket keep is open");
       // A picture left behind (a refusal whose deletion never finished), and no key any more.
       await page.evaluate(() => new Promise((done) => {
-        const r = indexedDB.open("mat-tickets", 1);
+        const r = indexedDB.open("chi-tickets", 1);
         r.onsuccess = () => {
           const tx = r.result.transaction("pics", "readwrite");
           tx.objectStore("pics").put({ type: "image/png", bytes: new ArrayBuffer(4) }, "left0001");

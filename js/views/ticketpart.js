@@ -41,6 +41,7 @@
 // textContent; a thumbnail is an <img> from a blob: URL of bytes the phone
 // made itself (or checked, from the keep).
 
+import { APP_NAME } from "../config.js";
 import { LIMITS, NOT_A_TICKET, sniff, shrink, shrinkCanvas, pdfPages, keptOrLate, isBooking, pictureNumbers, byPageThenId, letGoUrls } from "../tickets.js";
 import { newId } from "../time.js";
 import { fillSeal } from "../picture.js";
@@ -78,8 +79,8 @@ const mb = (chars) => {
 // (out.unkept: the keep's write failed or never ended, or only the memory
 // keep): never "Saved on this phone"; closing MAT would lose it.
 export function waitingSentence(out) {
-  if (out.waiting > 0 && out.busy === out.waiting) return "The trip sheet is busy. It will go up in a moment." + (out.unkept ? " Keep MAT open until it goes up." : "");
-  if (out.unkept) return "Keep MAT open until it goes up.";
+  if (out.waiting > 0 && out.busy === out.waiting) return "The trip sheet is busy. It will go up in a moment." + (out.unkept ? " Keep " + APP_NAME + " open until it goes up." : "");
+  if (out.unkept) return "Keep " + APP_NAME + " open until it goes up.";
   if (out.busy > 0) return "Saved on this phone. It goes up in a moment, or when there is signal.";
   return "Saved on this phone. It goes up when there is signal.";
 }

@@ -35,7 +35,7 @@ function backendWith({ dayAt = DAY_AT } = {}) {
 async function ready(page, { where = "on", geo = {}, backend } = {}) {
   await geoStub(page, geo);
   const be = backend || backendWith();
-  await open(page, { backend: be, nowMs: NOON12, tab: "days", storage: where ? { "mat.where": where } : {} });
+  await open(page, { backend: be, nowMs: NOON12, tab: "days", storage: where ? { "chi.where": where } : {} });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return be;
 }

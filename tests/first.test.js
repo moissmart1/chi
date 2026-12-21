@@ -20,9 +20,9 @@ test("never loaded (issue 84): the Home Screen app's paper and Safari's, the gla
   const { newPaper, GLASS_NEW, NEW_NOTE } = await import("../js/views/first.js");
   assert.deepEqual(newPaper(true), {
     head: "The Home Screen app keeps its own sign-in.",
-    text: "Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.",
+    text: "Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.",
   });
-  assert.deepEqual(newPaper(false), { head: "Nothing of the trip is on this phone yet.", text: "Open your MAT link from your email again, or paste it here." });
+  assert.deepEqual(newPaper(false), { head: "Nothing of the trip is on this phone yet.", text: "Open your Wendy’s link from your email again, or paste it here." });
   assert.deepEqual(GLASS_NEW, { mark: "調整中", top: "Not set up yet", under: "Needs your link and signal, once" });
   assert.equal(NEW_NOTE, "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.");
 });

@@ -29,7 +29,7 @@ async function ready(page, { geo = {}, at = "13:20", where = "on", ...opts } = {
   await geoStub(page, { ...north(1200), ...geo });
   const consoleText = [];
   page.on("console", (m) => consoleText.push(m.text()));
-  const backend = await open(page, { seed: seed(), tab: "days", nowMs: jp(at), storage: where ? { "mat.where": where } : {}, ...opts });
+  const backend = await open(page, { seed: seed(), tab: "days", nowMs: jp(at), storage: where ? { "chi.where": where } : {}, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   backend.consoleText = consoleText;
   return backend;

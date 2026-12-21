@@ -398,11 +398,11 @@ cases.push({
     await page.dispatchEvent("#setTix", "click");
     await expectText(page, "#setTixV", "Only when I open one");
     await expectText(page, "#setTixS", "Downloaded when you open one. Each needs signal once.");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.tixFetch")), "open");
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.tixFetch")), "open");
     await shot(page, "you-tix-open-393");
     await page.dispatchEvent("#setTix", "click");
     await expectText(page, "#setTixV", "On Wi‑Fi and mobile");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.tixFetch")), "all");
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.tixFetch")), "all");
   },
 });
 
@@ -410,7 +410,7 @@ cases.push({
   name: "Only when I open one: nothing is fetched in the background; Show ticket fetches its own, and only those",
   async run({ page }) {
     const backend = await ticketed();
-    await ready(page, { backend, storage: { "mat.tixFetch": "open" } });
+    await ready(page, { backend, storage: { "chi.tixFetch": "open" } });
     await advance(page, backend, 21000);
     await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .tk-mark b.is-dash"), row(SKY)), "the box is dashed");
     assert.equal(backend.requests.filter((b) => b.action === "ticket").length, 0, "nothing in the background");
@@ -427,7 +427,7 @@ cases.push({
 
 // What the phone's picture keep holds (opening it makes an empty one if it is gone).
 const keptIds = (page) => page.evaluate(() => new Promise((resolve) => {
-  const r = indexedDB.open("mat-tickets", 1);
+  const r = indexedDB.open("chi-tickets", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("pics");
   r.onsuccess = () => {
     const db = r.result;

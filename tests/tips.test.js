@@ -10,7 +10,7 @@ test("the four tags and their words (the draft wordings, the owner's pick B, 202
   assert.equal(TIPS.dayCount.text, "Tap the day number to see every day in a list, and search them.");
   assert.equal(TIPS.findItem.text, "Type part of an item here to find what we paid for it.");
   for (const [id, t] of Object.entries(TIPS)) assert.equal(t.id, id);
-  assert.equal(KEY, "mat.tips");
+  assert.equal(KEY, "chi.tips");
 });
 
 test("version 87's “You moved up here.” is retired (look C): its kept mark is read as nothing, it is never due, the rest is kept", () => {
@@ -55,12 +55,12 @@ test("parseKept reads what was stored and shrugs at anything else", () => {
   assert.deepEqual(parseKept('{"squares":{"n":2,"done":false},"x":1,"nosignal":{"n":1,"done":true}}'), { squares: { n: 2, done: false }, nosignal: { n: 1, done: true } });
 });
 
-test("Forget this phone and Show the tips again: mat.tips is one of the small settings", async () => {
+test("Forget this phone and Show the tips again: chi.tips is one of the small settings", async () => {
   const { SETTINGS } = await import("../js/forget.js");
-  assert.ok(SETTINGS.includes("mat.tips"));
+  assert.ok(SETTINGS.includes("chi.tips"));
 });
 
-test("the first-open sheet no longer opens by itself (no read of mat.how in app.js or first.js)", async () => {
+test("the first-open sheet no longer opens by itself (no read of chi.how in app.js or first.js)", async () => {
   const fs = await import("node:fs");
   for (const f of ["../js/app.js", "../js/views/first.js"]) {
     const src = fs.readFileSync(new URL(f, import.meta.url), "utf8");

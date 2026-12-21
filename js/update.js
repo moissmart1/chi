@@ -22,9 +22,11 @@
 //   APP_VERSION when that is a different string from `running`, else null
 //   (also for an answer that is not a config.js: a captive page, an error).
 
+import { STORAGE_PREFIX } from "./config.js";
+
 export const RELOAD_GAP_MS = 60 * 1000;
 export const RETRY_MS = 3000;
-const KEY = "mat.reloadedAt";
+const KEY = STORAGE_PREFIX + "reloadedAt";
 
 export function createUpdater({ isSafe, reload, storage, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms) }) {
   let wanted = false;

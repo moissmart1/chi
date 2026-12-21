@@ -2,9 +2,9 @@
 // Is this phone ready for no signal (issue 84)? Pure: no DOM, no storage, no
 // clock of its own. Said about THIS storage (Safari's, or the Home Screen
 // app's: they are separate). Ready when all four hold:
-//  1. the trip is kept here: status "ready", a number loadedAt, and mat.key
-//     and mat.cache in the phone's storage, or the plan in IndexedDB when it
-//     did not fit there (mat.cacheIn, issue #133) (env.kept), and the plan as shown
+//  1. the trip is kept here: status "ready", a number loadedAt, and chi.key
+//     and chi.cache in the phone's storage, or the plan in IndexedDB when it
+//     did not fit there (chi.cacheIn, issue #133) (env.kept), and the plan as shown
 //     is the one saved (env.cacheFailed false: a newer one that could not be
 //     saved leaves an older copy, issue #126);
 //  2. pictures last here (env.lasting: IndexedDB open);
@@ -20,7 +20,7 @@
 // phoneReady(state, nowMs, env) -> null (no line anywhere) or
 //   { kind, n, total, where, toGo, mode, soon, strip, l1, jp, right, key, aria, keyAria, items, sheet }
 // env = { have, lasting, mode, shell, kept, standalone, online, fetching, progress, failed, noStore, queueFailed, cacheFailed, first }
-// first: this phone has never yet been ready (mat.readyOnce unset): the strip says a first pass whatever the date.
+// first: this phone has never yet been ready (chi.readyOnce unset): the strip says a first pass whatever the date.
 // noStore: this window has no lasting storage at all (no IndexedDB, or the
 // phone's storage is a stand-in in memory): a private window. Otherwise a
 // nokeep is storage that exists but did not answer (WebKit's IndexedDB hang),
@@ -39,6 +39,7 @@
 // unsent changes: the strip says that already).
 // track(prev, n, fetching) -> the progress { at, of, left } or null.
 
+import { APP_NAME } from "./config.js";
 import { tripNow, daysToGo } from "./plan.js";
 import { aheadPictures, sameName } from "./tickets.js";
 import { dayHead } from "./format.js";
@@ -54,7 +55,7 @@ const ONLY_OPEN = "“Only when I open one”";
 
 // No signal, and a boarding pass still to come that is in the airline's app, not in MAT (#191).
 const OFF_EXT = "No signal · plan and tickets saved here. Boarding pass: airline app";
-const OFF_EXT_ARIA = "No signal. The plan and saved tickets are on this phone. The next boarding pass is in the airline’s app, not in MAT. Details";
+const OFF_EXT_ARIA = "No signal. The plan and saved tickets are on this phone. The next boarding pass is in the airline’s app, not in " + APP_NAME + ". Details";
 
 export const KEY_JP = "取込";
 
@@ -163,7 +164,7 @@ export function slipLine(m) {
     const { at, of, left } = m.progress;
     return { jp: "保存中", text: "Saving " + at + " of " + of, right: waitWords(left), pct: of > 0 ? Math.round(((of - left) / of) * 100) : 0 };
   }
-  if (m.kind === "ready" || m.kind === "ready-off") return { jp: "保存済", text: (m.total === 1 ? "1 saved" : "All " + m.total + " saved") + ". Close MAT whenever you like.", right: "", pct: null };
+  if (m.kind === "ready" || m.kind === "ready-off") return { jp: "保存済", text: (m.total === 1 ? "1 saved" : "All " + m.total + " saved") + (". Close " + APP_NAME + " whenever you like."), right: "", pct: null };
   if (m.kind === "wait") return { jp: "圏外", text: "No signal. " + (m.n === 1 ? "1 comes" : m.n + " come") + " when signal is back.", right: "", pct: null };
   return null;
 }
@@ -222,7 +223,7 @@ export function phoneReady(s, nowMs, env) {
   else if (!online) kind = "ready-off";
   else kind = "ready";
   const progress = kind === "fetching" ? env.progress || { at: 1, of: n, left: n } : null;
-  // The first pass on a phone that has never been ready (mat.readyOnce): said whatever the date.
+  // The first pass on a phone that has never been ready (chi.readyOnce): said whatever the date.
   const first = env.first === true;
   // Private window only when there is no storage at all and this is not the Home Screen app.
   const why =
@@ -278,8 +279,8 @@ export function seenNote({ owner = "", mine = "" } = {}) {
   const o = typeof owner === "string" ? owner.trim() : "";
   const m = typeof mine === "string" ? mine.trim() : "";
   if (!o || !m) return "";
-  if (sameName(o, m)) return "The others’ phones tell you that they have opened MAT and whether they are ready for no signal. Nothing else.";
-  return o + " can see that you have opened MAT and whether this phone is ready for no signal. Nothing else.";
+  if (sameName(o, m)) return "The others’ phones tell you that they have opened " + APP_NAME + " and whether they are ready for no signal. Nothing else.";
+  return o + (" can see that you have opened " + APP_NAME + " and whether this phone is ready for no signal. Nothing else.");
 }
 
 // The sheet a tap on the line opens ("This phone"), as rows of words.
@@ -299,7 +300,7 @@ export function sheetFor(m, who = {}) {
   notes.push(
     m.where === "home"
       ? "Here in the Home Screen app. Safari keeps its own copy."
-      : "Here in Safari. Safari can clear a site it has not seen for a week, so open MAT now and then. The Home Screen app keeps its own copy: open it once with signal too.",
+      : "Here in Safari. Safari can clear a site it has not seen for a week, so open " + APP_NAME + " now and then. The Home Screen app keeps its own copy: open it once with signal too.",
   );
   if (m.mode === "open") notes.push("Ticket pictures are set to " + ONLY_OPEN + ". Change it in Settings, Ticket pictures.");
   if (m.kind === "failed") notes.push("Some pictures would not download. This phone may be full, or the signal dropped. Retry on Wi‑Fi.");
@@ -310,8 +311,8 @@ export function sheetFor(m, who = {}) {
         : m.why === "private"
         ? "This window keeps nothing after it is closed (a private window, or storage is off). Open your link in an ordinary Safari window."
         : m.why === "cache"
-        ? "The newest plan couldn’t be saved on this phone (it may be full). With no signal it would show the older one. MAT tries again while it is open."
-        : "Pictures can’t be saved on this phone right now. Close MAT and open it again.",
+        ? "The newest plan couldn’t be saved on this phone (it may be full). With no signal it would show the older one. " + APP_NAME + " tries again while it is open."
+        : "Pictures can’t be saved on this phone right now. Close " + APP_NAME + " and open it again.",
     );
   if (m.kind === "setup") notes.push("The app is still saving itself to this phone. It takes a moment with signal.");
   if (m.kind === "wait") notes.push(m.mode === "open" ? "No signal now. Download them when it is back." : "No signal now. The missing pictures come by themselves when it is back.");

@@ -15,15 +15,16 @@
 // kept, and Safari itself clears a site's storage after a week without a
 // visit. The pasted key is never drawn anywhere else and never logged.
 
+import { APP_NAME } from "../config.js";
 import { fillSeal } from "../picture.js";
 
 export const HOW_LINES = ["Add what you paid.", "The slip says who pays whom.", "Stamp it the moment you send."];
 const NO_KEY = "This phone needs the trip link. Open it from your email again, or paste it here.";
 // The Home Screen app keeps its own storage, so opening the link elsewhere never signs it in.
-const HOME_STEPS = "Find the email with your own MAT link, press and hold the link, tap Copy Link, then paste it here.";
+const HOME_STEPS = "Find the email with your own " + APP_NAME + " link, press and hold the link, tap Copy Link, then paste it here.";
 // #58: the gate in the Home Screen app, where opening the link again only opens Safari.
 const HOME_GATE_HEAD = "The Home Screen app keeps its own sign-in.";
-const HOME_GATE_STEPS = "Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.";
+const HOME_GATE_STEPS = "Find the email or message with your " + APP_NAME + " link, press and hold the link or its button, choose Copy Link, then paste it here.";
 const NO_KEY_HOME = HOME_GATE_HEAD + " " + HOME_GATE_STEPS;
 const KEY_REFUSED_HOME = "That link no longer works here. " + HOME_STEPS;
 // Names nobody (wave C2, R1-16): whoever sent the link knows the current one.
@@ -47,9 +48,9 @@ const NOT_CONNECTED = "This app isn’t connected yet.";
 // or the app reopened still without it): the key is kept and the app opens by
 // itself when a check gets through (issue #85, js/store.js linkKept). The field
 // is hidden: nothing more to paste.
-export const LINK_KEPT = "Your link is kept. MAT opens by itself when signal is back.";
+export const LINK_KEPT = "Your link is kept. " + APP_NAME + " opens by itself when signal is back.";
 // Kept, but the trip sheet answered with an error (the phone has signal).
-export const LINK_KEPT_SHEET = "Your link is kept. The trip sheet isn’t answering yet. MAT keeps trying.";
+export const LINK_KEPT_SHEET = "Your link is kept. The trip sheet isn’t answering yet. " + APP_NAME + " keeps trying.";
 // Right after Open (or a start with a key and no trip), until the load answers
 // or CHECK_SAY_MS pass with no answer; then the kept sentence.
 export const CHECKING = "Checking your link…";
@@ -65,7 +66,7 @@ const MEMORY_KEPT = "Unsent changes are only in this app’s memory: don’t clo
 // signal) only passes other words to setGlass.
 export const GLASS_NEW = { mark: "調整中", top: "Not set up yet", under: "Needs your link and signal, once" };
 export const NEW_HOME = { head: HOME_GATE_HEAD, text: HOME_GATE_STEPS };
-export const NEW_SAFARI = { head: "Nothing of the trip is on this phone yet.", text: "Open your MAT link from your email again, or paste it here." };
+export const NEW_SAFARI = { head: "Nothing of the trip is on this phone yet.", text: "Open your " + APP_NAME + " link from your email again, or paste it here." };
 // True since issue 85: a link pasted with no signal is kept and the app opens by itself.
 export const NEW_NOTE = "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.";
 // The never-loaded paper: { head, text } for the Home Screen app or Safari.

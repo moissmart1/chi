@@ -7,7 +7,7 @@
 // data-kind even while closed, so these tests can follow what is said.
 //
 // Rule 4 (the app opens with no signal) is "a registration with an active
-// worker and a mat-shell- cache". The runner blocks workers, so helpers.cjs
+// worker and a chi-shell- cache". The runner blocks workers, so helpers.cjs
 // open() gives every page a stand-in by default: MAT_TEST_SHELL = true, read
 // by js/views/ready.js only beside the fake backend (MAT_FAKE_API). The cases
 // here that test those states pass shell: false: "no worker yet" (Setting up)
@@ -197,7 +197,7 @@ async function nineThenThree(page, nowMs) {
   await nine(backend);
   await openDays(page, { backend, nowMs });
   await waitKind(page, "ready");
-  await page.evaluate(() => localStorage.setItem("mat.tixFetch", "open"));
+  await page.evaluate(() => localStorage.setItem("chi.tixFetch", "open"));
   await twelve(backend, { later: true });
   await page.evaluate(() => globalThis.__matTest.store.checkRev());
   await waitKind(page, "missing");
@@ -247,7 +247,7 @@ async function forgetThenPaste(page, beforePaste = () => {}) {
   await page.dispatchEvent("#setForget", "click");
   await until(() => visible(page, "#gateGlass"), "the never-loaded screen", 10000);
   await atRest(page, "#you", { open: false, message: "Settings closed" });
-  assert.deepEqual(await page.evaluate(async () => ({ regs: (await navigator.serviceWorker.getRegistrations()).length, shell: (await caches.keys()).some((n) => n.startsWith("mat-shell-")) })), { regs: 0, shell: false });
+  assert.deepEqual(await page.evaluate(async () => ({ regs: (await navigator.serviceWorker.getRegistrations()).length, shell: (await caches.keys()).some((n) => n.startsWith("chi-shell-")) })), { regs: 0, shell: false });
   await page.evaluate(() => {
     window.__greens = [];
     const l = document.getElementById("rdy");
@@ -297,7 +297,7 @@ module.exports = [
       assert.deepEqual(await sheetRows(page), [
         "The trip on this phone",
         "Tickets all 12 pictures on this phone",
-        "Here in Safari. Safari can clear a site it has not seen for a week, so open MAT now and then. The Home Screen app keeps its own copy: open it once with signal too.",
+        "Here in Safari. Safari can clear a site it has not seen for a week, so open Wendy’s now and then. The Home Screen app keeps its own copy: open it once with signal too.",
       ]);
       assert.equal(await visible(page, "#rdyGo"), false, "no key when ready");
       await page.keyboard.press("Escape");
@@ -335,7 +335,7 @@ module.exports = [
         "The trip on this phone",
         // In the order they are fetched (hotfix, Dec 8): all of us's first, then Tess's Shibuya Sky code.
         "Tickets Thu Dec 10 · Asakusa hotel, booking Sun Dec 13 · Niseko lodge, booking Sat Dec 12 · Shibuya Sky 9 of 12 pictures on this phone",
-        "Here in Safari. Safari can clear a site it has not seen for a week, so open MAT now and then. The Home Screen app keeps its own copy: open it once with signal too.",
+        "Here in Safari. Safari can clear a site it has not seen for a week, so open Wendy’s now and then. The Home Screen app keeps its own copy: open it once with signal too.",
         "Ticket pictures are set to “Only when I open one”. Change it in Settings, Ticket pictures.",
       ]);
       assert.equal(await text(page, "#rdyGo"), "取込Download now");
@@ -420,7 +420,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(DAY12, { planner: false });
       await twelve(backend);
-      await openDays(page, { backend, nowMs: DAY12, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: DAY12, storage: { "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       await advance(page, backend, 2 * MIN);
       assert.equal(backend.requests.filter((b) => b.action === "ticket").length, 0, "nothing fetched by itself");
@@ -438,7 +438,7 @@ module.exports = [
       await nine(backend);
       await twelve(backend, { later: true });
       // A fresh phone set to "Only when I open one": all twelve missing.
-      await openDays(page, { backend, nowMs: TWO, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: TWO, storage: { "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       await until(() => amberStrip(page), "the amber strip");
       assert.equal(await page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), true, "on Days");
@@ -496,7 +496,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(THREE);
       await twelve(backend);
-      await openDays(page, { backend, nowMs: THREE, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: THREE, storage: { "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       assert.deepEqual(await calmTop(page), CALM, "no strip earlier than two days before");
     },
@@ -506,7 +506,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(TWO);
       const ids = await twelve(backend);
-      await openDays(page, { backend, nowMs: TWO, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: TWO, storage: { "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       await until(() => amberStrip(page), "the amber strip");
       // Eleven reach the phone; the twelfth is refused.
@@ -551,7 +551,7 @@ module.exports = [
       backend.failWith = null;
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await until(() => page.evaluate(() => globalThis.__matTest.store.state.online !== false), "signal is back");
-      await page.evaluate(() => localStorage.setItem("mat.tixFetch", "open"));
+      await page.evaluate(() => localStorage.setItem("chi.tixFetch", "open"));
       await addPic(backend, { stop: SKY }, "Mika", 2, 41);
       await addPic(backend, { stop: SKY }, "Aron", 2, 42);
       await addPic(backend, { stop: DINNER }, "", 2, 43);
@@ -562,7 +562,7 @@ module.exports = [
       await expectText(page, "#net", "No signal. 3 ticket pictures are not on this phone.");
       assert.equal(await page.evaluate(() => document.getElementById("net").classList.contains("is-led")), false, "the red ring as today");
       assert.equal(await visible(page, "#netKey"), false, "no key with no signal");
-      await page.evaluate(() => localStorage.setItem("mat.tixFetch", "all"));
+      await page.evaluate(() => localStorage.setItem("chi.tixFetch", "all"));
       await advance(page, backend, MIN);
       await expectText(page, "#net", "No signal. 3 ticket pictures are not on this phone.");
       await page.evaluate(() => document.getElementById("vDays").scrollTo(0, 0));
@@ -578,7 +578,7 @@ module.exports = [
       const h = hold(backend);
       await openDays(page, { backend, nowMs: DAY12 });
       await until(() => h.asked.length > 0, "a picture is being fetched by itself");
-      await page.evaluate(() => localStorage.setItem("mat.tixFetch", "open"));
+      await page.evaluate(() => localStorage.setItem("chi.tixFetch", "open"));
       await addPic(backend, { stop: SKY }, "Mika", 2, 41);
       await addPic(backend, { stop: SKY }, "Aron", 2, 42);
       await addPic(backend, { stop: DINNER }, "", 2, 43);
@@ -591,15 +591,15 @@ module.exports = [
     },
   },
   {
-    name: "issue #126: the newer plan can't be saved (mat.cache full, and IndexedDB refuses it too: #133): the phone shows 15:30 but is not ready, the amber strip says this phone holds an older plan; writes allowed again, ready by itself; reopened with no signal, 15:30 survives",
+    name: "issue #126: the newer plan can't be saved (chi.cache full, and IndexedDB refuses it too: #133): the phone shows 15:30 but is not ready, the amber strip says this phone holds an older plan; writes allowed again, ready by itself; reopened with no signal, 15:30 survives",
     async run({ page }) {
       const backend = await backendAt(DAY12, { planner: false });
       await twelve(backend);
-      // Writes of mat.cache throw a quota error while the tab's switch is on (kept across reloads).
+      // Writes of chi.cache throw a quota error while the tab's switch is on (kept across reloads).
       await page.addInitScript(() => {
         const real = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (this === window.localStorage && k === "mat.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+          if (this === window.localStorage && k === "chi.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
           return real.call(this, k, v);
         };
         // IndexedDB cannot take the plan either (issue #133: only then is it not ready).
@@ -610,11 +610,11 @@ module.exports = [
         };
       });
       const sky = '#rail .r[data-id="' + SKY + '"] .r-t';
-      const cachedTime = () => page.evaluate((id) => JSON.parse(localStorage.getItem("mat.cache")).data.stops.find((x) => x.id === id).time, SKY);
+      const cachedTime = () => page.evaluate((id) => JSON.parse(localStorage.getItem("chi.cache")).data.stops.find((x) => x.id === id).time, SKY);
       await openDays(page, { backend, nowMs: DAY12 });
       await waitKind(page, "ready");
       await expectText(page, sky, "14:00");
-      // Another phone moves the stop; this phone's storage is full for mat.cache; a refresh.
+      // Another phone moves the stop; this phone's storage is full for chi.cache; a refresh.
       assert.equal((await as(backend, "updateStop", { id: SKY, patch: { time: "15:30" } }, "Mika")).ok, true);
       await page.evaluate(() => sessionStorage.setItem("e2e.cacheFull", "1"));
       await page.reload();
@@ -660,7 +660,7 @@ module.exports = [
       await page.addInitScript(() => {
         const real = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (this === window.localStorage && k === "mat.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+          if (this === window.localStorage && k === "chi.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
           return real.call(this, k, v);
         };
         // IndexedDB cannot take the plan either (issue #133: only then is it not ready).
@@ -681,7 +681,7 @@ module.exports = [
       await tixDrawn();
       await expectText(page, sky, "15:30");
       await waitKind(page, "nokeep");
-      assert.notEqual(await page.evaluate(() => localStorage.getItem("mat.cacheStale")), null, "the failed revision is marked");
+      assert.notEqual(await page.evaluate(() => localStorage.getItem("chi.cacheStale")), null, "the failed revision is marked");
       // Closed, and opened again with no signal (storage still full).
       backend.failWith = "network";
       await page.reload();
@@ -706,7 +706,7 @@ module.exports = [
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await expectText(page, sky, "15:30");
       await waitKind(page, "ready");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.cacheStale")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.cacheStale")), null);
     },
   },
   {
@@ -714,11 +714,11 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(DAY12, { planner: false });
       await twelve(backend);
-      // Writes of mat.cache throw a quota error while the tab's switch is on (kept across reloads); IndexedDB works.
+      // Writes of chi.cache throw a quota error while the tab's switch is on (kept across reloads); IndexedDB works.
       await page.addInitScript(() => {
         const real = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (this === window.localStorage && k === "mat.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+          if (this === window.localStorage && k === "chi.cache" && window.sessionStorage.getItem("e2e.cacheFull") === "1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
           return real.call(this, k, v);
         };
       });
@@ -727,9 +727,9 @@ module.exports = [
       // The plan IndexedDB holds (its stop's time), or null; never makes the database when there is none.
       const idbTime = () => page.evaluate(async (id) => {
         const names = (await indexedDB.databases()).map((d) => d.name);
-        if (!names.includes("mat-plan")) return null;
+        if (!names.includes("chi-plan")) return null;
         return new Promise((res) => {
-          const r = indexedDB.open("mat-plan");
+          const r = indexedDB.open("chi-plan");
           r.onerror = () => res(null);
           r.onsuccess = () => {
             const db = r.result;
@@ -750,7 +750,7 @@ module.exports = [
           };
         });
       }, SKY);
-      const local = () => page.evaluate(() => ({ cache: localStorage.getItem("mat.cache") !== null, mark: JSON.parse(localStorage.getItem("mat.cacheIn")), stale: localStorage.getItem("mat.cacheStale") }));
+      const local = () => page.evaluate(() => ({ cache: localStorage.getItem("chi.cache") !== null, mark: JSON.parse(localStorage.getItem("chi.cacheIn")), stale: localStorage.getItem("chi.cacheStale") }));
       await openDays(page, { backend, nowMs: DAY12 });
       await waitKind(page, "ready");
       await expectText(page, sky, "14:00");
@@ -787,7 +787,7 @@ module.exports = [
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await expectText(page, sky, "15:45");
       await until(async () => (await local()).cache, "the plan is back in localStorage");
-      assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem("mat.cache")).data.stops.find((x) => x.id === id).time, SKY), "15:45");
+      assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem("chi.cache")).data.stops.find((x) => x.id === id).time, SKY), "15:45");
       await page.evaluate(() => globalThis.__matTest.store.idle());
       assert.equal((await local()).mark, null);
       assert.equal(await idbTime(), null, "the IndexedDB copy is removed");
@@ -804,7 +804,7 @@ module.exports = [
       await until(() => visible(page, "#gate"), "the no-key screen shows");
       await atRest(page, "#you", { open: false, message: "Settings closed" });
       assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mat."))), []);
-      assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).filter((n) => n === "mat-plan")), [], "the plan's database is deleted");
+      assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).filter((n) => n === "chi-plan")), [], "the plan's database is deleted");
     },
   },
   {
@@ -855,7 +855,7 @@ module.exports = [
       await until(() => aborted > 0, "the refill asked for the blocked file", 20000);
       await waitKind(page, "setup", 20000);
       // The failed refill leaves no empty copy behind.
-      await until(() => page.evaluate(async () => !(await caches.keys()).some((n) => n.startsWith("mat-shell-"))), "no empty mat-shell- cache is left", 10000);
+      await until(() => page.evaluate(async () => !(await caches.keys()).some((n) => n.startsWith("chi-shell-"))), "no empty chi-shell- cache is left", 10000);
       const failures = () => page.evaluate(() => globalThis.__matTest.ready.refillState().failures);
       await until(async () => (await failures()) === 1, "the failed refill is counted");
       assert.equal(await lineKind(page), "setup", "not ready while the copy is not kept");
@@ -888,7 +888,7 @@ module.exports = [
       await until(() => visible(page, "#gateGlass"), "the glass shows");
       assert.equal(await text(page, "#gateGlass"), "調整中Not set up yetNeeds your link and signal, once");
       assert.equal(await page.getAttribute("#gateGlass b", "aria-hidden"), "true");
-      assert.equal(await text(page, "#gate p"), "The Home Screen app keeps its own sign-in. Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.");
+      assert.equal(await text(page, "#gate p"), "The Home Screen app keeps its own sign-in. Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.");
       assert.equal(await text(page, "#gateNote"), "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.");
       assert.equal(await page.evaluate(() => document.body.innerText.includes("opens by itself")), true); // true since issue 85
       assert.equal(await height(page, "#gateGlass"), 60);
@@ -900,7 +900,7 @@ module.exports = [
     async run({ page }) {
       const backend = await open(page, { nowMs: WEEKS, key: null });
       await until(() => visible(page, "#gateGlass"), "the glass shows");
-      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       await shot(page, "gate-safari");
       await page.fill("#keyPaste", "wrong-key-0000");
       await page.click("#keyGo");
@@ -931,7 +931,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(TWO);
       await twelve(backend);
-      await openDays(page, { backend, nowMs: TWO, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: TWO, storage: { "chi.tixFetch": "open" } });
       await until(() => amberStrip(page), "the amber strip");
       assert.ok(await noSideways(page), "nothing off the side");
       assert.ok(await touch44(page, "#netKey"), "the key is 44 px to touch");
@@ -964,7 +964,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(TWO);
       await twelve(backend);
-      await openDays(page, { backend, nowMs: TWO, storage: { "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: TWO, storage: { "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       await until(() => amberStrip(page), "the amber strip");
       assert.ok(await noSideways(page));
@@ -1053,7 +1053,7 @@ module.exports = [
       await twelve(backend);
       const h = hold(backend);
       // A phone that has never been ready, 18 days before: the strip says the first pass whatever the date.
-      await openDays(page, { backend, nowMs: WEEKS, storage: { "mat.readyOnce": null } });
+      await openDays(page, { backend, nowMs: WEEKS, storage: { "chi.readyOnce": null } });
       await waitKind(page, "fetching");
       const slip = () => page.evaluate(() => {
         const n = document.querySelector("#vDays .here-slip");
@@ -1078,9 +1078,9 @@ module.exports = [
       h.release();
       h.restore();
       await waitKind(page, "ready");
-      await until(async () => (await slip()) && (await slip()).text.endsWith("保存済All 12 saved. Close MAT whenever you like."), "All 12 saved");
+      await until(async () => (await slip()) && (await slip()).text.endsWith("保存済All 12 saved. Close Wendy’s whenever you like."), "All 12 saved");
       assert.equal((await slip()).at, null, "no scale once saved");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.readyOnce")), "1", "this phone has been ready");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.readyOnce")), "1", "this phone has been ready");
       await shot(page, "first-open-saved");
       // The next open: ready already, the notice is not drawn.
       await page.reload();
@@ -1094,7 +1094,7 @@ module.exports = [
     async run({ page }) {
       const backend = await backendAt(WEEKS);
       await twelve(backend);
-      await openDays(page, { backend, nowMs: WEEKS, storage: { "mat.readyOnce": null, "mat.tixFetch": "open" } });
+      await openDays(page, { backend, nowMs: WEEKS, storage: { "chi.readyOnce": null, "chi.tixFetch": "open" } });
       await waitKind(page, "missing");
       await advance(page, backend, 2 * MIN);
       assert.equal(await page.evaluate(() => !!document.querySelector("#vDays .here-slip:not([hidden])")), false);
@@ -1106,10 +1106,10 @@ module.exports = [
       const backend = await backendAt(WEEKS);
       await twelve(backend);
       const h = hold(backend);
-      await openDays(page, { backend, nowMs: WEEKS, storage: { "mat.readyOnce": null } });
+      await openDays(page, { backend, nowMs: WEEKS, storage: { "chi.readyOnce": null } });
       await waitKind(page, "fetching");
       // Never ready: nothing is written. Left early, opened again: the pass starts again and the notice is drawn again.
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.readyOnce")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.readyOnce")), null);
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
       await waitKind(page, "fetching");

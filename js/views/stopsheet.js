@@ -39,7 +39,7 @@
 // after the sign name, saved with the rest; on an older Sheet (before
 // migrate) a save with either answers needs_migrate in the backend's words.
 //
-// Drafts (issue 22): what is typed is kept on the phone (mat.stopDraft.*,
+// Drafts (issue 22): what is typed is kept on the phone (chi.stopDraft.*,
 // per person and stop, or per day and new stop's id) until it is saved,
 // removed or discarded. Reopening the stop, or ＋ Add a stop on that day
 // (the newest new-stop draft, with its id, so a retry is still one stop;
@@ -47,6 +47,7 @@
 // phone has changed that field since. Only then does the sheet say "Your
 // unsaved changes are back." at the top and offer Discard draft.
 
+import { STORAGE_PREFIX } from "../config.js";
 import { dayHead } from "../format.js";
 import { newId } from "../time.js";
 import { pointFromLink, linkProblem } from "../geo.js";
@@ -65,7 +66,7 @@ const LEFT_UNSAVED = "That stop wasn’t saved.";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
 // Said at the top of the sheet when it opens with typing kept from before.
 const BROUGHT_BACK = "Your unsaved changes are back.";
-const DRAFT = "mat.stopDraft.";
+const DRAFT = STORAGE_PREFIX + "stopDraft.";
 
 const MARKUP = `
 <div class="sheet-top"><span id="stHead">Add a stop</span><button type="button" id="stDone">Done</button></div>

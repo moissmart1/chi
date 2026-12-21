@@ -171,7 +171,7 @@ module.exports = [
       await page.click(ROW + " .spot");
       await until(async () => (await page.locator("#slip .s-row.is-paid .s-yen").count()) === 1, "the stamp is drawn with its yen");
       await expectText(page, "#slip .s-row.is-paid .s-yen", "¥24,000 at ¥111.00");
-      const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue") || "[]"));
+      const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]"));
       assert.deepEqual(queued.map((q) => q.payment && [q.payment.cad, q.payment.jpy, q.payment.rate]), [[216.22, 24000, 111]]);
       assert.equal(backend.fake.tables.Settlements.length, 0);
       backend.failWith = null;

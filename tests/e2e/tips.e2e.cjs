@@ -11,7 +11,7 @@ const DAY_COUNT = "Tap the day number to see every day in a list, and search the
 const FIND_ITEM = "Type part of an item here to find what we paid for it.";
 
 const tipsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".tip")].map((t) => t.querySelector("p").textContent.replace("ご案内", "")));
-const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("mat.tips") || "null"));
+const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("chi.tips") || "null"));
 const days = async (page, o = {}) => {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", nowMs: DAY12, tips: true, ...o });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg").length === 11), "the tickets draw");
@@ -61,7 +61,7 @@ module.exports = [
       const backend = await days(page, { me: null, how: null, key: null, hash: "#k=test-key" });
       await until(() => visible(page, "#first"), "#first shows");
       await page.click('#first [data-me="Aron"]');
-      await until(() => page.evaluate(() => localStorage.getItem("mat.me") === "Aron"), "mat.me stored");
+      await until(() => page.evaluate(() => localStorage.getItem("chi.me") === "Aron"), "chi.me stored");
       assert.equal(await visible(page, "#how"), false, "the how-this-works sheet never opens by itself");
       assert.equal(await page.locator("#how").count(), 0);
       await tag(page, backend, SQUARES);
@@ -96,7 +96,7 @@ module.exports = [
       await wait(page, backend, 3000);
       assert.equal(await page.evaluate(() => document.getElementById("pager").getBoundingClientRect().bottom < 0 || document.getElementById("vDays").scrollTop > 0), true, "the squares are scrolled away");
       assert.deepEqual(await tipsOf(page), []);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.tips")), null, "not counted");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")), null, "not counted");
       await tag(page, backend, SQUARES);
     },
   },
@@ -165,7 +165,7 @@ module.exports = [
   {
     name: "closing All days takes its tag with it, not ended: it comes again at the next open",
     async run({ page }) {
-      const backend = await days(page, { storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await page.click("#dayCount");
       await atRest(page, "#allDays");
       await advance(page, backend, 600);
@@ -183,7 +183,7 @@ module.exports = [
   {
     name: "going offline with everything kept: the no-signal tag, once per moment, Got it ends it; never with pictures missing",
     async run({ page }) {
-      const backend = await days(page, { storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await noSignal(page, backend);
       await until(() => page.evaluate(() => /everything is on this phone/.test(document.getElementById("net").textContent)), "the green line says so");
       await until(async () => (await tipsOf(page)).includes(NOSIGNAL), "the no-signal tag shows: " + JSON.stringify(await tipsOf(page)));
@@ -197,7 +197,7 @@ module.exports = [
   {
     name: "no tag with no signal when this phone is not ready for it (no offline shell: the line is not the green one)",
     async run({ page }) {
-      const backend = await days(page, { shell: false, storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await days(page, { shell: false, storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await noSignal(page, backend);
       await none(page, backend);
       assert.equal(await page.evaluate(() => /everything is on this phone/.test(document.getElementById("net").textContent)), false);
@@ -206,7 +206,7 @@ module.exports = [
   {
     name: "Money: the Find tag shows above the Find line once it has scrolled into view, typing ends it",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON12, tips: true, storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, tips: true, storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length >= 6), "the receipt draws");
       await advance(page, backend, 2000);
       await page.evaluate(() => document.getElementById("rcFind").scrollIntoView({ block: "center" }));
@@ -222,13 +222,13 @@ module.exports = [
   {
     name: "Money: a receipt that grows to six lines with the Find line already in view brings the tag (no scroll, no tab change)",
     async run({ page }) {
-      const backend = await open(page, { seed: { ...SEED, expenses: SEED.expenses.slice(0, 3) }, nowMs: NOON12, tips: true, storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await open(page, { seed: { ...SEED, expenses: SEED.expenses.slice(0, 3) }, nowMs: NOON12, tips: true, storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rc .rc-row").length < 6), true, "fewer than six lines");
       await page.evaluate(() => document.getElementById("rcFind").scrollIntoView({ block: "center" }));
       await wait(page, backend, 3000);
       assert.deepEqual(await tipsOf(page), [], "too few lines: no tag");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.tips")) === null || (await kept(page)).findItem === undefined, true, "not counted");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")) === null || (await kept(page)).findItem === undefined, true, "not counted");
       await page.evaluate(() => {
         for (const t of ["Onigiri", "Tea", "Taxi"]) globalThis.__matTest.store.addExpense({ day: "pre", title: t, amount: 450, currency: "JPY", paidBy: "Mika", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
       });
@@ -241,7 +241,7 @@ module.exports = [
   {
     name: "Money: the Find line scrolled back up to the top of the screen: the tag flips under the line, inside the phone, and is counted once seen",
     async run({ page }) {
-      const backend = await open(page, { seed: SEED, nowMs: NOON12, tips: true, storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await open(page, { seed: SEED, nowMs: NOON12, tips: true, storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length >= 6), "the receipt draws");
       await page.evaluate(() => {
         const f = document.getElementById("rcFind");
@@ -262,7 +262,7 @@ module.exports = [
       await until(() => visible(page, "#gate"), "the gate shows");
       await advance(page, backend, 3000);
       assert.deepEqual(await tipsOf(page), []);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.tips")), null, "nothing counted");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")), null, "nothing counted");
     },
   },
   {
@@ -302,14 +302,14 @@ module.exports = [
   {
     name: "You > Show the tips again clears what was kept, and the tag comes again",
     async run({ page }) {
-      const backend = await days(page, { storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true }, findStop: { n: 2, done: false } }) } });
+      const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true }, findStop: { n: 2, done: false } }) } });
       await none(page, backend);
       await page.click("#youBtn");
       await atRest(page, "#you");
       assert.equal(await page.evaluate(() => document.querySelector("#setTips span").firstChild.textContent), "Show the tips again");
       assert.equal(await page.evaluate(() => document.getElementById("setTips").previousElementSibling.id), "setHowLines", "under How this works");
       await page.click("#setTips");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.tips")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")), null);
       await page.click("#youDone");
       await atRest(page, "#you", { open: false });
       await page.reload();
@@ -354,7 +354,7 @@ module.exports = [
   {
     name: "the Escape that closes All days closes its tag but does not end it",
     async run({ page }) {
-      const backend = await days(page, { storage: { "mat.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
+      const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
       await page.click("#dayCount");
       await atRest(page, "#allDays");
       await advance(page, backend, 600);

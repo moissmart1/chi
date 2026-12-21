@@ -13,7 +13,7 @@
 //   made (a per-item chain), so an edit waits for its add and an undo waits
 //   for the write it undoes. A write whose item has nothing in flight starts
 //   at once.
-// - Adds of expenses are kept in mat.queue from the moment they are made
+// - Adds of expenses are kept in chi.queue from the moment they are made
 //   until the backend has them, and resent on the next contact. A stamp whose
 //   reply never came is kept too (in memory only: a reload fetches the truth)
 //   and resent with the same id on the next contact. (A stop add is not
@@ -25,7 +25,7 @@
 //   nothing, because an earlier unconfirmed one had landed) waits for a load,
 //   then undoes the backend's own record of it from the item's history.
 // - An add (or stamp) that is undone after its request left the phone may
-//   or may not be on the backend. It is kept in mat.queue as an undo to
+//   or may not be on the backend. It is kept in chi.queue as an undo to
 //   finish, until the backend confirms it: resend the add (the backend
 //   returns the first one, with its log id) and then undo that. A line that
 //   provably never left the phone is simply forgotten.
@@ -33,12 +33,13 @@
 // Who you are (security, 2026-11-18): when load says personal, the phone is
 // the link's own person (me from the backend, no choice offered, and queued
 // lines are written as that person). A key the backend refuses (bad_key)
-// takes the trip off the phone: everything in memory, and every mat.* key
+// takes the trip off the phone: everything in memory, and every chi.* key
 // in storage (clear, given to createStore; by default js/forget.js
-// clearTrip), keeping only this person's own unsent lines in mat.queue.
+// clearTrip), keeping only this person's own unsent lines in chi.queue.
 //
 // Everything outside comes in through createStore's arguments.
 
+import { STORAGE_PREFIX } from "./config.js";
 import { newId } from "./time.js";
 import { untickOutcome } from "./todos.js";
 import { LOST as TICKET_LOST } from "./tickets.js";
@@ -79,11 +80,11 @@ const LIST = { expense: "expenses", payment: "payments", person: "people", stop:
 const KEY_FIELD = { expense: "id", payment: "id", person: "name", stop: "id", stay: "id", day: "date", todo: "id", ticket: "id", paper: "id" };
 const FLAG = { expense: "deleted", payment: "removed", stop: "deleted", stay: "deleted", stamp: "gone", ticket: "gone", paper: "deleted" };
 const keyOf = (kind, x) => (kind === "stamp" ? x.def + "|" + x.who : x[KEY_FIELD[kind]]);
-// Adds kept in mat.queue and resent with the same id until the backend has
+// Adds kept in chi.queue and resent with the same id until the backend has
 // them. A stop add is not one of them: stop writes need a connection, so
 // with no reply it is rolled back like any other write (and never resent).
 // A ticket picture is one too: its data stays in the phone's keep (IndexedDB),
-// never in mat.queue, and is read back from there to send (ticketData).
+// never in chi.queue, and is read back from there to send (ticketData).
 const ADD_API = { expense: "addExpense", payment: "addPayment", stamp: "pressStamp", ticket: "addTicket" };
 // Adds that wait on the phone when it knows it has no signal.
 const QUEUED_API = ["addExpense", "addTicket"];
@@ -217,11 +218,11 @@ const ADDRESS_KEY_UNCHECKED = "That link couldn’t be checked just now. Open it
 // (2026-12-10: a short read on the backend once refused valid keys): the first
 // one is doubted. The saved trip stays, the bar says this, and the phone asks
 // again KEY_DOUBT_MS later; only a refusal at least that long after the first
-// takes the trip off. When the first one came is kept as mat.keyDoubt, so a
+// takes the trip off. When the first one came is kept as chi.keyDoubt, so a
 // reload in between does not start the minute again.
 export const KEY_DOUBTED = "The trip didn’t recognise this phone just now; trying again.";
 export const KEY_DOUBT_MS = 60000;
-const KEY_DOUBT = "mat.keyDoubt";
+const KEY_DOUBT = STORAGE_PREFIX + "keyDoubt";
 // Unsent lines written by someone other than the person of the key this
 // phone now works under: held on the phone, never sent (wave C2 fix round 1,
 // I1/I2). heldLine is said in You's Forget row too; heldNotice once on the bar.
@@ -233,7 +234,7 @@ export function heldNotice(n, who) {
 }
 
 // ticketData(id) -> Promise<base64 | null>: a ticket picture's data from the
-// phone's keep, to send one that was queued (its data is never in mat.queue).
+// phone's keep, to send one that was queued (its data is never in chi.queue).
 // null: the keep works and does not have it (lost). Rejects: the keep could
 // not be read (it did not open): a picture that reached a lasting keep waits
 // and is tried again; one that never did is as missing.
@@ -243,7 +244,7 @@ export function heldNotice(n, who) {
 // signal, as the line "This phone" judges it (null: nothing to say yet).
 // Every load sends it (issue 96), so the trip's organiser can see whose
 // phone is ready; null sends nothing. The answer the backend last took is
-// kept as mat.readySaid ("1" or "0"); readyTick() makes one load when the
+// kept as chi.readySaid ("1" or "0"); readyTick() makes one load when the
 // answer has changed since and held for READY_HOLD_MS.
 export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durableStorage = true, now = () => Date.now(), wait = defaultWait, clear = (queue, opts) => { if (!(opts && opts.memoryOnly)) clearTrip(storage, { queue, keepSettings: !(opts && opts.keepSettings === false) }); }, reloadPage = () => {}, ticketData = async () => null, afterLoad = null, isHidden = () => false, getReady = () => null, planKeep = null }) {
   // How many times the page went to the background. A request that failed
@@ -272,7 +273,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // When the first doubted refusal of heldKey came (now()'s ms; KEY_DOUBTED),
   // or null: none since the last answer.
   let keyDoubtAt = null;
-  // mat.keyDoubt holds keyDoubtAt (its write took): gone from there, another
+  // chi.keyDoubt holds keyDoubtAt (its write took): gone from there, another
   // tab's answer ended the doubt, and this copy's own time is dropped too.
   let doubtKept = false;
   // Another tab took the key off this storage and this one signed out with it (keyMoved): a key stored there since starts it again.
@@ -363,7 +364,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // heldText: what the bar was last told of them, as it stands: corrected, or null, once they are sent (#92 review R1).
     heldText: null,
     // cacheStorageFailed: the trip as shown could not be saved as this
-    // phone's offline copy (issue #126); mat.cache still holds an older one.
+    // phone's offline copy (issue #126); chi.cache still holds an older one.
     cacheStorageFailed: false,
     history: { entries: [], more: false, loading: false, error: null, firstPageError: null },
   };
@@ -448,7 +449,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       if (op.kind === "expense" || op.kind === "payment") {
         // Once delayed, a retry remains provisional until the write is acknowledged.
         // op.delayed is deliberately sticky (derive sets it and never clears it; the
-        // op is dropped once acknowledged) and is not saved to mat.queue: ops restored
+        // op is dropped once acknowledged) and is not saved to chi.queue: ops restored
         // from it come back queued, which sets it again (#21 review M3).
         if (op.status === "queued" || op.status === "failed" || op.lost || !state.online) op.delayed = true;
         if (op.delayed) state.settlementProvisional = true;
@@ -533,11 +534,11 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // cacheStorageFailed holds until a plan at least as new as the one that
   // failed is saved (checkRev tries again). So that a phone closed meanwhile
   // still knows when it opens again (with no signal too), the failed
-  // revision is marked in mat.cacheStale (a few bytes, best effort: they
+  // revision is marked in chi.cacheStale (a few bytes, best effort: they
   // usually fit when the trip does not; "" when the revision is not known,
   // and then any save that works clears it). The wipe takes it with every
-  // other mat.* key (js/forget.js clearTrip).
-  const STALE_KEY = "mat.cacheStale";
+  // other chi.* key (js/forget.js clearTrip).
+  const STALE_KEY = STORAGE_PREFIX + "cacheStale";
   function staleRev() {
     const v = getItem(STALE_KEY);
     if (v === null) return null;
@@ -549,15 +550,15 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     const m = staleRev();
     return m === null || m === -Infinity || (typeof rev === "number" && rev >= m);
   }
-  // The plan as saved, when it does not fit in mat.cache (issue #133, the owner:
+  // The plan as saved, when it does not fit in chi.cache (issue #133, the owner:
   // "full plan"): the whole plan goes to IndexedDB (js/plankeep.js, given as
-  // planKeep), and mat.cacheIn says so ({ in: "idb", rev }, a few bytes),
-  // written once IndexedDB has it; the older mat.cache then goes. Every save
-  // tries mat.cache first; once one fits again, the mark and the IndexedDB
+  // planKeep), and chi.cacheIn says so ({ in: "idb", rev }, a few bytes),
+  // written once IndexedDB has it; the older chi.cache then goes. Every save
+  // tries chi.cache first; once one fits again, the mark and the IndexedDB
   // copy go. A save still on its way to IndexedDB when a newer one is made
   // changes nothing after it (saveSeq). The mark changing is what another tab
-  // hears (storageEvent), as it would hear mat.cache.
-  const PLAN_IN = "mat.cacheIn";
+  // hears (storageEvent), as it would hear chi.cache.
+  const PLAN_IN = STORAGE_PREFIX + "cacheIn";
   let saveSeq = 0;
   let planJob = null; // the newest save or removal waiting for IndexedDB
   let planRunning = null;
@@ -567,12 +568,12 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     return m && typeof m === "object" && m.in === "idb" ? m : null;
   }
   // The plan is saved on this phone, in either place.
-  const planSaved = () => getItem("mat.cache") !== null || getItem(PLAN_IN) !== null;
+  const planSaved = () => getItem(STORAGE_PREFIX + "cache") !== null || getItem(PLAN_IN) !== null;
   // The saved copy's revision, wherever it is (null: none, or not known).
   function savedRev() {
     const m = planMark();
     if (m) return typeof m.rev === "number" ? m.rev : null;
-    const stored = getJson("mat.cache");
+    const stored = getJson(STORAGE_PREFIX + "cache");
     return stored && typeof stored.rev === "number" ? stored.rev : null;
   }
   function markStale(rev) {
@@ -616,21 +617,21 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
         const mark = planMark();
         const marked = getItem(PLAN_IN) !== null;
         let newMark = false;
-        // A copy as new or newer another tab saved meanwhile (in mat.cache, or
+        // A copy as new or newer another tab saved meanwhile (in chi.cache, or
         // marked) is never replaced by this one, and the mark never goes down
         // (as #126 M1; review I1, I2): it is the offline copy.
-        const there = marked ? null : getJson("mat.cache");
+        const there = marked ? null : getJson(STORAGE_PREFIX + "cache");
         const known = (r) => typeof r === "number" && typeof job.rev === "number";
         if (out === "newer" || (ok && mark && known(mark.rev) && mark.rev > job.rev)) {
           adoptSaved();
         } else if (ok && there && known(there.rev) && there.rev >= job.rev) {
           adoptSaved();
           planJob = planJob || { drop: true, upTo: job.rev };
-        } else if (ok && getItem("mat.key") === heldKey && setItem(PLAN_IN, JSON.stringify({ in: "idb", rev: job.rev }))) {
+        } else if (ok && getItem(STORAGE_PREFIX + "key") === heldKey && setItem(PLAN_IN, JSON.stringify({ in: "idb", rev: job.rev }))) {
           // The key this copy works under is still the stored one (another tab
           // may have taken the trip off, and this tab not heard yet): only then
           // is the mark written, and the older copy removed after it.
-          removeItem("mat.cache");
+          removeItem(STORAGE_PREFIX + "cache");
           settleSaved(job.rev);
           newMark = !marked;
         } else state.cacheStorageFailed = true;
@@ -653,7 +654,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     }
     const seq = ++saveSeq;
     const text = JSON.stringify({ data: base, rev: state.rev, loadedAt: state.loadedAt, checkedAt: state.checkedAt });
-    const saved = setItem("mat.cache", text);
+    const saved = setItem(STORAGE_PREFIX + "cache", text);
     if (wiped) return;
     if (!saved) {
       markStale(state.rev);
@@ -705,7 +706,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   let memoryQueue = null; // Last queue snapshot when the device could not keep it durably.
 
-  // mat.queue is shared by every open copy of the app on this storage (two
+  // chi.queue is shared by every open copy of the app on this storage (two
   // tabs of one browser; on Android also an installed app and its browser's
   // tabs, never on an iPhone, where a Home Screen app has storage of its
   // own), and each keeps its own lines in memory (#108). So a write never replaces the saved queue with this copy's
@@ -762,9 +763,9 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   // Lines taken back (#111). Another tab may hold a line this copy takes back
   // (it restored it from the saved queue when it opened), and would send it.
-  // So a take-back also notes the line's key in mat.taken, { key: moment }, which
+  // So a take-back also notes the line's key in chi.taken, { key: moment }, which
   // every tab reads before it sends a queued line, when it hears of a change to
-  // the queue or to mat.taken, and when it restores the queue. The note is kept
+  // the queue or to chi.taken, and when it restores the queue. The note is kept
   // TAKEN_KEEP_MS (long past any tab that is still holding the line: a tab that
   // never heard the event sees the note at its next send) and at most TAKEN_MAX
   // of them, newest first; a wipe takes it with the rest (clearTrip).
@@ -777,7 +778,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // go first, by age only: only then can a tab still holding a taken-back line
   // send it (after 50 take-backs since, which one phone does not make in a trip).
   function takenMap() {
-    const stored = getJson("mat.taken");
+    const stored = getJson(STORAGE_PREFIX + "taken");
     const out = new Map();
     if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
     const t = now();
@@ -785,7 +786,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     const inQueue = (k) => {
       if (queued === null) {
         queued = new Set();
-        const q = getJson("mat.queue");
+        const q = getJson(STORAGE_PREFIX + "queue");
         for (const e of Array.isArray(q) ? q : []) {
           const ek = entryKey(e);
           if (ek !== null) queued.add(ek);
@@ -804,7 +805,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     const map = takenMap();
     map.set(k, now());
     const newest = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, TAKEN_MAX); // oldest go first past the cap
-    setItem("mat.taken", JSON.stringify(Object.fromEntries(newest)));
+    setItem(STORAGE_PREFIX + "taken", JSON.stringify(Object.fromEntries(newest)));
   }
 
   // This copy's unsent lines that another tab took back are taken back here
@@ -831,7 +832,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       const k = entryKey(q);
       if (k !== null && !mine.has(k)) mine.set(k, q);
     }
-    const stored = getJson("mat.queue");
+    const stored = getJson(STORAGE_PREFIX + "queue");
     const out = [];
     const placed = new Set();
     // A line another tab took back is not written back by a copy that has not heard of it yet (#111).
@@ -854,13 +855,13 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     if (wiped) return;
     const own = ownQueue();
     const queue = mergedQueue(own);
-    const saved = setItem("mat.queue", JSON.stringify(queue));
+    const saved = setItem(STORAGE_PREFIX + "queue", JSON.stringify(queue));
     // The warning (#20) is about this copy's own lines not being kept.
     memoryQueue = own.length && (!saved || !durableStorage) ? queue : null;
     state.queueStorageFailed = memoryQueue !== null;
   }
 
-  // Another tab wrote mat.queue (the page's storage event). Its write may have
+  // Another tab wrote chi.queue (the page's storage event). Its write may have
   // been made from a view of the queue that did not have this copy's latest
   // entries yet; if any of them is missing, write them again (merged, so the
   // other tab's own stay). Only a missing key counts, never a different copy
@@ -871,11 +872,11 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     if (wiped || state.status === "boot") return;
     // The trip was taken off this storage in the other tab (Forget, or its key
     // refused): nothing is put back.
-    if (getItem("mat.key") === null || !planSaved()) return;
+    if (getItem(STORAGE_PREFIX + "key") === null || !planSaved()) return;
     dropTakenBack();
     const own = ownQueue();
     if (!own.length) return;
-    const stored = getJson("mat.queue");
+    const stored = getJson(STORAGE_PREFIX + "queue");
     const there = new Set();
     for (const q of Array.isArray(stored) ? stored : []) {
       const k = entryKey(q);
@@ -886,8 +887,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     changed();
   }
 
-  // The page's storage event, { key, newValue }. Only a write of mat.queue is
-  // looked at, never a removal: saveQueue always writes a list, so mat.queue
+  // The page's storage event, { key, newValue }. Only a write of chi.queue is
+  // looked at, never a removal: saveQueue always writes a list, so chi.queue
   // is removed only by a wipe (Forget, or a refused key: clearTrip, which
   // removes the keys one at a time in an order the browser picks, so at the
   // queue's removal the key and the saved trip can still be there; review I1).
@@ -895,15 +896,15 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // queueChanged's own guard leaves that alone.
   function storageEvent(ev) {
     if (!ev) return;
-    if (ev.key === null || ev.key === "mat.key") {
+    if (ev.key === null || ev.key === STORAGE_PREFIX + "key") {
       keyMoved();
       return;
     }
-    if (ev.key === "mat.queue" && ev.newValue !== null && ev.newValue !== undefined) queueChanged();
-    else if (ev.key === "mat.taken" && ev.newValue !== null && ev.newValue !== undefined && !wiped && state.status !== "boot") dropTakenBack();
+    if (ev.key === STORAGE_PREFIX + "queue" && ev.newValue !== null && ev.newValue !== undefined) queueChanged();
+    else if (ev.key === STORAGE_PREFIX + "taken" && ev.newValue !== null && ev.newValue !== undefined && !wiped && state.status !== "boot") dropTakenBack();
     // Another tab saved the plan (#133: the mark, when it went to IndexedDB):
     // when this copy's own save failed, a newer one saved there ends that.
-    else if ((ev.key === PLAN_IN || ev.key === "mat.cache") && ev.newValue !== null && ev.newValue !== undefined && !wiped && state.status === "ready") {
+    else if ((ev.key === PLAN_IN || ev.key === STORAGE_PREFIX + "cache") && ev.newValue !== null && ev.newValue !== undefined && !wiped && state.status === "ready") {
       // A mark older than the plan this copy shows (review I1): what is saved
       // is not it, and the check saves it again.
       const m = ev.key === PLAN_IN ? planMark() : null;
@@ -916,7 +917,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     }
   }
 
-  // What storage now says of the key (an event about mat.key, or the whole
+  // What storage now says of the key (an event about chi.key, or the whole
   // storage cleared; or a page shown again from the back/forward cache), set
   // against the key this copy works under (#110):
   // - gone: another tab took the trip off this storage (Forget this phone, a
@@ -931,7 +932,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   //   between (wiped), and only a sign-out another tab caused counts.
   // The same key again (a link pasted twice) is nothing.
   function keyMoved() {
-    const v = getItem("mat.key");
+    const v = getItem(STORAGE_PREFIX + "key");
     if (wiped && signedOutThere && v !== null) {
       signedOutThere = false;
       reloadPage();
@@ -1029,7 +1030,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       // checked against (heldBack) is that key's. Another tab that stored
       // another key since stops it here: the key-changed path (memory
       // dropped, the page reloads), nothing sent.
-      if (heldKey !== null && getItem("mat.key") !== heldKey) {
+      if (heldKey !== null && getItem(STORAGE_PREFIX + "key") !== heldKey) {
         keyMoved();
         throw lateError();
       }
@@ -1128,7 +1129,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   }
 
   // When the doubted refusal now open came (ms), or null: none. Read afresh
-  // from mat.keyDoubt each time (a reload or another tab must not start the
+  // from chi.keyDoubt each time (a reload or another tab must not start the
   // minute again, and another tab's answer ends it); from memory only when
   // storage could not keep it.
   function doubtStart() {
@@ -1184,7 +1185,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     return err;
   }
 
-  // Who an entry of mat.queue was made by (null when it does not say).
+  // Who an entry of chi.queue was made by (null when it does not say).
   function queuedBy(q) {
     if (!q || typeof q !== "object") return null;
     const who = q.undo === true ? q.actor : q.stamp ? q.who : q.payment ? q.stampedBy : q.ticket ? q.by : q.addedBy;
@@ -1193,16 +1194,16 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   // The backend refused this phone's key (a definitive bad_key: never a
   // network failure or busy). The trip comes off the phone: memory and
-  // storage, except this person's own unsent entries, which stay in mat.queue
+  // storage, except this person's own unsent entries, which stay in chi.queue
   // for when they open their new link. The no-key screen then shows.
   function takeTripOff({ keep = true, memoryOnly = false } = {}) {
     if (wiped && keep) return;
     heldKey = null;
     keyDoubtAt = null;
     doubtKept = false;
-    const queue = keep ? memoryQueue || getJson("mat.queue") : null;
+    const queue = keep ? memoryQueue || getJson(STORAGE_PREFIX + "queue") : null;
     queueKeys = new Set();
-    // With nobody known (an earlier refusal already took mat.me off), the
+    // With nobody known (an earlier refusal already took chi.me off), the
     // queue is already only this person's: kept as it is (fix round 1, C2).
     // Never a ticket picture: every one comes off the phone, unsent ones too.
     const notPicture = (q) => q && typeof q === "object" && !q.ticket && !(q.undo === true && q.kind === "ticket");
@@ -1230,7 +1231,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       removeItem(STALE_KEY); // with the trip it was about (clear takes it too)
       removeItem(PLAN_IN);
     }
-    // The plan kept in IndexedDB goes as mat.cache does (#133): deleted, or,
+    // The plan kept in IndexedDB goes as chi.cache does (#133): deleted, or,
     // heard from another tab (which deletes it), only let go of.
     planJob = null;
     planWritten = false;
@@ -1241,7 +1242,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
         // nothing more can be done
       }
     }
-    memoryQueue = kept && (!durableStorage || getItem("mat.queue") !== kept) ? keptLines : null;
+    memoryQueue = kept && (!durableStorage || getItem(STORAGE_PREFIX + "queue") !== kept) ? keptLines : null;
     base = null;
     ops = [];
     resolving = [];
@@ -1278,7 +1279,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     state.personal = personal;
     if (personal && myName !== data.me) {
       myName = data.me;
-      setItem("mat.me", myName);
+      setItem(STORAGE_PREFIX + "me", myName);
     }
   }
 
@@ -1353,9 +1354,9 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   let readyHeld = { answer: null, since: 0, attempts: 0 };
   let readyLoad = null;
   // What the backend last took in this visit (review M2): a phone whose storage
-  // refuses mat.readySaid still never says the same answer twice.
+  // refuses chi.readySaid still never says the same answer twice.
   let readySaidHere = null;
-  const saidAlready = (a) => readySaidHere === a || getItem("mat.readySaid") === (a ? "1" : "0");
+  const saidAlready = (a) => readySaidHere === a || getItem(STORAGE_PREFIX + "readySaid") === (a ? "1" : "0");
 
   function readyNow() {
     try {
@@ -1375,7 +1376,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // Loads are rare on a quiet trip, so an answer that changed after the last
   // one would never be said. Called on every change of the answer and on the
   // app's 20-second look: once the answer (true or false) differs from what
-  // the backend last took (mat.readySaid) and has held READY_HOLD_MS, one
+  // the backend last took (chi.readySaid) and has held READY_HOLD_MS, one
   // ordinary load (refresh, as after a change of rev). Never two at once,
   // never beside another load, never while saving, never with no signal or
   // in the background: then it waits for the next call. Only on a person's
@@ -1422,7 +1423,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       // the no-key screen says so, and the app's checks try again (issue #85).
       // Never after a refusal: call() took the trip and the key off.
       const refused = wiped || state.keyRefused || (err && err.code === "bad_key");
-      if (!base && !refused && getItem("mat.key")) {
+      if (!base && !refused && getItem(STORAGE_PREFIX + "key")) {
         state.status = "nokey";
         state.linkKept = true;
         state.linkFault = faultOf(err);
@@ -1441,7 +1442,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     if ((args.ready === true || args.ready === false) && !(r && r.data && r.data.readyKept === false)) {
       if (readyHeld.answer === args.ready) readyHeld.attempts = 0;
       readySaidHere = args.ready;
-      setItem("mat.readySaid", args.ready ? "1" : "0");
+      setItem(STORAGE_PREFIX + "readySaid", args.ready ? "1" : "0");
     }
     state.linkChecking = false;
     if (reloadAfter !== null && mine > reloadAfter) reloadAfter = null;
@@ -1531,7 +1532,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   }
 
   function restoreQueue() {
-    const queue = memoryQueue || getJson("mat.queue");
+    const queue = memoryQueue || getJson(STORAGE_PREFIX + "queue");
     if (!Array.isArray(queue)) return;
     const taken = takenMap();
     for (const q of queue) {
@@ -1618,7 +1619,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   }
 
   // Who wrote a line: the name it was written under (an entry restored from
-  // mat.queue with none counts as the saved trip's person, restoreQueue).
+  // chi.queue with none counts as the saved trip's person, restoreQueue).
   function authorOf(op) {
     const a = op.kind === "expense" ? op.after && op.after.addedBy : op.kind === "payment" ? op.after && op.after.stampedBy : op.kind === "stamp" ? op.after && op.after.who : op.kind === "ticket" ? op.after && op.after.by : null;
     return typeof a === "string" && a !== "" ? a : typeof op.actor === "string" && op.actor !== "" ? op.actor : null;
@@ -1626,7 +1627,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   // A line (or the undo of one) written by someone other than the key's
   // person is never sent: the backend would write it as the key's person.
-  // It stays on the phone (mat.queue) until that person's own link is opened
+  // It stays on the phone (chi.queue) until that person's own link is opened
   // here again, or Forget this phone drops it.
   function heldBack(op) {
     const p = keyPerson();
@@ -1721,12 +1722,12 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // Who this is, before the key is stored (re-review m2): never a moment
     // with the new key and the old person (whose lines would then go out).
     takeIdentity(r.data);
-    setItem("mat.key", candidate);
+    setItem(STORAGE_PREFIX + "key", candidate);
     heldKey = candidate; // this tab now holds the new key (wave A re-review R1)
     // The new key opened the trip: a refusal doubted under the old one is over.
     endDoubt();
     // A new link: what the backend last took from this phone was said under the old one.
-    removeItem("mat.readySaid");
+    removeItem(STORAGE_PREFIX + "readySaid");
     readySaidHere = null;
     readyHeld = { answer: null, since: 0, attempts: 0 };
     // Fix round 2: the reply it already has is the phone's trip at once, so
@@ -1737,7 +1738,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       // both places first, so a save that fails never leaves it to open with
       // no signal as theirs (review M4).
       if (before !== myName) {
-        removeItem("mat.cache");
+        removeItem(STORAGE_PREFIX + "cache");
         removeItem(PLAN_IN);
         if (planKeep) toPlanKeep({ drop: true, upTo: Infinity });
       }
@@ -1763,21 +1764,21 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     wiped = false;
     signedOutThere = false;
     state.cleared = null;
-    const key = getItem("mat.key");
+    const key = getItem(STORAGE_PREFIX + "key");
     heldKey = key || null;
-    keyDoubtAt = null; // a doubt from before a reload is in mat.keyDoubt (doubtStart)
+    keyDoubtAt = null; // a doubt from before a reload is in chi.keyDoubt (doubtStart)
     doubtKept = false;
-    myName = getItem("mat.me");
-    const seen = Number(getItem("mat.seen"));
-    state.seenAt = getItem("mat.seen") !== null && isFinite(seen) ? seen : null;
+    myName = getItem(STORAGE_PREFIX + "me");
+    const seen = Number(getItem(STORAGE_PREFIX + "seen"));
+    state.seenAt = getItem(STORAGE_PREFIX + "seen") !== null && isFinite(seen) ? seen : null;
     if (!key) {
       state.status = "nokey";
       changed();
       return;
     }
     if (planKeep) planKeep.restart();
-    let cache = getJson("mat.cache");
-    // Nothing saved here and no save tried (no mark, no mat.cache, no
+    let cache = getJson(STORAGE_PREFIX + "cache");
+    // Nothing saved here and no save tried (no mark, no chi.cache, no
     // failed-save mark): a plan database left behind (a tab that wrote after
     // a Forget elsewhere, review M3) is deleted.
     if (planKeep && getItem(PLAN_IN) === null && cache === null && getItem(STALE_KEY) === null) {
@@ -2208,18 +2209,18 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   }
 
   // A picture to add: shown at once (pending), sent as addTicket { ticket },
-  // kept in mat.queue (without its data) until the backend has it. Silent:
+  // kept in chi.queue (without its data) until the backend has it. Silent:
   // no undo bar line per picture (the stop sheet shows each one's progress);
   // History has each one.
   function ticketOp(t, { by, at, size } = {}) {
-    // On a stay (its booking): stay instead of stop, kept through mat.queue and a reload.
+    // On a stay (its booking): stay instead of stop, kept through chi.queue and a reload.
     const onStay = typeof t.stay === "string" && t.stay !== "";
     // On a paper (issue #94): paper instead of stop, the same way.
     const onPaper = !onStay && typeof t.paper === "string" && t.paper !== "";
     const meta = { id: t.id, stop: onStay || onPaper ? "" : t.stop, who: t.who || "", seat: t.seat || "", page: t.page, mime: t.mime, w: t.w, h: t.h };
     if (onStay) meta.stay = t.stay;
     if (onPaper) meta.paper = t.paper;
-    // A booking page (version 50): marked so, through mat.queue and a reload; a stay's or a paper's never.
+    // A booking page (version 50): marked so, through chi.queue and a reload; a stay's or a paper's never.
     if (t.role === "booking" && !onStay && !onPaper) meta.role = "booking";
     // From the planner's list (auto-add): the line it came from, so the backend never takes it twice.
     if (typeof t.from === "string" && t.from) meta.from = t.from;
@@ -2262,7 +2263,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // (ticketOutcome(token) says how it went); the caller keeps the picture in
   // the keep first, under t.id, so a resend after a reload can find it.
   // kept: a promise of true once the picture is in a lasting keep (the
-  // caller's keep.put); noted in mat.queue, so after a close an unreadable
+  // caller's keep.put); noted in chi.queue, so after a close an unreadable
   // keep is waited for only when the picture can be in it.
   function addTicket(t, { kept = null } = {}) {
     const pic = { ...copy(t), id: typeof t.id === "string" && t.id ? t.id : newId() };
@@ -2311,7 +2312,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // ---- the stamp book ----
 
   // A press: shown at once (a stamp of mine, with the seed that wears its
-  // ink), sent as pressStamp { def, at, seed }. Kept in mat.queue like a line
+  // ink), sent as pressStamp { def, at, seed }. Kept in chi.queue like a line
   // until the backend has it, resent with the same def (the backend answers a
   // second press of the same stamp with the first), and never shown on the
   // undo bar: it is lifted from History.
@@ -2386,7 +2387,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   // ---- undoing an add or a stamp ----
 
-  // Remember (in mat.queue too) that this add must end up undone on the
+  // Remember (in chi.queue too) that this add must end up undone on the
   // backend, and show it gone meanwhile.
   function startResolving(op) {
     op.resolving = true;
@@ -2998,7 +2999,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // A phone on its own link is that person: no choice (security). A look-only link is nobody (issue 103).
     if (state.personal || state.viewer) return;
     myName = name;
-    setItem("mat.me", name);
+    setItem(STORAGE_PREFIX + "me", name);
     changed();
   }
 
@@ -3020,7 +3021,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   function markSeen() {
     state.seenAt = now();
-    setItem("mat.seen", String(state.seenAt));
+    setItem(STORAGE_PREFIX + "seen", String(state.seenAt));
     emit();
   }
 

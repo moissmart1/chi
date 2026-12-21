@@ -167,7 +167,7 @@ cases.push({
     await added(page);
     await expectText(page, "#bulk .sheet-top", "Add ticketsaddedDone");
     await expectText(page, "#bulk .ba-done-h", "6 tickets added to 4 stops.");
-    await expectText(page, "#bulk .ba-done-s", "7 pictures, kept in the trip. Every phone shows them on its stubs the next time it opens MAT with signal.");
+    await expectText(page, "#bulk .ba-done-s", "7 pictures, kept in the trip. Every phone shows them on its stubs the next time it opens Wendy’s with signal.");
     await expectText(page, "#bulk .ba-band", "済6 added5 sorted + 1 you checkedSee all ›");
     assert.equal(calls(backend, "addTicket").length, 7);
     const rows = backend.fake.tables.Tickets.map((r) => [r.stop, r.who, r.seat, String(r.page)]).sort();
@@ -246,8 +246,8 @@ cases.push({
     await expectText(page, "#bulk .ba-next:not(.ba-wait)", "T001 · Shibuya Skyalready thereMeiji Shrinedetails not filled: no signal");
     assert.equal(backend.fake.tables.Tickets.length, 1, "nothing reached the trip");
     assert.equal(calls(backend, "addTicket").length - sent, 0, "with failWith network nothing is received");
-    // Its data is kept on the phone, only its fields in mat.queue.
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue") || "[]").filter((o) => o.ticket && o.ticket.who === "Mika" && !("data" in o.ticket)).length), 1);
+    // Its data is kept on the phone, only its fields in chi.queue.
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]").filter((o) => o.ticket && o.ticket.who === "Mika" && !("data" in o.ticket)).length), 1);
     // Signal back: it goes up.
     backend.failWith = null;
     await page.context().setOffline(false);
@@ -353,7 +353,7 @@ cases.push({
 
 const listFile = () => file("Tickets.csv", "text/csv", Buffer.from(LIST, "utf8"));
 const keptIds = (page) => page.evaluate(() => new Promise((resolve) => {
-  const r = indexedDB.open("mat-tickets", 1);
+  const r = indexedDB.open("chi-tickets", 1);
   r.onsuccess = () => {
     const db = r.result;
     if (!db.objectStoreNames.contains("pics")) return resolve([]);
@@ -366,7 +366,7 @@ const keptIds = (page) => page.evaluate(() => new Promise((resolve) => {
   };
   r.onerror = () => resolve([]);
 }));
-const queued = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue") || "[]").filter((o) => o.ticket).map((o) => ({ id: o.ticket.id, data: "data" in o.ticket })));
+const queued = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]").filter((o) => o.ticket).map((o) => ({ id: o.ticket.id, data: "data" in o.ticket })));
 const drawn = (page) => until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0 || document.querySelectorAll("#rail .pg").length > 0), "the app draws");
 
 cases.push({
@@ -414,12 +414,12 @@ cases.push({
     };
     await page.click("#bulkPunch");
     await until(() => held.length === 1, "two land, the third is on its way and gets no reply", 20000);
-    await until(async () => (await queued(page)).length === 4, "the four not landed are in mat.queue");
+    await until(async () => (await queued(page)).length === 4, "the four not landed are in chi.queue");
     assert.equal(sent, 3, "after the first no-reply the rest wait on the phone without being sent (sent " + sent + ", most " + most + ", " + trace.join(" ") + ")");
     assert.equal(most, 1, "at most one ticket request in flight (first run)");
-    // Every one confirmed is on the phone before any reply: in mat.queue without its data, its picture in the keep.
+    // Every one confirmed is on the phone before any reply: in chi.queue without its data, its picture in the keep.
     const q = await queued(page);
-    assert.equal(q.some((x) => x.data), false, "no picture data in mat.queue");
+    assert.equal(q.some((x) => x.data), false, "no picture data in chi.queue");
     const kept = await keptIds(page);
     for (const x of q) assert.ok(kept.includes(x.id), "kept: " + x.id);
     await until(() => page.evaluate(() => !!document.querySelector("#bulk .ba-done-h")), "the run ends");
@@ -692,7 +692,7 @@ for (const how of ["Forget this phone", "a refused key"]) {
 const announce = (page) => page.evaluate(() => new Promise((resolve) => {
   const ch = new MessageChannel();
   ch.port1.onmessage = () => resolve(true);
-  navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "mat-new-version" }, ports: [ch.port2] }));
+  navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "chi-new-version" }, ports: [ch.port2] }));
   setTimeout(() => resolve(false), 500);
 }));
 const markPage = (page) => page.evaluate(() => { window.__notReloaded = true; });

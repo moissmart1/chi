@@ -112,7 +112,7 @@ module.exports = [
       assert.equal(await text(page, "#spopNo"), "No. 0 · before we go");
       assert.equal(await text(page, "#spopPress"), "出発PRESSDeparture stamp");
       assert.equal(await text(page, "#spopCap"), "The first stamp in your bookPress it and Mika knows you’re in.");
-      await expectText(page, "#spopSay", "Mika is checking that everyone has MAT working before the trip.This phone is ready for no signal.");
+      await expectText(page, "#spopSay", "Mika is checking that everyone has Wendy’s working before the trip.This phone is ready for no signal.");
       assert.equal(await page.locator("#spopSay .lamp").count(), 1, "the lamp");
       assert.equal(await visible(page, "#spopToday"), false, "no Today row on stamp zero");
       const sizes = await page.evaluate(() => ["spopPress", "spopLater"].map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return [r.width, r.height]; }));
@@ -209,7 +209,7 @@ module.exports = [
       await idle(page);
       await expectText(page, "#spopSay", "You’re in, Aron. Mika sees it when this phone next has signal.This phone is ready for no signal.");
       assert.equal(be.fake.tables.Stamps.length, 0);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).length), 1);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).length), 1);
       await page.click(".rcc-done");
       await shut(page);
       await page.reload();
@@ -358,7 +358,7 @@ module.exports = [
       const be = backendWith({ nowMs: DEC12, seed });
       await pressAs(be, "Aron", "iss", DEC12 - HOUR);
       await geoStub(page, {});
-      await phone(page, be, { nowMs: DEC12, storage: { "mat.where": "on" }, who: "Aron" });
+      await phone(page, be, { nowMs: DEC12, storage: { "chi.where": "on" }, who: "Aron" });
       await up(page);
       await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await idle(page);
@@ -382,7 +382,7 @@ module.exports = [
       const be = backendWith({ nowMs: DEC12, seed });
       await pressAs(be, "Aron", "iss", DEC12 - HOUR);
       await geoStub(page, {});
-      await phone(page, be, { nowMs: DEC12, storage: { "mat.where": "on" } });
+      await phone(page, be, { nowMs: DEC12, storage: { "chi.where": "on" } });
       await up(page);
       await until(() => page.evaluate(() => window.__geoCalls.length > 0), "the phone was asked");
       await idle(page);

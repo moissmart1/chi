@@ -39,7 +39,7 @@ test("#6: changes.html says the owner's name from the trip kept on the phone, el
     new Function("localStorage", "document", code)({ getItem }, { getElementById: (id) => (id === "owner" ? span : null) });
     return span.textContent;
   };
-  const kept = (people) => (k) => (k === "mat.cache" ? JSON.stringify({ rev: 1, data: { people } }) : null);
+  const kept = (people) => (k) => (k === "chi.cache" ? JSON.stringify({ rev: 1, data: { people } }) : null);
   assert.equal(said(kept([{ name: "Riko" }, { name: "Sora" }])), "Riko");
   for (const none of [() => null, () => "{", kept([]), kept([{ name: "" }]), () => { throw new Error("blocked"); }]) assert.equal(said(none), "the organiser");
 });
@@ -54,17 +54,17 @@ test("the register's limit is exactly the backend's, in both currencies (F13)", 
 
 test("a key the trip refuses is told apart from no key at all, and a later boot starts clean (F5)", async () => {
   const fake = createFakeBackend();
-  const map = new Map([["mat.key", "wrong-key-1"]]);
+  const map = new Map([["chi.key", "wrong-key-1"]]);
   const storage = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
   const fetchImpl = async (url, init) => ({ ok: true, status: 200, text: async () => JSON.stringify(await fake(JSON.parse(init.body))) });
-  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("mat.key"), getActor: () => "Mika", fetchImpl });
+  const api = createApi({ url: "https://example.test/exec", getKey: () => storage.getItem("chi.key"), getActor: () => "Mika", fetchImpl });
   const store = createStore({ api, storage, wait: async () => {} });
   await store.boot();
   assert.deepEqual([store.state.status, store.state.keyRefused], ["nokey", true]);
-  map.delete("mat.key");
+  map.delete("chi.key");
   await store.boot();
   assert.deepEqual([store.state.status, store.state.keyRefused], ["nokey", false]);
-  map.set("mat.key", "test-key");
+  map.set("chi.key", "test-key");
   await store.boot();
   assert.deepEqual([store.state.status, store.state.keyRefused], ["ready", false]);
 });

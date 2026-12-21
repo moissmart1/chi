@@ -7,7 +7,7 @@
 // punchDue(state, nowMs, { mark, tab, dayShown, busy, demo, calm }) -> boolean
 //   true when the punch should play at this open: the trip is loaded and today
 //   (js/plan.js tripNow) is a trip day after the first, with yesterday's day
-//   directly before it; mark (mat.punch) is neither today nor "off"; Days is
+//   directly before it; mark (chi.punch) is neither today nor "off"; Days is
 //   the screen showing and the rail stands on today (dayShown, an index into
 //   the trip's days); nothing is up (busy); no demo; no reduced motion (calm).
 // keyhole(cx, cy) -> [[x, y], ...] (18 points)

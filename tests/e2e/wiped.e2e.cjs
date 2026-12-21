@@ -172,7 +172,7 @@ async function assertTicketsGone(page) {
   assert.equal(await page.evaluate(() => document.getElementById("stop").classList.contains("is-open")), false);
   assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), false);
   const dbs = await page.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((d) => d.name) : []));
-  assert.equal(dbs.includes("mat-tickets"), false, "no mat-tickets database after the wipe");
+  assert.equal(dbs.includes("chi-tickets"), false, "no chi-tickets database after the wipe");
 }
 
 for (const size of SIZES) {
@@ -218,7 +218,7 @@ async function locationHeld(page) {
       window.__geoHeld.push({ ok, no });
     };
   });
-  const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON12, tab: "days", storage: { "mat.where": "on" } });
+  const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON12, tab: "days", storage: { "chi.where": "on" } });
   await until(() => page.evaluate(() => window.__geoCalls.length === 1), "Location on: asked once on opening");
   return backend;
 }
@@ -237,7 +237,7 @@ async function assertLocationGone(page, backend) {
   });
   await advance(page, backend, 3 * 60000);
   assert.equal(await page.evaluate(() => window.__geoCalls.length), 1, "the phone is not asked again");
-  assert.equal(await page.evaluate(() => localStorage.getItem("mat.where")), null, "nothing written back into the emptied storage");
+  assert.equal(await page.evaluate(() => localStorage.getItem("chi.where")), null, "nothing written back into the emptied storage");
 }
 
 cases.push({
@@ -248,7 +248,7 @@ cases.push({
     await atRest(page, "#you", { message: "settings open" });
     await page.dispatchEvent("#setForget", "click");
     await page.dispatchEvent("#setForget", "click");
-    await until(() => page.evaluate(() => globalThis.__matTest.store.state.status === "nokey" && localStorage.getItem("mat.key") === null), "the trip is off the phone");
+    await until(() => page.evaluate(() => globalThis.__matTest.store.state.status === "nokey" && localStorage.getItem("chi.key") === null), "the trip is off the phone");
     await assertLocationGone(page, backend);
   },
 });
@@ -260,8 +260,8 @@ cases.push({
     backend.failWith = "bad_key";
     await refusedAMinuteAgo(page);
     await page.evaluate(() => globalThis.__matTest.store.checkRev());
-    await until(() => page.evaluate(() => globalThis.__matTest.store.state.status === "nokey" && localStorage.getItem("mat.key") === null), "the trip is off the phone");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.where")), null);
+    await until(() => page.evaluate(() => globalThis.__matTest.store.state.status === "nokey" && localStorage.getItem("chi.key") === null), "the trip is off the phone");
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.where")), null);
     await assertLocationGone(page, backend);
   },
 });

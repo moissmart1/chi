@@ -35,9 +35,9 @@ async function ticketedTwelve(nowMs) {
   return backend;
 }
 
-// Location already turned off (mat.where), so the one-time ask is not on the ticket, as in the mock-up.
+// Location already turned off (chi.where), so the one-time ask is not on the ticket, as in the mock-up.
 async function ready(page, nowMs, opts = {}) {
-  const backend = await open(page, { seed: TWELVE, tab: "days", nowMs, storage: { "mat.where": "off" }, ...opts });
+  const backend = await open(page, { seed: TWELVE, tab: "days", nowMs, storage: { "chi.where": "off" }, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 12), "the twelve tickets draw");
   return backend;
 }
@@ -526,7 +526,7 @@ cases.push(
     timezoneId: ET,
     viewport: { width: 320, height: 640 },
     async run({ page }) {
-      await ready(page, et("2037-12-08T21:00"), { seed: withStay({ tkRef: "LK-20418" }), storage: { "mat.where": "off" } });
+      await ready(page, et("2037-12-08T21:00"), { seed: withStay({ tkRef: "LK-20418" }), storage: { "chi.where": "off" } });
       const n = await noSideways(page);
       assert.equal(n.doc, true, "the page does not scroll sideways");
       assert.deepEqual(n.over, []);

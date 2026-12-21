@@ -39,7 +39,7 @@ const seedWith = (more = {}) => {
 // Opens Days at `nowMs`; Location off unless `where` is given.
 async function ready(page, { nowMs = AM, seed = seedWith(), where = "off", storage = {}, tab = "days", me = "Mika" } = {}) {
   const backend = makeBackend(seed, { now: nowMs });
-  await open(page, { backend, nowMs, tab, me, storage: { "mat.where": where, ...storage } });
+  await open(page, { backend, nowMs, tab, me, storage: { "chi.where": where, ...storage } });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
@@ -103,7 +103,7 @@ module.exports = [
       assert.equal(await page.evaluate(() => Math.round(document.querySelector("#vDays .brd").getBoundingClientRect().height)), 56);
       assert.deepEqual(await fits(page), []);
       assert.equal(await page.evaluate(() => window.__geoCalls.length + window.__geoWatch), 0, "Location off: Days never asks where the phone is");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.board")), null, "nothing kept");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.board")), null, "nothing kept");
     },
   },
   {
@@ -245,7 +245,7 @@ module.exports = [
       assert.deepEqual(s, { tag: "BUTTON", small: "全日程", big: "終了", l1: "The trip is over.", l2: "You owe Mika C$221.73 · open Money", aria: "The trip is over. You owe Mika C$221.73. Open Money", clocks: 0 });
       await page.click("#brdOver");
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active") && !document.getElementById("vDays").classList.contains("is-active")), "Money shows");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.tab")), "days", "Money for what is left is not kept as the choice");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tab")), "days", "Money for what is left is not kept as the choice");
     },
   },
   {

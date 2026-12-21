@@ -175,9 +175,9 @@ test("dueFrame is asked only by js/app.js (at an open), never from a view's tick
   assert.deepEqual(users.sort(), ["js/app.js", "js/frames.js"]);
 });
 
-test("Forget and a refused link take this phone's frame marks (mat.frameNo, mat.frameSeen) with the trip", async () => {
+test("Forget and a refused link take this phone's frame marks (chi.frameNo, chi.frameSeen) with the trip", async () => {
   const { clearTrip } = await import("../js/forget.js");
-  const kept = new Map([["mat.frameNo", '{"date":"2037-12-12","ns":[6]}'], ["mat.frameSeen", '{"date":"2037-12-12","ns":[6]}'], ["other", "x"]]);
+  const kept = new Map([["chi.frameNo", '{"date":"2037-12-12","ns":[6]}'], ["chi.frameSeen", '{"date":"2037-12-12","ns":[6]}'], ["other", "x"]]);
   const st = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i], removeItem: (k) => kept.delete(k), setItem: (k, v) => kept.set(k, v) };
   clearTrip(st, { keepSettings: true });
   assert.deepEqual([...kept.keys()], ["other"]);

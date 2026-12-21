@@ -45,6 +45,7 @@
 // newStopFrom), as a lodging line offers its stay. A newStop place holds no
 // pictures yet; two files of one line share it (the same placeKey).
 
+import { APP_NAME } from "./config.js";
 import { LIMITS, manageUrl } from "./tickets.js";
 import { minutesOf } from "./plan.js";
 
@@ -344,7 +345,7 @@ function stayForRow(row, s) {
   }
   const ns = newStayFrom(row);
   const nights = ns ? nightsOf(ns) : 0;
-  const hint = ns ? "The list dates it " + monthDay(ns.firstNight) + ", " + (nights === 1 ? "one night" : nights + " nights") + ". No stay in MAT has that night." : DATE.test(date) ? "The list dates it " + monthDay(date) + " but gives it no name." : "The list gives it no date.";
+  const hint = ns ? "The list dates it " + monthDay(ns.firstNight) + ", " + (nights === 1 ? "one night" : nights + " nights") + (". No stay in " + APP_NAME + " has that night.") : DATE.test(date) ? "The list dates it " + monthDay(date) + " but gives it no name." : "The list gives it no date.";
   return { card: { kind: "newstay", ask: "A stay with no card yet: add it?", hint, short: "a stay with no card", choices: ns ? [{ newStay: ns }] : [], line } };
 }
 

@@ -195,7 +195,7 @@ module.exports = [
     async run({ page }) {
       const be = await ticketed();
       // This flight departs 14:00 and it is 13:20: check-in is still open, so tick it off to see the plain stub.
-      await page.addInitScript((id) => { try { localStorage.setItem("mat.checkin", JSON.stringify([id])); } catch {} }, SKY);
+      await page.addInitScript((id) => { try { localStorage.setItem("chi.checkin", JSON.stringify([id])); } catch {} }, SKY);
       await ready(page, { backend: be, me: "Mika" });
       await showTicket(page);
       const no = await dayNo(page);
@@ -296,7 +296,7 @@ module.exports = [
     async run({ page }) {
       const be = await ticketed();
       // This flight departs 14:00 and it is 13:20: check-in is still open, so tick it off to see the plain stub.
-      await page.addInitScript((id) => { try { localStorage.setItem("mat.checkin", JSON.stringify([id])); } catch {} }, SKY);
+      await page.addInitScript((id) => { try { localStorage.setItem("chi.checkin", JSON.stringify([id])); } catch {} }, SKY);
       await ready(page, { backend: be, me: "Mika" });
       await showTicket(page);
       await pick(page, "Aron");
@@ -344,7 +344,7 @@ module.exports = [
       await page.click("#flCheckedIn");
       await until(() => page.evaluate(() => !document.querySelector("#tix .fl-ci")), "the row goes");
       assert.deepEqual((await band(page)).parts.slice(2), ["Your boarding pass is in the airline app after check-in."], "exactly the stub as before");
-      assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("mat.checkin")))), JSON.stringify([SKY]));
+      assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("chi.checkin")))), JSON.stringify([SKY]));
       assert.equal(await page.evaluate(() => document.activeElement.parentElement.className), "oa-top", "focus on Put it back");
       await page.click("#tix .oa-top button");
       await atRest(page, "#tix", { open: false, cls: "is-open" }).catch(() => {});

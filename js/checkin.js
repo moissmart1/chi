@@ -20,7 +20,7 @@
 //     without bags, 45 with. Haneda and Dulles have no special limit. https://www.united.com/en/us/fly/travel/airport/airport-process.html
 //     UA3453 (Dulles to Toronto) is operated by Republic as United Express and is international: 60.
 //     A United title or detail saying "domestic" uses 30 (the later close); anything else is taken as international.
-// "Checked in" is only this phone's own tick (mat.checkin, a list of stop ids, no backend, works with no signal).
+// "Checked in" is only this phone's own tick (chi.checkin, a list of stop ids, no backend, works with no signal).
 //
 // checkinWindow(stop, s) -> { from, to } in ms, or null (not a flight)
 // checkinOpen(stop, s, nowMs, done) -> true inside the window while the stop is not in done
@@ -29,10 +29,11 @@
 // stripWords(stop) -> the strip's words: "Check-in is open · Kumo Air 204 · airline app"
 // readDone(storage), createCheckin(storage, store, now) -> { open(stop), mark(id), has(id), flights(), subscribe(fn) }
 
+import { STORAGE_PREFIX } from "./config.js";
 import { stopZone, instantOf, minutesOf, dayBefore } from "./plan.js";
 import { whoseOf, isBooking } from "./tickets.js";
 
-export const CHECKIN_KEY = "mat.checkin";
+export const CHECKIN_KEY = STORAGE_PREFIX + "checkin";
 export const CHECKIN_MS = 24 * 3600000;
 export const BOARDS_BEFORE_DEPARTURE_MS = 30 * 60000;
 // Minutes before departure at which each airline's online check-in closes: { dom, intl }.

@@ -1,6 +1,6 @@
 // The new-day punch (effect 2B, js/views/punch.js): on the first open of a new trip day a copy of
 // yesterday's ticket lies over today's, a keyhole is punched through it by the date, the Days view
-// jolts once, the clipped piece falls and the copy drops off the screen. Once a day (mat.punch holds
+// jolts once, the clipped piece falls and the copy drops off the screen. Once a day (chi.punch holds
 // the date); laid over Days, nothing under it moves. Every name and time is made up.
 // The page's clock is paused: the case moves it with page.clock.runFor, which runs the punch's timers
 // (its CSS animations run on the real timeline). The punch is looked at just after the open has run its
@@ -22,7 +22,7 @@ const D13 = "2037-12-13";
 // 09:30 on Fri Dec 11 in Japan: Day 2.
 const DAY2 = jp("2037-12-11T09:30:00");
 const MIN = 60000;
-const NONE = { "mat.punch": "" };
+const NONE = { "chi.punch": "" };
 const EVENING = "planstop1102"; // Dec 11, 18:30
 const DINNER = "planstop1204"; // Dec 12, 19:00 (moved to Dec 13 08:30 for #162)
 
@@ -53,13 +53,13 @@ const run = async (page, ms) => {
 const started = (page) => until(() => page.evaluate(() => !!globalThis.__matTest && globalThis.__matTest.started === true), "the start's open check has run");
 async function phone(page, { seed = WITH_PLAN, nowMs = DAY2, storage = NONE, tab = "days", backend, ...more } = {}) {
   const be = backend || makeBackend(seed, { now: nowMs });
-  await open(page, { backend: be, nowMs, tab, storage: { "mat.where": "off", ...storage }, ...more });
+  await open(page, { backend: be, nowMs, tab, storage: { "chi.where": "off", ...storage }, ...more });
   await started(page);
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return be;
 }
 const pn = (page) => page.evaluate(() => document.querySelectorAll(".pn").length);
-const mark = (page) => page.evaluate(() => localStorage.getItem("mat.punch"));
+const mark = (page) => page.evaluate(() => localStorage.getItem("chi.punch"));
 const jolted = (page) => page.evaluate(() => document.getElementById("vDays").classList.contains("is-jolt"));
 // Every time #vDays gets is-jolt, counted in the page.
 const watchJolt = (page) => page.evaluate(() => {
@@ -191,7 +191,7 @@ async function sized(page, name) {
 
 module.exports = [
   {
-    name: "fresh load on Day 2: Day 1's ticket over today's, bitten through at 680 ms with one jolt, gone by 2.8 s; mat.punch holds today",
+    name: "fresh load on Day 2: Day 1's ticket over today's, bitten through at 680 ms with one jolt, gone by 2.8 s; chi.punch holds today",
     async run({ page }) {
       TODAY_OF.set(page, D11);
       await phone(page);
@@ -221,9 +221,9 @@ module.exports = [
     },
   },
   {
-    name: "before: the app as it opens on Day 2 (mat.punch off), for the pictures",
+    name: "before: the app as it opens on Day 2 (chi.punch off), for the pictures",
     async run({ page }) {
-      await phone(page, { storage: { "mat.punch": "off" } });
+      await phone(page, { storage: { "chi.punch": "off" } });
       await run(page, 3000);
       assert.equal(await pn(page), 0);
       await shot(page, "2B-before-390x844-open");
@@ -273,9 +273,9 @@ module.exports = [
     viewport: { width: 1440, height: 900 },
     mobile: false,
     async run({ page }) {
-      const be = await phone(page, { storage: { "mat.punch": D11 } });
+      const be = await phone(page, { storage: { "chi.punch": D11 } });
       await page.evaluate(() => { document.getElementById("vDays").scrollTop = 60; });
-      await page.evaluate(() => localStorage.setItem("mat.punch", ""));
+      await page.evaluate(() => localStorage.setItem("chi.punch", ""));
       // A return after 31 minutes, the same day: an open. Measured once the open has run its course.
       await awayFor(page, be, 31 * MIN);
       const back = await under(page, D11);
@@ -295,7 +295,7 @@ module.exports = [
     name: "#161: a return on a new trip day opens on Days at today, and the punch plays",
     async run({ page }) {
       const at = jp("2037-12-12T23:30:00");
-      const be = await phone(page, { nowMs: at, tab: "money", storage: { "mat.punch": D12 } });
+      const be = await phone(page, { nowMs: at, tab: "money", storage: { "chi.punch": D12 } });
       assert.equal(await onTab(page), "money");
       await awayFor(page, be, 40 * MIN);
       // 00:10 on Dec 13.
@@ -313,7 +313,7 @@ module.exports = [
   {
     name: "a return to a new day before the screen has drawn it: the punch waits for today's ticket to stand still, then lies exactly on it",
     async run({ page }) {
-      const be = await phone(page, { nowMs: jp("2037-12-12T23:30:00"), storage: { "mat.punch": D12 } });
+      const be = await phone(page, { nowMs: jp("2037-12-12T23:30:00"), storage: { "chi.punch": D12 } });
       await awayFor(page, be, 40 * MIN);
       await until(async () => (await inView(page)) === D13, "Dec 13 is in view");
       await steady(page);
@@ -393,7 +393,7 @@ module.exports = [
       const moved = await be.fake({ key: "test-key", actor: "Mika", action: "updateStop", args: { id: DINNER, patch: { date: D13, time: "08:30" } } });
       assert.equal(moved.ok, true, moved.message);
       await addPic(be, DINNER, "Mika", 41);
-      await phone(page, { backend: be, nowMs: at, storage: { "mat.punch": D12 } });
+      await phone(page, { backend: be, nowMs: at, storage: { "chi.punch": D12 } });
       await until(() => page.evaluate(() => { const b = document.getElementById("ntBtn"); return !!b && b.getClientRects().length > 0; }), "the next ticket card shows");
       await page.click("#ntBtn");
       await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub")), "the stub is up");
@@ -419,13 +419,13 @@ module.exports = [
       const at = jp("2037-12-12T08:20:00");
       const be = makeBackend(WITH_PLAN, { now: at });
       be.fake.tables.StampDefs.push({ ...STAMP });
-      await open(page, { backend: be, own: "Mika", nowMs: at, tab: "days", pop: true, storage: { ...NONE, "mat.where": "off" } });
+      await open(page, { backend: be, own: "Mika", nowMs: at, tab: "days", pop: true, storage: { ...NONE, "chi.where": "off" } });
       await started(page);
       await page.evaluate(() => {
         globalThis.__punchWrites = 0;
         const set = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (k === "mat.punch") globalThis.__punchWrites++;
+          if (k === "chi.punch") globalThis.__punchWrites++;
           return set.call(this, k, v);
         };
       });
@@ -500,7 +500,7 @@ module.exports = [
   {
     name: "a return with a half-typed receipt kept up on Tickets, on a new trip day: it stays on Tickets and nothing plays",
     async run({ page }) {
-      const be = await phone(page, { nowMs: jp("2037-12-11T23:50:00"), storage: { "mat.punch": D11 } });
+      const be = await phone(page, { nowMs: jp("2037-12-11T23:50:00"), storage: { "chi.punch": D11 } });
       await page.click('#nav button[data-tab="tickets"]');
       await until(async () => (await onTab(page)) === "tickets", "Tickets shows");
       await page.click("#ring");
@@ -548,7 +548,7 @@ module.exports = [
   {
     name: "arrival beats the punch: on Day 2 with both due the board plays and the punch waits for the next open",
     async run({ page }) {
-      await phone(page, { storage: { ...NONE, "mat.arrived": "" } });
+      await phone(page, { storage: { ...NONE, "chi.arrived": "" } });
       await run(page, 1);
       assert.equal(await page.evaluate(() => document.querySelectorAll(".arv").length), 1, "the board");
       assert.equal(await pn(page), 0, "no punch with it");
@@ -583,7 +583,7 @@ module.exports = [
       await page.addInitScript(() => {
         const get = Storage.prototype.getItem;
         Storage.prototype.getItem = function (k) {
-          if (k === "mat.punch") throw new Error("no storage");
+          if (k === "chi.punch") throw new Error("no storage");
           return get.call(this, k);
         };
       });

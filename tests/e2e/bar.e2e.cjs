@@ -445,7 +445,7 @@ module.exports = [
     async run({ page }) {
       // The Days tags already shown, and the old youMoved mark (not yet done) as version 87 kept it.
       const seen = JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true }, youMoved: { n: 0, done: false } });
-      await phone(page, { be: await backend(), tips: true, tab: "days", storage: { "mat.tips": seen } });
+      await phone(page, { be: await backend(), tips: true, tab: "days", storage: { "chi.tips": seen } });
       await page.evaluate(() => (document.getElementById("vDays").scrollTop = 0));
       await page.waitForTimeout(1500);
       assert.equal(await page.evaluate(() => !!document.querySelector('.tip[data-tip="youMoved"]')), false, "no You moved tag");

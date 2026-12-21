@@ -75,6 +75,7 @@
 // day dated where the group is (groupDay, the backend's seenDay rule).
 // shortDay(date): "Nov 25"; stampDay(date): "11.25" (the date string alone).
 
+import { APP_NAME } from "./config.js";
 import { tripNow, stayFor, nightOf, minutesOf, zoneOf, instantOf, looksLikeFlight, stopsFor } from "./plan.js";
 import { ticketKinds, ticketMark, whoseOf, stayPictures, paperPictures, sameName } from "./tickets.js";
 import { point, metres, distanceText } from "./geo.js";
@@ -244,7 +245,7 @@ export function missing(s, nowMs) {
     }
     // Self check-in with nothing typed in how to get in (#136), from 2 days before the first night.
     if (stay.selfCheckin === true && !str(stay.entry) && first >= today && first <= dayPlus(today, ENTRY_AHEAD)) {
-      out.push({ id: "entry:" + stay.id, kind: "entry", date: first, time: "", label: ENTRY_LABEL, title, why: "No entry code in MAT yet", open: { type: "stay-edit", id: stay.id, to: "entry" } });
+      out.push({ id: "entry:" + stay.id, kind: "entry", date: first, time: "", label: ENTRY_LABEL, title, why: "No entry code in " + APP_NAME + " yet", open: { type: "stay-edit", id: stay.id, to: "entry" } });
     }
     // Arriving after check-in closes (#159), from 4 days before the first night.
     if (first >= today && first <= dayPlus(today, STAY_AHEAD)) {
@@ -331,7 +332,7 @@ export function missing(s, nowMs) {
           date,
           time: "",
           label: PAPERS_LABEL,
-          title: "No arrival documents in MAT for " + nameList(without),
+          title: "No arrival documents in " + APP_NAME + " for " + nameList(without),
           why: "The arrival form QR can go in Documents.",
           open: { type: "papers" },
         });

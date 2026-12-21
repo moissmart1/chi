@@ -208,7 +208,7 @@ module.exports = [
       await openDesk(page);
       assert.match(await text(page, "#photoDesk .pd-strip .pd-h"), /^Today’s strip ?SAT 12 DEC · 1 OF 4 SHOT$/);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-big .pd-fr")].map((b) => b.dataset.n)), ["1", "2", "3", "4"]);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-strip .pd-edge span")].map((s) => s.textContent)), ["MAT 400", "▸ 01 · 02 · 03 · 04", "DAY 3"]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-strip .pd-edge span")].map((s) => s.textContent)), ["Wendy’s 400", "▸ 01 · 02 · 03 · 04", "DAY 3"]);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#photoDesk .pd-fr[data-n="1"] .pd-who')].map((s) => s.textContent + (s.classList.contains("no") ? "-" : "+"))), ["MI-", "AR+", "TE+"]);
       assert.equal(await text(page, '#photoDesk .pd-fr[data-n="1"] .pd-more'), "2 shots");
       assert.equal(await page.evaluate(() => document.querySelector('#photoDesk .pd-fr[data-n="1"]').getAttribute("aria-label")), "Frame 01. A cat on a wall. 2 shots.");
@@ -231,7 +231,7 @@ module.exports = [
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-roll .pd-d[data-date]")].map((d) => !!d.querySelector(".pd-stamp"))), [true, false, false]);
       assert.match(await text(page, '#photoDesk .pd-d[data-date="2037-12-12"]'), /^12 ?TODAY$/);
       assert.match(await text(page, "#photoDesk .pd-rollsec .pd-h"), /1 OF 6 SHOT · 5 TO GO$/);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-rollsec .pd-edge span")].map((s) => s.textContent)), ["MAT 400", "ROLL 01 · 6 EXP", "11–13 DEC"]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#photoDesk .pd-rollsec .pd-edge span")].map((s) => s.textContent)), ["Wendy’s 400", "ROLL 01 · 6 EXP", "11–13 DEC"]);
       assert.equal(await page.evaluate(() => document.querySelector('#photoDesk .pd-c[data-n="5"]').classList.contains("is-l")), true, "a later date is dimmer");
       await openFrame(page, 9);
       assert.equal(await text(page, "#photoDesk .pd-fp .pd-band span:last-child"), "FRI 11 DEC");
@@ -673,7 +673,7 @@ module.exports = [
       assert.equal(await page.evaluate(() => document.getElementById("photosBtn").hidden), true);
       assert.equal(await page.evaluate(() => document.getElementById("youBtn").getClientRects().length > 0), true, "You is in the bar");
       const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
-      assert.ok(!dbs.includes("mat-photos"), JSON.stringify(dbs));
+      assert.ok(!dbs.includes("chi-photos"), JSON.stringify(dbs));
       const r = await page.evaluate(() => globalThis.MAT_FAKE_API({ key: "test-key", actor: "Mika", action: "addPhoto", args: { photo: { id: "sharedtry01", frame: 1, w: 10, h: 10, data: "/9j/AAAA", thumb: "/9j/AAAA" } } }));
       assert.equal(r.ok, false);
       assert.equal(indexRows(be).length, 0);
@@ -692,7 +692,7 @@ module.exports = [
       await page.evaluate(() => globalThis.__matTest.openPhotoDesk(null, { frame: 2 }));
       assert.equal(await page.evaluate(() => document.getElementById("photoDesk").classList.contains("is-open")), false);
       const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
-      assert.ok(!dbs.includes("mat-photos"), JSON.stringify(dbs));
+      assert.ok(!dbs.includes("chi-photos"), JSON.stringify(dbs));
       assert.equal(sent(be, "photos").length, 0, "never asks for the index");
       const key = viewerKey(be, "Nana");
       const r = await page.evaluate((k) => globalThis.MAT_FAKE_API({ key: k, action: "addPhoto", args: { photo: { id: "viewertry01", frame: 1, w: 10, h: 10, data: "/9j/AAAA", thumb: "/9j/AAAA" } } }), key);

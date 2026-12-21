@@ -1,12 +1,14 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The tags that teach what a person would not find alone (issue #97, look B):
 // each shown beside its own thing the first time that thing comes up. This is
-// the pure part: the words, and what is kept under mat.tips,
+// the pure part: the words, and what is kept under chi.tips,
 // { [id]: { n, done } } (n: how many times the tag was drawn).
 // A tag that was only looked past comes once more, then never; "Got it", or
 // doing the thing, ends it for good.
 
-export const KEY = "mat.tips";
+import { STORAGE_PREFIX } from "./config.js";
+
+export const KEY = STORAGE_PREFIX + "tips";
 export const MAX_SHOWN = 2;
 
 export const TIPS = {

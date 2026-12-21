@@ -20,6 +20,7 @@
 //   otherwise, and after We're in on this phone (doorIn = that stay's id).
 // night is js/plan.js nightOf's { total, n, state }.
 
+import { APP_NAME } from "./config.js";
 import { dayHead } from "./format.js";
 import { NIGHT_ENDS_MIN, dayBefore, tripNow, arrivalStay, nightOf } from "./plan.js";
 import { passCase } from "./passcase.js";
@@ -126,7 +127,7 @@ export function entryWords(stay, today, minutes) {
       code: "",
       how: when === "before" ? "" : "See the host’s message in the booking app.",
       long: false,
-      none: when === "before" ? "Entry code not in MAT yet" : "Entry code: not in MAT",
+      none: when === "before" ? "Entry code not in " + APP_NAME + " yet" : "Entry code: not in " + APP_NAME,
       foot: ENTRY_NONE,
     };
   }

@@ -13,8 +13,8 @@
 // print of each stop it added as the batch left it (8 hex characters, so a
 // stop changed since is left alone), and when it was taken back ("" until
 // then). Ids, counts and times only: never a name, a reference or a file name.
-// Kept newest first, 5 at most, under mat.bulkBatch (cleared with every
-// other mat.* key by Forget this phone and a refused key, js/forget.js).
+// Kept newest first, 5 at most, under chi.bulkBatch (cleared with every
+// other chi.* key by Forget this phone and a refused key, js/forget.js).
 //
 // - batchOf(fields) -> a batch, every field checked (ids by shape only).
 // - readBatches(text) / writeBatches(list) / loadBatches(storage) /
@@ -25,9 +25,10 @@
 //   the batch left it, no picture on it but the batch's own being taken off.
 // - resultText(...) / rowText(batch, where) -> the words.
 
+import { STORAGE_PREFIX } from "./config.js";
 import { clock, dayHead, localDay } from "./format.js";
 
-export const BATCH_KEY = "mat.bulkBatch";
+export const BATCH_KEY = STORAGE_PREFIX + "bulkBatch";
 export const BATCH_MAX = 5;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{7,39}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;

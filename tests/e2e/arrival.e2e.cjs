@@ -1,6 +1,6 @@
 // The arrival board (effect 3B, js/views/arrival.js): on the first open in Japan a board opens over
 // the top of Days, its cells flicker and lock, it holds, then it closes back to the strip. Once per
-// phone (mat.arrived holds "clock"); laid over Days, nothing under it moves. Every name and time is made up.
+// phone (chi.arrived holds "clock"); laid over Days, nothing under it moves. Every name and time is made up.
 // The page's clock is paused: the case moves it with page.clock.runFor, which runs the board's timers.
 // Pictures are taken only when MAT_ARRIVAL_SHOTS names a folder.
 
@@ -19,7 +19,7 @@ const DEC9_AM = Date.parse("2037-12-09T07:00:00-05:00");
 const BEFORE = Date.parse("2037-11-21T19:00:00-05:00");
 const DEC12 = Date.parse("2037-12-12T08:20:00+09:00");
 const MIN = 60000;
-const NONE = { "mat.arrived": "" };
+const NONE = { "chi.arrived": "" };
 
 async function shot(page, name, { lamp = false } = {}) {
   if (!SHOTS) return;
@@ -40,14 +40,14 @@ async function shot(page, name, { lamp = false } = {}) {
 const started = (page) => until(() => page.evaluate(() => !!globalThis.__matTest && globalThis.__matTest.started === true), "the start's open check has run");
 async function phone(page, { seed = WITH_PLAN, nowMs = ARRIVAL, storage = NONE, tab = "days", count = 0, ...more } = {}) {
   const backend = makeBackend(seed, { now: nowMs });
-  await open(page, { backend, nowMs, tab, storage: { "mat.where": "off", ...storage }, ...more });
+  await open(page, { backend, nowMs, tab, storage: { "chi.where": "off", ...storage }, ...more });
   await started(page);
   if (count) await until(() => page.evaluate((n) => document.querySelectorAll("#rail .pg .tk").length === n, count), "the tickets draw");
   else await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
 const arv = (page) => page.evaluate(() => document.querySelectorAll(".arv").length);
-const mark = (page) => page.evaluate(() => localStorage.getItem("mat.arrived"));
+const mark = (page) => page.evaluate(() => localStorage.getItem("chi.arrived"));
 const run = (page, ms) => page.clock.runFor(ms);
 // Runs the page's clock in small steps until `check` (in the page) holds.
 async function runTo(page, check, message) {
@@ -113,7 +113,7 @@ const STAMP = { id: "s03", date: "2037-12-12", name_ja: "試3", name_en: "Testvi
 
 module.exports = [
   {
-    name: "first open in Japan: the board opens over the strip, fills and locks, closes; mat.arrived holds clock",
+    name: "first open in Japan: the board opens over the strip, fills and locks, closes; chi.arrived holds clock",
     async run({ page }) {
       await phone(page);
       assert.equal(await arv(page), 1, "the board is over the strip");
@@ -133,7 +133,7 @@ module.exports = [
   {
     name: "the plain strip before it, for the pictures",
     async run({ page }) {
-      await phone(page, { storage: { "mat.arrived": '["off"]' } });
+      await phone(page, { storage: { "chi.arrived": '["off"]' } });
       assert.equal(await arv(page), 0);
       await shot(page, "3B-before-390x844-days");
     },
@@ -156,9 +156,9 @@ module.exports = [
   {
     name: "nothing under it moves: the strip, the rail, the scroll place and today's ticket are the same before, during and after",
     async run({ page }) {
-      const be = await phone(page, { storage: { "mat.arrived": '["off"]' } });
+      const be = await phone(page, { storage: { "chi.arrived": '["off"]' } });
       const before = await under(page);
-      await page.evaluate(() => localStorage.setItem("mat.arrived", ""));
+      await page.evaluate(() => localStorage.setItem("chi.arrived", ""));
       await setHidden(page, true);
       await advance(page, be, 31 * MIN);
       await setHidden(page, false);
@@ -221,9 +221,9 @@ module.exports = [
       const be = makeBackend(WITH_PLAN, { now: DEC12 });
       const r = await be.fake({ key: "test-key", actor: "Mika", action: "addTicket", args: { ticket: { id: "tkt3b000001", stop: "planstop1203", who: "", seat: "", page: 1, mime: "image/png", w: 120, h: 120, data: png(120, 120, 77) } } });
       assert.equal(r.ok, true, r.message);
-      await open(page, { backend: be, nowMs: DEC12, tab: "days", storage: { "mat.where": "off" } });
+      await open(page, { backend: be, nowMs: DEC12, tab: "days", storage: { "chi.where": "off" } });
       await started(page);
-      await page.evaluate(() => localStorage.setItem("mat.arrived", ""));
+      await page.evaluate(() => localStorage.setItem("chi.arrived", ""));
       await page.click('#nav button[data-tab="tickets"]');
       await until(() => page.evaluate(() => !!document.querySelector('#nav button[data-tab="tickets"].is-active')), "Tickets is showing");
       await run(page, 500);
@@ -258,7 +258,7 @@ module.exports = [
     async run({ page }) {
       const be = makeBackend(WITH_PLAN, { now: DEC12 });
       be.fake.tables.StampDefs.push({ ...STAMP });
-      await open(page, { backend: be, own: "Mika", nowMs: DEC12, tab: "days", pop: true, storage: { ...NONE, "mat.where": "off" } });
+      await open(page, { backend: be, own: "Mika", nowMs: DEC12, tab: "days", pop: true, storage: { ...NONE, "chi.where": "off" } });
       await started(page);
       await atRest(page, "#spop", { message: "the stamp comes up" });
       assert.equal(await arv(page), 0, "not under the stamp");
@@ -311,7 +311,7 @@ module.exports = [
   {
     name: "storage that cannot be read: no board, no error",
     async run({ page }) {
-      await phone(page, { storage: { "mat.arrived": "{not json" } });
+      await phone(page, { storage: { "chi.arrived": "{not json" } });
       assert.equal(await arv(page), 0);
     },
   },

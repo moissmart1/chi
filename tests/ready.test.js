@@ -230,7 +230,7 @@ test("the sheet: verdict, rows, notes and key for each kind", () => {
   const ready = sh(WEEKS, {}, {});
   assert.equal(ready.verdict, "Ready for no signal.");
   assert.deepEqual(ready.rows.map((r) => [r.label, r.value]), [["The trip", "on this phone"], ["Tickets", "all 9 pictures on this phone"]]);
-  assert.deepEqual(ready.notes, ["Here in Safari. Safari can clear a site it has not seen for a week, so open MAT now and then. The Home Screen app keeps its own copy: open it once with signal too."]);
+  assert.deepEqual(ready.notes, ["Here in Safari. Safari can clear a site it has not seen for a week, so open Wendy’s now and then. The Home Screen app keeps its own copy: open it once with signal too."]);
   assert.equal(ready.key, "");
   assert.equal(sh(WEEKS, { tickets: [] }, {}).rows[1].value, "no tickets yet");
   assert.deepEqual(sh(WEEKS, {}, { standalone: true }).notes, ["Here in the Home Screen app. Safari keeps its own copy."]);
@@ -248,8 +248,8 @@ test("the sheet: verdict, rows, notes and key for each kind", () => {
   assert.equal(sh(WEEKS, {}, { have: lacking("s1"), failed: true }).notes[1], "Some pictures would not download. This phone may be full, or the signal dropped. Retry on Wi‑Fi.");
   assert.equal(sh(WEEKS, {}, { have: lacking("s1"), failed: true }).key, "Retry");
   assert.equal(sh(WEEKS, {}, { kept: false, noStore: true }).notes[1], "This window keeps nothing after it is closed (a private window, or storage is off). Open your link in an ordinary Safari window.");
-  assert.equal(sh(WEEKS, {}, { lasting: false }).notes[1], "Pictures can’t be saved on this phone right now. Close MAT and open it again.");
-  assert.equal(sh(WEEKS, {}, { kept: false, noStore: true, standalone: true }).notes[1], "Pictures can’t be saved on this phone right now. Close MAT and open it again.", "never Safari in the Home Screen app");
+  assert.equal(sh(WEEKS, {}, { lasting: false }).notes[1], "Pictures can’t be saved on this phone right now. Close Wendy’s and open it again.");
+  assert.equal(sh(WEEKS, {}, { kept: false, noStore: true, standalone: true }).notes[1], "Pictures can’t be saved on this phone right now. Close Wendy’s and open it again.", "never Safari in the Home Screen app");
   assert.equal(sh(WEEKS, {}, { shell: false }).notes[1], "The app is still saving itself to this phone. It takes a moment with signal.");
   assert.equal(sh(WEEKS, { online: false }, { have: lacking("s1") }).notes[1], "No signal now. The missing pictures come by themselves when it is back.");
   assert.equal(sh(WEEKS, { online: false }, { have: lacking("s1"), mode: "open" }).notes[2], "No signal now. Download them when it is back.");
@@ -302,7 +302,7 @@ test("issue #126: the newer plan could not be saved: never ready for that copy, 
     const sheet = sheetFor(m);
     assert.equal(sheet.verdict, "Not ready for no signal yet.");
     assert.equal(sheet.rows[0].value, "an older plan on this phone");
-    assert.ok(sheet.notes.includes("The newest plan couldn’t be saved on this phone (it may be full). With no signal it would show the older one. MAT tries again while it is open."));
+    assert.ok(sheet.notes.includes("The newest plan couldn’t be saved on this phone (it may be full). With no signal it would show the older one. Wendy’s tries again while it is open."));
     assert.deepEqual(youRow(m), { small: "This phone holds an older plan", value: "Older plan", not: true });
   }
   const m = phoneReady(state(), DAY12, env({ cacheFailed: true }));
@@ -320,10 +320,10 @@ test("issue #126: the newer plan could not be saved: never ready for that copy, 
 test("the sheet's last note tells a friend what the organiser can see; the owner's phone says it the other way; the shared link says nothing", () => {
   const m = phoneReady(state(), WEEKS, env());
   const friend = sheetFor(m, { owner: "Mika", mine: "Aron" });
-  assert.equal(friend.notes.at(-1), "Mika can see that you have opened MAT and whether this phone is ready for no signal. Nothing else.");
+  assert.equal(friend.notes.at(-1), "Mika can see that you have opened Wendy’s and whether this phone is ready for no signal. Nothing else.");
   assert.equal(friend.notes.length, 2);
   const owner = sheetFor(m, { owner: "Mika", mine: "mika " });
-  assert.equal(owner.notes.at(-1), "The others’ phones tell you that they have opened MAT and whether they are ready for no signal. Nothing else.");
+  assert.equal(owner.notes.at(-1), "The others’ phones tell you that they have opened Wendy’s and whether they are ready for no signal. Nothing else.");
   assert.deepEqual(sheetFor(m, { owner: "Mika", mine: "" }).notes, sheetFor(m).notes, "the shared link: no note");
   assert.equal(sheetFor(m).notes.length, 1);
   assert.equal(seenNote({ owner: "", mine: "Aron" }), "", "no organiser known: nothing");
@@ -358,7 +358,7 @@ test("the first pass on a phone says so whatever the date; slipLine; waitWords",
   assert.equal(waitWords(121), "a few minutes");
   assert.deepEqual(slipLine(first), { jp: "保存中", text: "Saving 9 of 76", right: "about a minute", pct: 11 });
   assert.deepEqual(slipLine({ kind: "fetching", mode: "all", progress: { at: 50, of: 200, left: 150 } }), { jp: "保存中", text: "Saving 50 of 200", right: "a few minutes", pct: 25 });
-  assert.deepEqual(slipLine({ kind: "ready", mode: "all", total: 76 }), { jp: "保存済", text: "All 76 saved. Close MAT whenever you like.", right: "", pct: null });
+  assert.deepEqual(slipLine({ kind: "ready", mode: "all", total: 76 }), { jp: "保存済", text: "All 76 saved. Close Wendy’s whenever you like.", right: "", pct: null });
   assert.deepEqual(slipLine({ kind: "wait", mode: "all", n: 67 }), { jp: "圏外", text: "No signal. 67 come when signal is back.", right: "", pct: null });
   assert.equal(slipLine({ kind: "wait", mode: "open", n: 67 }), null, "Only when I open one: no lower line");
   assert.equal(slipLine({ kind: "failed", mode: "all", n: 3 }), null);
@@ -372,7 +372,7 @@ test("#191: no signal with a boarding pass still in the airline's app says what 
   assert.equal(m.ext, true);
   assert.deepEqual(m.strip, { tone: "green", jp: "圏外", text: "No signal · plan and tickets saved here. Boarding pass: airline app" });
   assert.ok(!/everything/i.test(m.strip.text + m.aria));
-  assert.equal(m.aria, "No signal. The plan and saved tickets are on this phone. The next boarding pass is in the airline’s app, not in MAT. Details");
+  assert.equal(m.aria, "No signal. The plan and saved tickets are on this phone. The next boarding pass is in the airline’s app, not in Wendy’s. Details");
   assert.match(youRow(m).small, /boarding pass is in the airline’s app/);
   // None due: today's words.
   const plain = phoneReady(state({ online: false }), DAY12, env());

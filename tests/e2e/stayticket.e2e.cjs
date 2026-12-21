@@ -285,7 +285,7 @@ cases.push({
     assert.equal(backend.fake.tables.Tickets.length, 0);
     assert.equal(calls(backend, "saveStay").length, 0, "nothing typed: no saveStay");
     await until(() => page.evaluate(() => (globalThis.__matTest.store.state.tickets || []).some((t) => t.stay === "planstay0001")), "the picture is on the phone, on the stay");
-    assert.ok((await page.evaluate(() => localStorage.getItem("mat.queue"))).includes("planstay0001"), "waiting in mat.queue with its stay");
+    assert.ok((await page.evaluate(() => localStorage.getItem("chi.queue"))).includes("planstay0001"), "waiting in chi.queue with its stay");
     // The card shows the booking from the waiting picture.
     await until(() => page.evaluate(() => !!document.querySelector("#stay .bk-key")), "the booking shows from the waiting picture");
     drop = false;
@@ -362,7 +362,7 @@ cases.push({
     await expectText(page, "#bulk .ba-card .ba-q", "宿泊 A STAYT030 · lodging");
     await expectText(page, "#bulk .ba-card .ba-fn", "Lakeside Airport Inn · Dec 8");
     await expectText(page, "#bulk .ba-card .ba-ask", "A stay with no card yet: add it?");
-    await expectText(page, "#bulk .ba-card .ba-hint", "The list dates it Dec 8, one night. No stay in MAT has that night.");
+    await expectText(page, "#bulk .ba-card .ba-hint", "The list dates it Dec 8, one night. No stay in Wendy’s has that night.");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#bulk .ba-card .ba-opts > button")].map((b) => b.textContent)), ["宿Add the stay and its bookingLakeside Airport Inn · night of Dec 8›", "Skip›"]);
     // Untied: the stays first, under 宿泊.
     await page.click('#bulk [data-act="untie"]');
@@ -486,7 +486,7 @@ cases.push({
     // class wait: the close follows the page's own timers, so the clock moves on while it waits; atRest follows.
     await until(async () => { await advance(page, backend, 500); return !(await isOpen(page, "staySheet")); }, "Edit stay closes", 15000);
     await atRest(page, "#staySheet", { open: false, message: "Edit stay closes" });
-    assert.ok((await page.evaluate(() => localStorage.getItem("mat.queue"))).includes("planstay0001"), "waiting in mat.queue");
+    assert.ok((await page.evaluate(() => localStorage.getItem("chi.queue"))).includes("planstay0001"), "waiting in chi.queue");
     assert.equal(backend.fake.tables.Tickets.length, 0);
     // MAT closed at once (a reload), then signal back.
     await page.reload();

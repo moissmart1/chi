@@ -2,7 +2,7 @@
 // Starts the app: takes the trip key from the invite link, builds the api and
 // the store, mounts the screens (Days, Before we go, Tickets and Money) and boots.
 
-import { API_URL } from "./config.js";
+import { API_URL, STORAGE_PREFIX, CACHE_PREFIX, NEW_VERSION_MESSAGE } from "./config.js";
 import { createApi } from "./api.js";
 import { createStore } from "./store.js";
 import { createClock } from "./clock.js";
@@ -79,7 +79,7 @@ const DEMO_GUARD_MS = 30000;
 function phoneStorage() {
   try {
     const s = globalThis.localStorage;
-    s.getItem("mat.key");
+    s.getItem(STORAGE_PREFIX + "key");
     return { storage: s, durableStorage: true };
   } catch {
     const mem = new Map();
@@ -123,20 +123,20 @@ function takeKey(storage) {
   if (!key) return none;
   let stored = null;
   try {
-    stored = storage.getItem("mat.key");
+    stored = storage.getItem(STORAGE_PREFIX + "key");
   } catch {
     stored = null;
   }
   if (stored && stored !== key) return { key: null, candidate: key };
   try {
-    storage.setItem("mat.key", key);
+    storage.setItem(STORAGE_PREFIX + "key", key);
   } catch {
     // nowhere to keep it: it works for this visit only
   }
   return { key, candidate: null };
 }
 
-// The phone's storage, except that mat.key falls back to the key from this
+// The phone's storage, except that chi.key falls back to the key from this
 // visit (its link, or a pasted one) when the phone could not keep it.
 function withKey(storage, keyHere) {
   return {
@@ -147,7 +147,7 @@ function withKey(storage, keyHere) {
       } catch {
         v = null;
       }
-      return v === null && k === "mat.key" ? keyHere() : v;
+      return v === null && k === STORAGE_PREFIX + "key" ? keyHere() : v;
     },
     setItem: (k, v) => storage.setItem(k, v),
     removeItem: (k) => storage.removeItem(k),
@@ -168,8 +168,8 @@ function unsettled(s) {
 const OWED = "money:owed";
 
 // The screens. showTab(tab) shows one, marks its button and makes the
-// others inert; with `remember` it keeps the choice (mat.tab) and the trip day
-// it was made on (mat.tabDay, by the real time, never the demo clock).
+// others inert; with `remember` it keeps the choice (chi.tab) and the trip day
+// it was made on (chi.tabDay, by the real time, never the demo clock).
 function mountTabs(store, storage) {
   const views = { days: document.getElementById("vDays"), before: document.getElementById("vBefore"), tickets: document.getElementById("vTickets"), money: document.getElementById("vMoney") };
   const nav = document.getElementById("nav");
@@ -180,8 +180,8 @@ function mountTabs(store, storage) {
       return null;
     }
   };
-  const keptTab = TABS.includes(read("mat.tab")) ? read("mat.tab") : null;
-  const keptDay = read("mat.tabDay");
+  const keptTab = TABS.includes(read(STORAGE_PREFIX + "tab")) ? read(STORAGE_PREFIX + "tab") : null;
+  const keptDay = read(STORAGE_PREFIX + "tabDay");
   // A look-only link (issue 103) has Days and nothing else: whatever is asked, Days shows,
   // nothing is remembered, and there is no Money pane beside it on a computer.
   const viewer = () => store.state.viewer === true;
@@ -238,8 +238,8 @@ function mountTabs(store, storage) {
     if (!remember || wide || t === "before" || t === "tickets") return;
     const trip = store.state.trip;
     try {
-      storage.setItem("mat.tab", t);
-      storage.setItem("mat.tabDay", tripNow(store.state, Date.now()).date);
+      storage.setItem(STORAGE_PREFIX + "tab", t);
+      storage.setItem(STORAGE_PREFIX + "tabDay", tripNow(store.state, Date.now()).date);
     } catch {
       // private mode: it opens on Days next time
     }
@@ -328,9 +328,9 @@ function start() {
   let compass;
   const api = createApi({
     url: API_URL,
-    getKey: () => storage.getItem("mat.key"),
+    getKey: () => storage.getItem(STORAGE_PREFIX + "key"),
     // On its own link the backend knows who this is: no name is sent.
-    getActor: () => (store && store.state.personal ? undefined : (store && store.state.me) || storage.getItem("mat.me")),
+    getActor: () => (store && store.state.personal ? undefined : (store && store.state.me) || storage.getItem(STORAGE_PREFIX + "me")),
   });
   // The store's own requests (load, rev, money, ticks, tickets), counted while
   // on their way: the Photo Desk sends nothing while any is (money, ticks and
@@ -351,7 +351,7 @@ function start() {
     });
     return p;
   };
-  // The Photo Desk (写真部, js/photos.js): its own keep ("mat-photos") and
+  // The Photo Desk (写真部, js/photos.js): its own keep (chi-photos) and
   // queue, made only for a person on their own link, never for a look-only
   // link; js/store.js never sees either.
   let photoKeep = null;
@@ -368,7 +368,7 @@ function start() {
   // waiting for its next contact) holds it at most BACKGROUND_WAIT_MS (js/photos.js).
   const photoHeld = () => storeCalls > 0 || store.busy();
   // Made and started once a person's own link has loaded: never on a
-  // look-only link (it never even opens "mat-photos"), never on the shared key.
+  // look-only link (it never even opens chi-photos), never on the shared key.
   function startPhotos() {
     if (photoDesk || !connected || !store || !photosAfterBoot) return;
     const s = store.state;
@@ -399,7 +399,7 @@ function start() {
   // The trip taken off this phone. A refused link: the keep's index and
   // pictures go, the person's own unsent shots stay (sent again only under
   // that person's next link). Forget: the database is deleted (js/forget.js
-  // deletes every mat-* database as well). The desk stops either way; the
+  // deletes every chi-* database as well). The desk stops either way; the
   // next link's load makes a new one.
   function wipePhotos(forget) {
     if (photoDesk) photoDesk.stop();
@@ -407,9 +407,9 @@ function start() {
     const k = photoKeep;
     photoKeep = null;
     // Only a keep this visit opened: none is made here (opening one would make
-    // an empty mat-photos on a phone that never had one). One from an earlier
+    // an empty chi-photos on a phone that never had one). One from an earlier
     // visit keeps its index until the next start on a person's link replaces
-    // it; Forget deletes every mat-* database (js/forget.js).
+    // it; Forget deletes every chi-* database (js/forget.js).
     try {
       if (k) k.wipe({ keepOut: !forget }).catch(() => {});
     } catch {
@@ -425,10 +425,10 @@ function start() {
   // (a refused key whose deletion was held up, or the page closed before it
   // finished) are deleted now (wave C2, V-4). A pasted link restarts it.
   // The plan, when it does not fit in localStorage (issue #133): kept whole
-  // in IndexedDB ("mat-plan"). The store saves to it, reads it at a start and
+  // in IndexedDB (chi-plan). The store saves to it, reads it at a start and
   // takes it off with the trip; a start with no key deletes any left behind.
   const planKeep = createPlanKeep();
-  if (!storage.getItem("mat.key")) {
+  if (!storage.getItem(STORAGE_PREFIX + "key")) {
     keep.wipe();
     planKeep.wipe();
   }
@@ -436,7 +436,7 @@ function start() {
   // meanwhile is kept only after it (wave C2, V-1).
   let forgetting = null;
   // Where the phone is: kept in memory only, never sent or stored (js/where.js);
-  // mat.where holds the choice alone. The trip taken off this phone (a refused
+  // chi.where holds the choice alone. The trip taken off this phone (a refused
   // link, Forget this phone) resets it and keeps no choice: nothing of it is
   // written, and the phone is not asked, until a new link is pasted (as
   // Chicago, chi#12). Started further down, as before.
@@ -615,7 +615,7 @@ function start() {
   ready.subscribe(() => readyTick());
   // Ring up on Days shows Money while the register is open, so each line is
   // seen printing onto the receipt, and goes back to Days when it closes.
-  // Borrowed: mat.tab is left as it was.
+  // Borrowed: chi.tab is left as it was.
   let borrowed = false;
   const register = mountRegister(phone, store, {
     storage: raw,
@@ -762,7 +762,7 @@ function start() {
   // The real ticket, torn off the day's ticket (js/views/stub.js); a stay's
   // booking off its hook, its night by the trip's clock.
   // A ticket still to come's "Add a screenshot" opens Edit at the Ticket part (issue #125).
-  // Online check-in (#180 C): this phone's own "Checked in" ticks (mat.checkin), the window by the trip's clock.
+  // Online check-in (#180 C): this phone's own "Checked in" ticks (chi.checkin), the window by the trip's clock.
   const checkin = createCheckin(raw, store, () => clock.now());
   const stub = mountStub(phone, store, keep, {
     clock: () => tripNow(store.state, clock.now()),
@@ -938,7 +938,7 @@ function start() {
     youKey: () => youKey(),
     demo: clock,
     where,
-    getKey: () => storage.getItem("mat.key"),
+    getKey: () => storage.getItem(STORAGE_PREFIX + "key"),
     // A computer's window shows Days and Money side by side (Before takes the Days pane while it is the tab).
     screen: () => (tabs.tab() === "before" ? "To-do" : tabs.tab() === "tickets" ? "Tickets" : isWide() ? "Days and Money" : tabs.tab() === "days" ? "Days" : "Money"),
     // Try another day: Days follows the demo clock from the picked day's
@@ -1015,7 +1015,7 @@ function start() {
   });
   async function forgetAll() {
     keyHere = null;
-    // Location first: nothing asks the phone or writes mat.where back after this.
+    // Location first: nothing asks the phone or writes chi.where back after this.
     resetWhere();
     // The store is marked wiped first (nothing is written or sent after it),
     // then the ticket pictures: their open database would hold up its deletion.
@@ -1471,10 +1471,10 @@ function start() {
     onFrameNo: (n) => frameMark(FRAME_NO, n),
   });
   // The arrival board (effect 3B, js/views/arrival.js): at an open, the first time in Japan. Its words are
-  // js/board.js arrivalFor; the once-only mark is "clock" in the list in mat.arrived ("off" there: never).
+  // js/board.js arrivalFor; the once-only mark is "clock" in the list in chi.arrived ("off" there: never).
   // Only on Days with nothing up and no demo; under a stamp it waits for the stamp to be put down. Written
   // when it starts (also under reduced motion, where nothing plays); unreadable storage: no board, no throw.
-  const ARRIVED = "mat.arrived";
+  const ARRIVED = STORAGE_PREFIX + "arrived";
   const arrivedMarks = () => {
     try {
       const v = JSON.parse(raw.getItem(ARRIVED) || "[]");
@@ -1537,12 +1537,12 @@ function start() {
     }
   });
   // The new-day punch (effect 2B, js/views/punch.js): at an open on a trip day after the first, once a day.
-  // js/punch.js punchDue says when; the once-only mark is today's date in mat.punch ("off" there: never).
+  // js/punch.js punchDue says when; the once-only mark is today's date in chi.punch ("off" there: never).
   // Looked at just after the open has run its course (a return moves the rail to today in Days' own handler,
   // after this one), never over anything up; under the day's stamp it waits for the stamp to be put down.
   // Written when it starts (also under Reduce Motion, where nothing plays), never when something was up;
   // storage that will not answer: no punch, no throw.
-  const PUNCH = "mat.punch";
+  const PUNCH = STORAGE_PREFIX + "punch";
   const punch = mountPunch(document.getElementById("vDays"), { ticketAt: days.ticketAt, onEnd: () => frameAfter() });
   let punchWaits = false; // tried while a stamp was up: tried again when it is put down
   let punchTimer = 0;
@@ -1647,10 +1647,10 @@ function start() {
   // kept frames), and a return to the front after FRAME_AWAY_MS or more away. Never on a tick, a sync, a
   // tab change, a sheet closing or a redraw: once up, js/views/days.js keeps it until Not now, a shot of
   // mine on its frame, its window closing, or the trip going.
-  // This phone only: mat.frameNo (Not now today) and mat.frameSeen (slips that came up today), each
-  // { date, ns }; a new date clears them. Both are mat.* keys, so Forget and a refused link take them.
-  const FRAME_NO = "mat.frameNo";
-  const FRAME_SEEN = "mat.frameSeen";
+  // This phone only: chi.frameNo (Not now today) and chi.frameSeen (slips that came up today), each
+  // { date, ns }; a new date clears them. Both are chi.* keys, so Forget and a refused link take them.
+  const FRAME_NO = STORAGE_PREFIX + "frameNo";
+  const FRAME_SEEN = STORAGE_PREFIX + "frameSeen";
   const FRAME_AWAY_MS = 5 * 60 * 1000;
   const frameDay = () => tripNow(store.state, clock.now()).date;
   const frameRead = (k) => {
@@ -1884,7 +1884,7 @@ function start() {
   });
   ready.subscribe(noSignalNow);
   // (Version 87's "You moved up here." tag is gone with the 設定 You tag, look C: a phone that kept
-  // its seen-mark under mat.tips is not troubled by it, js/tips.js parseKept reads known tags only.)
+  // its seen-mark under chi.tips is not troubled by it, js/tips.js parseKept reads known tags only.)
   tabs.onShown(() => {
     net.update();
     squaresSoon();
@@ -1904,7 +1904,7 @@ function start() {
     keyHere = key;
     whereResetSinceKey = false;
     try {
-      raw.setItem("mat.key", key);
+      raw.setItem(STORAGE_PREFIX + "key", key);
     } catch {
       // nowhere to keep it: it works for this visit only
     }
@@ -2017,7 +2017,7 @@ function start() {
   // Another open copy of the app (a second tab) wrote the unsent queue (#108):
   // this copy's own waiting lines are put back if that write left any out.
   // A removal (a wipe in the other tab) is never answered (js/store.js storageEvent).
-  // The same listener hears mat.key removed or the storage cleared (#110: Forget
+  // The same listener hears chi.key removed or the storage cleared (#110: Forget
   // this phone in another tab): the store then takes the trip off this tab by
   // the wipe Forget uses (its clear above: Location reset, pictures, storage).
   // This tab's own copy of the key goes first, or storage would still answer
@@ -2026,21 +2026,21 @@ function start() {
   // first when storage no longer has it, or storage would still answer with it (withKey).
   const keyGone = () => {
     try {
-      if (raw.getItem("mat.key") === null) keyHere = null;
+      if (raw.getItem(STORAGE_PREFIX + "key") === null) keyHere = null;
     } catch {
       // storage that will not answer: left to the store
     }
   };
   window.addEventListener("storage", (ev) => {
     if (!ev || (ev.storageArea && ev.storageArea !== raw)) return;
-    if (ev.key === null || ev.key === "mat.key") keyGone();
+    if (ev.key === null || ev.key === STORAGE_PREFIX + "key") keyGone();
     store.storageEvent(ev);
   });
   // A page shown again from the back/forward cache may have missed those events (#110 M2).
   window.addEventListener("pageshow", (ev) => {
     if (!ev || !ev.persisted) return;
     keyGone();
-    store.storageEvent({ key: "mat.key", newValue: null });
+    store.storageEvent({ key: STORAGE_PREFIX + "key", newValue: null });
   });
 
   // Once started, the list is fetched if it is an hour old.
@@ -2076,7 +2076,7 @@ function start() {
   if (document.visibilityState !== "hidden") startChecking();
 }
 
-// Asks the active worker to keep the offline copy again (sw.js "mat-keep-shell"):
+// Asks the active worker to keep the offline copy again (sw.js chi-keep-shell):
 // register() after Forget revives the same registration, and no install runs
 // to refill what Forget deleted. Resolves once the worker answers.
 function keepShell(reg) {
@@ -2086,7 +2086,7 @@ function keepShell(reg) {
     // true (kept), false (a file did not come), "full" (the phone's storage is full).
     channel.port1.onmessage = (ev) => resolve(ev.data === true || ev.data === "full" ? ev.data : false);
     try {
-      reg.active.postMessage({ type: "mat-keep-shell" }, [channel.port2]);
+      reg.active.postMessage({ type: CACHE_PREFIX + "keep-shell" }, [channel.port2]);
     } catch {
       resolve(false);
     }
@@ -2228,7 +2228,7 @@ function registerWorker() {
     // The worker says a new version has taken over: answer (so it leaves the
     // reloading to this page) and reload when safe.
     navigator.serviceWorker.addEventListener("message", (ev) => {
-      if (!ev.data || ev.data.type !== "mat-new-version") return;
+      if (!ev.data || ev.data.type !== NEW_VERSION_MESSAGE) return;
       try {
         if (ev.ports && ev.ports[0]) ev.ports[0].postMessage("ok");
       } catch {

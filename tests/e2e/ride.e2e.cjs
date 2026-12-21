@@ -37,7 +37,7 @@ async function start(page, { own = "Mika", offline = false } = {}) {
   await open(page, { backend, nowMs: NOON12, own, tab: "days" });
   await page.clock.resume();
   if (offline) {
-    await until(() => page.evaluate(() => (localStorage.getItem("mat.cache") || "").includes("ひかり 123 博多")), "the plan is kept on the phone");
+    await until(() => page.evaluate(() => (localStorage.getItem("chi.cache") || "").includes("ひかり 123 博多")), "the plan is kept on the phone");
     backend.handle = async () => { throw new Error("No signal"); };
     await page.reload();
   }

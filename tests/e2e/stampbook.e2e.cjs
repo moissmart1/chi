@@ -340,14 +340,14 @@ module.exports = [
       await idle(page);
       assert.equal(be.fake.tables.Stamps.length, 0);
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.outbox().waiting), 1);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).length), 1);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).length), 1);
       await advance(page, be, 5 * 60000);
       be.failWith = null;
       await page.evaluate(() => globalThis.__matTest.store.flush());
       await idle(page);
       assert.equal(be.fake.tables.Stamps.length, 1);
       assert.equal(be.fake.tables.Stamps[0].at, new Date(NOON12).toISOString(), "stamped with the time it was pressed, not when it arrived");
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).length), 0);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).length), 0);
     },
   },
   {

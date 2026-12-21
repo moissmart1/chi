@@ -10,5 +10,5 @@ test("each runner owns its loopback listener and cannot borrow another checkout'
   assert.notEqual(first.address().port, second.address().port);
   await assert.rejects(startServer(first.address().port), { code: "EADDRINUSE" });
   const response = await fetch("http://localhost:" + first.address().port);
-  assert.match(await response.text(), /<title>MAT<\/title>/);
+  assert.match(await response.text(), /<title>Wendy’s<\/title>/);
 });

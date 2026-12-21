@@ -30,7 +30,7 @@ module.exports = [
         if (body && body.action === "ticket") await held;
         return plain(body);
       };
-      await open(page, { tab: "days", backend, storage: { "mat.tixFetch": "open" } });
+      await open(page, { tab: "days", backend, storage: { "chi.tixFetch": "open" } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the tickets draw");
       await advance(page, backend, 21000);
       const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row);

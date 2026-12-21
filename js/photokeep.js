@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The Photo Desk's keep on this phone: IndexedDB database "mat-photos", its
+// The Photo Desk's keep on this phone: IndexedDB database chi-photos, its
 // own, never the ticket keep's or the plan's. Nothing of it is ever in
 // the page's storage, and js/store.js never sees it.
 //
@@ -28,7 +28,9 @@
 // The open-with-a-wait and never-hang patterns are js/tickets.js createKeep's
 // (OPEN_WAIT_MS, REOPEN_PAUSE_MS), copied, not shared.
 
-export const PHOTO_DB = "mat-photos";
+import { CACHE_PREFIX } from "./config.js";
+
+export const PHOTO_DB = CACHE_PREFIX + "photos";
 export const OUT_MAX = 30;
 export const FULL_MAX_BYTES = 40 * 1024 * 1024;
 export const THUMBS_MAX = 400;

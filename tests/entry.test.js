@@ -40,12 +40,12 @@ test("the four states by date: typed in or empty, on the arrival day or before i
   assert.deepEqual([typed("2037-12-09").when, typed("2037-12-09").head], ["before", "Self check-in · from Fri Dec 11"]);
   assert.deepEqual([typed("2037-12-12").when, typed("2037-12-12").head], ["after", "Self check-in"]);
   const night = empty("2037-12-11");
-  assert.deepEqual([night.when, night.head, night.none, night.how, night.foot, night.code], ["tonight", "Self check-in · tonight", "Entry code: not in MAT", "See the host’s message in the booking app.", ENTRY_NONE, ""]);
+  assert.deepEqual([night.when, night.head, night.none, night.how, night.foot, night.code], ["tonight", "Self check-in · tonight", "Entry code: not in Wendy’s", "See the host’s message in the booking app.", ENTRY_NONE, ""]);
   const before = empty("2037-12-10");
-  assert.deepEqual([before.when, before.head, before.none, before.how, before.foot], ["before", "Self check-in · from Fri Dec 11", "Entry code not in MAT yet", "", ENTRY_NONE]);
+  assert.deepEqual([before.when, before.head, before.none, before.how, before.foot], ["before", "Self check-in · from Fri Dec 11", "Entry code not in Wendy’s yet", "", ENTRY_NONE]);
   const later = empty("2037-12-12");
-  assert.deepEqual([later.when, later.none, later.how], ["after", "Entry code: not in MAT", "See the host’s message in the booking app."]);
-  assert.equal(entryWords({ ...FLAT, entry: undefined }, "2037-12-10").none, "Entry code not in MAT yet");
+  assert.deepEqual([later.when, later.none, later.how], ["after", "Entry code: not in Wendy’s", "See the host’s message in the booking app."]);
+  assert.equal(entryWords({ ...FLAT, entry: undefined }, "2037-12-10").none, "Entry code not in Wendy’s yet");
 });
 
 test("no usable date (no first night, no clock): the plain head, never tonight", () => {
@@ -60,5 +60,5 @@ test("fix round 1 M1: the night in force, as the card's: past midnight on the ar
   assert.equal(entryWords(FLAT, "2037-12-12", 240).when, "after", "04:00: the night is over");
   assert.equal(entryWords(FLAT, "2037-12-11", 13 * 60).when, "tonight");
   assert.equal(entryWords(FLAT, "2037-12-11", 60).when, "before", "01:00 on the first night's date is still the night before");
-  assert.equal(entryWords({ ...FLAT, entry: "" }, "2037-12-12", 20).none, "Entry code: not in MAT");
+  assert.equal(entryWords({ ...FLAT, entry: "" }, "2037-12-12", 20).none, "Entry code: not in Wendy’s");
 });

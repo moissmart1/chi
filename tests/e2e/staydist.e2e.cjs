@@ -21,7 +21,7 @@ function seed(at = true, over = {}) {
 }
 async function ready(page, { where = "on", geo = {}, at = true, over = {}, ...opts } = {}) {
   await geoStub(page, geo);
-  const backend = await open(page, { seed: seed(at, over), tab: "days", storage: where ? { "mat.where": where } : {}, ...opts });
+  const backend = await open(page, { seed: seed(at, over), tab: "days", storage: where ? { "chi.where": where } : {}, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }

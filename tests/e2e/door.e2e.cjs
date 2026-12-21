@@ -112,7 +112,7 @@ module.exports = [
       await ready(page, T("2037-12-13T20:00:00"), { stay: { entry: "" } });
       await page.clock.resume(); // the sheets slide
       await until(() => shown(page), "the door is drawn");
-      assert.equal(await page.evaluate((s) => document.querySelector(s + " .en-none").textContent, SLIP), "Entry code: not in MAT");
+      assert.equal(await page.evaluate((s) => document.querySelector(s + " .en-none").textContent, SLIP), "Entry code: not in Wendy’s");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .en-box").classList.contains("is-none"), SLIP), true);
       await page.click(SLIP + " .en-type");
       await atRest(page, "#staySheet", { message: "Edit stay opens" });
@@ -184,7 +184,7 @@ module.exports = [
       const topWith = await page.evaluate(() => document.getElementById("rail").getBoundingClientRect().top);
       await page.dispatchEvent(SLIP + " .door-in", "click");
       await until(async () => !(await shown(page)), "the slip goes");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.doorIn")), "planstay0002");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.doorIn")), "planstay0002");
       assert.ok((await page.evaluate(() => document.getElementById("rail").getBoundingClientRect().top)) < topWith - 200, "the rail moved up");
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
@@ -194,9 +194,9 @@ module.exports = [
   {
     name: "a We're in kept for another stay does not hide this one, and is cleared",
     async run({ page }) {
-      await ready(page, T("2037-12-13T20:00:00"), { storage: { "mat.doorIn": "planstay0001" } });
+      await ready(page, T("2037-12-13T20:00:00"), { storage: { "chi.doorIn": "planstay0001" } });
       await until(() => shown(page), "the door is drawn");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.doorIn")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.doorIn")), null);
     },
   },
   {

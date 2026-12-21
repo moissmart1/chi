@@ -45,7 +45,7 @@ async function openYou(page) {
 
 async function pick(page, name) {
   await page.click('#setWho [data-me="' + name + '"]');
-  await until(async () => (await storage(page, "mat.me")) === name, "mat.me is " + name);
+  await until(async () => (await storage(page, "chi.me")) === name, "chi.me is " + name);
 }
 
 module.exports = [
@@ -113,7 +113,7 @@ module.exports = [
     },
   },
   {
-    name: "on the shared link: switching person stores mat.me and #say follows; each person's address shows read-only, with the line to open your own link (security)",
+    name: "on the shared link: switching person stores chi.me and #say follows; each person's address shows read-only, with the line to open your own link (security)",
     async run({ page }) {
       const backend = await ready(page, { seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" }, Aron: { etransfer: "aron@example.test" } } } });
       await expectText(page, "#say", "You’re owed C$1,343.08.");
@@ -167,7 +167,7 @@ module.exports = [
       // A reload keeps you, from the saved trip.
       await page.reload();
       await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.personal === true), "still on the own link");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.me")), "Aron");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.me")), "Aron");
     },
   },
   {
@@ -222,17 +222,17 @@ module.exports = [
     },
   },
   {
-    name: "the stamp sound switch flips On and Off and mat.sound between on and off",
+    name: "the stamp sound switch flips On and Off and chi.sound between on and off",
     async run({ page }) {
       await ready(page);
       await openYou(page);
       await expectText(page, "#setSoundV", "On");
       await page.click("#setSound");
       await expectText(page, "#setSoundV", "Off");
-      assert.equal(await storage(page, "mat.sound"), "off");
+      assert.equal(await storage(page, "chi.sound"), "off");
       await page.click("#setSound");
       await expectText(page, "#setSoundV", "On");
-      assert.equal(await storage(page, "mat.sound"), "on");
+      assert.equal(await storage(page, "chi.sound"), "on");
       await page.click("#setSound");
       await page.click("#youDone");
       await waitYouClosed(page);

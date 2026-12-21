@@ -18,7 +18,7 @@
 // running(at), run(at) -> Promise<sentence>, subscribe(fn) }.
 // Only this phone has its batches (ids, counts and times only). A wipe
 // (Forget this phone, a refused key) empties the memory; storage was
-// cleared with every other mat.* key.
+// cleared with every other chi.* key.
 
 import { batchOf, addBatch, loadBatches, saveBatches, planOf, stopFree, resultText, ticketsBack, picturesOf, NO_SIGNAL, NOT_LOOKED_UP } from "./bulkbatch.js";
 

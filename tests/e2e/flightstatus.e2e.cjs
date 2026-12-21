@@ -50,7 +50,7 @@ async function flight(facts) {
 
 const row = (id) => '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + id + '"]';
 async function stub(page, backend, opts = {}) {
-  await open(page, { backend, tab: "days", nowMs: NOON12, storage: { "mat.where": "off" }, ...opts });
+  await open(page, { backend, tab: "days", nowMs: NOON12, storage: { "chi.where": "off" }, ...opts });
   await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.status === "ready"), "the trip loads");
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), row(SKY)), "the stop draws");
   if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(SKY)))) await page.dispatchEvent(row(SKY) + " .r-b", "click");
@@ -189,7 +189,7 @@ const board = (page) => page.evaluate(() => {
   const t = (n) => [...n.querySelectorAll("i")].map((i) => i.textContent).join("").replace(/\u00a0/g, " ");
   return { row1: [...b.querySelectorAll(".arv-1 > span")].map(t), local: t(b.querySelector(".is-local small")) };
 });
-const marks = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("mat.arrived") || "[]"));
+const marks = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("chi.arrived") || "[]"));
 const started = (page) => until(() => page.evaluate(() => !!globalThis.__matTest && globalThis.__matTest.started === true), "the start's open check has run");
 
 cases.push(
@@ -198,7 +198,7 @@ cases.push(
     async run({ page }) {
       const { backend, put } = await arrivalPhone(page, { nowMs: ARRIVAL, landed: "14:12", asOf: ARRIVAL - 40 * 60000 });
       put();
-      await open(page, { backend, nowMs: ARRIVAL, tab: "days", storage: { "mat.arrived": "", "mat.where": "off" } });
+      await open(page, { backend, nowMs: ARRIVAL, tab: "days", storage: { "chi.arrived": "", "chi.where": "off" } });
       await started(page);
       await until(() => board(page), "the board opens");
       await page.clock.runFor(2500);
@@ -212,7 +212,7 @@ cases.push(
     name: "live trigger: the fact arrives about 20 s after the open with nothing touched: it plays",
     async run({ page }) {
       const { backend, put } = await arrivalPhone(page, { nowMs: DEC18, landed: "11:42", stop: "planstop1201", date: "2037-12-12", no: "QQ300", asOf: DEC18 - 5 * 60000 });
-      await open(page, { backend, nowMs: DEC18, tab: "days", storage: { "mat.arrived": '["clock"]', "mat.where": "off" } });
+      await open(page, { backend, nowMs: DEC18, tab: "days", storage: { "chi.arrived": '["clock"]', "chi.where": "off" } });
       await started(page);
       assert.equal(await board(page), null);
       put();
@@ -226,7 +226,7 @@ cases.push(
     name: "live trigger: the same, but something was touched since the open: no board",
     async run({ page }) {
       const { backend, put } = await arrivalPhone(page, { nowMs: DEC18, landed: "11:42", stop: "planstop1201", date: "2037-12-12", no: "QQ300", asOf: DEC18 - 5 * 60000 });
-      await open(page, { backend, nowMs: DEC18, tab: "days", storage: { "mat.arrived": '["clock"]', "mat.where": "off" } });
+      await open(page, { backend, nowMs: DEC18, tab: "days", storage: { "chi.arrived": '["clock"]', "chi.where": "off" } });
       await started(page);
       await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
       put();

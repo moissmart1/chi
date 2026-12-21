@@ -62,24 +62,24 @@ function makeBackend(seed, { clock, now = Date.now() } = {}) {
 // Opens the app on `page` against a fake backend and returns that backend.
 // - seed / backend: build a backend from `seed`, or use the one given (pass
 //   the same backend to two pages to share it).
-// - key, me, how: put into localStorage as mat.key / mat.me / mat.how; null
+// - key, me, how: put into localStorage as chi.key / chi.me / chi.how; null
 //   leaves it unset. how defaults to "1" (the how-this-works lines already
 //   seen), so only first-open tests see them.
 // - storage: more localStorage keys. Every key is only written when not set
-//   already, so a reload keeps whatever the app stored. "mat.where": "off"
-//   means Location Off chosen in You, so its You mark (mat.whereOff "you",
-//   #138) goes with it; pass "mat.whereOff": null for the old Not now's plain
+//   already, so a reload keeps whatever the app stored. "chi.where": "off"
+//   means Location Off chosen in You, so its You mark (chi.whereOff "you",
+//   #138) goes with it; pass "chi.whereOff": null for the old Not now's plain
 //   off (asked again on its next day).
 // - hash: appended to the address (for example "#k=test-key").
 // - own: a person's name: the phone opens on that person's own link (a
 //   personal key made on the backend, kept as backend.ownKeys[name], so two
 //   pages on one backend share it) in place of the shared key; me is then
 //   theirs (security, 2026-11-18).
-// - mat.arrived is seeded as ["off"] (the arrival board never plays, js/app.js moments); a case about it passes "mat.arrived": "" in storage.
-// - mat.punch is seeded as "off" (the new-day punch never plays, js/app.js moments); a case about it passes "mat.punch": "" in storage.
-// - mat.readyOnce is set by default (a phone that has been ready once, #184 B: no notice at the head of Days); pass null in storage for a first open.
-// - tab: the screen the app last showed, put into localStorage as mat.tab,
-//   with mat.tabDay the Japan date of nowMs (as if it was shown today), so
+// - chi.arrived is seeded as ["off"] (the arrival board never plays, js/app.js moments); a case about it passes "chi.arrived": "" in storage.
+// - chi.punch is seeded as "off" (the new-day punch never plays, js/app.js moments); a case about it passes "chi.punch": "" in storage.
+// - chi.readyOnce is set by default (a phone that has been ready once, #184 B: no notice at the head of Days); pass null in storage for a first open.
+// - tab: the screen the app last showed, put into localStorage as chi.tab,
+//   with chi.tabDay the Japan date of nowMs (as if it was shown today), so
 //   the app opens on it. Default "money"; "days" for the Days screen; null
 //   writes neither (the app then decides, from whatever `storage` holds).
 // Time: the page's clock is installed and paused at nowMs, and a backend
@@ -98,7 +98,7 @@ function makeBackend(seed, { clock, now = Date.now() } = {}) {
 // - pop: false (the default) keeps the stamp that comes up on open (stamp zero, each day's stamp)
 //   from coming up (MAT_TEST_NOPOP, read by js/app.js only beside the fake backend);
 //   true turns it on, for the cases that are about it.
-// - viewer: a name: the phone opens on that name's look-only link (issue 103, viewerKey below), no mat.me.
+// - viewer: a name: the phone opens on that name's look-only link (issue 103, viewerKey below), no chi.me.
 async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1", nowMs = NOON12, storage = {}, backend, hash = "", tab = "money", own = null, viewer = null, shell = true, pop = false, tips = false } = {}) {
   const be = backend || makeBackend(seed, { now: nowMs });
   if (own) {
@@ -133,8 +133,8 @@ async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1
     };
   }));
 
-  const kept = { "mat.key": key, "mat.me": me, "mat.how": how, "mat.tab": tab, "mat.tabDay": tab === null ? null : japanDate(nowMs), "mat.readyOnce": "1", "mat.arrived": '["off"]', "mat.punch": "off" };
-  const youOff = storage["mat.where"] === "off" && !("mat.whereOff" in storage) ? { "mat.whereOff": "you" } : {};
+  const kept = { "chi.key": key, "chi.me": me, "chi.how": how, "chi.tab": tab, "chi.tabDay": tab === null ? null : japanDate(nowMs), "chi.readyOnce": "1", "chi.arrived": '["off"]', "chi.punch": "off" };
+  const youOff = storage["chi.where"] === "off" && !("chi.whereOff" in storage) ? { "chi.whereOff": "you" } : {};
   const entries = Object.entries({ ...kept, ...youOff, ...storage })
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => [k, String(v)]);
@@ -214,7 +214,7 @@ function viewerKey(backend, name) {
 // believed refusal does starts from a first one a minute ago, on the page's
 // clock, so the next refusal is believed at once.
 async function refusedAMinuteAgo(page) {
-  await page.evaluate(() => localStorage.setItem("mat.keyDoubt", String(Date.now() - 60000)));
+  await page.evaluate(() => localStorage.setItem("chi.keyDoubt", String(Date.now() - 60000)));
 }
 
 // Moves the page's clock (running any timers due) and the backend's clock

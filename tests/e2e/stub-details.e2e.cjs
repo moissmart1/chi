@@ -36,7 +36,7 @@ const cases = [[393, 852], [320, 568], [844, 390], [1440, 900]].map(([width, hei
   async run({ page }) {
     const backend = await start(page, true);
     if (width === 320) {
-      await until(() => page.evaluate(() => (localStorage.getItem("mat.cache") || "").includes("https://example.test/manage")), "the plan is kept");
+      await until(() => page.evaluate(() => (localStorage.getItem("chi.cache") || "").includes("https://example.test/manage")), "the plan is kept");
       backend.handle = async () => { throw new Error("No signal"); };
       await page.reload();
     }
@@ -92,7 +92,7 @@ cases.push({
     await review();
     await offer.click();
     await page.locator("#bulkPunch").click();
-    await until(() => page.evaluate(() => !!localStorage.getItem("mat.listSkip")), "the choice is kept");
+    await until(() => page.evaluate(() => !!localStorage.getItem("chi.listSkip")), "the choice is kept");
     await page.reload();
     await review();
     assert.equal(await offer.count(), 0);

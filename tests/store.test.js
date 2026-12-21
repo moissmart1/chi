@@ -37,7 +37,7 @@ function memStorage(init = {}) {
 // A refusal of a key that opened the trip on this phone is believed only when
 // it comes a minute or more after the first (KEY_DOUBTED, 2026-12-10). Cases
 // about what a believed refusal does start from a first one a minute ago.
-const firstRefusedAgo = (storage, at = NOW) => storage.setItem("mat.keyDoubt", String(at - KEY_DOUBT_MS));
+const firstRefusedAgo = (storage, at = NOW) => storage.setItem("chi.keyDoubt", String(at - KEY_DOUBT_MS));
 
 // One phone: a store on its own (or a shared) storage, talking to a fake
 // backend through createApi with a controllable network.
@@ -55,7 +55,7 @@ const OWES = { expenses: [{ id: "exp00009", day: "pre", title: "Lodge", amount: 
 
 function phone({ seed, fake, storage, me = "Mika", durableStorage = true, nowMs = NOW, clock, timeoutMs, ticketData, isHidden, getReady, reloadPage, onWait, planKeep, stampCheckMs } = {}) {
   fake = fake || createFakeBackend(seed);
-  storage = storage || memStorage({ "mat.key": KEY, "mat.me": me });
+  storage = storage || memStorage({ "chi.key": KEY, "chi.me": me });
   const net = { offline: false, knownOffline: false, failing: new Set(), lose: new Set(), garble: new Set(), override: null, holds: [], sent: [] };
   net.hold = (action) => {
     let release;
@@ -78,7 +78,7 @@ function phone({ seed, fake, storage, me = "Mika", durableStorage = true, nowMs 
     }
     return { ok: true, status: 200, text: async () => JSON.stringify(env) };
   };
-  const api = createApi({ url: URL, getKey: () => storage.getItem("mat.key"), getActor: () => storage.getItem("mat.me"), fetchImpl, isOnline: () => !net.knownOffline, ...(timeoutMs ? { timeoutMs } : {}) });
+  const api = createApi({ url: URL, getKey: () => storage.getItem("chi.key"), getActor: () => storage.getItem("chi.me"), fetchImpl, isOnline: () => !net.knownOffline, ...(timeoutMs ? { timeoutMs } : {}) });
   const waits = [];
   const store = createStore({ api, storage, durableStorage, now: clock || (() => nowMs), wait: async (ms) => { waits.push(ms); if (onWait) await onWait(ms); }, ...(ticketData ? { ticketData } : {}), ...(isHidden ? { isHidden } : {}), ...(getReady ? { getReady } : {}), ...(reloadPage ? { reloadPage } : {}), ...(planKeep ? { planKeep } : {}), ...(stampCheckMs ? { stampCheckMs } : {}) });
   return { fake, storage, net, api, store, waits };
@@ -93,7 +93,7 @@ async function backend(fake, action = "load", args = {}, actor = "Aron") {
 
 const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5)); };
 const sent = (fake, action) => fake.requests.filter((r) => r.action === action).length;
-const queueOf = (storage) => JSON.parse(storage.getItem("mat.queue") || "[]");
+const queueOf = (storage) => JSON.parse(storage.getItem("chi.queue") || "[]");
 const byId = (list, id) => list.find((x) => x.id === id);
 
 function draft(over = {}) {
@@ -217,7 +217,7 @@ test("Boot paints from cache first", async () => {
   const p = phone({ seed: SEED });
   const empty = await backend(createFakeBackend());
   const cached = { id: "cached0001", ...draft({ title: "Cached" }), rate: 111, addedBy: "Mika", addedAt: "2037-12-11T01:00:00.000Z", deleted: false };
-  p.storage.setItem("mat.cache", JSON.stringify({ data: { ...empty, expenses: [cached] }, rev: 0, loadedAt: 1000 }));
+  p.storage.setItem("chi.cache", JSON.stringify({ data: { ...empty, expenses: [cached] }, rev: 0, loadedAt: 1000 }));
   const release = p.net.hold("load");
   const seen = [];
   p.store.subscribe((s) => seen.push({ ids: s.expenses.map((e) => e.id), loadedAt: s.loadedAt }));
@@ -236,13 +236,13 @@ test("Boot paints from cache first", async () => {
   assert.equal(p.store.state.loadedAt, NOW);
   assert.equal(p.store.state.online, true);
   assert.equal(p.store.state.me, "Mika");
-  const cache = JSON.parse(p.storage.getItem("mat.cache"));
+  const cache = JSON.parse(p.storage.getItem("chi.cache"));
   assert.equal(cache.loadedAt, NOW);
   assert.equal(cache.data.expenses.length, 9);
 });
 
 test("No key", async () => {
-  const p = phone({ storage: memStorage({ "mat.me": "Mika" }) });
+  const p = phone({ storage: memStorage({ "chi.me": "Mika" }) });
   await p.store.boot();
   assert.equal(p.store.state.status, "nokey");
   assert.equal(p.net.sent.length, 0);
@@ -250,7 +250,7 @@ test("No key", async () => {
 });
 
 test("Wrong key", async () => {
-  const p = phone({ storage: memStorage({ "mat.key": "not-the-key", "mat.me": "Mika" }) });
+  const p = phone({ storage: memStorage({ "chi.key": "not-the-key", "chi.me": "Mika" }) });
   await p.store.boot();
   assert.equal(p.store.state.status, "nokey");
 });
@@ -259,16 +259,16 @@ test("Wrong key", async () => {
 // kept (status stays "nokey", linkKept says so), and the next check that gets
 // through opens the trip; a wrong key is refused then, as with signal.
 test("a pasted key with no signal is kept (linkKept) and the next check opens the trip", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.linkKept], ["nokey", false], "no key: nothing kept");
-  storage.setItem("mat.key", KEY); // what app.js onKey does, then boot
+  storage.setItem("chi.key", KEY); // what app.js onKey does, then boot
   p.net.offline = true;
   await p.store.boot();
   const s = p.store.state;
   assert.deepEqual([s.status, s.linkKept, s.keyRefused, s.online, s.loadedAt], ["nokey", true, false, false, null]);
-  assert.equal(storage.getItem("mat.key"), KEY, "the key stays stored");
+  assert.equal(storage.getItem("chi.key"), KEY, "the key stays stored");
   await p.store.checkRev(); // still no signal: still kept
   assert.deepEqual([s.status, s.linkKept], ["nokey", true]);
   p.net.offline = false;
@@ -277,14 +277,14 @@ test("a pasted key with no signal is kept (linkKept) and the next check opens th
   assert.deepEqual([s.status, s.linkKept, s.online, s.loadedAt], ["ready", false, true, NOW]);
   assert.equal(s.expenses.length, 9);
   assert.equal(s.me, "Mika");
-  assert.ok(storage.getItem("mat.cache"), "the trip is saved for the next open");
+  assert.ok(storage.getItem("chi.cache"), "the trip is saved for the next open");
 });
 
 test("a pasted key kept with no signal is refused when signal returns, as with signal", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
-  storage.setItem("mat.key", "not-the-key");
+  storage.setItem("chi.key", "not-the-key");
   p.net.offline = true;
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.linkKept], ["nokey", true]);
@@ -293,21 +293,21 @@ test("a pasted key kept with no signal is refused when signal returns, as with s
   await p.store.idle();
   const s = p.store.state;
   assert.deepEqual([s.status, s.linkKept, s.keyRefused, s.cleared], ["nokey", false, true, null]);
-  assert.equal(storage.getItem("mat.key"), null, "the refused key comes off");
+  assert.equal(storage.getItem("chi.key"), null, "the refused key comes off");
 
   // With signal at the paste: refused at once, never kept.
-  const q = phone({ seed: SEED, storage: memStorage({ "mat.me": "Mika" }) });
+  const q = phone({ seed: SEED, storage: memStorage({ "chi.me": "Mika" }) });
   await q.store.boot();
-  q.storage.setItem("mat.key", "not-the-key");
+  q.storage.setItem("chi.key", "not-the-key");
   await q.store.boot();
   assert.deepEqual([q.store.state.status, q.store.state.linkKept, q.store.state.keyRefused], ["nokey", false, true]);
 });
 
 test("a kept link: a relaunch with signal opens; Forget this phone and a new paste start clean", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   p.net.offline = true;
   await p.store.boot();
   assert.equal(p.store.state.linkKept, true);
@@ -319,7 +319,7 @@ test("a kept link: a relaunch with signal opens; Forget this phone and a new pas
   p.store.forgot();
   assert.deepEqual([p.store.state.status, p.store.state.linkKept, p.store.state.keyRefused], ["nokey", false, false]);
   // A boot that is still loading says nothing is kept yet.
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   p.net.offline = true;
   await p.store.boot();
   assert.equal(p.store.state.linkKept, true);
@@ -333,10 +333,10 @@ test("a kept link: a relaunch with signal opens; Forget this phone and a new pas
 });
 
 test("a relaunch still without signal, key stored and no trip ever loaded: still kept; the next check opens it", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   p.net.offline = true;
   await p.store.boot();
   assert.equal(p.store.state.linkKept, true);
@@ -355,7 +355,7 @@ test("a relaunch still without signal, key stored and no trip ever loaded: still
 });
 
 test("a relaunch with no signal and a saved trip is unchanged: the trip shows, nothing kept", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
   const again = phone({ seed: SEED, fake: p.fake, storage });
@@ -365,11 +365,11 @@ test("a relaunch with no signal and a saved trip is unchanged: the trip shows, n
 });
 
 test("a refused key is never kept, on a relaunch either", async () => {
-  const storage = memStorage({ "mat.key": "not-the-key", "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": "not-the-key", "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused, p.store.state.linkKept], ["nokey", true, false]);
-  assert.equal(storage.getItem("mat.key"), null);
+  assert.equal(storage.getItem("chi.key"), null);
   const again = phone({ seed: SEED, fake: p.fake, storage });
   again.net.offline = true;
   await again.store.boot();
@@ -379,11 +379,11 @@ test("a refused key is never kept, on a relaunch either", async () => {
 
 // Round 3 of issue #85 (review M1, M6, M2/M4).
 test("linkChecking: on while a key with no trip waits for its first load, off when it answers either way", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
   assert.equal(p.store.state.linkChecking, false, "no key: nothing to check");
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   const release = p.net.hold("load");
   const booting = p.store.boot();
   await until(() => p.store.state.linkChecking);
@@ -400,14 +400,14 @@ test("linkChecking: on while a key with no trip waits for its first load, off wh
   held();
   await b2;
   // No answer: checking ends, the link is kept (no signal).
-  const q = phone({ seed: SEED, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika" }) });
+  const q = phone({ seed: SEED, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika" }) });
   q.net.offline = true;
   await q.store.boot();
   assert.deepEqual([q.store.state.linkChecking, q.store.state.linkKept, q.store.state.linkFault], [false, true, "signal"]);
 });
 
 test("linkFault: the trip sheet answering badly is 'sheet' (the phone has signal); no answer is 'signal'; a load clears it", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   p.net.garble.add("load");
   await p.store.boot();
@@ -428,14 +428,14 @@ test("linkFault: the trip sheet answering badly is 'sheet' (the phone has signal
 
 test("a new key pasted while the last one's load still waits: the old answer, refusal or trip, never touches the new one", async () => {
   // The old (wrong) key's load is refused after the new key was pasted.
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
-  storage.setItem("mat.key", "not-the-key");
+  storage.setItem("chi.key", "not-the-key");
   const releaseOld = p.net.hold("load");
   const first = p.store.boot();
   await until(() => p.net.sent.length === 1);
-  storage.setItem("mat.key", KEY); // "Use a different link", then Open
+  storage.setItem("chi.key", KEY); // "Use a different link", then Open
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.expenses.length], ["ready", 9]);
   releaseOld();
@@ -443,23 +443,23 @@ test("a new key pasted while the last one's load still waits: the old answer, re
   await p.store.idle();
   const s = p.store.state;
   assert.deepEqual([s.status, s.keyRefused, s.linkKept, s.expenses.length], ["ready", false, false, 9], "the late refusal was the old key's");
-  assert.equal(storage.getItem("mat.key"), KEY, "the new key stays");
+  assert.equal(storage.getItem("chi.key"), KEY, "the new key stays");
 
   // The old key's load answers with a trip after a new key was pasted (and is still waiting): not opened.
   const fake = createFakeBackend(SEED);
-  const st = memStorage({ "mat.me": "Mika", "mat.key": KEY });
+  const st = memStorage({ "chi.me": "Mika", "chi.key": KEY });
   const q = phone({ fake, storage: st });
   const holdFirst = q.net.hold("load");
   const b1 = q.store.boot();
   await until(() => q.net.sent.length === 1);
-  st.setItem("mat.key", "another-key");
+  st.setItem("chi.key", "another-key");
   q.net.offline = true;
   await q.store.boot();
   assert.deepEqual([q.store.state.status, q.store.state.linkKept], ["nokey", true]);
   holdFirst();
   await b1;
   assert.deepEqual([q.store.state.status, q.store.state.linkKept, q.store.state.expenses.length], ["nokey", true, 0], "the first key's trip is not opened under the second");
-  assert.equal(st.getItem("mat.cache"), null);
+  assert.equal(st.getItem("chi.cache"), null);
 });
 
 // Round 3 review, I1: the address key of an earlier boot never replaces a link pasted after it.
@@ -467,22 +467,22 @@ test("an address key whose load still hangs when another link is pasted: the pas
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron"); // in the address (#k=)
   const tess = fake.personKey("Tess"); // pasted with "Use a different link"
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" }); // a key kept earlier, no trip
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" }); // a key kept earlier, no trip
   const p = phone({ fake, storage });
   const releaseAddress = p.net.hold("load");
   const first = p.store.boot({ candidate: aron });
   await until(() => p.net.sent.length === 1);
   assert.equal(p.store.state.linkChecking, true);
-  storage.setItem("mat.key", tess);
+  storage.setItem("chi.key", tess);
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.me], ["ready", "Tess"]);
   releaseAddress(); // the address key's answer arrives now
   await first;
   await p.store.idle();
   const s = p.store.state;
-  assert.equal(storage.getItem("mat.key"), tess, "the pasted key stays");
+  assert.equal(storage.getItem("chi.key"), tess, "the pasted key stays");
   assert.deepEqual([s.status, s.me, s.personal, s.linkKept, s.linkChecking, s.keyRefused], ["ready", "Tess", true, false, false, false]);
-  assert.equal(JSON.parse(storage.getItem("mat.cache")).data.me, "Tess", "the saved trip is the pasted link's");
+  assert.equal(JSON.parse(storage.getItem("chi.cache")).data.me, "Tess", "the saved trip is the pasted link's");
   assert.deepEqual(p.net.sent.filter((b) => b.action === "load").map((b) => b.key), [aron, tess], "the old boot sends no load of its own");
   assert.equal(p.net.sent.filter((b) => b.action !== "load").length, 0, "nor anything else");
   assert.equal(s.notice, null);
@@ -490,10 +490,10 @@ test("an address key whose load still hangs when another link is pasted: the pas
 
 // Round 3 review, N1: a late refusal of an earlier boot's key does not say the sheet isn't answering.
 test("a late refusal from an earlier boot's key leaves a kept link's 'no signal' as it was", async () => {
-  const storage = memStorage({ "mat.me": "Mika" });
+  const storage = memStorage({ "chi.me": "Mika" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
-  storage.setItem("mat.key", "not-the-key");
+  storage.setItem("chi.key", "not-the-key");
   const releaseRev = p.net.hold("rev");
   p.net.offline = true;
   await p.store.boot();
@@ -501,7 +501,7 @@ test("a late refusal from an earlier boot's key leaves a kept link's 'no signal'
   p.net.offline = false;
   const checking = p.store.checkRev(); // its rev goes out under the wrong key and hangs
   await until(() => p.net.sent.some((b) => b.action === "rev"));
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   p.net.offline = true;
   await p.store.boot(); // a new link, still no signal
   assert.deepEqual([p.store.state.linkKept, p.store.state.linkFault], [true, "signal"]);
@@ -509,38 +509,38 @@ test("a late refusal from an earlier boot's key leaves a kept link's 'no signal'
   await checking;
   const s = p.store.state;
   assert.deepEqual([s.status, s.linkKept, s.linkFault, s.keyRefused], ["nokey", true, "signal", false]);
-  assert.equal(storage.getItem("mat.key"), KEY);
+  assert.equal(storage.getItem("chi.key"), KEY);
 });
 
-test("me is null when mat.me is missing or not one of the people, and setMe stores it", async () => {
-  const a = phone({ storage: memStorage({ "mat.key": KEY }) });
+test("me is null when chi.me is missing or not one of the people, and setMe stores it", async () => {
+  const a = phone({ storage: memStorage({ "chi.key": KEY }) });
   await a.store.boot();
   assert.equal(a.store.state.me, null);
   a.store.setMe("Aron");
   assert.equal(a.store.state.me, "Aron");
-  assert.equal(a.storage.getItem("mat.me"), "Aron");
+  assert.equal(a.storage.getItem("chi.me"), "Aron");
 
-  const b = phone({ storage: memStorage({ "mat.key": KEY, "mat.me": "Zed" }) });
+  const b = phone({ storage: memStorage({ "chi.key": KEY, "chi.me": "Zed" }) });
   await b.store.boot();
   assert.equal(b.store.state.me, null);
 });
 
-test("corrupt JSON in mat.cache and mat.queue is treated as absent", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika", "mat.cache": "{not json", "mat.queue": "[oops" });
+test("corrupt JSON in chi.cache and chi.queue is treated as absent", async () => {
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika", "chi.cache": "{not json", "chi.queue": "[oops" });
   const p = phone({ seed: SEED, storage });
   await p.store.boot();
   assert.equal(p.store.state.status, "ready");
   assert.equal(p.store.state.expenses.length, 9);
   assert.equal(sent(p.fake, "addExpense"), 0);
   // valid JSON of the wrong shape is ignored too
-  const q = phone({ seed: SEED, storage: memStorage({ "mat.key": KEY, "mat.cache": "42", "mat.queue": "{\"a\":1}" }) });
+  const q = phone({ seed: SEED, storage: memStorage({ "chi.key": KEY, "chi.cache": "42", "chi.queue": "{\"a\":1}" }) });
   await q.store.boot();
   assert.equal(q.store.state.expenses.length, 9);
 });
 
 test("storage that throws never breaks the store", async () => {
   const fake = createFakeBackend(SEED);
-  const writesThrow = { getItem: (k) => ({ "mat.key": KEY, "mat.me": "Mika" }[k] ?? null), setItem: () => { throw new Error("QuotaExceededError"); } };
+  const writesThrow = { getItem: (k) => ({ "chi.key": KEY, "chi.me": "Mika" }[k] ?? null), setItem: () => { throw new Error("QuotaExceededError"); } };
   const p = phone({ fake, storage: writesThrow });
   await p.store.boot();
   assert.equal(p.store.state.status, "ready");
@@ -560,7 +560,7 @@ test("a failed load keeps the cached loadedAt and goes offline; the next good ca
   const first = phone({ seed: SEED });
   await first.store.boot();
   const p = phone({ fake: first.fake, storage: first.storage });
-  p.storage.setItem("mat.cache", JSON.stringify({ ...JSON.parse(p.storage.getItem("mat.cache")), loadedAt: 1234 }));
+  p.storage.setItem("chi.cache", JSON.stringify({ ...JSON.parse(p.storage.getItem("chi.cache")), loadedAt: 1234 }));
   p.net.offline = true;
   await p.store.boot();
   assert.equal(p.store.state.status, "ready");
@@ -820,7 +820,7 @@ test("with no cache and no signal, boot keeps the key and waits (issue #85: noke
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.linkKept, p.store.state.keyRefused], ["nokey", true, false]);
   assert.equal(p.store.state.online, false);
-  assert.equal(p.storage.getItem("mat.key"), KEY);
+  assert.equal(p.storage.getItem("chi.key"), KEY);
 });
 
 // ---------- writes ----------
@@ -948,7 +948,7 @@ test("An unsent expense warns until its queue can be saved, even offline", async
 
   const save = p.storage.setItem;
   p.storage.setItem = (key, value) => {
-    if (key === "mat.queue") throw new Error("QuotaExceededError");
+    if (key === "chi.queue") throw new Error("QuotaExceededError");
     save(key, value);
   };
   p.store.addExpense(draft());
@@ -987,7 +987,7 @@ test("An expense can sync and clear the warning while queue storage still fails"
   p.net.offline = true;
   const save = p.storage.setItem;
   p.storage.setItem = (key, value) => {
-    if (key === "mat.queue") throw new Error("QuotaExceededError");
+    if (key === "chi.queue") throw new Error("QuotaExceededError");
     save(key, value);
   };
 
@@ -1069,9 +1069,9 @@ test("a queued line looks the same after a reload: its time and rate are kept", 
   assert.equal(shown.addedAt, new Date(NOW).toISOString());
   assert.equal(shown.rate, 111);
   // the next day the cached rate has moved on
-  const cache = JSON.parse(one.storage.getItem("mat.cache"));
+  const cache = JSON.parse(one.storage.getItem("chi.cache"));
   cache.data.rateToday = 120;
-  one.storage.setItem("mat.cache", JSON.stringify(cache));
+  one.storage.setItem("chi.cache", JSON.stringify(cache));
   const two = phone({ fake: one.fake, storage: one.storage, nowMs: NOW + 86400000 });
   two.net.offline = true;
   await two.store.boot();
@@ -1263,11 +1263,11 @@ test("two tabs flushing at once: every line lands once, even one both tabs resto
 test("a tab whose line another tab wrote over from a stale read puts it back when told the queue changed (#108)", async () => {
   const one = phone();
   await one.store.boot();
-  // The second tab reads mat.queue as it was before the first tab's last write
+  // The second tab reads chi.queue as it was before the first tab's last write
   // (another process's view of localStorage can lag a moment).
   let stale = null;
   const shared = one.storage;
-  const lagging = { ...shared, getItem: (k) => (k === "mat.queue" && stale !== null ? stale : shared.getItem(k)), setItem: (k, v) => shared.setItem(k, v) };
+  const lagging = { ...shared, getItem: (k) => (k === "chi.queue" && stale !== null ? stale : shared.getItem(k)), setItem: (k, v) => shared.setItem(k, v) };
   Object.defineProperty(lagging, "length", { get: () => shared.length });
   const two = phone({ fake: one.fake, storage: lagging });
   await two.store.boot();
@@ -1275,7 +1275,7 @@ test("a tab whose line another tab wrote over from a stale read puts it back whe
   two.net.offline = true;
   await one.store.checkRev();
   await two.store.checkRev();
-  stale = shared.getItem("mat.queue") || "[]";
+  stale = shared.getItem("chi.queue") || "[]";
   one.store.addExpense(draft({ title: "A" }));
   const a = idOf(one.store);
   two.store.addExpense(draft({ title: "B" }));
@@ -1290,7 +1290,7 @@ test("a tab whose line another tab wrote over from a stale read puts it back whe
   // the second tab, told in turn, finds its own line there and writes nothing
   let writes = 0;
   const set = shared.setItem;
-  shared.setItem = (k, v) => { if (k === "mat.queue") writes++; set(k, v); };
+  shared.setItem = (k, v) => { if (k === "chi.queue") writes++; set(k, v); };
   two.store.queueChanged();
   one.store.queueChanged();
   assert.equal(writes, 0);
@@ -1313,10 +1313,10 @@ test("two tabs holding the same saved line in different states never answer each
   // another tab's copy of X differs (sent, say): present all the same
   const q = queueOf(zero.storage);
   q[0].sent = !q[0].sent;
-  zero.storage.setItem("mat.queue", JSON.stringify(q));
+  zero.storage.setItem("chi.queue", JSON.stringify(q));
   let writes = 0;
   const set = zero.storage.setItem;
-  zero.storage.setItem = (k, v) => { if (k === "mat.queue") writes++; set(k, v); };
+  zero.storage.setItem = (k, v) => { if (k === "chi.queue") writes++; set(k, v); };
   for (let i = 0; i < 3; i++) {
     one.store.queueChanged();
     two.store.queueChanged();
@@ -1336,17 +1336,17 @@ test("Forget in one tab: the other tab's queue event puts nothing back (#108)", 
   await two.store.idle();
   assert.equal(queueOf(one.storage).length, 1);
   one.store.forgot();
-  assert.equal(one.storage.getItem("mat.queue"), null);
+  assert.equal(one.storage.getItem("chi.queue"), null);
   two.store.queueChanged();
-  assert.equal(one.storage.getItem("mat.queue"), null);
+  assert.equal(one.storage.getItem("chi.queue"), null);
 });
 
 // Two tabs as a browser holds localStorage: each tab has its own copy, and
 // each change one tab makes reaches the other later, one key at a time, with
-// its storage event ({ key, newValue }). mat.queue comes first in key order
+// its storage event ({ key, newValue }). chi.queue comes first in key order
 // (clearTrip removes keys in that order; the browser's order is not ours).
 function twoCopies() {
-  const init = { "mat.queue": "[]", "mat.key": KEY, "mat.me": "Mika" };
+  const init = { "chi.queue": "[]", "chi.key": KEY, "chi.me": "Mika" };
   const copies = { a: memStorage(init), b: memStorage(init) };
   const pending = { a: [], b: [] };
   for (const [name, other] of [["a", "b"], ["b", "a"]]) {
@@ -1390,11 +1390,11 @@ async function twoTabsEachWithALine() {
   c.deliver("a", one.store);
   assert.deepEqual(queueOf(c.a).map((q) => q.expense.id), [a, b]);
   assert.deepEqual(queueOf(c.b).map((q) => q.expense.id), [a, b]);
-  assert.equal([...c.a.map.keys()][0], "mat.queue");
+  assert.equal([...c.a.map.keys()][0], "chi.queue");
   return { c, one, two, a, b };
 }
 
-test("a refused key in one tab, cleared key by key with mat.queue first: the other tab writes nothing back and no line is lost (#108 review I1)", async () => {
+test("a refused key in one tab, cleared key by key with chi.queue first: the other tab writes nothing back and no line is lost (#108 review I1)", async () => {
   const { c, one, two, a, b } = await twoTabsEachWithALine();
   one.net.offline = false;
   one.net.override = () => ({ ok: false, error: "bad_key", message: "That link no longer works." });
@@ -1409,15 +1409,15 @@ test("a refused key in one tab, cleared key by key with mat.queue first: the oth
   c.deliver("a", one.store);
   for (const copy of [c.a, c.b]) {
     assert.deepEqual(queueOf(copy).map((q) => q.expense.id), [a, b]);
-    assert.equal(copy.getItem("mat.key"), null);
-    assert.equal(copy.getItem("mat.cache"), null);
+    assert.equal(copy.getItem("chi.key"), null);
+    assert.equal(copy.getItem("chi.cache"), null);
   }
 });
 
-test("Forget in one tab, cleared key by key with mat.queue first: the other tab writes no line back (#108 review I1)", async () => {
+test("Forget in one tab, cleared key by key with chi.queue first: the other tab writes no line back (#108 review I1)", async () => {
   const { c, one, two } = await twoTabsEachWithALine();
   one.store.forgot();
-  assert.equal(c.a.getItem("mat.queue"), null);
+  assert.equal(c.a.getItem("chi.queue"), null);
   c.deliver("b", two.store);
   await two.store.idle();
   c.deliver("a", one.store);
@@ -1425,12 +1425,12 @@ test("Forget in one tab, cleared key by key with mat.queue first: the other tab 
 });
 
 test("an unreadable or foreign-shaped saved queue entry from another tab is never sent, and is left out once this tab writes (#108)", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const one = phone({ storage });
   await one.store.boot();
   one.net.offline = true;
   await one.store.checkRev();
-  storage.setItem("mat.queue", JSON.stringify([{ stop: { id: "s1" } }, 5, null]));
+  storage.setItem("chi.queue", JSON.stringify([{ stop: { id: "s1" } }, 5, null]));
   one.store.addExpense(draft());
   const id = idOf(one.store);
   await one.store.idle();
@@ -1762,7 +1762,7 @@ test("Stale undo from history", async () => {
 
 test("a stale undo bar shows the notice and then what the backend has", async () => {
   const a = phone({ seed: SEED });
-  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "mat.key": KEY, "mat.me": "Aron" }) });
+  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Aron" }) });
   await a.store.boot();
   await b.store.boot();
   await a.store.loadHistory();
@@ -1785,7 +1785,7 @@ test("a stale undo bar shows the notice and then what the backend has", async ()
 
 test("a stale undo from history shows the notice, then the backend's data and a fresh tape", async () => {
   const a = phone({ seed: SEED });
-  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "mat.key": KEY, "mat.me": "Aron" }) });
+  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Aron" }) });
   await a.store.boot();
   await b.store.boot();
   a.store.updateExpense("seedexp004", { amount: 4500 });
@@ -1825,7 +1825,7 @@ test("undoEntry undoes a history entry and updates the tape", async () => {
 
 test("after an undo from History the tape is loaded again from the first page", async () => {
   const a = phone({ seed: SEED });
-  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "mat.key": KEY, "mat.me": "Aron" }) });
+  const b = phone({ seed: SEED, fake: a.fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Aron" }) });
   await a.store.boot();
   await b.store.boot();
   await a.store.loadHistory();
@@ -2083,8 +2083,8 @@ test("refresh keeps lines that are still pending", async () => {
 test("Person settings", async () => {
   // Simplify is the owner's, on the owner's own link (#165).
   const fake = createFakeBackend();
-  const one = phone({ fake, storage: memStorage({ "mat.key": fake.personKey("Mika"), "mat.me": "Mika" }) });
-  const two = phone({ fake: one.fake, storage: memStorage({ "mat.key": KEY, "mat.me": "Aron" }) });
+  const one = phone({ fake, storage: memStorage({ "chi.key": fake.personKey("Mika"), "chi.me": "Mika" }) });
+  const two = phone({ fake: one.fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Aron" }) });
   await one.store.boot();
   await two.store.boot();
   const saving = one.store.setPerson("Mika", { simplify: false });
@@ -2176,7 +2176,7 @@ test("Seen", async () => {
   assert.equal(p.store.state.seenAt, null);
   p.store.markSeen();
   assert.equal(p.store.state.seenAt, NOW);
-  assert.equal(p.storage.getItem("mat.seen"), String(NOW));
+  assert.equal(p.storage.getItem("chi.seen"), String(NOW));
   const again = phone({ fake: p.fake, storage: p.storage });
   await again.store.boot();
   assert.equal(again.store.state.seenAt, NOW);
@@ -2526,7 +2526,7 @@ test("an unconfirmed change that never landed: Undo leaves it as it was and send
 
 test("a person setting whose reply is lost says it is checking and shows the backend after contact", async () => {
   const fake = createFakeBackend();
-  const p = phone({ fake, storage: memStorage({ "mat.key": fake.personKey("Mika"), "mat.me": "Mika" }) });
+  const p = phone({ fake, storage: memStorage({ "chi.key": fake.personKey("Mika"), "chi.me": "Mika" }) });
   await p.store.boot();
   p.net.lose.add("setPerson");
   await p.store.setPerson("Mika", { simplify: false });
@@ -2611,14 +2611,14 @@ test("a queued line is credited to whoever rang it up, even after the phone swit
   assert.equal(log.who, "Mika");
 });
 
-test("a queued line restored from mat.queue after a reload is still credited to whoever rang it up", async () => {
+test("a queued line restored from chi.queue after a reload is still credited to whoever rang it up", async () => {
   const first = phone({ seed: SEED });
   await first.store.boot();
   first.net.offline = true;
   first.store.addExpense(draft({ title: "Mika's taxi" }));
   const id = idOf(first.store);
   await first.store.idle();
-  first.storage.setItem("mat.me", "Aron");
+  first.storage.setItem("chi.me", "Aron");
   const p = phone({ fake: first.fake, storage: first.storage });
   await p.store.boot();
   await p.store.idle();
@@ -2908,7 +2908,7 @@ for (const mode of ["failing", "lose"]) {
   });
 }
 
-test("a stamp of unknown fate counts in the outbox, survives a reload in mat.queue, and is sent once (N2)", async () => {
+test("a stamp of unknown fate counts in the outbox, survives a reload in chi.queue, and is sent once (N2)", async () => {
   const p = phone({ seed: LODGE, me: "Aron" });
   await p.store.boot();
   p.net.lose.add("addPayment");
@@ -3017,13 +3017,13 @@ test("issue #126: a newer plan that cannot be saved keeps the older offline copy
   const p = phone({ seed: { stops: [SKY] } });
   await p.store.boot();
   assert.equal(p.store.state.cacheStorageFailed, false);
-  const cached = () => JSON.parse(p.storage.getItem("mat.cache")).data.stops.find((x) => x.id === SKY.id).time;
+  const cached = () => JSON.parse(p.storage.getItem("chi.cache")).data.stops.find((x) => x.id === SKY.id).time;
   assert.equal(cached(), "14:00");
-  // Another phone moves the stop; this phone's storage is full for mat.cache.
+  // Another phone moves the stop; this phone's storage is full for chi.cache.
   assert.equal((await p.fake({ key: KEY, actor: "Aron", action: "updateStop", args: { id: SKY.id, patch: { time: "15:30" } } })).ok, true);
   const save = p.storage.setItem;
   p.storage.setItem = (key, value) => {
-    if (key === "mat.cache") throw new Error("QuotaExceededError");
+    if (key === "chi.cache") throw new Error("QuotaExceededError");
     save(key, value);
   };
   let told = 0;
@@ -3056,26 +3056,26 @@ test("issue #126: a newer plan that cannot be saved keeps the older offline copy
 const cacheFull = (storage) => {
   const save = storage.setItem;
   storage.setItem = (key, value) => {
-    if (key === "mat.cache") throw new Error("QuotaExceededError");
+    if (key === "chi.cache") throw new Error("QuotaExceededError");
     save(key, value);
   };
   return () => (storage.setItem = save);
 };
 const cachedStop = (storage, id) => {
-  const c = JSON.parse(storage.getItem("mat.cache"));
+  const c = JSON.parse(storage.getItem("chi.cache"));
   return { rev: c.rev, time: c.data.stops.find((x) => x.id === id).time };
 };
 
 test("issue #126 review I1: closed while the newer plan cannot be saved, reopened with no signal: the older copy, still said to be out of date; the mark goes only once a plan at least as new is saved", async () => {
   const p = phone({ seed: { stops: [SKY] } });
   await p.store.boot();
-  assert.equal(p.storage.getItem("mat.cacheStale"), null);
+  assert.equal(p.storage.getItem("chi.cacheStale"), null);
   assert.equal((await p.fake({ key: KEY, actor: "Aron", action: "updateStop", args: { id: SKY.id, patch: { time: "15:30" } } })).ok, true);
   const allow = cacheFull(p.storage);
   await p.store.checkRev();
   const failedRev = p.store.state.rev;
   assert.equal(stopOf(p.store, SKY.id).time, "15:30");
-  assert.equal(p.storage.getItem("mat.cacheStale"), String(failedRev), "the failed revision is marked");
+  assert.equal(p.storage.getItem("chi.cacheStale"), String(failedRev), "the failed revision is marked");
   const old = cachedStop(p.storage, SKY.id);
   assert.equal(old.time, "14:00");
   assert.ok(old.rev < failedRev);
@@ -3092,7 +3092,7 @@ test("issue #126 review I1: closed while the newer plan cannot be saved, reopene
   await off.store.checkRev();
   await off.store.checkRev();
   assert.equal(off.store.state.cacheStorageFailed, true);
-  assert.equal(p.storage.getItem("mat.cacheStale"), String(failedRev));
+  assert.equal(p.storage.getItem("chi.cacheStale"), String(failedRev));
   assert.deepEqual(cachedStop(p.storage, SKY.id), old);
 
   // Signal back: the load brings the newer plan, it is saved, and the mark goes.
@@ -3101,7 +3101,7 @@ test("issue #126 review I1: closed while the newer plan cannot be saved, reopene
   await off.store.idle();
   assert.equal(stopOf(off.store, SKY.id).time, "15:30");
   assert.equal(off.store.state.cacheStorageFailed, false);
-  assert.equal(p.storage.getItem("mat.cacheStale"), null);
+  assert.equal(p.storage.getItem("chi.cacheStale"), null);
   assert.equal(cachedStop(p.storage, SKY.id).time, "15:30");
   const again = phone({ fake: p.fake, storage: p.storage });
   again.net.offline = true;
@@ -3125,7 +3125,7 @@ test("issue #126 review M1: two tabs: the retry never writes an older plan over 
   await b.store.boot();
   await b.store.idle();
   assert.equal(cachedStop(a.storage, SKY.id).time, "16:00");
-  assert.equal(a.storage.getItem("mat.cacheStale"), null, "B's save is newer than the one that failed");
+  assert.equal(a.storage.getItem("chi.cacheStale"), null, "B's save is newer than the one that failed");
   // Tab A's next check, with no signal: it does not put its 15:30 back.
   a.net.offline = true;
   await a.store.checkRev();
@@ -3139,13 +3139,13 @@ test("issue #126 review: a refused key takes the out-of-date mark with the trip"
   assert.equal((await p.fake({ key: KEY, actor: "Aron", action: "updateStop", args: { id: SKY.id, patch: { time: "15:30" } } })).ok, true);
   cacheFull(p.storage);
   await p.store.checkRev();
-  assert.notEqual(p.storage.getItem("mat.cacheStale"), null);
+  assert.notEqual(p.storage.getItem("chi.cacheStale"), null);
   p.net.override = () => ({ ok: false, error: "bad_key", message: "test" });
   firstRefusedAgo(p.storage);
   await p.store.checkRev();
   assert.equal(p.store.state.keyRefused, true);
   assert.equal(p.store.state.cacheStorageFailed, false);
-  assert.equal(p.storage.getItem("mat.cacheStale"), null);
+  assert.equal(p.storage.getItem("chi.cacheStale"), null);
 });
 
 // ---------- issue #133: a plan too big for localStorage is kept whole in IndexedDB ----------
@@ -3189,7 +3189,7 @@ const keptPlan = (pk, id) => {
   const c = JSON.parse(pk.text);
   return { rev: c.rev, time: c.data.stops.find((x) => x.id === id).time };
 };
-const marker = (storage) => JSON.parse(storage.getItem("mat.cacheIn"));
+const marker = (storage) => JSON.parse(storage.getItem("chi.cacheIn"));
 
 test("issue #133: the plan does not fit in localStorage: kept whole in IndexedDB, a small mark says so, the older localStorage copy goes; ready, and it opens with no signal after a restart", async () => {
   const pk = fakePlanKeep();
@@ -3197,7 +3197,7 @@ test("issue #133: the plan does not fit in localStorage: kept whole in IndexedDB
   await p.store.boot();
   await p.store.idle();
   assert.equal(pk.puts, 0, "a plan that fits never touches IndexedDB");
-  assert.equal(p.storage.getItem("mat.cacheIn"), null);
+  assert.equal(p.storage.getItem("chi.cacheIn"), null);
   assert.equal((await p.fake({ key: KEY, actor: "Aron", action: "updateStop", args: { id: SKY.id, patch: { time: "15:30" } } })).ok, true);
   cacheFull(p.storage);
   let told = 0;
@@ -3207,8 +3207,8 @@ test("issue #133: the plan does not fit in localStorage: kept whole in IndexedDB
   const rev = p.store.state.rev;
   assert.deepEqual(keptPlan(pk, SKY.id), { rev, time: "15:30" });
   assert.deepEqual(marker(p.storage), { in: "idb", rev });
-  assert.equal(p.storage.getItem("mat.cache"), null, "the stale localStorage copy is removed");
-  assert.equal(p.storage.getItem("mat.cacheStale"), null);
+  assert.equal(p.storage.getItem("chi.cache"), null, "the stale localStorage copy is removed");
+  assert.equal(p.storage.getItem("chi.cacheStale"), null);
   assert.equal(p.store.state.cacheStorageFailed, false, "ready: the newest plan is saved");
   assert.ok(told > 0);
   // Restarted with no signal (localStorage still full): the plan from IndexedDB.
@@ -3239,7 +3239,7 @@ test("issue #133: a later save that fits localStorage again goes back there; the
   await p.store.checkRev();
   await p.store.idle();
   assert.equal(cachedStop(p.storage, SKY.id).time, "16:00");
-  assert.equal(p.storage.getItem("mat.cacheIn"), null);
+  assert.equal(p.storage.getItem("chi.cacheIn"), null);
   assert.equal(pk.text, null, "the IndexedDB copy is removed");
   assert.equal(p.store.state.cacheStorageFailed, false);
   const off = phone({ fake: p.fake, storage: p.storage, planKeep: pk });
@@ -3262,7 +3262,7 @@ test("issue #133: after a restart from the IndexedDB copy, a save that fits agai
   await again.store.boot();
   await again.store.idle();
   assert.equal(cachedStop(p.storage, SKY.id).time, "15:30");
-  assert.equal(p.storage.getItem("mat.cacheIn"), null);
+  assert.equal(p.storage.getItem("chi.cacheIn"), null);
   assert.equal(pk.text, null);
 });
 
@@ -3277,16 +3277,16 @@ test("issue #133: neither localStorage nor IndexedDB can take the plan: the olde
   await p.store.idle();
   assert.equal(p.store.state.cacheStorageFailed, true);
   assert.equal(cachedStop(p.storage, SKY.id).time, "14:00", "the older copy is kept");
-  assert.equal(p.storage.getItem("mat.cacheIn"), null);
-  assert.equal(p.storage.getItem("mat.cacheStale"), String(p.store.state.rev));
+  assert.equal(p.storage.getItem("chi.cacheIn"), null);
+  assert.equal(p.storage.getItem("chi.cacheStale"), String(p.store.state.rev));
   // IndexedDB takes it on a later check: ready.
   pk.fails = false;
   await p.store.checkRev();
   await p.store.idle();
   assert.equal(p.store.state.cacheStorageFailed, false);
   assert.equal(keptPlan(pk, SKY.id).time, "15:30");
-  assert.equal(p.storage.getItem("mat.cacheStale"), null);
-  assert.equal(p.storage.getItem("mat.cache"), null);
+  assert.equal(p.storage.getItem("chi.cacheStale"), null);
+  assert.equal(p.storage.getItem("chi.cache"), null);
 });
 
 test("issue #133: at a start with no signal, IndexedDB not answering: as today, no plan (or an older one, honestly not ready)", async () => {
@@ -3297,17 +3297,17 @@ test("issue #133: at a start with no signal, IndexedDB not answering: as today, 
   cacheFull(p.storage);
   await p.store.checkRev();
   await p.store.idle();
-  assert.equal(p.storage.getItem("mat.cache"), null);
+  assert.equal(p.storage.getItem("chi.cache"), null);
   pk.silent = true;
   const off = phone({ fake: p.fake, storage: p.storage, planKeep: pk });
   off.net.offline = true;
   await off.store.boot();
   assert.equal(off.store.state.status, "nokey", "no plan to show");
   assert.deepEqual(off.store.state.stops, []);
-  assert.equal(off.storage.getItem("mat.cacheIn") !== null, true, "nothing is written or removed for it");
+  assert.equal(off.storage.getItem("chi.cacheIn") !== null, true, "nothing is written or removed for it");
   // An older localStorage copy beside a newer mark: shown, and said to be older.
   const older = JSON.stringify({ data: JSON.parse(pk.text).data, rev: marker(p.storage).rev - 1, loadedAt: NOW });
-  p.storage.map.set("mat.cache", older);
+  p.storage.map.set("chi.cache", older);
   const off2 = phone({ fake: p.fake, storage: p.storage, planKeep: pk });
   off2.net.offline = true;
   await off2.store.boot();
@@ -3330,7 +3330,7 @@ test("issue #133: a save to IndexedDB still on its way when a newer plan fits lo
   pk.release();
   await p.store.idle();
   assert.equal(cachedStop(p.storage, SKY.id).time, "16:00", "the newer localStorage copy stays");
-  assert.equal(p.storage.getItem("mat.cacheIn"), null, "no mark for the older save");
+  assert.equal(p.storage.getItem("chi.cacheIn"), null, "no mark for the older save");
   assert.equal(pk.text, null, "its copy is removed");
   assert.equal(p.store.state.cacheStorageFailed, false);
 });
@@ -3355,8 +3355,8 @@ test("issue #133: a refused key and Forget delete the IndexedDB plan with the ma
     await p.store.idle();
     assert.deepEqual(pk.wipes.slice(before), [false], how);
     assert.equal(pk.text, null, how);
-    assert.equal(p.storage.getItem("mat.cacheIn"), null, how);
-    assert.equal(p.storage.getItem("mat.cache"), null, how);
+    assert.equal(p.storage.getItem("chi.cacheIn"), null, how);
+    assert.equal(p.storage.getItem("chi.cache"), null, how);
   }
 });
 
@@ -3371,7 +3371,7 @@ test("issue #133: a wipe while the save to IndexedDB is on its way: no mark is w
   p.store.forgot();
   pk.release();
   await p.store.idle();
-  assert.equal(p.storage.getItem("mat.cacheIn"), null);
+  assert.equal(p.storage.getItem("chi.cacheIn"), null);
   assert.equal(pk.text, null);
 });
 
@@ -3442,7 +3442,7 @@ test("issue #133: a start with no key, and a new start, use the plan keep as the
   const p = phone({ storage, planKeep: pk });
   await p.store.boot();
   assert.equal(p.store.state.status, "nokey");
-  storage.setItem("mat.key", KEY);
+  storage.setItem("chi.key", KEY);
   await p.store.boot();
   assert.ok(pk.restarts >= 1, "a start with a key makes it usable again");
 });
@@ -3454,7 +3454,7 @@ async function stopAt(fake, time) {
 
 test("issue #133 review I1: two tabs, the older tab's IndexedDB save lands last: it never replaces the newer plan or lowers the mark; a restart with no signal opens the newer plan", async () => {
   const pk = fakePlanKeep();
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const one = phone({ seed: { stops: [SKY] }, storage, planKeep: pk });
   await one.store.boot();
   const two = phone({ fake: one.fake, storage, planKeep: pk });
@@ -3499,14 +3499,14 @@ test("issue #133 review I1: another tab's mark lower than the plan this tab show
   c.deliver("a", one.store);
   assert.equal(two.store.state.cacheStorageFailed, false);
   // A mark at an older revision arrives (another tab that had not loaded yet).
-  c.a.setItem("mat.cacheIn", JSON.stringify({ in: "idb", rev: two.store.state.rev - 1 }));
+  c.a.setItem("chi.cacheIn", JSON.stringify({ in: "idb", rev: two.store.state.rev - 1 }));
   c.deliver("b", two.store);
   assert.equal(two.store.state.cacheStorageFailed, true);
 });
 
 test("issue #133 review I1: a tab whose load brings an older plan never saves it over a newer one another tab kept in IndexedDB, even where it fits", async () => {
   const pk = fakePlanKeep();
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const one = phone({ seed: { stops: [SKY] }, storage, planKeep: pk });
   await one.store.boot();
   const two = phone({ fake: one.fake, storage, planKeep: pk });
@@ -3528,13 +3528,13 @@ test("issue #133 review I1: a tab whose load brings an older plan never saves it
   await two.store.idle();
   assert.ok(two.store.state.rev < newer);
   assert.deepEqual(marker(storage), { in: "idb", rev: newer }, "the mark stays");
-  assert.equal(storage.getItem("mat.cache"), null, "the older plan is not saved");
+  assert.equal(storage.getItem("chi.cache"), null, "the older plan is not saved");
   assert.equal(keptPlan(pk, SKY.id).time, "16:00");
 });
 
 test("issue #133 review I2: two tabs at one revision, one fits localStorage again while the other's IndexedDB save lands: the plan stays saved somewhere, and Ready is never said over nothing", async () => {
   const pk = fakePlanKeep();
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const one = phone({ seed: { stops: [SKY] }, storage, planKeep: pk });
   await one.store.boot();
   const two = phone({ fake: one.fake, storage, planKeep: pk });
@@ -3553,7 +3553,7 @@ test("issue #133 review I2: two tabs at one revision, one fits localStorage agai
   allow();
   pk.holdDrop = true;
   await one.store.refresh();
-  assert.equal(storage.getItem("mat.cacheIn"), null);
+  assert.equal(storage.getItem("chi.cacheIn"), null);
   cacheFull(storage);
   pk.release(); // tab 2's save lands
   await new Promise((r) => setTimeout(r, 0));
@@ -3561,8 +3561,8 @@ test("issue #133 review I2: two tabs at one revision, one fits localStorage agai
   pk.releaseDrops();
   await two.store.idle();
   await one.store.idle();
-  const mark = storage.getItem("mat.cacheIn");
-  const local = storage.getItem("mat.cache");
+  const mark = storage.getItem("chi.cacheIn");
+  const local = storage.getItem("chi.cache");
   assert.ok(local !== null || (mark !== null && pk.text !== null), "the plan is saved in one place or the other");
   if (mark !== null) assert.equal(JSON.parse(pk.text).rev, JSON.parse(mark).rev, "a mark points at the plan it names");
   const off = phone({ fake: one.fake, storage, planKeep: pk });
@@ -3574,7 +3574,7 @@ test("issue #133 review I2: two tabs at one revision, one fits localStorage agai
 
 test("issue #133 review I2: a drop asked when the plan fitted never deletes a plan another tab marked since", async () => {
   const pk = fakePlanKeep();
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const one = phone({ seed: { stops: [SKY] }, storage, planKeep: pk });
   await one.store.boot();
   const two = phone({ fake: one.fake, storage, planKeep: pk });
@@ -3608,7 +3608,7 @@ test("issue #133 review M1: a record older than the mark opens honestly as older
   const pk = fakePlanKeep();
   const p = phone({ seed: { stops: [SKY] }, planKeep: pk });
   await p.store.boot();
-  const plain = p.storage.getItem("mat.cache");
+  const plain = p.storage.getItem("chi.cache");
   await stopAt(p.fake, "15:30");
   cacheFull(p.storage);
   await p.store.checkRev();
@@ -3627,7 +3627,7 @@ test("issue #133 review M1: a record older than the mark opens honestly as older
 test("issue #133 review M3: a start with a key and nothing saved, and nothing tried, deletes a plan database left behind; one with a save under way does not", async () => {
   const pk = fakePlanKeep();
   pk.rec = { rev: 3, text: "{}" }; // left behind by a tab that wrote after a Forget elsewhere
-  const p = phone({ seed: { stops: [SKY] }, planKeep: pk, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika" }) });
+  const p = phone({ seed: { stops: [SKY] }, planKeep: pk, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika" }) });
   p.net.offline = true;
   await p.store.boot();
   assert.deepEqual(pk.wipes, [false]);
@@ -3635,22 +3635,22 @@ test("issue #133 review M3: a start with a key and nothing saved, and nothing tr
   assert.equal(pk.wiped, false, "usable again for this start");
   // Another tab's first save is on its way (its failed-save mark is there): left alone.
   const pk2 = fakePlanKeep();
-  const q = phone({ seed: { stops: [SKY] }, planKeep: pk2, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika", "mat.cacheStale": "3" }) });
+  const q = phone({ seed: { stops: [SKY] }, planKeep: pk2, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika", "chi.cacheStale": "3" }) });
   q.net.offline = true;
   await q.store.boot();
   assert.deepEqual(pk2.wipes, []);
 });
 
 test("issue #133 review M4: an address link for another person, whose plan cannot be saved anywhere: the previous person's saved plan is not left to open in either place", async () => {
-  for (const where of ["mat.cache", "IndexedDB"]) {
+  for (const where of ["chi.cache", "IndexedDB"]) {
     const pk = fakePlanKeep();
     const fake = createFakeBackend({ ...SEED, stops: [SKY] });
-    const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+    const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
     const p = phone({ fake, storage, planKeep: pk });
     if (where === "IndexedDB") cacheFull(storage);
     await p.store.boot();
     await p.store.idle();
-    assert.ok(storage.getItem("mat.cache") !== null || storage.getItem("mat.cacheIn") !== null, where);
+    assert.ok(storage.getItem("chi.cache") !== null || storage.getItem("chi.cacheIn") !== null, where);
     // Aron's own link arrives in the address; nothing can be saved now.
     cacheFull(storage);
     pk.fails = true;
@@ -3658,10 +3658,10 @@ test("issue #133 review M4: an address link for another person, whose plan canno
     const q = phone({ fake, storage, planKeep: pk });
     await q.store.boot({ candidate: aron });
     await q.store.idle();
-    assert.equal(storage.getItem("mat.key"), aron, where);
+    assert.equal(storage.getItem("chi.key"), aron, where);
     assert.equal(q.store.state.me, "Aron", where);
-    assert.equal(storage.getItem("mat.cache"), null, where + ": no previous plan in mat.cache");
-    assert.equal(storage.getItem("mat.cacheIn"), null, where + ": no mark to the previous plan");
+    assert.equal(storage.getItem("chi.cache"), null, where + ": no previous plan in chi.cache");
+    assert.equal(storage.getItem("chi.cacheIn"), null, where + ": no mark to the previous plan");
     const off = phone({ fake, storage, planKeep: pk });
     off.net.offline = true;
     await off.store.boot();
@@ -3689,7 +3689,7 @@ test("a stop edit the phone knows never left is rolled back and said not saved; 
   await store.idle();
   assert.equal(store.state.stops[0].time, "14:00");
   assert.equal(store.state.notice, "No signal. That wasn’t saved.");
-  assert.deepEqual(JSON.parse(storage.getItem("mat.queue") || "[]"), []);
+  assert.deepEqual(JSON.parse(storage.getItem("chi.queue") || "[]"), []);
 });
 
 test("a stop add whose reply is lost is not sent twice, and the next contact shows the truth", async () => {
@@ -3730,7 +3730,7 @@ test("a stop add whose reply is lost, then Undo: the backend ends with it remove
   await p.store.idle();
   assert.equal(p.store.state.notice, UNCONFIRMED);
   assert.equal(stopOf(p.store, id).deleted, false, "the backend's truth is shown at once (it did land)");
-  assert.deepEqual(queueOf(p.storage), [], "a stop add is never kept in mat.queue");
+  assert.deepEqual(queueOf(p.storage), [], "a stop add is never kept in chi.queue");
   p.net.lose.clear();
   p.store.clearNotice();
   await p.store.undo(t);
@@ -3888,10 +3888,10 @@ test("stop writes while the phone knows it has no signal: nothing sent, nothing 
 });
 
 test("a stop in a saved queue from before a reload is never sent; the expense beside it still is", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const stop = { id: "stopBBBB0001", date: "2037-12-12", title: "Tower Records", time: "", detail: "", gettingThere: "", travelMin: 0, fixed: false, place: "", signJp: "", booked: false, link: "", photo: "", note: "" };
   const expense = { id: "expQQQQ0001", ...draft() };
-  storage.setItem("mat.queue", JSON.stringify([
+  storage.setItem("chi.queue", JSON.stringify([
     { stop, sent: true },
     { undo: true, kind: "stop", args: { stop }, logId: 1, actor: "Mika" },
     { expense, addedAt: "2037-12-11T03:00:00.000Z", rate: 111, addedBy: "Mika", failed: false, sent: false },
@@ -3908,14 +3908,14 @@ test("a stop in a saved queue from before a reload is never sent; the expense be
 });
 
 test("a cache from before the plan existed still paints, and the load fills in the stops", async () => {
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p0 = phone({ seed: { stops: [SKY] } });
   const data = (await backend(p0.fake)).valueOf();
   const old = { ...data };
   delete old.stops;
   delete old.stays;
   delete old.days;
-  storage.setItem("mat.cache", JSON.stringify({ data: old, rev: 0, loadedAt: 1 }));
+  storage.setItem("chi.cache", JSON.stringify({ data: old, rev: 0, loadedAt: 1 }));
   const p = phone({ fake: p0.fake, storage });
   const hold = p.net.hold("load");
   const booting = p.store.boot();
@@ -3932,8 +3932,8 @@ test("a cache in the real Plan 1 shape paints Days and the same money before the
   const p0 = phone({ seed: seedAll });
   const old = await p0.fake.plan1Load();
   assert.equal("deleted" in old.data.stops[0], false, "Plan 1 stops have deletedAt, not deleted");
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
-  storage.setItem("mat.cache", JSON.stringify({ data: old.data, rev: old.rev, loadedAt: 1 }));
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
+  storage.setItem("chi.cache", JSON.stringify({ data: old.data, rev: old.rev, loadedAt: 1 }));
   const p = phone({ fake: p0.fake, storage });
   const hold = p.net.hold("load");
   const booting = p.store.boot();
@@ -4152,7 +4152,7 @@ test("syncPayments pulls, reloads so the lines are there, says what came in, and
   assert.ok(p.store.state.expenses.some((e) => e.title === "Rail pass" && e.amount === 221.52 && !e.pending));
   assert.equal(p.net.sent.filter((b) => b.action === "syncPayments").length, 1);
   assert.equal(p.net.sent.filter((b) => b.action === "syncPayments")[0].actor, "Mika");
-  assert.equal(JSON.stringify(p.storage.map.get("mat.cache")).includes(PLANNER_ID), false);
+  assert.equal(JSON.stringify(p.storage.map.get("chi.cache")).includes(PLANNER_ID), false);
 
   await p.store.syncPayments();
   assert.equal(p.store.state.notice, "Nothing new in the planner. 1 payment needs a look in the planner. See Settings for which.");
@@ -4243,7 +4243,7 @@ test("syncTodos puts the list into state and asks again while the backend says m
   assert.equal(p.store.state.todos.length, 17);
   assert.ok(p.store.state.todosPulledAt);
   assert.equal(r.pulledAt, p.store.state.todosPulledAt);
-  assert.equal(JSON.parse(p.storage.map.get("mat.cache")).data.todos.length, 17, "kept in the cache");
+  assert.equal(JSON.parse(p.storage.map.get("chi.cache")).data.todos.length, 17, "kept in the cache");
 
   // A backend that always says more: four calls, then it stops and says so.
   p.net.override = (b) => (b.action === "syncTodos" ? { ok: true, rev: 0, data: { todos: [], pulledAt: "", more: true, problems: [] } } : null);
@@ -4815,10 +4815,10 @@ test("a sheet where migrate has not been run: no definitions, no stamps, nothing
 test("a cache saved before the book existed opens with an empty book", async () => {
   const p = stampPhone();
   await p.store.boot();
-  const cache = JSON.parse(p.storage.getItem("mat.cache"));
+  const cache = JSON.parse(p.storage.getItem("chi.cache"));
   delete cache.data.stampDefs;
   delete cache.data.stamps;
-  p.storage.setItem("mat.cache", JSON.stringify(cache));
+  p.storage.setItem("chi.cache", JSON.stringify(cache));
   const q = stampPhone({ fake: p.fake, storage: p.storage });
   q.net.offline = true;
   await q.store.boot();
@@ -4854,7 +4854,7 @@ test("wave A 1: todoProblems comes from load (empty shape before any pull) and i
   const p = phone({ seed: { ...bookSeed(2), todoProblems: seeded } });
   await p.store.boot();
   assert.deepEqual(p.store.state.todoProblems, seeded);
-  assert.deepEqual(JSON.parse(p.storage.map.get("mat.cache")).data.todoProblems, seeded);
+  assert.deepEqual(JSON.parse(p.storage.map.get("chi.cache")).data.todoProblems, seeded);
 });
 
 test("wave A 1: a real pull brings its problems in at once; a stored answer leaves them alone", async () => {
@@ -5024,13 +5024,13 @@ test("fix minor b: after a pull cut short (more), the problems carry this fetch'
 
 // ---------- security (2026-11-18): who you are, a refused key ----------
 
-test("a phone on its own link is that person: me from the backend, kept in mat.me, and no choice", async () => {
+test("a phone on its own link is that person: me from the backend, kept in chi.me, and no choice", async () => {
   const fake = createFakeBackend(SEED);
   const key = fake.personKey("Aron");
-  const p = phone({ fake, storage: memStorage({ "mat.key": key, "mat.me": "Mika" }) });
+  const p = phone({ fake, storage: memStorage({ "chi.key": key, "chi.me": "Mika" }) });
   await p.store.boot();
   assert.deepEqual([p.store.state.me, p.store.state.personal], ["Aron", true]);
-  assert.equal(p.storage.getItem("mat.me"), "Aron");
+  assert.equal(p.storage.getItem("chi.me"), "Aron");
   p.store.setMe("Tess");
   assert.equal(p.store.state.me, "Aron", "the choice cannot be changed");
   // Offline from the saved trip, still that person.
@@ -5051,18 +5051,18 @@ test("on the shared link nothing changes: personal is false and the choice is th
 test("a refused key takes the trip off the phone, keeps only this person's own unsent lines, and sends nothing more", async () => {
   const fake = createFakeBackend(SEED);
   const key = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": key, "mat.tab": "money", "mat.how": "1", "other.app": "x" });
+  const storage = memStorage({ "chi.key": key, "chi.tab": "money", "chi.how": "1", "other.app": "x" });
   const p = phone({ fake, storage });
   await p.store.boot();
   assert.equal(p.store.state.status, "ready");
-  assert.ok(storage.getItem("mat.cache"));
+  assert.ok(storage.getItem("chi.cache"));
   // One line of Aron's waits without signal; an older one rung up as Mika is in the queue too.
   p.net.offline = true;
   p.store.addExpense(draft({ paidBy: "Aron", title: "Mine" }));
   await p.store.idle();
   const q = queueOf(storage);
   q.push({ expense: { ...q[0].expense, id: "exp9999999", title: "Not mine" }, addedAt: q[0].addedAt, rate: q[0].rate, addedBy: "Mika", failed: false, sent: false });
-  storage.setItem("mat.queue", JSON.stringify(q));
+  storage.setItem("chi.queue", JSON.stringify(q));
   // The owner replaces Aron's link; the phone comes back.
   fake.world.newLinkForPerson2();
   p.net.offline = false;
@@ -5072,14 +5072,14 @@ test("a refused key takes the trip off the phone, keeps only this person's own u
   const s = p.store.state;
   assert.deepEqual([s.status, s.keyRefused, s.me, s.personal, s.cleared], ["nokey", true, null, false, { kept: 1 }]);
   assert.deepEqual([s.expenses.length, s.people.length, s.days.length, s.trip], [0, 0, 0, null]);
-  assert.deepEqual([...storage.map.keys()].sort(), ["mat.how", "mat.queue", "other.app"], "every other mat.* key is gone; the how-to seen stays (C2 R1-10)");
+  assert.deepEqual([...storage.map.keys()].sort(), ["chi.how", "chi.queue", "other.app"], "every other chi.* key is gone; the how-to seen stays (C2 R1-10)");
   assert.deepEqual(queueOf(storage).map((x) => x.expense.title), ["Mine", "Not mine"], "the other person's held line is kept too (wave C2 fix round 2), never sent under another link");
   const before = p.net.sent.length;
   await p.store.checkRev();
   await p.store.flush();
   p.store.markSeen();
   assert.equal(p.net.sent.length, before, "nothing more goes out with the refused key");
-  assert.deepEqual([...storage.map.keys()].sort(), ["mat.how", "mat.queue", "other.app"], "and nothing more is written");
+  assert.deepEqual([...storage.map.keys()].sort(), ["chi.how", "chi.queue", "other.app"], "and nothing more is written");
   // A fresh phone on the same storage shows nothing of the trip until a link is given.
   const next = phone({ fake, storage });
   await next.store.boot();
@@ -5089,7 +5089,7 @@ test("a refused key takes the trip off the phone, keeps only this person's own u
 test("an old phone's queued line, after its key was replaced, goes out on the new link as that person", async () => {
   const fake = createFakeBackend(SEED);
   const oldKey = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": oldKey });
+  const storage = memStorage({ "chi.key": oldKey });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.net.offline = true;
@@ -5102,7 +5102,7 @@ test("an old phone's queued line, after its key was replaced, goes out on the ne
   await p.store.checkRev();
   await p.store.idle();
   assert.equal(p.store.state.status, "nokey");
-  storage.setItem("mat.key", fresh); // the new link opened (first.js onKey keeps it and boots)
+  storage.setItem("chi.key", fresh); // the new link opened (first.js onKey keeps it and boots)
   await p.store.boot();
   await p.store.idle();
   assert.equal(p.store.state.status, "ready");
@@ -5121,8 +5121,8 @@ test("a network failure or busy never takes the trip off", async () => {
   p.net.override = (b) => (b.action === "rev" ? { ok: false, error: "busy", message: "busy" } : null);
   await p.store.checkRev();
   assert.equal(p.store.state.status, "ready");
-  assert.ok(p.storage.getItem("mat.cache"));
-  assert.ok(p.storage.getItem("mat.key"));
+  assert.ok(p.storage.getItem("chi.cache"));
+  assert.ok(p.storage.getItem("chi.key"));
 });
 
 test("forgot() clears everything, keeps no queue, and shows the plain no-key screen", async () => {
@@ -5139,14 +5139,14 @@ test("forgot() clears everything, keeps no queue, and shows the plain no-key scr
 test("forgot() takes the small settings at once too (only a refusal keeps them)", async () => {
   const p = phone();
   await p.store.boot();
-  p.storage.setItem("mat.how", "1");
-  p.storage.setItem("mat.sound", "off");
+  p.storage.setItem("chi.how", "1");
+  p.storage.setItem("chi.sound", "off");
   p.store.forgot();
   assert.deepEqual([...p.storage.map.keys()], []);
 });
 
 test("a wrong key on an empty phone says nothing was taken off", async () => {
-  const p = phone({ storage: memStorage({ "mat.key": "wrong-key-123" }) });
+  const p = phone({ storage: memStorage({ "chi.key": "wrong-key-123" }) });
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused, p.store.state.cleared], ["nokey", true, null]);
 });
@@ -5171,9 +5171,9 @@ test("a key that opened the trip here: the first refusal keeps the saved trip an
   assert.deepEqual([s.status, s.keyRefused, s.cleared, s.notice], ["ready", false, null, KEY_DOUBTED]);
   assert.equal(s.notice, "The trip didn’t recognise this phone just now; trying again.");
   assert.ok(s.expenses.length > 0, "the trip stays drawn");
-  assert.ok(p.storage.getItem("mat.cache"), "the saved trip stays");
-  assert.equal(p.storage.getItem("mat.key"), KEY);
-  assert.equal(p.storage.getItem("mat.keyDoubt"), String(NOW));
+  assert.ok(p.storage.getItem("chi.cache"), "the saved trip stays");
+  assert.equal(p.storage.getItem("chi.key"), KEY);
+  assert.equal(p.storage.getItem("chi.keyDoubt"), String(NOW));
   assert.deepEqual(queueOf(p.storage).map((q) => q.expense.title), ["Kept"]);
   await until(() => p.waits.includes(KEY_DOUBT_MS));
   assert.ok(p.waits.includes(KEY_DOUBT_MS), "it asks again a minute on");
@@ -5184,16 +5184,16 @@ test("a key that opened the trip here: the first refusal keeps the saved trip an
   await p.store.flush();
   await p.store.idle();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused], ["ready", false]);
-  assert.equal(p.storage.getItem("mat.keyDoubt"), String(NOW), "the minute runs from the first refusal");
+  assert.equal(p.storage.getItem("chi.keyDoubt"), String(NOW), "the minute runs from the first refusal");
   assert.deepEqual(queueOf(p.storage).map((q) => q.expense.title), ["Kept"]);
   // A minute after the first: believed, as before (the person's own line is kept).
   at.ms += 1;
   await p.store.checkRev();
   await p.store.idle();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused, p.store.state.cleared], ["nokey", true, { kept: 1 }]);
-  assert.equal(p.storage.getItem("mat.cache"), null);
-  assert.equal(p.storage.getItem("mat.key"), null);
-  assert.equal(p.storage.getItem("mat.keyDoubt"), null);
+  assert.equal(p.storage.getItem("chi.cache"), null);
+  assert.equal(p.storage.getItem("chi.key"), null);
+  assert.equal(p.storage.getItem("chi.keyDoubt"), null);
   assert.deepEqual(queueOf(p.storage).map((q) => q.expense.title), ["Kept"]);
 });
 
@@ -5221,10 +5221,10 @@ test("a doubted refusal: a reload within the minute keeps the minute; any answer
   await r.store.boot();
   r.net.override = BAD_KEY;
   await r.store.checkRev();
-  assert.equal(r.storage.getItem("mat.keyDoubt"), String(at.ms));
+  assert.equal(r.storage.getItem("chi.keyDoubt"), String(at.ms));
   r.net.override = null;
   await r.store.checkRev();
-  assert.equal(r.storage.getItem("mat.keyDoubt"), null, "the key opened something: no doubt left");
+  assert.equal(r.storage.getItem("chi.keyDoubt"), null, "the key opened something: no doubt left");
   at.ms += 5 * KEY_DOUBT_MS;
   r.net.override = BAD_KEY;
   await r.store.checkRev();
@@ -5233,20 +5233,20 @@ test("a doubted refusal: a reload within the minute keeps the minute; any answer
 
 test("a key that never opened the trip here (no saved trip: pasted, or fresh from the address) is still refused at once", async () => {
   // A key stored with nothing saved yet, as a pasted link or the address leaves it.
-  const p = phone({ storage: memStorage({ "mat.key": "a-pasted-key-123" }) });
+  const p = phone({ storage: memStorage({ "chi.key": "a-pasted-key-123" }) });
   p.net.override = BAD_KEY;
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused], ["nokey", true]);
-  assert.equal(p.storage.getItem("mat.key"), null);
-  assert.equal(p.storage.getItem("mat.keyDoubt"), null);
+  assert.equal(p.storage.getItem("chi.key"), null);
+  assert.equal(p.storage.getItem("chi.keyDoubt"), null);
   // An address key on a phone with its own trip: refused once, dropped at once, the phone stays (as before).
   const q = phone();
   await q.store.boot();
   await q.store.boot({ candidate: "made-up-key-123" });
   await q.store.idle();
   assert.equal(q.store.state.notice, "That link didn’t work. This phone stays on the link it already had.");
-  assert.equal(q.storage.getItem("mat.key"), KEY);
-  assert.equal(q.storage.getItem("mat.keyDoubt"), null);
+  assert.equal(q.storage.getItem("chi.key"), KEY);
+  assert.equal(q.storage.getItem("chi.keyDoubt"), null);
 });
 
 test("while a refusal is doubted nothing is written: waiting lines, a flush (the online event), new lines and edits stay on the phone, only load and rev ask; the bar keeps saying why; Forget still takes everything at once", async () => {
@@ -5278,7 +5278,7 @@ test("while a refusal is doubted nothing is written: waiting lines, a flush (the
   p.net.override = null;
   await p.store.checkRev();
   await p.store.idle();
-  assert.equal(p.storage.getItem("mat.keyDoubt"), null);
+  assert.equal(p.storage.getItem("chi.keyDoubt"), null);
   assert.deepEqual(p.fake.tables.Expenses.filter((e) => e.title === "Waiting" || e.title === "Typed in the minute").length, 2);
   p.store.forgot();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused, p.store.state.cleared], ["nokey", false, null]);
@@ -5288,21 +5288,21 @@ test("while a refusal is doubted nothing is written: waiting lines, a flush (the
 test("a doubted refusal ends when an address key is taken (the new key opened the trip)", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Mika");
-  const p = phone({ fake, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika" }) });
+  const p = phone({ fake, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika" }) });
   await p.store.boot();
   // The old key refused; the address key's own load answers, the load after it does not.
   p.net.override = (b) => (b.key === KEY ? BAD_KEY() : b.key === mine && !(b.args && b.args.peek) ? { ok: false, error: "server", message: "x" } : null);
   await p.store.checkRev();
-  assert.equal(p.storage.getItem("mat.keyDoubt"), String(NOW));
+  assert.equal(p.storage.getItem("chi.keyDoubt"), String(NOW));
   await p.store.boot({ candidate: mine });
   await p.store.idle();
-  assert.equal(p.storage.getItem("mat.key"), mine);
-  assert.equal(p.storage.getItem("mat.keyDoubt"), null, "taken: no doubt left over from the old key");
+  assert.equal(p.storage.getItem("chi.key"), mine);
+  assert.equal(p.storage.getItem("chi.keyDoubt"), null, "taken: no doubt left over from the old key");
 });
 
 test("two tabs: an answer in one ends the doubt for the other, so a refusal there much later is a first one again", async () => {
   const at = { ms: NOW };
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   // Tab A's own ask a minute on is not due yet (its wait never ends here).
   const a = phone({ storage, clock: () => at.ms, onWait: (ms) => (ms === KEY_DOUBT_MS ? new Promise(() => {}) : undefined) });
   await a.store.boot();
@@ -5310,9 +5310,9 @@ test("two tabs: an answer in one ends the doubt for the other, so a refusal ther
   await b.store.boot();
   a.net.override = BAD_KEY;
   await a.store.checkRev();
-  assert.equal(storage.getItem("mat.keyDoubt"), String(NOW));
+  assert.equal(storage.getItem("chi.keyDoubt"), String(NOW));
   await b.store.checkRev(); // tab B is answered
-  assert.equal(storage.getItem("mat.keyDoubt"), null);
+  assert.equal(storage.getItem("chi.keyDoubt"), null);
   at.ms += 2 * KEY_DOUBT_MS;
   await a.store.checkRev();
   await a.store.idle();
@@ -5323,7 +5323,7 @@ test("two tabs: an answer in one ends the doubt for the other, so a refusal ther
 
 // A phone whose stored key is `stored`, opened from an address carrying `candidate`.
 async function opened(fake, stored, candidate, extra = {}) {
-  const storage = memStorage({ "mat.key": stored, ...extra });
+  const storage = memStorage({ "chi.key": stored, ...extra });
   const p = phone({ fake, storage });
   await p.store.boot();
   await p.store.idle();
@@ -5337,9 +5337,9 @@ test("C1: a phone on its own link opened from the shared link (accepted) stays o
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Aron");
   const p = await opened(fake, mine, KEY);
-  assert.equal(p.storage.getItem("mat.key"), mine);
+  assert.equal(p.storage.getItem("chi.key"), mine);
   assert.deepEqual([p.store.state.status, p.store.state.personal, p.store.state.me], ["ready", true, "Aron"]);
-  assert.ok(p.storage.getItem("mat.cache"));
+  assert.ok(p.storage.getItem("chi.cache"));
 });
 
 // retireSharedLink waits until everyone has opened MAT on their own link
@@ -5354,15 +5354,15 @@ test("C1: a phone on its own link opened from a retired or made-up link: no wipe
   for (const make of [(fake) => { for (const n of ["Mika", "Tess"]) fake.personKey(n); retireShared(fake); return KEY; }, () => "made-up-key-123"]) {
     const fake = createFakeBackend(SEED);
     const mine = fake.personKey("Aron");
-    const storage = memStorage({ "mat.key": mine });
+    const storage = memStorage({ "chi.key": mine });
     const p = phone({ fake, storage });
     await p.store.boot();
     const candidate = make(fake);
     await p.store.boot({ candidate });
     await p.store.idle();
-    assert.equal(storage.getItem("mat.key"), mine);
+    assert.equal(storage.getItem("chi.key"), mine);
     assert.deepEqual([p.store.state.status, p.store.state.personal, p.store.state.me, p.store.state.keyRefused], ["ready", true, "Aron", false]);
-    assert.ok(storage.getItem("mat.cache"), "nothing was wiped");
+    assert.ok(storage.getItem("chi.cache"), "nothing was wiped");
     assert.equal(p.store.state.notice, "That link didn’t work. This phone stays on the link it already had.");
   }
 });
@@ -5370,8 +5370,8 @@ test("C1: a phone on its own link opened from a retired or made-up link: no wipe
 test("C1: a phone on the shared link opened from its own person's link switches to it", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Tess");
-  const p = await opened(fake, KEY, mine, { "mat.me": "Mika" });
-  assert.equal(p.storage.getItem("mat.key"), mine);
+  const p = await opened(fake, KEY, mine, { "chi.me": "Mika" });
+  assert.equal(p.storage.getItem("chi.key"), mine);
   assert.deepEqual([p.store.state.personal, p.store.state.me], [true, "Tess"]);
 });
 
@@ -5381,25 +5381,25 @@ test("C1: a personal link opened on a phone already on a personal link replaces 
   const theirs = fake.personKey("Mika");
   const p = await opened(fake, mine, theirs);
   // A personal link replaces the stored one: it is the newer link this person was sent.
-  assert.equal(p.storage.getItem("mat.key"), theirs);
+  assert.equal(p.storage.getItem("chi.key"), theirs);
   assert.equal(p.store.state.me, "Mika");
 });
 
 test("C1: the address key offline is not stored and the phone carries on with its own", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": mine });
+  const storage = memStorage({ "chi.key": mine });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.net.offline = true;
   await p.store.boot({ candidate: KEY });
-  assert.equal(storage.getItem("mat.key"), mine);
+  assert.equal(storage.getItem("chi.key"), mine);
   assert.equal(p.store.state.status, "ready");
 });
 
 test("C2: the unsent line a refusal kept survives a second refusal (and any number), until a key is accepted", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.net.offline = true;
@@ -5412,7 +5412,7 @@ test("C2: the unsent line a refusal kept survives a second refusal (and any numb
   await p.store.checkRev();
   assert.deepEqual(p.store.state.cleared, { kept: 1 });
   for (let i = 0; i < 3; i++) {
-    storage.setItem("mat.key", KEY); // the old link opened again
+    storage.setItem("chi.key", KEY); // the old link opened again
     const again = phone({ fake, storage });
     await again.store.boot();
     assert.equal(again.store.state.status, "nokey");
@@ -5424,7 +5424,7 @@ test("C2: the unsent line a refusal kept survives a second refusal (and any numb
 test("I1: a reply already on its way when the trip is taken off is dropped, never drawn", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Aron");
-  const p = phone({ fake, storage: memStorage({ "mat.key": mine }) });
+  const p = phone({ fake, storage: memStorage({ "chi.key": mine }) });
   await p.store.boot();
   const release = p.net.hold("load");
   const loading = p.store.refresh();
@@ -5466,7 +5466,7 @@ test("unsentCount: what Forget this phone would lose", async () => {
 test("I3: a broken PERSON_KEYS (the plain server sentence) never takes the trip off a phone", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": mine });
+  const storage = memStorage({ "chi.key": mine });
   const p = phone({ fake, storage });
   await p.store.boot();
   fake.props.PERSON_KEYS = "{broken";
@@ -5474,14 +5474,14 @@ test("I3: a broken PERSON_KEYS (the plain server sentence) never takes the trip 
   await p.store.refresh();
   await p.store.idle();
   assert.deepEqual([p.store.state.status, p.store.state.keyRefused, p.store.state.me], ["ready", false, "Aron"]);
-  assert.equal(storage.getItem("mat.key"), mine);
-  assert.ok(storage.getItem("mat.cache"));
+  assert.equal(storage.getItem("chi.key"), mine);
+  assert.ok(storage.getItem("chi.cache"));
 });
 
 test("round 2: an address key that is taken becomes the saved trip at once, so a failed next load can't let the shared link replace it", async () => {
   const fake = createFakeBackend(SEED);
   const mine = fake.personKey("Tess");
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ fake, storage });
   await p.store.boot();
   // Opened from Tess's own link: the try (a load with that key) answers;
@@ -5491,28 +5491,28 @@ test("round 2: an address key that is taken becomes the saved trip at once, so a
   const boot = p.store.boot({ candidate: mine });
   await boot;
   await p.store.idle();
-  assert.equal(storage.getItem("mat.key"), mine);
-  assert.equal(JSON.parse(storage.getItem("mat.cache")).data.personal, true, "the saved trip says personal at once");
+  assert.equal(storage.getItem("chi.key"), mine);
+  assert.equal(JSON.parse(storage.getItem("chi.cache")).data.personal, true, "the saved trip says personal at once");
   assert.deepEqual([p.store.state.personal, p.store.state.me], [true, "Tess"]);
   // Opened again from the old shared link: the personal key stays.
   p.net.override = null;
   const again = phone({ fake, storage });
   await again.store.boot({ candidate: KEY });
   await again.store.idle();
-  assert.equal(storage.getItem("mat.key"), mine);
+  assert.equal(storage.getItem("chi.key"), mine);
   assert.equal(again.store.state.me, "Tess");
 });
 
 for (const failure of ["memory-only", "queue write", "wipe write"]) {
   test("refused link protects unsent changes after a " + failure + " failure", async () => {
     const fake = createFakeBackend(SEED);
-    const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+    const storage = memStorage({ "chi.key": fake.personKey("Aron") });
     const p = phone({ fake, storage, durableStorage: failure !== "memory-only" });
     await p.store.boot();
     const save = storage.setItem;
     let rejectQueue = failure === "queue write";
     storage.setItem = (key, value) => {
-      if (rejectQueue && key === "mat.queue") throw new Error("storage unavailable");
+      if (rejectQueue && key === "chi.queue") throw new Error("storage unavailable");
       save(key, value);
     };
     p.net.offline = true;
@@ -5530,7 +5530,7 @@ for (const failure of ["memory-only", "queue write", "wipe write"]) {
     assert.equal(p.store.state.queueStorageFailed, true);
     assert.deepEqual(p.store.state.cleared, { kept: 1 });
     assert.equal(p.store.state.expenses.length, 0);
-    storage.setItem("mat.key", fake.personKey("Aron"));
+    storage.setItem("chi.key", fake.personKey("Aron"));
     await p.store.boot();
     await p.store.idle();
     assert.equal(p.store.state.queueStorageFailed, false);
@@ -5601,7 +5601,7 @@ test("saveStay sends merge: true and only the patch; shown at once, saved, on th
   assert.deepEqual(queueOf(p.storage), []);
 });
 
-test("saveStay is not queued with no signal: rolled back, said not sent; nothing in mat.queue", async () => {
+test("saveStay is not queued with no signal: rolled back, said not sent; nothing in chi.queue", async () => {
   const p = phone({ seed: { stays: [INN] } });
   await p.store.boot();
   p.net.knownOffline = true;
@@ -5650,7 +5650,7 @@ test("addStay adds a bare stay through saveStay { stay }; refused, it is gone", 
   assert.equal(stayOf(p.store, "stayNEW00002"), undefined);
 });
 
-test("a stay's picture waits on the phone with its stay, survives mat.queue and a reload, and goes up on the stay", async () => {
+test("a stay's picture waits on the phone with its stay, survives chi.queue and a reload, and goes up on the stay", async () => {
   const kept = new Map();
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]).toString("base64");
   const p = phone({ seed: { stays: [INN] }, ticketData: async (id) => kept.get(id) || null });
@@ -5690,7 +5690,7 @@ test("derive keeps the eve apart: state.eves, in order; state.days the rest; the
   assert.equal(s.days.length, 12, "Dec 9 to 20");
   assert.deepEqual([s.days[0].date, s.days[0].tz, s.days[0].kind], ["2037-12-09", "America/New_York", ""]);
   assert.ok(s.days.every((d) => d.kind !== "eve"));
-  const cache = JSON.parse(p.storage.getItem("mat.cache"));
+  const cache = JSON.parse(p.storage.getItem("chi.cache"));
   assert.deepEqual(cache.data.days.map((d) => d.date).slice(0, 3), ["2037-12-08", "2037-12-09", "2037-12-10"], "the cache keeps every row as loaded");
   assert.equal(cache.data.days.length, 13);
   assert.equal("eves" in cache.data, false);
@@ -5723,7 +5723,7 @@ function heldPhone() {
   const calls = [];
   const api = (action, args) => new Promise((resolve, reject) => calls.push({ action, args, resolve, reject }));
   const net = () => Object.assign(new Error("Couldn’t reach the trip sheet."), { code: "network" });
-  const store = createStore({ api, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika" }), now: () => NOW, wait: async () => {} });
+  const store = createStore({ api, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika" }), now: () => NOW, wait: async () => {} });
   const ok = (data = { entries: [], more: false }) => ({ ok: true, rev: 0, data });
   return { store, calls, net, ok };
 }
@@ -5802,7 +5802,7 @@ function readyPhone({ fake, who = "Mika", storage } = {}) {
   fake = fake || createFakeBackend(SEED);
   const key = fake.personKey(who);
   const said = { answer: null, t: NOW };
-  const p = phone({ fake, storage: storage || memStorage({ "mat.key": key }), clock: () => said.t, getReady: () => said.answer });
+  const p = phone({ fake, storage: storage || memStorage({ "chi.key": key }), clock: () => said.t, getReady: () => said.answer });
   return { ...p, key, said, loads: () => p.net.sent.filter((b) => b.action === "load") };
 }
 
@@ -5837,7 +5837,7 @@ test("the candidate-key load sends no flag", async () => {
   assert.equal(loads[0].key, aron, "the address key is tried first");
   assert.deepEqual(loads[0].args, { peek: true }, "and says nothing but that it only looks");
   // Taken (a personal key): the ordinary loads after it are this phone's, and say it.
-  assert.equal(p.storage.getItem("mat.key"), aron);
+  assert.equal(p.storage.getItem("chi.key"), aron);
   // No trip on this phone yet: the stored key is asked first whether it is the owner's (issue 92), which says nothing either.
   assert.deepEqual(loads.slice(1).map((b) => [b.key, b.args]), [[p.key, { peek: true }], [aron, { ready: true }]]);
 });
@@ -5847,11 +5847,11 @@ test("roll is kept on the owner's phone and null on a friend's", async () => {
   const aron = readyPhone({ fake, who: "Aron" });
   await aron.store.boot();
   assert.equal(aron.store.state.roll, null);
-  assert.equal("roll" in JSON.parse(aron.storage.getItem("mat.cache")).data, false);
+  assert.equal("roll" in JSON.parse(aron.storage.getItem("chi.cache")).data, false);
   const mika = readyPhone({ fake, who: "Mika" });
   await mika.store.boot();
   assert.deepEqual(mika.store.state.roll.map((e) => [e.name, e.opened !== ""]), [["Mika", true], ["Aron", true], ["Tess", false]]);
-  assert.deepEqual(JSON.parse(mika.storage.getItem("mat.cache")).data.roll, mika.store.state.roll, "in the saved copy");
+  assert.deepEqual(JSON.parse(mika.storage.getItem("chi.cache")).data.roll, mika.store.state.roll, "in the saved copy");
   // Opened again with no signal: the saved copy's roll call.
   const again = phone({ fake, storage: mika.storage, nowMs: NOW });
   again.net.offline = true;
@@ -5862,7 +5862,7 @@ test("roll is kept on the owner's phone and null on a friend's", async () => {
   await shared.store.boot();
   assert.equal(shared.store.state.roll, null);
   // An old saved copy with no roll call: null, not undefined.
-  const old = memStorage({ "mat.key": mika.key, "mat.cache": JSON.stringify({ data: { ...JSON.parse(mika.storage.getItem("mat.cache")).data, roll: undefined }, rev: 0, loadedAt: NOW }) });
+  const old = memStorage({ "chi.key": mika.key, "chi.cache": JSON.stringify({ data: { ...JSON.parse(mika.storage.getItem("chi.cache")).data, roll: undefined }, rev: 0, loadedAt: NOW }) });
   const oldPhone = phone({ fake, storage: old });
   oldPhone.net.offline = true;
   await oldPhone.store.boot();
@@ -5917,7 +5917,7 @@ test("a changed answer held 30 s makes one load, not two, and none with no signa
   // Hidden, or while saving: it waits.
   const hidden = { on: true };
   const qSaid = { answer: null };
-  const q = phone({ fake: p.fake, storage: memStorage({ "mat.key": p.fake.personKey("Tess") }), clock: () => p.said.t, getReady: () => qSaid.answer, isHidden: () => hidden.on });
+  const q = phone({ fake: p.fake, storage: memStorage({ "chi.key": p.fake.personKey("Tess") }), clock: () => p.said.t, getReady: () => qSaid.answer, isHidden: () => hidden.on });
   await q.store.boot();
   const qLoads = () => q.net.sent.filter((b) => b.action === "load").length;
   qSaid.answer = true;
@@ -5937,7 +5937,7 @@ test("a changed answer held 30 s makes one load, not two, and none with no signa
   q.store.readyTick();
   await q.store.idle();
   assert.equal(qLoads(), 2);
-  assert.equal(q.storage.getItem("mat.readySaid"), "1");
+  assert.equal(q.storage.getItem("chi.readySaid"), "1");
 });
 
 test("readySaid is set only after the load answered ok; Forget and a refused key clear it and roll", async () => {
@@ -5946,51 +5946,51 @@ test("readySaid is set only after the load answered ok; Forget and a refused key
   p.said.answer = true;
   p.net.failing.add("load");
   await p.store.boot();
-  assert.equal(p.storage.getItem("mat.readySaid"), null, "no answer: not said");
+  assert.equal(p.storage.getItem("chi.readySaid"), null, "no answer: not said");
   p.net.failing.delete("load");
   p.net.override = (body) => (body.action === "load" ? { ok: false, error: "busy", message: "Someone else is saving right now. Try again in a moment." } : null);
   await p.store.refresh();
-  assert.equal(p.storage.getItem("mat.readySaid"), null, "refused as busy: not said");
+  assert.equal(p.storage.getItem("chi.readySaid"), null, "refused as busy: not said");
   p.net.override = null;
   await p.store.refresh();
-  assert.equal(p.storage.getItem("mat.readySaid"), "1");
+  assert.equal(p.storage.getItem("chi.readySaid"), "1");
   p.said.answer = false;
   await p.store.refresh();
-  assert.equal(p.storage.getItem("mat.readySaid"), "0");
+  assert.equal(p.storage.getItem("chi.readySaid"), "0");
   p.said.answer = null;
   await p.store.refresh();
-  assert.equal(p.storage.getItem("mat.readySaid"), "0", "a load with nothing to say leaves it");
+  assert.equal(p.storage.getItem("chi.readySaid"), "0", "a load with nothing to say leaves it");
   assert.equal(Array.isArray(p.store.state.roll), true);
   p.store.forgot();
   assert.equal(p.store.state.roll, null);
-  assert.equal(p.storage.getItem("mat.readySaid"), null);
+  assert.equal(p.storage.getItem("chi.readySaid"), null);
   // A refused key.
   const q = readyPhone({ fake, who: "Mika" });
   q.said.answer = true;
   await q.store.boot();
-  assert.equal(q.storage.getItem("mat.readySaid"), "1");
+  assert.equal(q.storage.getItem("chi.readySaid"), "1");
   assert.equal(Array.isArray(q.store.state.roll), true);
   q.net.override = () => ({ ok: false, error: "bad_key", message: "test" });
   firstRefusedAgo(q.storage);
   await q.store.checkRev();
   assert.equal(q.store.state.keyRefused, true);
   assert.equal(q.store.state.roll, null);
-  assert.equal(q.storage.getItem("mat.readySaid"), null);
+  assert.equal(q.storage.getItem("chi.readySaid"), null);
   // A new link taken from the address: what the old one said is dropped.
   const r = readyPhone({ fake, who: "Mika" });
   r.said.answer = true;
   await r.store.boot();
-  assert.equal(r.storage.getItem("mat.readySaid"), "1");
+  assert.equal(r.storage.getItem("chi.readySaid"), "1");
   r.said.answer = null;
   await r.store.boot({ candidate: fake.personKey("Mika") });
-  assert.equal(r.storage.getItem("mat.readySaid"), null);
+  assert.equal(r.storage.getItem("chi.readySaid"), null);
 });
 
-test("a phone whose storage refuses mat.readySaid says its answer once, not every 30 s (review M2)", async () => {
+test("a phone whose storage refuses chi.readySaid says its answer once, not every 30 s (review M2)", async () => {
   const fake = createFakeBackend(SEED);
   const key = fake.personKey("Aron");
-  const base = memStorage({ "mat.key": key });
-  const storage = { getItem: base.getItem, removeItem: base.removeItem, key: base.key, get length() { return base.length; }, setItem: (k, v) => { if (k === "mat.readySaid") throw new Error("QuotaExceededError"); base.setItem(k, v); } };
+  const base = memStorage({ "chi.key": key });
+  const storage = { getItem: base.getItem, removeItem: base.removeItem, key: base.key, get length() { return base.length; }, setItem: (k, v) => { if (k === "chi.readySaid") throw new Error("QuotaExceededError"); base.setItem(k, v); } };
   const said = { answer: null, t: NOW };
   const p = phone({ fake, storage, clock: () => said.t, getReady: () => said.answer });
   await p.store.boot();
@@ -6003,7 +6003,7 @@ test("a phone whose storage refuses mat.readySaid says its answer once, not ever
     await p.store.idle();
   }
   assert.equal(loads(), 2, "the boot load and one ready load, no more");
-  assert.equal(storage.getItem("mat.readySaid"), null);
+  assert.equal(storage.getItem("chi.readySaid"), null);
   assert.equal(JSON.parse(fake.props.SEEN).Aron.r, 1);
 });
 
@@ -6011,7 +6011,7 @@ test("a ready answer the backend could not keep (readyKept false) is said again 
   const fake = createFakeBackend(SEED);
   const key = fake.personKey("Aron");
   const said = { answer: null, t: NOW };
-  const p = phone({ fake, storage: memStorage({ "mat.key": key }), clock: () => said.t, getReady: () => said.answer });
+  const p = phone({ fake, storage: memStorage({ "chi.key": key }), clock: () => said.t, getReady: () => said.answer });
   await p.store.boot();
   const loads = () => p.net.sent.filter((b) => b.action === "load").length;
   const realLock = fake.world.withLock_;
@@ -6022,7 +6022,7 @@ test("a ready answer the backend could not keep (readyKept false) is said again 
   p.store.readyTick();
   await p.store.idle();
   assert.equal(loads(), 2);
-  assert.equal(p.storage.getItem("mat.readySaid"), null, "not kept: not said");
+  assert.equal(p.storage.getItem("chi.readySaid"), null, "not kept: not said");
 
   said.t += 10000;
   assert.equal(p.store.readyTick(), 20000, "tried again 30 s after the last try");
@@ -6042,14 +6042,14 @@ test("a ready answer the backend could not keep (readyKept false) is said again 
   p.store.readyTick();
   await p.store.idle();
   assert.equal(loads(), 10);
-  assert.equal(p.storage.getItem("mat.readySaid"), "1");
+  assert.equal(p.storage.getItem("chi.readySaid"), "1");
   // An old backend (no readyKept in its answer): taken as kept.
   const oldAnswer = (await fake({ key, action: "load", args: {} })).data;
   assert.equal("readyKept" in oldAnswer, false);
-  const old = phone({ fake, storage: memStorage({ "mat.key": key }), clock: () => said.t, getReady: () => false });
+  const old = phone({ fake, storage: memStorage({ "chi.key": key }), clock: () => said.t, getReady: () => false });
   old.net.override = (body) => (body.action === "load" ? { ok: true, rev: 0, data: JSON.parse(JSON.stringify(oldAnswer)) } : null);
   await old.store.boot();
-  assert.equal(old.storage.getItem("mat.readySaid"), "0");
+  assert.equal(old.storage.getItem("chi.readySaid"), "0");
 });
 
 // ---------- a line taken back in one tab is never sent by another (#111) ----------
@@ -6155,7 +6155,7 @@ test("a line taken back in tab 1 that tab 2 already has on its way is undone on 
 
 test("a note of a taken-back line outlives 14 days while a saved queue holds its line; otherwise it goes when old; never more than 50 (#111 fix round 1, M1)", async () => {
   let t = NOW;
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ storage, clock: () => t });
   await p.store.boot();
   p.net.offline = true;
@@ -6165,7 +6165,7 @@ test("a note of a taken-back line outlives 14 days while a saved queue holds its
     await p.store.undo(tok);
   }
   await p.store.idle();
-  const taken = () => JSON.parse(storage.getItem("mat.taken") || "{}");
+  const taken = () => JSON.parse(storage.getItem("chi.taken") || "{}");
   assert.equal(Object.keys(taken()).length, 50);
   assert.deepEqual(queueOf(storage), []);
   // old, and held by no saved queue: dropped at the next take-back
@@ -6176,8 +6176,8 @@ test("a note of a taken-back line outlives 14 days while a saved queue holds its
   assert.equal(Object.keys(taken()).length, 1, "only the new one is left");
   // old, but a saved queue (another copy's) still holds the line: kept
   const keep = "expense:heldlongago01";
-  storage.setItem("mat.taken", JSON.stringify({ ...taken(), [keep]: t - 20 * 24 * 3600 * 1000 }));
-  storage.setItem("mat.queue", JSON.stringify([{ expense: { id: "heldlongago01", title: "x" }, sent: false }]));
+  storage.setItem("chi.taken", JSON.stringify({ ...taken(), [keep]: t - 20 * 24 * 3600 * 1000 }));
+  storage.setItem("chi.queue", JSON.stringify([{ expense: { id: "heldlongago01", title: "x" }, sent: false }]));
   const tok2 = p.store.addExpense(draft({ title: "again" }));
   await p.store.undo(tok2);
   await p.store.idle();
@@ -6226,9 +6226,9 @@ test("a ticket picture being read when the take-back arrives is not sent (#111 f
 test("a wipe takes the notes with it (#111)", async () => {
   const { c, one, tokenA } = await twoTabsWithOneLine();
   await one.store.undo(tokenA);
-  assert.ok(c.a.getItem("mat.taken"));
+  assert.ok(c.a.getItem("chi.taken"));
   one.store.forgot();
-  assert.equal(c.a.getItem("mat.taken"), null);
+  assert.equal(c.a.getItem("chi.taken"), null);
 });
 
 // ---------- a wipe in another tab takes the trip off this one (#110) ----------
@@ -6246,7 +6246,7 @@ async function twoTabsOnATrip() {
 }
 const matKeys = (s) => [...s.map.keys()].filter((k) => k.startsWith("mat."));
 
-test("Forget in tab 1: tab 2 hears mat.key go and takes the trip off itself, to the no-key screen, with nothing written back (#110)", async () => {
+test("Forget in tab 1: tab 2 hears chi.key go and takes the trip off itself, to the no-key screen, with nothing written back (#110)", async () => {
   const { c, one, two } = await twoTabsOnATrip();
   assert.ok(two.store.state.people.length > 0);
   one.store.forgot();
@@ -6260,7 +6260,7 @@ test("Forget in tab 1: tab 2 hears mat.key go and takes the trip off itself, to 
   assert.deepEqual(matKeys(c.b), []);
   // later activity in tab 2 writes nothing into the emptied storage
   two.store.queueChanged();
-  two.store.storageEvent({ key: "mat.queue", newValue: "[]" });
+  two.store.storageEvent({ key: "chi.queue", newValue: "[]" });
   two.store.markSeen();
   await two.store.checkRev().catch(() => {});
   await two.store.idle();
@@ -6278,12 +6278,12 @@ test("localStorage.clear() in another tab (key null) takes the trip off this tab
   assert.deepEqual(matKeys(c.b), []);
 });
 
-test("a mat.key removal event while a key is stored again changes nothing (#110)", async () => {
+test("a chi.key removal event while a key is stored again changes nothing (#110)", async () => {
   const { c, two } = await twoTabsOnATrip();
-  two.store.storageEvent({ key: "mat.key", newValue: null });
+  two.store.storageEvent({ key: "chi.key", newValue: null });
   assert.equal(two.store.state.status, "ready");
   assert.ok(two.store.state.people.length > 0);
-  assert.equal(c.b.getItem("mat.key"), KEY);
+  assert.equal(c.b.getItem("chi.key"), KEY);
 });
 
 test("a key changed to another person's in another tab: this tab drops its trip and unsent line from memory, sends nothing, writes nothing, and reloads (#110, coordinator ruling)", async () => {
@@ -6293,17 +6293,17 @@ test("a key changed to another person's in another tab: this tab drops its trip 
   two.store.addExpense(draft({ title: "Old person's line" }));
   await two.store.idle();
   // tab 1 forgets and pastes another person's link
-  c.b.map.set("mat.key", "another");
-  c.b.map.set("mat.me", "Aron");
+  c.b.map.set("chi.key", "another");
+  c.b.map.set("chi.me", "Aron");
   two.net.offline = false;
-  two.store.storageEvent({ key: "mat.key", newValue: "another" });
+  two.store.storageEvent({ key: "chi.key", newValue: "another" });
   assert.equal(two.store.state.status, "nokey");
   assert.equal(two.store.state.people.length, 0);
   assert.equal(two.store.outbox().waiting, 0);
   await two.store.flush();
   await two.store.idle();
   assert.equal(two.net.sent.filter((b) => b.action === "addExpense").length, 0, "the old line is never sent");
-  assert.equal(c.b.getItem("mat.key"), "another");
+  assert.equal(c.b.getItem("chi.key"), "another");
   assert.equal(JSON.stringify([...c.b.map.entries()]).includes("another"), true);
 });
 
@@ -6313,16 +6313,16 @@ test("the key changed in another tab reloads this one (#110)", async () => {
   const one = phone({ storage: c.a, seed: SEED });
   await one.store.boot();
   const storage = c.b;
-  const api = createApi({ url: URL, getKey: () => storage.getItem("mat.key"), getActor: () => "Mika", fetchImpl: async (u, init) => ({ ok: true, status: 200, text: async () => JSON.stringify(await one.fake(JSON.parse(init.body))) }) });
+  const api = createApi({ url: URL, getKey: () => storage.getItem("chi.key"), getActor: () => "Mika", fetchImpl: async (u, init) => ({ ok: true, status: 200, text: async () => JSON.stringify(await one.fake(JSON.parse(init.body))) }) });
   const store = createStore({ api, storage, now: () => NOW, wait: async () => {}, reloadPage: () => { reloads++; } });
   await store.boot();
-  storage.setItem("mat.key", "another");
-  store.storageEvent({ key: "mat.key", newValue: "another" });
+  storage.setItem("chi.key", "another");
+  store.storageEvent({ key: "chi.key", newValue: "another" });
   assert.equal(reloads, 1);
   // the same key again is nothing
-  const s2 = createStore({ api, storage: memStorage({ "mat.key": KEY, "mat.me": "Mika" }), now: () => NOW, wait: async () => {}, reloadPage: () => { reloads++; } });
+  const s2 = createStore({ api, storage: memStorage({ "chi.key": KEY, "chi.me": "Mika" }), now: () => NOW, wait: async () => {}, reloadPage: () => { reloads++; } });
   await s2.boot();
-  s2.storageEvent({ key: "mat.key", newValue: KEY });
+  s2.storageEvent({ key: "chi.key", newValue: KEY });
   assert.equal(reloads, 1);
 });
 
@@ -6333,33 +6333,33 @@ test("the key gone in another tab and then another one stored, heard as two even
   await one.store.boot();
   const storage = c.b;
   const sent = [];
-  const api = createApi({ url: URL, getKey: () => storage.getItem("mat.key"), getActor: () => "Mika", fetchImpl: async (u, init) => { sent.push(JSON.parse(init.body).action); return { ok: true, status: 200, text: async () => JSON.stringify(await one.fake(JSON.parse(init.body))) }; } });
+  const api = createApi({ url: URL, getKey: () => storage.getItem("chi.key"), getActor: () => "Mika", fetchImpl: async (u, init) => { sent.push(JSON.parse(init.body).action); return { ok: true, status: 200, text: async () => JSON.stringify(await one.fake(JSON.parse(init.body))) }; } });
   const store = createStore({ api, storage, now: () => NOW, wait: async () => {}, reloadPage: () => { reloads++; } });
   await store.boot();
   // Another key heard first while signed in elsewhere is covered above; here the removal is heard on its own.
-  storage.removeItem("mat.key");
-  store.storageEvent({ key: "mat.key", newValue: null });
+  storage.removeItem("chi.key");
+  store.storageEvent({ key: "chi.key", newValue: null });
   assert.equal(store.state.status, "nokey");
   assert.equal(reloads, 0, "signed out, not reloaded");
-  store.storageEvent({ key: "mat.key", newValue: null });
+  store.storageEvent({ key: "chi.key", newValue: null });
   assert.equal(reloads, 0, "still no key: nothing");
   const n = sent.length;
-  storage.setItem("mat.key", "another");
+  storage.setItem("chi.key", "another");
   await store.flush();
   await store.idle();
   assert.equal(sent.length, n, "nothing is sent while signed out, whatever key is stored");
-  store.storageEvent({ key: "mat.key", newValue: "another" });
+  store.storageEvent({ key: "chi.key", newValue: "another" });
   assert.equal(reloads, 1, "reloaded at the second event");
-  store.storageEvent({ key: "mat.key", newValue: "another" });
+  store.storageEvent({ key: "chi.key", newValue: "another" });
   assert.equal(reloads, 1, "once");
   // A tab whose own link was refused keeps its screen: another tab's key is not a reason to reload it.
   let other = 0;
-  const bad = memStorage({ "mat.key": "wrong", "mat.me": "Mika" });
+  const bad = memStorage({ "chi.key": "wrong", "chi.me": "Mika" });
   const p = phone({ storage: bad, seed: SEED, reloadPage: () => { other++; } });
   await p.store.boot();
   assert.equal(p.store.state.status, "nokey");
-  bad.setItem("mat.key", "another");
-  p.store.storageEvent({ key: "mat.key", newValue: "another" });
+  bad.setItem("chi.key", "another");
+  p.store.storageEvent({ key: "chi.key", newValue: "another" });
   assert.equal(other, 0);
 });
 
@@ -6377,11 +6377,11 @@ test("a refused key in tab 1 that kept lines: tab 2 ends on the plain signed-out
   assert.equal(two.store.state.keyRefused, false);
   c.deliver("a", one.store);
   for (const copy of [c.a, c.b]) assert.deepEqual(queueOf(copy).map((q) => q.expense.id), [a, b]);
-  assert.equal(c.b.getItem("mat.key"), null);
+  assert.equal(c.b.getItem("chi.key"), null);
 });
 
-test("Forget in tab 1 with mat.key removed BEFORE mat.queue: tab 2 hears only the key go and writes nothing, ends signed out (#110 fix round 1, I1)", async () => {
-  const init = { "mat.key": KEY, "mat.me": "Mika", "mat.queue": "[]" };
+test("Forget in tab 1 with chi.key removed BEFORE chi.queue: tab 2 hears only the key go and writes nothing, ends signed out (#110 fix round 1, I1)", async () => {
+  const init = { "chi.key": KEY, "chi.me": "Mika", "chi.queue": "[]" };
   const copies = { a: memStorage(init), b: memStorage(init) };
   const toB = [];
   const toA = [];
@@ -6410,8 +6410,8 @@ test("Forget in tab 1 with mat.key removed BEFORE mat.queue: tab 2 hears only th
   // Forget in tab 1: the key goes first, then the rest
   one.store.forgot();
   const events = toB.splice(0);
-  const keyAt = events.findIndex((e) => e.key === "mat.key" && e.newValue === null);
-  const queueAt = events.findIndex((e) => e.key === "mat.queue" && e.newValue === null);
+  const keyAt = events.findIndex((e) => e.key === "chi.key" && e.newValue === null);
+  const queueAt = events.findIndex((e) => e.key === "chi.queue" && e.newValue === null);
   assert.ok(keyAt >= 0 && queueAt > keyAt, "the key is removed before the queue: " + JSON.stringify(events.map((e) => e.key)));
   // tab 2 applies and hears only the first removal
   for (const e of events.slice(0, keyAt + 1)) apply("b", e);
@@ -6452,7 +6452,7 @@ test("C2 F-2 (fix round 1): another person's link opens at once; the other perso
   const aron = fake.personKey("Aron");
   // Not Mika: the owner's phone does not take a friend's link (issue 92, tests/links.test.js).
   const tess = fake.personKey("Tess");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   const p = await offlineLines(fake, storage, "Aron", ["Aron's ramen"]);
   const said = notices(p);
   const sentBefore = p.net.sent.length;
@@ -6461,7 +6461,7 @@ test("C2 F-2 (fix round 1): another person's link opens at once; the other perso
   await p.store.checkRev();
   await p.store.flush();
   await p.store.idle();
-  assert.equal(storage.getItem("mat.key"), tess, "the link opens at once");
+  assert.equal(storage.getItem("chi.key"), tess, "the link opens at once");
   assert.deepEqual([p.store.state.me, p.store.state.personal, p.store.state.status], ["Tess", true, "ready"]);
   assert.deepEqual(await addedByOf(fake, "Aron's ramen"), [], "never written as Tess");
   assert.equal(p.net.sent.slice(sentBefore).some((b) => b.action === "addExpense"), false, "never even sent");
@@ -6477,7 +6477,7 @@ test("C2 F-2 (fix round 1): another person's link opens at once; the other perso
   // Aron's own link opened here again: the held line goes out, as Aron.
   await p.store.boot({ candidate: aron });
   await p.store.idle();
-  assert.equal(storage.getItem("mat.key"), aron);
+  assert.equal(storage.getItem("chi.key"), aron);
   assert.deepEqual(await addedByOf(fake, "Aron's ramen"), ["Aron"]);
   assert.equal(p.store.state.held, null);
   assert.deepEqual(queueOf(storage), []);
@@ -6485,7 +6485,7 @@ test("C2 F-2 (fix round 1): another person's link opens at once; the other perso
 
 test("C2 fix round 1, I1: a refused phone's kept line is held under the next person's link, and goes out when its own person's new link is opened", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+  const storage = memStorage({ "chi.key": fake.personKey("Aron") });
   const p = await offlineLines(fake, storage, "Aron", ["Aron line"]);
   fake.world.newLinkForPerson2(); // Aron's link is replaced: this phone is refused
   firstRefusedAgo(storage);
@@ -6493,7 +6493,7 @@ test("C2 fix round 1, I1: a refused phone's kept line is held under the next per
   await p.store.idle();
   assert.deepEqual(p.store.state.cleared, { kept: 1 });
   // Tess's link is put on this phone (pasted, or opened from the address on a phone with no key).
-  storage.setItem("mat.key", fake.personKey("Tess"));
+  storage.setItem("chi.key", fake.personKey("Tess"));
   const q = phone({ fake, storage });
   const said = notices(q);
   await q.store.boot();
@@ -6518,7 +6518,7 @@ test("C2 fix round 1, I2: two tabs on Aron, another person's link taken in one: 
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
   const mika = fake.personKey("Mika");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   const a = await offlineLines(fake, storage, "Aron", ["L1"]);
   // Tab B, on the same storage and still Aron, adds L2 with no signal; tab A hears it.
   const b = phone({ fake, storage });
@@ -6526,13 +6526,13 @@ test("C2 fix round 1, I2: two tabs on Aron, another person's link taken in one: 
   await b.store.boot();
   b.store.addExpense(draft({ paidBy: "Aron", title: "L2" }));
   await b.store.idle();
-  a.store.storageEvent({ key: "mat.queue", newValue: storage.getItem("mat.queue") });
+  a.store.storageEvent({ key: "chi.queue", newValue: storage.getItem("chi.queue") });
   // Mika's link comes in on tab A.
   await a.store.boot({ candidate: mika });
   await a.store.idle();
-  assert.equal(storage.getItem("mat.key"), mika);
+  assert.equal(storage.getItem("chi.key"), mika);
   // Tab B hears the key change (it reloads in the app); and every tab starts again on this storage.
-  b.store.storageEvent({ key: "mat.key", newValue: mika });
+  b.store.storageEvent({ key: "chi.key", newValue: mika });
   b.net.offline = false;
   await a.store.checkRev();
   await a.store.flush();
@@ -6551,7 +6551,7 @@ test("C2 fix round 1, I2: two tabs on Aron, another person's link taken in one: 
 test("C2 fix round 1: the held line is said once per start (and when it changes); You's row keeps it (state.held) after a later notice", async () => {
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   const p = await offlineLines(fake, storage, "Aron", ["One", "Two"]);
   const said = notices(p);
   await p.store.boot({ candidate: fake.personKey("Tess") });
@@ -6575,20 +6575,20 @@ test("C2 fix round 1: the held line is said once per start (and when it changes)
 test("C2 F-2: the same person's new link switches at once with their unsent line (it goes out as them)", async () => {
   const fake = createFakeBackend(SEED);
   const old = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": old });
+  const storage = memStorage({ "chi.key": old });
   const p = await offlineLines(fake, storage, "Aron", ["Kept"]);
   const fresh = fake.personKey("Aron"); // the owner replaced Aron's link
   const said = notices(p);
   await p.store.boot({ candidate: fresh });
   await p.store.idle();
-  assert.equal(storage.getItem("mat.key"), fresh);
+  assert.equal(storage.getItem("chi.key"), fresh);
   assert.deepEqual(await addedByOf(fake, "Kept"), ["Aron"]);
   assert.deepEqual(said, []);
 });
 
 test("C2 F-2: Forget this phone drops held lines with everything else; nothing is sent after it", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+  const storage = memStorage({ "chi.key": fake.personKey("Aron") });
   const p = await offlineLines(fake, storage, "Aron", ["Lost"]);
   await p.store.boot({ candidate: fake.personKey("Mika") });
   await p.store.idle();
@@ -6605,8 +6605,8 @@ test("C2 F-2: Forget this phone drops held lines with everything else; nothing i
 
 test("C2 F-7: the release check's key in the address never replaces a stored shared key (only a person's own link does)", async () => {
   const fake = createFakeBackend(SEED);
-  const p = await opened(fake, KEY, fake.CHECK_KEY, { "mat.me": "Mika" });
-  assert.equal(p.storage.getItem("mat.key"), KEY);
+  const p = await opened(fake, KEY, fake.CHECK_KEY, { "chi.me": "Mika" });
+  assert.equal(p.storage.getItem("chi.key"), KEY);
   assert.deepEqual([p.store.state.status, p.store.state.me, p.store.state.personal], ["ready", "Mika", false]);
 });
 
@@ -6614,26 +6614,26 @@ test("C2 F-8: an address key that could not be checked (no signal, a server erro
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
   const mika = fake.personKey("Mika");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.net.override = (b) => (b.key === mika ? { ok: false, error: "server", message: "x" } : null);
   await p.store.boot({ candidate: mika });
   await p.store.idle();
-  assert.equal(storage.getItem("mat.key"), aron);
+  assert.equal(storage.getItem("chi.key"), aron);
   assert.equal(p.store.state.notice, "That link couldn’t be checked just now. Open it again in a few minutes.");
   p.net.override = null;
   p.store.clearNotice();
   p.net.offline = true;
   await p.store.boot({ candidate: mika });
-  assert.equal(storage.getItem("mat.key"), aron);
+  assert.equal(storage.getItem("chi.key"), aron);
   assert.equal(p.store.state.notice, "That link couldn’t be checked just now. Open it again once you have signal.");
 });
 
 test("C2 V-5: a refusal that drops an unsent ticket picture says so, with the count", async () => {
   const fake = createFakeBackend({ ...SEED, stays: [INN] });
   const key = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": key });
+  const storage = memStorage({ "chi.key": key });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.net.knownOffline = true;
@@ -6652,12 +6652,12 @@ test("C2 V-5: a refusal that drops an unsent ticket picture says so, with the co
 
 test("C2 V-7: a link pasted with no signal after Forget this phone is kept, and the next check opens the trip", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": KEY, "mat.me": "Mika" });
+  const storage = memStorage({ "chi.key": KEY, "chi.me": "Mika" });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.store.forgot();
   assert.equal(p.store.state.status, "nokey");
-  storage.setItem("mat.key", KEY); // what app.js onKey does, then boot
+  storage.setItem("chi.key", KEY); // what app.js onKey does, then boot
   p.net.offline = true;
   await p.store.boot();
   assert.deepEqual([p.store.state.status, p.store.state.linkKept, p.store.state.keyRefused], ["nokey", true, false]);
@@ -6673,18 +6673,18 @@ test("C2 fix round 2, R1-I1 probe 1: another tab stored Mika's link first; this 
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
   const mika = fake.personKey("Mika");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   let reloads = 0;
   const b = phone({ fake, storage, reloadPage: () => reloads++ });
   await b.store.boot();
   b.net.offline = true;
   b.store.addExpense(draft({ paidBy: "Aron", title: "B line" }));
   await b.store.idle();
-  // Tab A opens Mika's address link: mat.key is Mika's now.
+  // Tab A opens Mika's address link: chi.key is Mika's now.
   const a = phone({ fake, storage });
   await a.store.boot({ candidate: mika });
   await a.store.idle();
-  assert.equal(storage.getItem("mat.key"), mika);
+  assert.equal(storage.getItem("chi.key"), mika);
   // Tab B gets signal and sends before its storage event has run.
   b.net.offline = false;
   const sentBefore = b.net.sent.length;
@@ -6707,14 +6707,14 @@ test("C2 fix round 2, R1-I1 probe 2: a write answered busy, the stored key chang
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
   const mika = fake.personKey("Mika");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   let reloads = 0;
   const p = phone({ fake, storage, reloadPage: () => reloads++ });
   await p.store.boot();
   let busy = 0;
   p.net.override = (body) => {
     if (body.action !== "addExpense" || busy++) return null;
-    storage.setItem("mat.key", mika); // another tab stores Mika's link while this one waits to retry
+    storage.setItem("chi.key", mika); // another tab stores Mika's link while this one waits to retry
     return { ok: false, error: "busy", message: "Busy." };
   };
   p.store.addExpense(draft({ paidBy: "Aron", title: "Busy line" }));
@@ -6728,7 +6728,7 @@ test("C2 fix round 2, R1-I1 probe 2: a write answered busy, the stored key chang
 test("C2 fix round 2: every request carries the tab's own key, never one read from storage at send time", async () => {
   const fake = createFakeBackend(SEED);
   const aron = fake.personKey("Aron");
-  const storage = memStorage({ "mat.key": aron });
+  const storage = memStorage({ "chi.key": aron });
   const p = phone({ fake, storage });
   await p.store.boot();
   p.store.addExpense(draft({ paidBy: "Aron", title: "Own" }));
@@ -6741,7 +6741,7 @@ test("C2 fix round 2: every request carries the tab's own key, never one read fr
 
 test("C2 fix round 2 (re-review m1): a refusal keeps another person's held lines as well as the person's own; neither goes out under another link", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+  const storage = memStorage({ "chi.key": fake.personKey("Aron") });
   const p = await offlineLines(fake, storage, "Aron", ["Aron held"]);
   const tess = fake.personKey("Tess");
   await p.store.boot({ candidate: tess });
@@ -6758,7 +6758,7 @@ test("C2 fix round 2 (re-review m1): a refusal keeps another person's held lines
   assert.deepEqual(p.store.state.cleared, { kept: 1 }, "the screen speaks of the person's own line");
   assert.deepEqual(queueOf(storage).map((q) => q.expense.title).sort(), ["Aron held", "Tess own"]);
   // Mika's link here: neither goes out.
-  storage.setItem("mat.key", fake.personKey("Mika"));
+  storage.setItem("chi.key", fake.personKey("Mika"));
   const q = phone({ fake, storage });
   await q.store.boot();
   await q.store.idle();
@@ -6768,7 +6768,7 @@ test("C2 fix round 2 (re-review m1): a refusal keeps another person's held lines
 
 test("C2 fix round 2 (re-review m2): an address link is taken with its person before the key is stored, even from a load without the trip's lists", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+  const storage = memStorage({ "chi.key": fake.personKey("Aron") });
   const p = await offlineLines(fake, storage, "Aron", ["Aron line"]);
   const mika = fake.personKey("Mika");
   let first = true;
@@ -6778,7 +6778,7 @@ test("C2 fix round 2 (re-review m2): an address link is taken with its person be
   const booting = p.store.boot({ candidate: mika });
   await until(() => p.net.sent.filter((b) => b.action === "load" && b.key === mika).length === 2);
   // The key is stored and the next load has not answered: the phone is already Mika, never Aron on Mika's key.
-  assert.equal(storage.getItem("mat.key"), mika);
+  assert.equal(storage.getItem("chi.key"), mika);
   assert.deepEqual([p.store.state.personal, p.store.state.me], [true, "Mika"]);
   release();
   await booting;
@@ -6789,7 +6789,7 @@ test("C2 fix round 2 (re-review m2): an address link is taken with its person be
 
 test("C2 re-review 2, m3: a busy retry that wakes after a refusal and a new link: the old line is not sent under the new key; it is kept and held", async () => {
   const fake = createFakeBackend(SEED);
-  const storage = memStorage({ "mat.key": fake.personKey("Aron") });
+  const storage = memStorage({ "chi.key": fake.personKey("Aron") });
   const mika = fake.personKey("Mika");
   let p = null;
   let fired = false;
@@ -6801,7 +6801,7 @@ test("C2 re-review 2, m3: a busy retry that wakes after a refusal and a new link
       fired = true;
       fake.personKey("Aron");
       await p.store.checkRev();
-      storage.setItem("mat.key", mika);
+      storage.setItem("chi.key", mika);
       await p.store.boot();
     },
   });
@@ -6985,7 +6985,7 @@ test("(#146) a load sets checkedAt with loadedAt, and saves it with the trip", a
   await p.store.boot();
   assert.equal(p.store.state.loadedAt, NOW);
   assert.equal(p.store.state.checkedAt, NOW);
-  assert.equal(JSON.parse(p.storage.getItem("mat.cache")).checkedAt, NOW);
+  assert.equal(JSON.parse(p.storage.getItem("chi.cache")).checkedAt, NOW);
 });
 
 test("(#146) a rev check that finds nothing new moves checkedAt, not loadedAt", async () => {
@@ -7051,10 +7051,10 @@ test("(#146) a failed check never moves checkedAt", async () => {
 test("(#146) a saved trip with no checkedAt opens with the load's time; with one, with that", async () => {
   const first = phone();
   await first.store.boot();
-  const kept = JSON.parse(first.storage.getItem("mat.cache"));
+  const kept = JSON.parse(first.storage.getItem("chi.cache"));
   const open = async (cache) => {
     const p = phone({ fake: first.fake, storage: first.storage });
-    p.storage.setItem("mat.cache", JSON.stringify(cache));
+    p.storage.setItem("chi.cache", JSON.stringify(cache));
     p.net.offline = true;
     await p.store.boot();
     return [p.store.state.loadedAt, p.store.state.checkedAt];
@@ -7073,7 +7073,7 @@ const MEAL_ROWS = [
 ];
 const mealPhone = (over = {}) => {
   const fake = over.fake || createFakeBackend({ stops: [SKY], meals: MEAL_ROWS });
-  return phone({ fake, storage: over.storage || memStorage({ "mat.key": fake.personKey("Mika"), "mat.me": "Mika" }), ...(over.planKeep ? { planKeep: over.planKeep } : {}) });
+  return phone({ fake, storage: over.storage || memStorage({ "chi.key": fake.personKey("Mika"), "chi.me": "Mika" }), ...(over.planKeep ? { planKeep: over.planKeep } : {}) });
 };
 
 test("meals: a load on a person's own link puts them in state; a load without the key gives []", async () => {
@@ -7119,5 +7119,5 @@ test("meals: Forget this phone leaves none, in state or kept", async () => {
   p.store.forgot();
   await p.store.idle();
   assert.deepEqual(p.store.state.meals, []);
-  assert.equal(p.storage.getItem("mat.cache"), null);
+  assert.equal(p.storage.getItem("chi.cache"), null);
 });

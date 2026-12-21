@@ -53,6 +53,7 @@
 //   js/views/papers.js). Papers never stand in a pocket here.
 // Every title, detail, seat and reference goes in with textContent.
 
+import { APP_NAME } from "../config.js";
 import { passCase, emptyWindowWords } from "../passcase.js";
 import { span, tripOver, dayBefore } from "../plan.js";
 import { sealFor, photoSig } from "./nextticket.js";
@@ -87,9 +88,9 @@ function deco(tag, cls, text) {
 
 // A ticket still to come (issue #125, the owner's pick A): its words, by kind.
 const LATER = {
-  boarding: { jp: "搭乗券", en: "Boarding pass", st: "Not in MAT. It’s in the airline’s app", win: ["航空会社", "アプリ"], winEn: "Airline’s app", aria: "Boarding pass, not in MAT", where: "It is in the airline’s app", say: "Check in with it in the airline’s app. Your boarding pass shows there.", add: "Add a screenshot here ›" },
-  pickup: { jp: "引換", en: "Ticket to collect", st: "Not in MAT. You collect it there", win: ["窓口"], winEn: "At the counter", aria: "Ticket to collect, not in MAT", where: "You collect it at the counter", say: "Show it at the counter there.", add: "Add a screenshot here ›" },
-  later: { jp: "切符", en: "Ticket", st: "Not in MAT yet", win: ["まだ"], winEn: "Not yet", aria: "Ticket, not in MAT yet", where: "It has not come yet", say: "", add: "Add it here ›" },
+  boarding: { jp: "搭乗券", en: "Boarding pass", st: "Not in " + APP_NAME + ". It’s in the airline’s app", win: ["航空会社", "アプリ"], winEn: "Airline’s app", aria: "Boarding pass, not in " + APP_NAME, where: "It is in the airline’s app", say: "Check in with it in the airline’s app. Your boarding pass shows there.", add: "Add a screenshot here ›" },
+  pickup: { jp: "引換", en: "Ticket to collect", st: "Not in " + APP_NAME + ". You collect it there", win: ["窓口"], winEn: "At the counter", aria: "Ticket to collect, not in " + APP_NAME, where: "You collect it at the counter", say: "Show it at the counter there.", add: "Add a screenshot here ›" },
+  later: { jp: "切符", en: "Ticket", st: "Not in " + APP_NAME + " yet", win: ["まだ"], winEn: "Not yet", aria: "Ticket, not in " + APP_NAME + " yet", where: "It has not come yet", say: "", add: "Add it here ›" },
 };
 export const laterWords = (k) => LATER[k] || LATER.later;
 

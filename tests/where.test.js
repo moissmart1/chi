@@ -45,7 +45,7 @@ test("unset at first; nothing is asked until a tap; only the choice is stored", 
   assert.equal(g.calls.length, 0, "never asked by itself");
   w.ask();
   assert.equal(w.state(), "on");
-  assert.equal(s.getItem("mat.where"), "on");
+  assert.equal(s.getItem("chi.where"), "on");
   assert.equal(g.calls.length, 1);
   assert.deepEqual(g.calls[0].opts, { enableHighAccuracy: false, maximumAge: 120000, timeout: 8000 });
   assert.deepEqual(OPTIONS, g.calls[0].opts);
@@ -53,7 +53,7 @@ test("unset at first; nothing is asked until a tap; only the choice is stored", 
   g.give(0, 35.0037, 135.7788, 40);
   assert.deepEqual(w.current(), { lat: 35.0037, lng: 135.7788, at: NOW, accuracy: 40 });
   // Only the choice is kept on the phone.
-  assert.deepEqual([...s.m.keys()], ["mat.where"]);
+  assert.deepEqual([...s.m.keys()], ["chi.where"]);
   assert.equal([...s.m.values()].join().includes("35.0037"), false);
   assert.equal(g.watched, 0, "never watchPosition");
 });
@@ -80,7 +80,7 @@ test("asked at most once every 2 minutes, only while on screen", () => {
   const g = phone();
   let t = NOW;
   const d = doc();
-  const w = createWhere({ ...T, storage: mem({ "mat.where": "on" }), geolocation: g, now: () => t, doc: d });
+  const w = createWhere({ ...T, storage: mem({ "chi.where": "on" }), geolocation: g, now: () => t, doc: d });
   w.start();
   assert.equal(g.calls.length, 1, "on: asked when the app starts on screen");
   g.give(0, 35, 135);
@@ -99,7 +99,7 @@ test("refused stays quiet: nothing is asked again until a person taps", () => {
   const g = phone();
   const d = doc();
   let t = NOW;
-  const w = createWhere({ ...T, storage: mem({ "mat.where": "refused" }), geolocation: g, now: () => t, doc: d });
+  const w = createWhere({ ...T, storage: mem({ "chi.where": "refused" }), geolocation: g, now: () => t, doc: d });
   w.start();
   t += 10 * ASK_GAP_MS;
   d.fire();
@@ -122,7 +122,7 @@ test("turning it off forgets the position and asks no more", () => {
   assert.ok(w.current());
   w.turnOff();
   assert.equal(w.state(), "off");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(w.current(), null);
   t += 10 * ASK_GAP_MS;
   d.fire();
@@ -148,11 +148,11 @@ test("a phone with no geolocation is off and asks nothing; storage that throws i
 test("the phone's own permission, when it can be read, brings the choice in line", async () => {
   const g = phone();
   const perm = (state) => ({ query: () => Promise.resolve({ state }) });
-  const w = createWhere({ ...T, storage: mem({ "mat.where": "refused" }), geolocation: g, permissions: perm("granted"), now: () => NOW, doc: doc() });
+  const w = createWhere({ ...T, storage: mem({ "chi.where": "refused" }), geolocation: g, permissions: perm("granted"), now: () => NOW, doc: doc() });
   w.start();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(w.state(), "on", "allowed since in Settings");
-  const w2 = createWhere({ ...T, storage: mem({ "mat.where": "on" }), geolocation: phone(), permissions: perm("denied"), now: () => NOW, doc: doc() });
+  const w2 = createWhere({ ...T, storage: mem({ "chi.where": "on" }), geolocation: phone(), permissions: perm("denied"), now: () => NOW, doc: doc() });
   w2.start();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(w2.state(), "refused");
@@ -163,7 +163,7 @@ test("(a) a request the phone never answers stops blocking after 15 seconds", ()
   const d = doc();
   let t = NOW;
   const timers = [];
-  const w = createWhere({ ...T, later: (f, ms) => timers.push({ f, ms }), storage: mem({ "mat.where": "on" }), geolocation: g, now: () => t, doc: d });
+  const w = createWhere({ ...T, later: (f, ms) => timers.push({ f, ms }), storage: mem({ "chi.where": "on" }), geolocation: g, now: () => t, doc: d });
   w.start();
   assert.equal(g.calls.length, 1);
   t += ASK_GAP_MS;
@@ -186,7 +186,7 @@ test("refused, then allowed in Settings: coming back to the app turns it on and 
   let state = "denied";
   let queries = 0;
   const permissions = { query: () => { queries++; return Promise.resolve({ state }); } };
-  const w = createWhere({ ...T, storage: mem({ "mat.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
+  const w = createWhere({ ...T, storage: mem({ "chi.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
   w.start();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(w.state(), "refused");
@@ -212,7 +212,7 @@ for (const [what, permissions] of [
     const g = phone();
     const d = doc();
     let told = 0;
-    const w = createWhere({ ...T, storage: mem({ "mat.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
+    const w = createWhere({ ...T, storage: mem({ "chi.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
     w.subscribe(() => told++);
     w.start();
     for (const v of ["hidden", "visible", "hidden", "visible"]) {
@@ -280,7 +280,7 @@ test("(mat#109) Off while a request is pending: its late refusal keeps Off, and 
   // The phone's prompt is answered no after the person already turned it off.
   g.calls[0].no({ code: 1, message: "User denied Geolocation" });
   assert.equal(w.state(), "off", "still the person's Off");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(w.why(), null, "no refusal reason kept for a request the person withdrew");
   assert.equal(told, toldAtOff, "nothing to tell anyone");
   // Three minutes later Settings says yes and the app comes back on screen.
@@ -292,7 +292,7 @@ test("(mat#109) Off while a request is pending: its late refusal keeps Off, and 
   d.fire();
   await settle();
   assert.equal(w.state(), "off");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(g.calls.length, 1, "no second request without a tap");
   assert.equal(queries, 1, "the permission is not even looked at again while off");
   // A fresh start of the app (the choice read back from storage) stays off too.
@@ -318,7 +318,7 @@ test("late success after Off: the position is neither kept nor used, nor stored,
   assert.equal(w.current(), null);
   assert.equal(w.state(), "off");
   assert.equal(told, toldAtOff, "nothing to tell anyone");
-  assert.deepEqual([...s.m.entries()], [["mat.where", "off"], ["mat.whereOff", "you"]], "only the choice is stored, with its You mark (#138)");
+  assert.deepEqual([...s.m.entries()], [["chi.where", "off"], ["chi.whereOff", "you"]], "only the choice is stored, with its You mark (#138)");
   // Back on: the answer to the withdrawn request is still not used.
   w.ask();
   assert.equal(w.state(), "on");
@@ -340,7 +340,7 @@ test("Off, then on again: a late refusal of the withdrawn request does not refus
   assert.equal(g.calls.length, 2);
   g.refuse(0);
   assert.equal(w.state(), "on");
-  assert.equal(s.getItem("mat.where"), "on");
+  assert.equal(s.getItem("chi.where"), "on");
   assert.equal(w.why(), null);
   g.refuse(1);
   assert.equal(w.state(), "refused", "the phone's answer to the live request still counts");
@@ -351,7 +351,7 @@ test("Off while the permission is being looked at: a 'granted' that comes after 
   const d = doc();
   let answer;
   const permissions = { query: () => new Promise((r) => { answer = r; }) };
-  const w = createWhere({ ...T, storage: mem({ "mat.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
+  const w = createWhere({ ...T, storage: mem({ "chi.where": "refused" }), geolocation: g, permissions, now: () => NOW, doc: d });
   w.start();
   w.turnOff();
   answer({ state: "granted" });
@@ -374,7 +374,7 @@ test("a person who never chose: Use it, the phone says no, later allowed in Sett
   w.ask();
   g.refuse(0);
   assert.equal(w.state(), "refused", "a refusal while on still refuses");
-  assert.equal(s.getItem("mat.where"), "refused");
+  assert.equal(s.getItem("chi.where"), "refused");
   state = "granted";
   t += 3 * 60000;
   d.visibilityState = "hidden";
@@ -383,7 +383,7 @@ test("a person who never chose: Use it, the phone says no, later allowed in Sett
   d.fire();
   await settle();
   assert.equal(w.state(), "on");
-  assert.equal(s.getItem("mat.where"), "on");
+  assert.equal(s.getItem("chi.where"), "on");
   assert.equal(g.calls.length, 2, "a position is asked for");
   g.give(1, 35, 135);
   assert.ok(w.current());
@@ -394,7 +394,7 @@ test("a person who never chose: Use it, the phone says no, later allowed in Sett
 test("reset(): Location on, a request pending, the trip taken off: unset, no position, late answers ignored, nothing asked or written", async () => {
   const g = phone();
   const d = doc();
-  const s = mem({ "mat.where": "on" });
+  const s = mem({ "chi.where": "on" });
   let t = NOW;
   let state = "granted";
   const permissions = { query: () => Promise.resolve({ state }) };
@@ -419,7 +419,7 @@ test("reset(): Location on, a request pending, the trip taken off: unset, no pos
   g.give(1, 35, 135);
   assert.equal(w.state(), "unset");
   assert.equal(w.current(), null);
-  assert.equal(s.getItem("mat.where"), null, "nothing written back into the emptied storage");
+  assert.equal(s.getItem("chi.where"), null, "nothing written back into the emptied storage");
   t += 10 * ASK_GAP_MS;
   for (const v of ["hidden", "visible"]) {
     d.visibilityState = v;
@@ -441,7 +441,7 @@ test("reset() while refused: a Settings read on its way cannot turn it on", asyn
   const g = phone();
   let answer;
   const permissions = { query: () => new Promise((r) => { answer = r; }) };
-  const s = mem({ "mat.where": "refused" });
+  const s = mem({ "chi.where": "refused" });
   const w = createWhere({ ...T, storage: s, geolocation: g, permissions, now: () => NOW, doc: doc() });
   w.start();
   w.reset();
@@ -450,13 +450,13 @@ test("reset() while refused: a Settings read on its way cannot turn it on", asyn
   await settle();
   assert.equal(w.state(), "unset");
   assert.equal(g.calls.length, 0);
-  assert.equal(s.getItem("mat.where"), null);
+  assert.equal(s.getItem("chi.where"), null);
 });
 
 // ---- another open tab turns it off (review of mat#109, Important 2) ----
 
 // Two tabs of the app share one storage, each with its own module.
-function twoTabs(init = { "mat.where": "on" }) {
+function twoTabs(init = { "chi.where": "on" }) {
   const s = mem(init);
   const ga = phone();
   const gb = phone();
@@ -488,7 +488,7 @@ test("Off in one tab: the other follows when it comes back on screen, asks nothi
   let told = 0;
   b.subscribe(() => told++);
   a.turnOff();
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   clock.t += ASK_GAP_MS;
   backOnScreen(db);
   await settle();
@@ -496,7 +496,7 @@ test("Off in one tab: the other follows when it comes back on screen, asks nothi
   assert.equal(b.current(), null);
   assert.equal(gb.calls.length, 1, "B does not ask");
   assert.ok(told >= 1, "B's screens are told");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(ga.calls.length, 1);
 });
 
@@ -507,7 +507,7 @@ test("Off in one tab while the other's request is on its way: its refusal does n
   await settle();
   a.turnOff();
   gb.calls[0].no({ code: 1, message: "User denied Geolocation" });
-  assert.equal(s.getItem("mat.where"), "off", "never overwritten with refused");
+  assert.equal(s.getItem("chi.where"), "off", "never overwritten with refused");
   assert.equal(b.state(), "off");
   assert.equal(b.why(), null);
   clock.perm = "granted";
@@ -515,7 +515,7 @@ test("Off in one tab while the other's request is on its way: its refusal does n
   backOnScreen(db);
   await settle();
   assert.equal(b.state(), "off");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(gb.calls.length, 1, "no second request without a tap");
   // The next load reads off too.
   const c = createWhere({ ...T, storage: s, geolocation: phone(), permissions: { query: () => Promise.resolve({ state: "granted" }) }, now: () => clock.t, doc: doc() });
@@ -535,7 +535,7 @@ test("Off in one tab while the other's request is on its way: its late position 
 });
 
 test("Off in one tab: the other, on screen the whole time, follows it at its two-minute ask instead of asking", () => {
-  const s = mem({ "mat.where": "on" });
+  const s = mem({ "chi.where": "on" });
   const gb = phone();
   let t = NOW;
   const ticks = [];
@@ -552,11 +552,11 @@ test("Off in one tab: the other, on screen the whole time, follows it at its two
   assert.equal(b.state(), "off");
   assert.equal(b.current(), null);
   assert.ok(stopped.includes(ticks.length), "B's interval is stopped");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
 });
 
 test("Off in one tab, Settings allowing it, the other tab refused: it follows Off and is not turned on", async () => {
-  const { s, a, b, gb, db, clock } = twoTabs({ "mat.where": "refused" });
+  const { s, a, b, gb, db, clock } = twoTabs({ "chi.where": "refused" });
   b.start();
   await settle();
   // B read "refused" and Settings says granted: start() turned it on. Make it refused again first.
@@ -564,18 +564,18 @@ test("Off in one tab, Settings allowing it, the other tab refused: it follows Of
   gb.refuse(0);
   assert.equal(b.state(), "refused");
   a.turnOff();
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   clock.perm = "granted";
   backOnScreen(db);
   await settle();
   assert.equal(b.state(), "off");
-  assert.equal(s.getItem("mat.where"), "off");
+  assert.equal(s.getItem("chi.where"), "off");
   assert.equal(gb.calls.length, 1);
 });
 
 test("a tab whose writes fail is not turned off by an old stored Off", () => {
   // getItem works, setItem throws (a full storage): the old "off" stays in storage.
-  const m = new Map([["mat.where", "off"]]);
+  const m = new Map([["chi.where", "off"]]);
   const s = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem() { throw new Error("full"); } };
   const g = phone();
   const d = doc();
@@ -616,9 +616,9 @@ test("(#138) Not now is kept as the day it was tapped, asks nothing of the phone
   w.decline("2037-12-12");
   assert.equal(w.state(), "notnow");
   assert.equal(w.declinedOn(), "2037-12-12");
-  assert.equal(s.getItem("mat.where"), "notnow");
-  assert.equal(s.getItem("mat.whereDay"), "2037-12-12");
-  assert.equal(s.getItem("mat.whereOff"), null, "never the You mark");
+  assert.equal(s.getItem("chi.where"), "notnow");
+  assert.equal(s.getItem("chi.whereDay"), "2037-12-12");
+  assert.equal(s.getItem("chi.whereOff"), null, "never the You mark");
   assert.equal(g.calls.length, 0, "nothing asked of the phone");
   assert.equal(w.current(), null);
   assert.ok(told >= 1);
@@ -630,7 +630,7 @@ test("(#138) Not now is kept as the day it was tapped, asks nothing of the phone
   w2.ask();
   assert.equal(w2.state(), "on");
   assert.equal(w2.declinedOn(), "");
-  assert.equal(s.getItem("mat.whereDay"), null);
+  assert.equal(s.getItem("chi.whereDay"), null);
   // A date that is not one is kept as no date (before any day).
   const w3 = createWhere({ ...T, storage: mem(), geolocation: phone(), now: () => NOW, doc: doc() });
   w3.decline("12/12");
@@ -645,21 +645,21 @@ test("(#138) Off in You stays off for good: it carries the You mark, and Not now
   w.turnOff();
   assert.equal(w.state(), "off");
   assert.equal(w.declinedOn(), "");
-  assert.equal(s.getItem("mat.where"), "off");
-  assert.equal(s.getItem("mat.whereOff"), "you");
+  assert.equal(s.getItem("chi.where"), "off");
+  assert.equal(s.getItem("chi.whereOff"), "you");
   assert.equal(readChoice(s), "off");
   assert.equal(askDue(w.state(), w.declinedOn(), "2037-12-20"), false, "never asked again");
   const again = createWhere({ ...T, storage: s, geolocation: phone(), now: () => NOW, doc: doc() });
   assert.equal(again.state(), "off", "the next load too");
   // Turned on again from You, then Not now: the You mark goes with the Off.
   again.ask();
-  assert.equal(s.getItem("mat.whereOff"), null);
+  assert.equal(s.getItem("chi.whereOff"), null);
   again.decline("2037-12-14");
   assert.equal(readChoice(s), "notnow");
 });
 
 test("(#138, fix round 1 I1) upgrade: a plain off from before #138 (Off in You or the old Not now: nothing tells them apart) reads as off and is never asked again", () => {
-  const s = mem({ "mat.where": "off" });
+  const s = mem({ "chi.where": "off" });
   const g = phone();
   const w = createWhere({ ...T, storage: s, geolocation: g, now: () => NOW, doc: doc() });
   w.start();
@@ -671,22 +671,22 @@ test("(#138, fix round 1 I1) upgrade: a plain off from before #138 (Off in You o
   assert.equal(w.current(), null);
   // Only the Compass tells it apart, to offer its one tap.
   assert.equal(plainOff(s), true);
-  assert.equal(plainOff(mem({ "mat.where": "off", "mat.whereOff": "you" })), false, "Off in You from this version");
-  assert.equal(plainOff(mem({ "mat.where": "notnow" })), false);
-  assert.equal(plainOff(mem({ "mat.where": "on" })), false);
+  assert.equal(plainOff(mem({ "chi.where": "off", "chi.whereOff": "you" })), false, "Off in You from this version");
+  assert.equal(plainOff(mem({ "chi.where": "notnow" })), false);
+  assert.equal(plainOff(mem({ "chi.where": "on" })), false);
   assert.equal(plainOff(null), false);
   // Turned on (that one tap, or You), then off in You: from then on it carries the mark.
   w.ask();
   w.turnOff();
   assert.equal(plainOff(s), false);
   assert.equal(readChoice(s), "off");
-  assert.equal(readChoice(mem({ "mat.where": "off", "mat.whereOff": "other" })), "off");
-  assert.equal(readChoice(mem({ "mat.where": "nonsense" })), "unset");
-  assert.equal(readDeclined(mem({ "mat.whereDay": "soon" })), "");
+  assert.equal(readChoice(mem({ "chi.where": "off", "chi.whereOff": "other" })), "off");
+  assert.equal(readChoice(mem({ "chi.where": "nonsense" })), "unset");
+  assert.equal(readDeclined(mem({ "chi.whereDay": "soon" })), "");
 });
 
 test("(#138) a stored Not now from another tab is not an Off to follow; a You Off from another tab still is", async () => {
-  const { s, a, b, db, clock } = twoTabs({ "mat.where": "on" });
+  const { s, a, b, db, clock } = twoTabs({ "chi.where": "on" });
   a.start();
   b.start();
   await settle();
@@ -700,7 +700,7 @@ test("(#138) a stored Not now from another tab is not an Off to follow; a You Of
   backOnScreen(db);
   await settle();
   assert.equal(b.state(), "off");
-  assert.equal(s.getItem("mat.whereOff"), "you");
+  assert.equal(s.getItem("chi.whereOff"), "you");
 });
 
 test("(#138) a phone with no location: decline does nothing, declinedOn is empty", () => {
@@ -709,5 +709,5 @@ test("(#138) a phone with no location: decline does nothing, declinedOn is empty
   w.decline("2037-12-12");
   assert.equal(w.state(), "off");
   assert.equal(w.declinedOn(), "");
-  assert.equal(s.getItem("mat.where"), null);
+  assert.equal(s.getItem("chi.where"), null);
 });

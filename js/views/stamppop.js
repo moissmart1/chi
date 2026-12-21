@@ -30,6 +30,7 @@
 // Every word goes in with textContent; the drawing comes from bookStampSVG,
 // which escapes its own text.
 
+import { APP_NAME, STORAGE_PREFIX } from "../config.js";
 import { dueStamp, countWord } from "../stamppop.js";
 import { chop, pressDef, RULE, stampSVG, whoNodes } from "./stampbook.js";
 import { countText, dayNumber, departureDay, japanClock, monthDay, tiltOf, weekdayOf } from "../stampbook.js";
@@ -86,7 +87,7 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
   let opener = null;
 
   const unsaved = new Map(); // A full phone still remembers until reload.
-  const dayKey = () => "mat.stampLater." + store.state.me;
+  const dayKey = () => STORAGE_PREFIX + "stampLater." + store.state.me;
   function dismissedDay() {
     const key = dayKey();
     if (unsaved.has(key)) return unsaved.get(key);
@@ -148,7 +149,7 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
           ? offline
             ? "You’re in, " + s.me + ". " + owner0 + " sees it when this phone next has signal."
             : "You’re in, " + s.me + ". " + owner0 + "’s check-in shows your stamp, and this won’t come up again."
-          : owner0 + " is checking that everyone has MAT working" + (started() ? "." : " before the trip."),
+          : owner0 + (" is checking that everyone has " + APP_NAME + " working") + (started() ? "." : " before the trip."),
       ),
     );
     const r = readyLine();

@@ -1,9 +1,10 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
+import { APP_NAME, STORAGE_PREFIX } from "../config.js";
 import { tripNow } from "../plan.js";
 import { readChoice, plainOff } from "../where.js";
 import { tonightStay, stayTarget, distanceM, bearing, headingOf, turn, pointOf, distanceText, wayText, isSpot, norm, HERE_M, DOOR_M, goodDoorFix } from "../compass.js";
 
-const PIN_KEY = "mat.pin.";
+const PIN_KEY = STORAGE_PREFIX + "pin.";
 // How long after Start with no heading before the dial says there is no compass.
 const NO_HEADING_MS = 2500;
 // End the session ten minutes after the last interaction.
@@ -25,7 +26,7 @@ const MSG = {
   noLoc: "This phone can’t share its location here.",
   // #138: worded for each case. Only declined in MAT (Not now) has no line: Use my location takes its place.
   whereOff: "Location is off in Settings. Turn it on there to use the compass.",
-  whereRefused: "This phone said no to Location for MAT. Location in Settings says how to allow it.",
+  whereRefused: "This phone said no to Location for " + APP_NAME + ". Location in Settings says how to allow it.",
   lost: "Can’t find where you are right now. Try again in the open.",
   noStays: "No hotel tonight",
 };
@@ -458,7 +459,7 @@ export function mountCompass(root, store, { clock, storage, where } = {}) {
   window.addEventListener("pagehide", pause);
   where.subscribe(render);
   window.addEventListener("storage", ev => {
-    if (ev.key === "mat.where" && ["off", "refused", "notnow"].includes(ev.newValue)) pause();
+    if (ev.key === STORAGE_PREFIX + "where" && ["off", "refused", "notnow"].includes(ev.newValue)) pause();
   });
   store.subscribe(() => { if (store.state.status !== "ready") close(false); else render(); });
   clock.subscribe(render);

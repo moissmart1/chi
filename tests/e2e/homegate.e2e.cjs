@@ -4,8 +4,8 @@
 const assert = require("node:assert/strict");
 const { SEED, NOON12, open, until, expectText, visible } = require("./helpers.cjs");
 
-const HOME = "The Home Screen app keeps its own sign-in. Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.";
-const SAFARI = "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.";
+const HOME = "The Home Screen app keeps its own sign-in. Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.";
+const SAFARI = "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.";
 
 module.exports = [
   {

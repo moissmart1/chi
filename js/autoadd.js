@@ -192,7 +192,7 @@ export function noticeText({ fresh = 0, other = 0 } = {}) {
   return "";
 }
 
-// The skip list kept on this phone (mat.listSkip): ties and detail fingerprints, the newest 400.
+// The skip list kept on this phone (chi.listSkip): ties and detail fingerprints, the newest 400.
 export const SKIP_MAX = 400;
 export function readSkip(text) {
   try {

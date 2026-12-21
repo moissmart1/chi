@@ -388,7 +388,7 @@ cases.push({
     await expectText(page, "#lkSay", "Copied. It stays on the clipboard until you copy something else.");
     const copied = await page.evaluate(() => __copied);
     assert.deepEqual(copied, [shared[0].data.text]);
-    const m = /^Here’s your new link for MAT\. The old one doesn’t work any more\. Open it in Safari on your phone\.\n(http:\/\/localhost:\d+\/)#k=([0-9a-f]{64})$/.exec(copied[0]);
+    const m = /^Here’s your new link for Wendy’s\. The old one doesn’t work any more\. Open it in Safari on your phone\.\n(http:\/\/localhost:\d+\/)#k=([0-9a-f]{64})$/.exec(copied[0]);
     assert.ok(m, "the words, then the link");
     assert.equal(m[1], ORIGIN + "/");
     assert.equal((await text(page, ".lk-end .lk-dot")).slice(-4), m[2].slice(-4));
@@ -550,7 +550,7 @@ cases.push({
     });
     await until(() => visible(friend, "#gate"), "the refused screen");
     assert.equal(await text(friend, "#gate p"), "That trip link didn’t work. Ask for the current one. The trip was taken off this phone. Your unsent line is kept: it goes out once you open your new link.");
-    assert.deepEqual(await friend.evaluate(() => JSON.parse(localStorage.getItem("mat.queue")).map((q) => q.expense.title)), ["Kept taxi"]);
+    assert.deepEqual(await friend.evaluate(() => JSON.parse(localStorage.getItem("chi.queue")).map((q) => q.expense.title)), ["Kept taxi"]);
     assert.equal(be.fake.tables.Expenses.some((e) => e.title === "Kept taxi"), false);
     // A first link for someone with none says nothing of an old one.
     await tap(page, "Aron", "New link");
@@ -579,7 +579,7 @@ cases.push({
     await page.goto(ORIGIN + "/#k=" + ownKey(be, "Aron"));
     await ready(page);
     await expectText(page, "#ubarT", "That is Aron’s link. This phone stays on yours. To change it: Settings → Sign out.");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), ownKey(be, "Mika"));
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), ownKey(be, "Mika"));
     assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.me), "Mika");
     assert.equal(await page.evaluate(() => location.hash), "", "the address was cleaned");
   },

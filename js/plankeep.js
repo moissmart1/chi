@@ -1,12 +1,12 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The saved plan, when it does not fit in localStorage (issue #133, the owner
-// 2026-11-29: "full plan"). The store tries mat.cache first, as always; only
+// 2026-11-29: "full plan"). The store tries chi.cache first, as always; only
 // when that write fails does the whole plan go here, and localStorage keeps a
-// small mark saying so (js/store.js, mat.cacheIn).
+// small mark saying so (js/store.js, chi.cacheIn).
 //
 // createPlanKeep({ indexedDB, name, waitMs, writeWaitMs }) -> the plan keep:
-//   database "mat-plan" (Forget this phone deletes every mat-* database, so
-//   it goes with the ticket pictures' "mat-tickets"), one record { rev, text }:
+//   database chi-plan (Forget this phone deletes every chi-* database, so
+//   it goes with the ticket pictures' chi-tickets), one record { rev, text }:
 //   - get() -> the plan's saved text, or null (none, or IndexedDB did not
 //     answer within waitMs: OPEN_WAIT_MS, the ticket keep's own limit).
 //   - put(text, rev) -> true once it is written; "newer" when the record
@@ -24,6 +24,7 @@
 // The database is opened only when it is first needed: a phone whose plan
 // fits in localStorage never makes one. Never throws.
 
+import { CACHE_PREFIX } from "./config.js";
 import { OPEN_WAIT_MS } from "./tickets.js";
 
 export const PLAN_WRITE_WAIT_MS = 15000;
@@ -47,7 +48,7 @@ function within(p, ms, fallback) {
   });
 }
 
-export function createPlanKeep({ indexedDB = globalThis.indexedDB, name = "mat-plan", waitMs = OPEN_WAIT_MS, writeWaitMs = PLAN_WRITE_WAIT_MS } = {}) {
+export function createPlanKeep({ indexedDB = globalThis.indexedDB, name = CACHE_PREFIX + "plan", waitMs = OPEN_WAIT_MS, writeWaitMs = PLAN_WRITE_WAIT_MS } = {}) {
   const none = !indexedDB || typeof indexedDB.open !== "function";
   let db = null;
   let opening = null;

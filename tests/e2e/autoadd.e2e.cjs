@@ -116,11 +116,11 @@ cases.push({
 
     // The odd one left out: remembered on this phone (its tie only), once Add is pressed.
     await page.click("#bulk .sl-q [data-out]");
-    assert.equal(await page.evaluate(() => localStorage.getItem("mat.listSkip")), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem("chi.listSkip")), null);
     await expectText(page, "#bulkPunch", "Add 2 ticketsUndo from History");
     await page.click("#bulkPunch");
     await added(page);
-    assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("mat.listSkip"))), ["T019:aaaaaaaaaa19"]);
+    assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("chi.listSkip"))), ["T019:aaaaaaaaaa19"]);
     const adds = calls(backend, "addTicket").slice(addsBefore).map((b) => b.args.ticket);
     assert.deepEqual(adds.map((t) => [t.stop, t.who, t.page, t.from]), [
       [MEIJI, "Mika", 1, "T005:aaaaaaaaaaa5"],
@@ -340,8 +340,8 @@ for (const how of ["Forget this phone", "a refused key"]) {
       await page.click("#bulk .sl-q [data-out]");
       await page.click("#bulkPunch");
       await added(page);
-      assert.ok(await page.evaluate(() => localStorage.getItem("mat.listSkip")));
-      assert.ok(await page.evaluate(() => localStorage.getItem("mat.bulkBatch")));
+      assert.ok(await page.evaluate(() => localStorage.getItem("chi.listSkip")));
+      assert.ok(await page.evaluate(() => localStorage.getItem("chi.bulkBatch")));
       await page.keyboard.press("Escape");
       await atRest(page, "#bulk", { open: false, message: "closed" });
       if (how === "a refused key") {
@@ -357,8 +357,8 @@ for (const how of ["Forget this phone", "a refused key"]) {
       const t = await page.evaluate(() => document.getElementById("bulk").textContent + document.getElementById("you").textContent);
       for (const w of ["T001", "T005", "T019", "Sky order", "Lantern", "new tickets from the list"]) assert.equal(t.includes(w), false, w + " is still there");
       assert.equal(await page.evaluate(() => document.getElementById("setListNt").hidden), true);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.listSkip")), null);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.bulkBatch")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.listSkip")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.bulkBatch")), null);
       // Nothing more is asked of the list once the trip is off the phone.
       const n = calls(backend, "listTickets").length;
       await page.clock.fastForward(11 * 60 * 1000);

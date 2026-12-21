@@ -3,9 +3,9 @@
 //
 // A position never leaves the phone: it is kept in this module's memory only,
 // never in the store, localStorage, a request or a log line. What is kept in
-// localStorage (mat.where) is the choice alone: "on", "off", "refused" or
+// localStorage (chi.where) is the choice alone: "on", "off", "refused" or
 // "notnow" (nothing yet: "unset"), with two small marks beside it (#138):
-// mat.whereDay, the date Not now was tapped, and mat.whereOff "you" when the
+// chi.whereDay, the date Not now was tapped, and chi.whereOff "you" when the
 // Off is the person's own, from You.
 //
 // createWhere({ storage, geolocation, permissions, now, doc, every, stopEvery, later }) ->
@@ -47,7 +47,7 @@
 //   choice is looked at again on coming back on screen, before each request
 //   and before an answer is taken, and a stored "off" this tab did not write
 //   is followed (never overwritten with "refused" or "on"). It writes the You
-//   mark with it (mat.whereOff), so the Compass never takes it for a plain off.
+//   mark with it (chi.whereOff), so the Compass never takes it for a plain off.
 // - decline(date): Not now on the Days question (#138): "notnow" on that
 //   date, nothing turned off; ask() (Use it, You's row, the Compass's Use my
 //   location) turns it on as from unset.
@@ -56,11 +56,12 @@
 //   answers still on their way are ignored, and the phone is not asked until
 //   ask() is called again (Chicago's reset(), chi#12).
 
+import { STORAGE_PREFIX } from "./config.js";
 import { usable } from "./geo.js";
 
-const KEY = "mat.where";
-export const DAY_KEY = "mat.whereDay";
-export const OFF_KEY = "mat.whereOff";
+const KEY = STORAGE_PREFIX + "where";
+export const DAY_KEY = STORAGE_PREFIX + "whereDay";
+export const OFF_KEY = STORAGE_PREFIX + "whereOff";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // The choice as storage holds it (#138): "on", "off" (You's Off, and the

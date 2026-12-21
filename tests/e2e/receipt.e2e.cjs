@@ -343,8 +343,8 @@ module.exports = [
     async run({ page }) {
       const half = new Date(NOON12 - 30 * 60 * 1000).toISOString();
       const seed = withExtras({ patch: { seedexp007: { addedAt: half }, seedexp009: { addedAt: half } } });
-      // The store keeps mat.seen as milliseconds (String(Date.now())).
-      await open(page, { seed, nowMs: NOON12, storage: { "mat.seen": String(NOON12 - 60 * 60 * 1000) } });
+      // The store keeps chi.seen as milliseconds (String(Date.now())).
+      await open(page, { seed, nowMs: NOON12, storage: { "chi.seen": String(NOON12 - 60 * 60 * 1000) } });
       await waitRows(page, 8);
       await until(() => page.evaluate(() => document.querySelector('.rc-row[data-id="seedexp007"]').classList.contains("is-new")), "Shibuya Sky is new");
       assert.equal(await page.locator('.rc-row[data-id="seedexp009"].is-new').count(), 0, "Mika's own Coffee is not new");
@@ -357,7 +357,7 @@ module.exports = [
         Object.defineProperty(document, "hidden", { value: true, configurable: true });
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      await until(() => page.evaluate(() => Number(localStorage.getItem("mat.seen")) >= Date.now()), "hiding the page stores mat.seen");
+      await until(() => page.evaluate(() => Number(localStorage.getItem("chi.seen")) >= Date.now()), "hiding the page stores chi.seen");
       await page.reload();
       await waitRows(page, 8);
       assert.equal(await page.locator("#rc .rc-row.is-new").count(), 0, "nothing new after looking");
@@ -368,7 +368,7 @@ module.exports = [
     name: "no key: says so and loads nothing",
     async run({ page }) {
       const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
-      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.ok(await visible(page, "#gate"));
       assert.equal(await page.evaluate(() => document.getElementById("rc").childElementCount), 0, "#rc is empty");
       assert.equal(backend.requests.length, 0, "no calls without a key");
@@ -378,7 +378,7 @@ module.exports = [
     name: "no key: pasting the trip link opens the trip without a reload, and keeps the key off the screen and the address",
     async run({ page }) {
       const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
-      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.ok(await visible(page, "#keyPaste"));
       assert.equal(await page.locator('label[for="keyPaste"]').count(), 0, "no label: the sentence says what the field is for");
       assert.equal(await page.getAttribute("#keyPaste", "aria-label"), "Trip link");
@@ -400,14 +400,14 @@ module.exports = [
         await expectText(page, "#keyMsg", "That doesn’t look like a trip link.");
       }
       assert.equal(backend.requests.length, 0, "a bad paste calls nothing");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), null);
 
       await page.fill("#keyPaste", "  " + ORIGIN + "/#k=test-key  ");
       await page.click("#keyGo");
       await waitRows(page, 8);
       assert.equal(await visible(page, "#gate"), false);
       assert.equal(await page.evaluate(() => globalThis.__marker), 1, "no reload");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
       assert.equal(await page.evaluate(() => location.hash), "");
       assert.equal(await page.evaluate(() => location.href.includes("test-key")), false);
       assert.equal(await page.evaluate(() => document.body.innerText.includes("test-key")), false, "the key is not drawn");
@@ -418,7 +418,7 @@ module.exports = [
     name: "no key in Safari: the gate says to open the email again; pictures when MAT_TAB_SHOTS is set",
     async run({ page }) {
       await open(page, { seed: SEED, nowMs: NOON12, key: null });
-      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your MAT link from your email again, or paste it here.");
+      await expectText(page, "#gate p", "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.equal(await page.evaluate(() => navigator.standalone === true), false);
       await homelinkShot(page, "gate-safari.png");
     },
@@ -428,14 +428,14 @@ module.exports = [
     async run({ page }) {
       await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
       const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null });
-      await expectText(page, "#gate p", "The Home Screen app keeps its own sign-in. Find the email or message with your MAT link, press and hold the link or its button, choose Copy Link, then paste it here.");
+      await expectText(page, "#gate p", "The Home Screen app keeps its own sign-in. Find the email or message with your Wendy’s link, press and hold the link or its button, choose Copy Link, then paste it here.");
       assert.ok(await visible(page, "#keyPaste"));
       await homelinkShot(page, "gate-standalone.png");
       await page.fill("#keyPaste", ORIGIN + "/#k=test-key");
       await page.click("#keyGo");
       await waitRows(page, 8);
       assert.equal(await visible(page, "#gate"), false);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
       assert.ok(backend.requests.some((r) => r.action === "load"));
     },
   },
@@ -448,7 +448,7 @@ module.exports = [
       await page.fill("#keyPaste", "wrong-key-123");
       await page.click("#keyGo");
       await until(() => backend.requests.some((r) => r.action === "load"), "it tries the key");
-      await expectText(page, "#gate p", "That link no longer works here. Find the email with your own MAT link, press and hold the link, tap Copy Link, then paste it here.");
+      await expectText(page, "#gate p", "That link no longer works here. Find the email with your own Wendy’s link, press and hold the link, tap Copy Link, then paste it here.");
       await page.fill("#keyPaste", ORIGIN + "/#k=test-key");
       await page.click("#keyGo");
       await waitRows(page, 8);
@@ -503,18 +503,18 @@ module.exports = [
       await open(page, { seed: SEED, nowMs: NOON12, key: null, me: null, how: null, hash: "#k=test-key" });
       await until(() => visible(page, "#first"), "#first shows");
       assert.equal(await page.locator("#first [data-me]").count(), 3, "three seals");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), "test-key");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), "test-key");
       assert.equal(await page.locator("#how").count(), 0, "no how-this-works sheet at all");
 
       await page.click('#first [data-me="Aron"]');
-      await until(() => page.evaluate(() => localStorage.getItem("mat.me") === "Aron"), "mat.me stored");
+      await until(() => page.evaluate(() => localStorage.getItem("chi.me") === "Aron"), "chi.me stored");
       assert.equal(await page.evaluate(() => location.hash), "");
       assert.ok(!/k=/.test(await page.evaluate(() => location.href)), "key gone from the address");
       await until(async () => !(await visible(page, "#first")), "#first closes");
       await waitRows(page, 8);
       assert.ok(await visible(page, "#rc"));
       assert.equal(await page.locator("#how, #howOk").count(), 0, "nothing opens by itself");
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.how")), null, "nothing is kept for it");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.how")), null, "nothing is kept for it");
 
       await page.reload();
       await waitRows(page, 8);
@@ -528,13 +528,13 @@ module.exports = [
       await page.addInitScript(() => {
         const set = Storage.prototype.setItem;
         Storage.prototype.setItem = function (k, v) {
-          if (k === "mat.key") throw new Error("QuotaExceededError");
+          if (k === "chi.key") throw new Error("QuotaExceededError");
           return set.call(this, k, v);
         };
       });
       const backend = await open(page, { seed: SEED, nowMs: NOON12, key: null, hash: "#k=test-key" });
       await waitRows(page, 8);
-      assert.equal(await page.evaluate(() => localStorage.getItem("mat.key")), null, "nothing was stored");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), null, "nothing was stored");
       assert.equal(await page.evaluate(() => location.hash), "", "key gone from the address");
       assert.equal(await visible(page, "#gate"), false);
       const loads = backend.requests.filter((r) => r.action === "load");

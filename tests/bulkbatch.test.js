@@ -50,7 +50,7 @@ test("a storage that throws: nothing is lost in memory, nothing throws", () => {
   assert.equal(saveBatches(ok, [batchOf(fields())]), true);
   assert.equal(loadBatches(ok).length, 1);
   assert.ok(ok.m.has(BATCH_KEY));
-  assert.equal(BATCH_KEY, "mat.bulkBatch");
+  assert.equal(BATCH_KEY, "chi.bulkBatch");
 });
 
 test("the plan: the batch's pictures still on come off, the old ones are put back, the new stop goes; the stay stays", () => {

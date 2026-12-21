@@ -39,7 +39,7 @@
 // arrivalFor(state, nowMs, { phoneOffsetMin, mark }) -> null | { date, city, local, home }
 //   what the arrival board prints (js/views/arrival.js) at the first open in the
 //   trip's zone: "12.10 THU", "Tokyo", the time there and the time at home. mark: the
-//   list in mat.arrived; "clock" (already shown) or "off" means never. Only on a day
+//   list in chi.arrived; "clock" (already shown) or "off" means never. Only on a day
 //   that runs in the trip's zone, from the first such day to the last (a departure day on
 //   home time never qualifies). Either the phone's own clock reads that zone's time, or
 //   (a phone still on home time) it is a day after the arrival day.
@@ -168,7 +168,7 @@ export function arrivalFor(s, nowMs, { phoneOffsetMin, mark } = {}) {
 // The arrival board's live trigger (flight status, arrival-3b-brief.md): a
 // landing in the trip's zone that the airport has reported (state.flights,
 // an arrival with status "landed" and its actual time). mark: the list in
-// mat.arrived. -> null, or { key: "<stopId>:<no>", silent, words }:
+// chi.arrived. -> null, or { key: "<stopId>:<no>", silent, words }:
 //   silent: the phone-clock board has already played for this arrival day
 //     (mark has "clock") and the landing is on that day: the caller writes
 //     the key without playing (never both for one arrival);

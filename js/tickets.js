@@ -22,7 +22,7 @@
 //   is loaded only now, the first time a PDF is picked, and is not in the
 //   offline shell: attaching needs signal anyway. shrinkCanvas(canvas) then
 //   encodes a page as shrink does.
-// - createKeep({ indexedDB }) -> the keep: database "mat-tickets", id ->
+// - createKeep({ indexedDB }) -> the keep: database chi-tickets, id ->
 //   { type, bytes }. have(id) (at once, from what was kept), get(id) -> Blob
 //   or null, put(id, blob) -> true when kept, drop(id), subscribe(fn), wipe() (everything off, database deleted, not opened again),
 //   restart() (open again, for a new link).
@@ -46,6 +46,8 @@
 // - lineSeatFor(stop, who, people): the booking line's seat on one person's
 //   own code (#170): the holder's on the holder's code only; a line naming none
 //   of us on every code, said to be all of ours.
+
+import { STORAGE_PREFIX, CACHE_PREFIX } from "./config.js";
 
 // A cycle: plan.js imports ticketMark from here. Use tripNow (and anything
 // else from plan.js) only inside functions, never at this module's top level,
@@ -283,7 +285,7 @@ export function keptOrLate(keep, puts, ms = OPEN_WAIT_MS) {
 // open requests.
 export const REOPEN_PAUSE_MS = 60 * 1000;
 
-export function createKeep({ indexedDB = globalThis.indexedDB, name = "mat-tickets", openWaitMs = OPEN_WAIT_MS, now = () => Date.now() } = {}) {
+export function createKeep({ indexedDB = globalThis.indexedDB, name = CACHE_PREFIX + "tickets", openWaitMs = OPEN_WAIT_MS, now = () => Date.now() } = {}) {
   const STORE = "pics";
   const known = new Set();
   const mem = new Map();
@@ -546,8 +548,8 @@ export function readKept(keep) {
 // ---------- the You setting: which pictures this phone fetches ----------
 // "all" (the default): every picture, in the background, whenever the app is
 // open with signal. "open": only a picture being shown (the stub fetches its
-// own). Kept in mat.tixFetch; anything else there reads as the default.
-const FETCH_KEY = "mat.tixFetch";
+// own). Kept in chi.tixFetch; anything else there reads as the default.
+const FETCH_KEY = STORAGE_PREFIX + "tixFetch";
 const local = (storage) => storage || globalThis.localStorage || null;
 export function fetchMode(storage) {
   try {

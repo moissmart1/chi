@@ -32,7 +32,7 @@
 //   address, Show to driver (onDoorDriver(stayId, button)) and Map; Hotel card
 //   is onStay; Type it in is onDoorEdit(stayId). From 15:00 (sooner after the
 //   day's last ticket) to 04:00, or until We're in: this phone's own key
-//   mat.doorIn holds the stay it was tapped for. The first-open notice waits
+//   chi.doorIn holds the stay it was tapped for. The first-open notice waits
 //   while it shows. tickets.have(pictureId) says what is on this phone.
 // - frames: { model(), subscribe(fn) } (the Photo Desk's model, js/app.js), or
 //   null: today's frame lines on their stops (js/frames.js cardFrames), drawn
@@ -79,6 +79,7 @@
 // next stop is not pulled into view. Never on a minute tick, a sync or a
 // redraw.
 
+import { STORAGE_PREFIX } from "../config.js";
 import { keyJp } from "../keyjp.js";
 import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalYen, stayShownFor, hereLine, nearStops, nightOf, NIGHT_ENDS_MIN, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
 import { issuer, dayShort, dayHead } from "../format.js";
@@ -322,7 +323,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   door.hidden = true;
   let doorId = ""; // the stay the door is drawn for
   let doorSig = "";
-  const DOOR_KEY = "mat.doorIn";
+  const DOOR_KEY = STORAGE_PREFIX + "doorIn";
   const doorKept = () => {
     try {
       return (storage && storage.getItem(DOOR_KEY)) || "";

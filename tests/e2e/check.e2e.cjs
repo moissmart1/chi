@@ -397,7 +397,7 @@ cases.push({
     const answered = await page.evaluate(() => new Promise((resolve) => {
       const ch = new MessageChannel();
       ch.port1.onmessage = () => resolve(true);
-      navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "mat-new-version" }, ports: [ch.port2] }));
+      navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "chi-new-version" }, ports: [ch.port2] }));
       setTimeout(() => resolve(false), 500);
     }));
     assert.equal(answered, true, "the page answers");
@@ -533,12 +533,12 @@ cases.push({
     await backend.fake({ key: ownKey(backend, "Tess"), action: "load", args: {} });
     // Aron's phone fetches pictures only when he opens one: a picture added later is not on it.
     const aron = await ctx.newPhone();
-    await open(aron, { backend, own: "Aron", tab: "days", storage: { "mat.tixFetch": "open" } });
+    await open(aron, { backend, own: "Aron", tab: "days", storage: { "chi.tixFetch": "open" } });
     await until(async () => (await kindOf(aron)) === "ready", "Aron's phone is ready (no pictures yet)");
     // Held 30 s: one load of its own says so.
     await advance(aron, backend, 31000);
     await until(() => seen(backend).Aron && seen(backend).Aron.r === 1, "Aron's phone said ready");
-    assert.equal(await aron.evaluate(() => localStorage.getItem("mat.readySaid")), "1");
+    assert.equal(await aron.evaluate(() => localStorage.getItem("chi.readySaid")), "1");
     await open(page, { ...asOwner, backend });
     await thisPhone(page);
     await openSheet(page);
@@ -623,7 +623,7 @@ cases.push({
     await open(aron, { backend, own: "Aron", tab: "days" });
     await thisPhone(aron);
     assert.equal(await aron.evaluate(() => globalThis.__matTest.store.state.roll), null);
-    assert.equal(await aron.evaluate(() => JSON.parse(localStorage.getItem("mat.cache")).data.roll === undefined), true, "not in the saved copy");
+    assert.equal(await aron.evaluate(() => JSON.parse(localStorage.getItem("chi.cache")).data.roll === undefined), true, "not in the saved copy");
     assert.equal(await aron.evaluate(() => document.querySelectorAll("#ckRoll, .ck-roll, .ck-rf, #check").length), 0);
     assert.equal(await aron.evaluate(() => /点呼/.test(document.body.innerText)), false, "no check-in: its 点呼 sits beside every one of its words");
     assert.equal(await aron.evaluate(() => document.querySelectorAll('[aria-label="Check-in"]').length), 0, "nothing named Check-in");
@@ -631,7 +631,7 @@ cases.push({
     await aron.evaluate(() => globalThis.__matTest.ready.open());
     await atRest(aron, "#rdy");
     const notes = await aron.evaluate(() => [...document.querySelectorAll("#rdy .rdy-note-r")].map((n) => n.textContent));
-    assert.equal(notes.at(-1), "Mika can see that you have opened MAT and whether this phone is ready for no signal. Nothing else.");
+    assert.equal(notes.at(-1), "Mika can see that you have opened Wendy’s and whether this phone is ready for no signal. Nothing else.");
     await shot(aron, "2-friend-line");
     await aron.click("#rdyDone");
     await atRest(aron, "#rdy", { open: false });
@@ -653,7 +653,7 @@ cases.push({
     await thisPhone(mika);
     await mika.evaluate(() => globalThis.__matTest.ready.open());
     await atRest(mika, "#rdy");
-    assert.equal(await mika.evaluate(() => [...document.querySelectorAll("#rdy .rdy-note-r")].at(-1).textContent), "The others’ phones tell you that they have opened MAT and whether they are ready for no signal. Nothing else.");
+    assert.equal(await mika.evaluate(() => [...document.querySelectorAll("#rdy .rdy-note-r")].at(-1).textContent), "The others’ phones tell you that they have opened Wendy’s and whether they are ready for no signal. Nothing else.");
     const shared = await ctx.newPhone();
     await open(shared, { backend, key: KEY, me: "Mika", tab: "days" });
     await thisPhone(shared);
@@ -710,7 +710,7 @@ cases.push({
     assert.deepEqual(ids.slice(0, 2), ["papers:2037-12-12", "stay-booking:" + INN], "the papers line first on its day");
     assert.ok(ids.includes("note:planstop1204"), ids.join());
     const words = (id) => page.evaluate((i) => document.querySelector('#ckRows .ck-r[data-id="' + i + '"] .ck-b').textContent, id);
-    assert.equal(await words("papers:2037-12-12"), "書類 DocumentsNo arrival documents in MAT for Mika, Aron and TessThe arrival form QR can go in Documents.");
+    assert.equal(await words("papers:2037-12-12"), "書類 DocumentsNo arrival documents in Wendy’s for Mika, Aron and TessThe arrival form QR can go in Documents.");
     assert.equal(await words("note:planstop1204"), "備考 NoteDinner, 19:00The note still says ‘not confirmed’. Still true?");
     // The papers line opens Papers; the note's, the stop.
     await page.click('#ckRows .ck-r[data-id="papers:2037-12-12"]');
