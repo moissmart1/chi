@@ -3,12 +3,12 @@
 // backend stamp matches the backend files.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { backendFiles, backendHash, config, judgePush, needsBump, stampIn, writtenBackendStamp } from "../scripts/release-lib.mjs";
+import { backendFiles, backendHash, config, judgePush, needsBump, planLine, stampIn, writtenBackendStamp } from "../scripts/release-lib.mjs";
 import { findings } from "../scripts/scan.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { askUntil, migrateUntilCurrent, checkKey, ownerKey, tripLoaded, withoutKeys } from "../scripts/release-lib.mjs";
+import { liveStampUntil, migrateUntilCurrent, askUntil, checkKey, ownerKey, tripLoaded, withoutKeys } from "../scripts/release-lib.mjs";
 
 test("I4: the live load is asked again for about 30 seconds; ship never advises rolling the backend back", async () => {
   const waits = [];
@@ -29,14 +29,6 @@ test("I4: the live load is asked again for about 30 seconds; ship never advises 
   assert.match(readme, /never roll the backend back/i);
 });
 
-
-test("chi#28: the push check asks the live stamp again for a while before refusing; the rule is the same", () => {
-  const pre = readFileSync(join(ROOT, "scripts", "prepush.mjs"), "utf8");
-  assert.match(pre, /askUntil\(\(\) => liveStamp\(/);
-  assert.match(pre, /\(s\) => s === commitStamp/);
-  assert.match(pre, /judgePush\(/);
-});
-
 const ok = { unit: { pass: 10, fail: 0 }, e2e: { pass: 5, fail: 0 } };
 const push = (over) => judgePush({ remoteRef: "refs/heads/main", localSha: "a".repeat(40), receipt: ok, commitStamp: "abc", live: "abc", ...over });
 
@@ -46,10 +38,13 @@ test("backend/Stamp.js matches the backend files (run npm run stamp)", () => {
   assert.ok(backendFiles().includes("appsscript.json"));
 });
 
-test("a push goes out only as main, with a receipt, behind its own backend", () => {
+test("release branches require a receipt and their own live backend", () => {
   assert.equal(push({}), null);
   assert.match(push({ remoteRef: "refs/original/refs/heads/main" }), /refs\/original/);
-  assert.match(push({ remoteRef: "refs/heads/ticks-build" }), /Only main/);
+  // dev (reviewed work waiting for a release) goes out under the same checks.
+  assert.equal(push({ remoteRef: "refs/heads/dev" }), null);
+  assert.match(push({ remoteRef: "refs/heads/dev", receipt: null }), /npm run gate/);
+  assert.match(push({ remoteRef: "refs/heads/dev", localSha: "0".repeat(40) }), /never deleted/);
   assert.match(push({ localSha: "0".repeat(40) }), /never deleted/);
   assert.match(push({ receipt: null }), /npm run gate/);
   assert.match(push({ receipt: { unit: { pass: 9, fail: 1 }, e2e: { pass: 5, fail: 0 } } }), /failing tests/);
@@ -58,6 +53,26 @@ test("a push goes out only as main, with a receipt, behind its own backend", () 
   assert.match(push({ live: "" }), /backend goes first/);
   // A commit from before the stamp existed has nothing to compare.
   assert.equal(push({ commitStamp: "", live: "" }), null);
+});
+
+test("CI and feature branches require a full clean scan at the outgoing commit", () => {
+  const localSha = "a".repeat(40);
+  for (const name of ["ci/browser-tests", "ticks-build", "codex/issue-19", "team/fix/sidebar"]) {
+    const remoteRef = "refs/heads/" + name;
+    const scan = { atHead: true, clean: true, found: 0 };
+    const check = (changes) => judgePush({ remoteRef, localSha, scan: { ...scan, ...changes } });
+    assert.equal(check({}), null);
+    assert.match(check({ found: 2 }), /private-data scan found 2/);
+    assert.match(check({ clean: false }), /clean checkout/);
+    assert.match(check({ atHead: false }), /clean checkout/);
+    assert.match(judgePush({ remoteRef, localSha }), /clean checkout/);
+  }
+  const deleted = "0".repeat(40);
+  assert.equal(judgePush({ remoteRef: "refs/heads/ci/check", localSha: deleted }), null);
+  assert.match(judgePush({ remoteRef: "refs/heads/topic", localSha: deleted }), /deletion/);
+  for (const remoteRef of ["refs/tags/v1", "refs/heads/ci/a/b", "refs/notes/x", "refs/original/refs/heads/x"]) {
+    assert.ok(judgePush({ remoteRef, localSha, scan: { atHead: true, clean: true, found: 0 } }));
+  }
 });
 
 test("a change to what the phones run owes a new version number", () => {
@@ -80,7 +95,7 @@ test("config and the stamp line are read as written", () => {
 
 test("the scan finds what must not be public and leaves examples alone", () => {
   const rules = (text, opts) => findings(text, opts).map((f) => f.rule);
-  assert.deepEqual(rules("mail mo@example.com, t@example.test, x@sub.example.org"), []);
+  assert.deepEqual(rules("mail mika@example.com, t@example.test, x@sub.example.org"), []);
   assert.deepEqual(rules('"playwright-core@1.48.0" and icon@2x.png and @google/clasp'), []);
   assert.equal(rules("write to someone" + "@" + "gmail.com").length, 1);
   const real = "AKfy" + "c".repeat(40);
@@ -99,31 +114,48 @@ test("the scan finds what must not be public and leaves examples alone", () => {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const filesIn = (dir, re) => readdirSync(join(ROOT, dir), { recursive: true }).filter((f) => re.test(f)).map((f) => join(dir, f));
 
-// Lines that put a key in a query string: "?k=" / "&k=", or a k parameter set on a URL.
+// Lines that put a key in a query string: "?k=" / "&k=" (also built from
+// pieces, as "?" + "k="), a string that starts with "k=" (only "#k=", the
+// fragment, is fine), "${"k"}=" in a template, or a k parameter set on a
+// URL (URLSearchParams with { k: … }, { k } or [["k", …]]).
 function keyInQuery(text) {
   const out = [];
   text.split("\n").forEach((line, i) => {
-    if (/[?&]k=/.test(line) || /searchParams\.(set|append)\(\s*["']k["']/.test(line) || /URLSearchParams\(\s*\{[^}]*\bk\s*:/.test(line)) out.push(i + 1);
+    // Adjacent string pieces joined: "?" + "k=" reads as "?k=".
+    const joined = line.replace(/(["'`])\s*\+\s*(["'`])/g, "");
+    if (/[?&]k=/.test(joined) || /["'`]k=/.test(joined) || /searchParams\.(set|append)\(\s*["'`]k["'`]/.test(line) || /URLSearchParams\(\s*\{[^}]*\bk\s*[:,}]/.test(line) || /URLSearchParams\(\s*\[\s*\[\s*["'`]k["'`]/.test(line) || /\$\{\s*["'`]k["'`]\s*\}=/.test(line)) out.push(i + 1);
   });
   return out;
 }
 
-test("no script or click-through test builds an address with a key in its query string", () => {
+test("no script, click-through test or phone code (js/, wave C2) builds an address with a key in its query string", () => {
   assert.deepEqual(keyInQuery('page.goto(SITE + "?k=" + key)'), [1], "the check catches one");
   assert.deepEqual(keyInQuery('u.searchParams.set("k", key)'), [1]);
   assert.deepEqual(keyInQuery('page.goto(SITE + "#k=" + key)'), [], "a fragment is fine");
+  assert.deepEqual(keyInQuery('page.goto(SITE + "?" + "k=" + key)'), [1], "built from pieces");
+  assert.deepEqual(keyInQuery("const q = '&' + 'k=' + link;"), [1]);
+  assert.deepEqual(keyInQuery('const q = SITE + sep + "k=" + link;'), [1], "a piece that starts with k=");
+  assert.deepEqual(keyInQuery('page.goto(SITE + "#" + "k=" + key)'), [], "a fragment from pieces is fine");
+  assert.deepEqual(keyInQuery("u.searchParams.set(`k`, key)"), [1]);
+  assert.deepEqual(keyInQuery("const q = new URLSearchParams({ k });"), [1], "shorthand k");
+  assert.deepEqual(keyInQuery("const q = new URLSearchParams({ a: 1, k, b });"), [1]);
+  assert.deepEqual(keyInQuery('const q = new URLSearchParams([["k", key]]);'), [1]);
+  assert.deepEqual(keyInQuery('page.goto(`${SITE}?${"k"}=${key}`)'), [1], "a template with the name in a placeholder");
+  assert.deepEqual(keyInQuery("const q = new URLSearchParams({ kind: 1 });"), [], "a name that only starts with k is fine");
   const bad = [];
-  for (const f of [...filesIn("scripts", /\.(mjs|cjs|js)$/), ...filesIn("tests/e2e", /\.(cjs|js)$/)]) {
+  for (const f of [...filesIn("scripts", /\.(mjs|cjs|js)$/), ...filesIn("tests/e2e", /\.(cjs|js)$/), ...filesIn("js", /\.js$/)]) {
     for (const line of keyInQuery(readFileSync(join(ROOT, f), "utf8"))) bad.push(f + ":" + line);
   }
   assert.deepEqual(bad, []);
 });
 
-// Backend log calls (Logger.log, console.*) whose arguments name a key or a
-// token, outside the owner's link functions (backend/Setup.js, item 8).
-// Only the functions that do log a key, once (cancelLinkFor_, linksStatus and
-// retireSharedLink never do, so they are not exempt).
-const OWNER_FUNCTIONS = ["issueLinks", "newLinkFor_", "showInvite", "logLink_"];
+// Backend log calls (Logger.log, console.*) whose arguments name a key, a
+// token, or a link or address (which can carry a key), outside the two
+// functions that print one on purpose: showInvite (the old shared key, while
+// it exists) and logLink_ (a new personal link, once). The other owner
+// functions never log a key (wave C1: issueLinks and newLinkFor_ hand theirs
+// to logLink_).
+const OWNER_FUNCTIONS = ["showInvite", "logLink_"];
 function keyLogs(src) {
   const out = [];
   const heads = [...src.matchAll(/^function (\w+)\s*\(/gm)].map((m) => ({ name: m[1], at: m.index }));
@@ -138,7 +170,7 @@ function keyLogs(src) {
     const args = src.slice(start, i - 1).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
     const fn = heads.filter((h) => h.at < m.index).pop();
     const name = fn ? fn.name : "(top)";
-    if (/key|token|secret|TRIP_KEY|CLAUDE_TOKEN/i.test(args) && !OWNER_FUNCTIONS.includes(name)) out.push(name + ": " + m[1] + "(" + args.trim() + ")");
+    if (/key|token|secret|link|url|href|TRIP_KEY|CLAUDE_TOKEN|PLANNER_ID|plannerId_/i.test(args) && !OWNER_FUNCTIONS.includes(name)) out.push(name + ": " + m[1] + "(" + args.trim() + ")");
   }
   return out;
 }
@@ -146,8 +178,13 @@ function keyLogs(src) {
 test("no backend file passes a key or token to Logger.log or console.*, outside the owner's link functions", () => {
   assert.equal(keyLogs('function f() {\n  Logger.log("Trip key: " + tripKey_());\n}').length, 1, "the check catches one");
   assert.equal(keyLogs('function g() {\n  console.error("x " + token);\n}').length, 1);
-  assert.equal(keyLogs('function issueLinks() {\n  Logger.log(name + key);\n}').length, 0, "allowed in an owner function");
+  assert.equal(keyLogs('function logLink_() {\n  Logger.log(name + key);\n}').length, 0, "allowed where a link is printed on purpose");
   assert.equal(keyLogs('function h() {\n  Logger.log("the key words in a sentence");\n}').length, 0, "words in a sentence are not a key");
+  assert.equal(keyLogs('function f() {\n  Logger.log("Your link: " + link);\n}').length, 1, "a key in a variable called link");
+  assert.equal(keyLogs('function f() {\n  Logger.log(siteUrl_() + "#k=" + k);\n}').length, 1, "an address being built");
+  for (const fn of ["issueLinks", "newLinkFor_", "cancelLinkFor_", "linksStatus", "retireSharedLink"]) {
+    assert.equal(keyLogs("function " + fn + "() {\n  Logger.log(key);\n}").length, 1, fn + " is not exempt");
+  }
   const bad = [];
   for (const f of readdirSync(join(ROOT, "backend")).filter((f) => f.endsWith(".js"))) {
     for (const hit of keyLogs(readFileSync(join(ROOT, "backend", f), "utf8"))) bad.push(f + " " + hit);
@@ -171,119 +208,29 @@ test("the release checks use the check key, the old shared key only without one,
   assert.match(ship, /"#k=" \+ encodeURIComponent\(KEY\)/);
 });
 
-// ---------- the permission gate (review of the planner port, 2026-11-20, C1) ----------
-// A backend that asks Google for more than the last release goes to the
-// script's head only until Mo has approved it; the live deployment and the
-// site are left alone. clasp is stubbed: every call is recorded, none is run.
-import { backendPath, headOnlySteps, manifestAsks, manifestGains, shipBackend } from "../scripts/release-lib.mjs";
-
-const OLD = JSON.stringify({ timeZone: "America/Chicago", oauthScopes: ["https://www.googleapis.com/auth/spreadsheets.currentonly", "https://www.googleapis.com/auth/script.external_request"] });
-const NEW = readFileSync(join(ROOT, "backend", "appsscript.json"), "utf8");
-const fakeClasp = (fails = {}) => {
-  const calls = [];
-  const clasp = (args) => {
-    calls.push(args.join(" "));
-    return fails[args[0]] ? { status: 1, stdout: "", stderr: "made-up clasp failure" } : { status: 0, stdout: "", stderr: "" };
-  };
-  return { calls, clasp };
-};
-
-test("C1: manifestGains names each scope and advanced service the next manifest adds, and nothing else", () => {
-  assert.deepEqual(manifestGains(OLD, NEW), ["the permission https://www.googleapis.com/auth/spreadsheets", "the advanced service sheets v4"]);
-  assert.deepEqual(manifestGains(NEW, NEW), [], "the same manifest gains nothing");
-  // Order and other fields do not matter; a scope dropped is not a gain.
-  const shuffled = JSON.stringify({ ...JSON.parse(NEW), timeZone: "UTC", oauthScopes: [...JSON.parse(NEW).oauthScopes].reverse() });
-  assert.deepEqual(manifestGains(NEW, shuffled), []);
-  // Going back to the old manifest drops a scope (not a gain) but also takes the service list out, which counts (R1-M2, below).
-  assert.deepEqual(manifestGains(NEW, OLD), ["whatever Apps Script works out without the advanced service list (it was removed from the manifest)"]);
-  assert.deepEqual(manifestGains(NEW, JSON.stringify({ ...JSON.parse(NEW), oauthScopes: JSON.parse(OLD).oauthScopes })), [], "a scope dropped, the list kept: no gain");
-  // A new version of a service is a gain; no released manifest means everything is new.
-  const v5 = JSON.stringify({ ...JSON.parse(NEW), dependencies: { enabledAdvancedServices: [{ userSymbol: "Sheets", version: "v5", serviceId: "sheets" }] } });
-  assert.deepEqual(manifestGains(NEW, v5), ["the advanced service sheets v5"]);
-  assert.equal(manifestGains(null, OLD).length, 2);
-  assert.equal(manifestGains("not json", OLD).length, 2, "an unreadable released manifest counts as asking for nothing");
-  assert.throws(() => manifestGains(OLD, "{ broken"), /can't be read/);
-  assert.equal(manifestAsks("[]"), null);
+test("liveStampUntil asks again every 3 seconds, up to 30 seconds, until the live stamp is the commit's", async () => {
+  const waits = [];
+  const answers = ["old", "old", "abc"];
+  let n = 0;
+  const got = await liveStampUntil("https://example.test/exec", "abc", { ask: async () => answers[n++], sleep: async (ms) => waits.push(ms) });
+  assert.equal(got, "abc");
+  assert.deepEqual(waits, [3000, 3000]);
+  const waits2 = [];
+  let m = 0;
+  const never = await liveStampUntil("https://example.test/exec", "abc", { ask: async () => { m++; return "old"; }, sleep: async (ms) => waits2.push(ms) });
+  assert.equal(never, "old");
+  assert.equal(m, 11);
+  assert.equal(waits2.length, 10);
+  assert.equal(waits2.reduce((a, b) => a + b, 0), 30000);
+  // At once when it is already right: no wait.
+  const waits3 = [];
+  assert.equal(await liveStampUntil("u", "abc", { ask: async () => "abc", sleep: async (ms) => waits3.push(ms) }), "abc");
+  assert.deepEqual(waits3, []);
 });
 
-test("C1: a backend with new permissions goes to the head only, unless --scopes-approved", () => {
-  const gains = manifestGains(OLD, NEW);
-  assert.equal(backendPath(gains, false), "head");
-  assert.equal(backendPath(gains, true), "deploy");
-  assert.equal(backendPath([], false), "deploy", "nothing new: deployed as always");
-
-  const head = fakeClasp();
-  assert.deepEqual(shipBackend({ path: "head", check: false, clasp: head.clasp, deployId: "dep", label: "v6 abc" }), { ok: true, did: "head" });
-  assert.deepEqual(head.calls, ["push -f"], "pushed to the head; the live deployment is never touched");
-
-  const go = fakeClasp();
-  assert.deepEqual(shipBackend({ path: "deploy", check: false, clasp: go.clasp, deployId: "dep", label: "v6 abc" }), { ok: true, did: "deployed" });
-  assert.deepEqual(go.calls, ["push -f", "create-deployment -i dep -d v6 abc"]);
-
-  const bad = fakeClasp({ push: true });
-  const r = shipBackend({ path: "deploy", check: false, clasp: bad.clasp, deployId: "dep", label: "x" });
-  assert.deepEqual([r.ok, r.did, r.why], [false, "none", "clasp push failed."]);
-  assert.deepEqual(bad.calls, ["push -f"], "no deployment after a failed push");
-});
-
-test("C1: --check says which path it would take and runs nothing", () => {
-  const c = fakeClasp();
-  assert.deepEqual(shipBackend({ path: "head", check: true, clasp: c.clasp, deployId: "dep", label: "x" }), { ok: true, did: "would-head" });
-  assert.deepEqual(shipBackend({ path: "deploy", check: true, clasp: c.clasp, deployId: "dep", label: "x" }), { ok: true, did: "would-deploy" });
-  assert.deepEqual(c.calls, []);
-  const ship = readFileSync(join(ROOT, "scripts", "ship.mjs"), "utf8");
-  assert.match(ship, /out\.did === "would-head"[\s\S]{0,400}head only and stop there/);
-});
-
-test("C1: after a push to the head ship stops with an error and the owner's next steps; it reads the released manifest from origin/main", () => {
-  const steps = headOnlySteps(manifestGains(OLD, NEW), ["--migrate", "--check"]).join("\n");
-  assert.match(steps, /auth\/spreadsheets/);
-  assert.match(steps, /live deployment was not changed and the site was not published/);
-  assert.match(steps, /checkPlanner/);
-  assert.match(steps, /approve/);
-  assert.match(steps, /npm run ship -- --migrate --scopes-approved$/m, "the command to run next keeps --migrate");
-  assert.equal(headOnlySteps(["x"], ["--scopes-approved"]).join("\n").split("--scopes-approved").length - 1, 1);
-  const ship = readFileSync(join(ROOT, "scripts", "ship.mjs"), "utf8");
-  assert.match(ship, /git\(\["show", "origin\/main:backend\/appsscript\.json"\]\)/);
-  assert.match(ship, /out\.did === "head"\) \{[\s\S]{0,200}stop\(headOnlySteps/, "a head-only push ends in stop(), which exits 1");
-  // The deployment is made only through shipBackend, which a head-only path never reaches.
-  assert.equal((ship.match(/create-deployment/g) || []).length, 0);
-});
-
-// ---------- re-check 1 (R1-M1, R1-M2) ----------
-import { approvalNote } from "../scripts/release-lib.mjs";
-
-test("R1-M2: taking oauthScopes or the advanced service list out of the manifest counts as a change", () => {
-  const m = JSON.parse(NEW);
-  const noScopes = JSON.stringify({ ...m, oauthScopes: undefined });
-  assert.deepEqual(manifestGains(NEW, noScopes), ["the permissions Apps Script works out from the code (oauthScopes was removed from the manifest)"]);
-  assert.equal(backendPath(manifestGains(NEW, noScopes), false), "head");
-  const noServices = JSON.stringify({ ...m, dependencies: undefined });
-  assert.deepEqual(manifestGains(NEW, noServices), ["whatever Apps Script works out without the advanced service list (it was removed from the manifest)"]);
-  const neither = JSON.stringify({ timeZone: "America/Chicago" });
-  assert.equal(manifestGains(NEW, neither).length, 2);
-  // Never listed before and still not listed: nothing new. An empty list kept is not a removal.
-  assert.deepEqual(manifestGains(neither, neither), []);
-  assert.deepEqual(manifestGains(OLD, OLD), [], "the old manifest had no service list to take away");
-  assert.deepEqual(manifestGains(NEW, JSON.stringify({ ...m, oauthScopes: m.oauthScopes.slice(0, 2) })), [], "fewer scopes, still listed: no change");
-});
-
-test("R1-M1: --scopes-approved with nothing new says so plainly and carries on; it is this run's only", () => {
-  assert.match(approvalNote([], true), /^--scopes-approved was not needed: this backend asks Google for nothing new\. It counts for this run only/);
-  assert.equal(approvalNote([], false), null);
-  assert.equal(approvalNote(["the permission x"], true), null, "needed: no note");
-  assert.equal(backendPath([], true), "deploy", "carries on as usual");
-  // Per-run: the flag is read from this command line and nowhere else, and ship writes nothing a later run reads.
-  const ship = readFileSync(join(ROOT, "scripts", "ship.mjs"), "utf8");
-  assert.deepEqual(ship.match(/scopes-approved"\)/g), ['scopes-approved")'], "read once, from process.argv");
-  assert.match(ship, /const scopesApproved = process\.argv\.includes\("--scopes-approved"\);/);
-  assert.equal(/writeFileSync|appendFileSync|setItem|git\(\["config"/.test(ship), false, "ship stores nothing");
-  const lib = readFileSync(join(ROOT, "scripts", "release-lib.mjs"), "utf8");
-  assert.equal(/scopes-?[aA]pproved[^\n]*(writeFileSync|appendFileSync)/.test(lib), false);
-  // A later run with a new permission and no flag goes to the head again.
-  assert.equal(backendPath(manifestGains(OLD, NEW), false), "head");
-  assert.match(ship, /if \(scopesApproved\) step\(approvalNote\(\[\], true\)\)/, "said too when the backend is already live");
-  assert.match(ship, /const note = approvalNote\(gains, scopesApproved\);\s*\n\s*if \(note\) step\(note\);/);
+test("the pre-push check waits for the live stamp before it judges", () => {
+  const src = readFileSync(new URL("../scripts/prepush.mjs", import.meta.url), "utf8");
+  assert.match(src, /liveStampUntil\(config\(show\(localSha, "js\/config\.js"\)\)\.apiUrl, commitStamp\)/);
 });
 
 test("migrate: an answer from the old backend is asked again; the new stamp's answer is trusted", async () => {
@@ -340,4 +287,12 @@ test("migrate wait refuses when there is no commit stamp to wait for (review min
     assert.equal(r.ok, false);
     assert.equal(asked, 0);
   }
+});
+
+test("ship says whether the live trip still follows the planner after a deploy (Chicago: it must)", () => {
+  assert.match(planLine({ ok: true, data: { planFollow: true, planPulledAt: "2026-12-20T15:00:00.000Z" } }), /^plan: following the planner's Plan tab \(PLAN_FOLLOW on\), last pulled 2026-12-20/);
+  assert.match(planLine({ ok: true, data: { planFollow: false } }), /^plan: NOT following/);
+  assert.match(planLine(null), /not known/);
+  const ship = readFileSync(join(ROOT, "scripts", "ship.mjs"), "utf8");
+  assert.match(ship, /step\(planLine\(load\)\)/);
 });

@@ -2,8 +2,11 @@
 // once a day (kept in Script Properties as RATE_<YYYY-MM-DD>), to four
 // decimals. A failed fetch is noted in RATE_FAIL_AT and not retried for an
 // hour (see shouldFetchRate in Pure.js); meanwhile, and on any failure, the
-// last good rate, or the stand-in 0.72 if there has never been one.
-// getRateInfo_ also says which of those it is (rateSource in Pure.js).
+// last good rate (RATE_LAST), or the stand-in 0.72 if there has never been
+// one. getRateInfo_ also says which of those it is (rateSource in Pure.js).
+//
+// These are the Chicago app's own properties, as its earlier versions kept
+// them: the same keys, the same meaning (US$ per C$), the same source.
 
 // Built when asked: Apps Script loads files in no fixed order, so a file
 // never reads another's names (HOME_CURRENCY_ is in Pure.js) at load time.
@@ -27,13 +30,14 @@ function fetchRate_(key) {
     var res = UrlFetchApp.fetch(rateUrl_(), { muteHttpExceptions: true });
     var code = res.getResponseCode();
     if (code === 200) {
-      var got = Number(JSON.parse(res.getContentText()).rates[TRIP_CURRENCY_]);
+      var rates = JSON.parse(res.getContentText()).rates || {};
+      var got = Number(rates[TRIP_CURRENCY_]);
       // Refuse an absurd figure rather than stamp it onto every expense today.
       if (isFinite(got) && got > RATE_MIN_ && got < RATE_MAX_) {
         var rate = rateRounded(got);
         setProp_(key, String(rate));
         setProp_("RATE_LAST", String(rate));
-        setProp_("RATE_FAIL_AT", "");
+        delProp_("RATE_FAIL_AT"); // deleted, not emptied: an empty Script Property blocks the properties page from saving
         return { rate: rate };
       }
       error = "an unexpected rate (" + got + ")";
@@ -47,17 +51,17 @@ function fetchRate_(key) {
   return { error: error };
 }
 
+// { rate, source }: rate as above (US$ per C$); source "live", "last" or "fallback".
 function getRateInfo_() {
   var key = rateKey_();
-  var stored = getProp_(key);
-  if (Number(stored) > 0) return { rate: Number(stored), source: "live" };
-  if (shouldFetchRate(stored, getProp_("RATE_FAIL_AT"), nowIso_())) {
+  var p = getProps_([key, "RATE_FAIL_AT", "RATE_LAST"]);
+  if (Number(p[key]) > 0) return { rate: Number(p[key]), source: "live" };
+  if (shouldFetchRate(p[key], p.RATE_FAIL_AT, nowIso_())) {
     var got = fetchRate_(key);
     if (got.rate) return { rate: got.rate, source: "live" };
   }
-  var last = getProp_("RATE_LAST");
-  var source = rateSource(null, last);
-  return { rate: source === "last" ? Number(last) : RATE_FALLBACK_, source: source };
+  var source = rateSource(null, p.RATE_LAST);
+  return { rate: source === "last" ? Number(p.RATE_LAST) : RATE_FALLBACK_, source: source };
 }
 
 function getRate_() {
@@ -66,7 +70,7 @@ function getRate_() {
 
 // Run by setup(): fetches today's rate now (whatever the hourly back-off says)
 // and throws a plain error if it cannot, so a host that refuses Google's
-// servers is found with Mo at the keyboard, not by the trip's first line.
+// servers is found with the owner at the keyboard, not by the trip's first line.
 function requireLiveRate_() {
   var key = rateKey_();
   if (Number(getProp_(key)) > 0) return;

@@ -18,6 +18,16 @@ test("the phone and the backend hold the same trip facts", () => {
   assert.equal(P.TRIP_CURRENCY_, T.TRIP_CURRENCY);
   assert.equal(P.TRIP_FIRST_DAY_, T.TRIP_FIRST_DAY);
   assert.equal(P.TRIP_LAST_DAY_, T.TRIP_LAST_DAY);
+  assert.equal(P.HOME_SIGN_, T.HOME_SIGN);
+  assert.equal(P.TRIP_SIGN_, T.TRIP_SIGN);
+  assert.equal(P.HOME_TZ_, T.HOME_TZ);
+});
+
+test("home is Toronto; both currencies have cents", () => {
+  assert.equal(T.HOME_TZ, "America/Toronto");
+  assert.equal(T.HOME_MINOR, 100);
+  assert.equal(T.TRIP_MINOR, 100);
+  assert.equal(T.TRIP_PLACE, "Chicago");
 });
 
 test("the trip is Chicago, Dec 26 2026 to Jan 1 2027, paid in US dollars and settled in Canadian", () => {

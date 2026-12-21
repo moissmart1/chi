@@ -1,0 +1,29 @@
+const assert = require("node:assert/strict");
+const { SEED, open } = require("./helpers.cjs");
+const fixture = require("../fixtures/dec9.json");
+
+module.exports = [{
+  name: "both station names fit on one line on either side of the arrow at 320 px",
+  viewport: { width: 320, height: 640 },
+  async run({ page }) {
+    await open(page, { seed: { ...SEED, ...fixture }, tab: "days",
+      nowMs: Date.parse("2037-12-09T07:00:00-05:00"), storage: { "chi.where": "off" } });
+    const route = page.locator('#rail .pg[data-date="2037-12-09"] .tk-route');
+    await route.waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const names = await route.evaluate(el => {
+      const arrow = el.querySelector(".arr").getBoundingClientRect();
+      return [...el.querySelectorAll(".stn b")].map((name, i) => {
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const rect = range.getBoundingClientRect();
+        return { text: name.textContent, lines: range.getClientRects().length,
+          // Beside the arrow; look C1's route may wrap to two lines (brief 4.2), the second name then wholly under it.
+          clear: (i === 0 ? rect.right <= arrow.left : rect.left >= arrow.right) ||
+            (i === 1 && getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday" && rect.top >= arrow.bottom - 0.5),
+          complete: name.scrollWidth <= name.clientWidth + 1 };
+      });
+    });
+    assert.deepEqual(names, ["Lakeport", "Tokyo"].map(text => ({ text, lines: 1, clear: true, complete: true })));
+  },
+}];

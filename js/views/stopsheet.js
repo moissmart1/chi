@@ -2,7 +2,8 @@
 // The stop sheet: adding a stop to a day, or changing or removing one. Opened
 // from a ticket's ＋ Add a stop row or an open stop's Edit button.
 //
-// mountStopSheet(root, store) -> { add(date), edit(id), close(restoreFocus), isOpen() }
+// mountStopSheet(root, store) -> { add(date), edit(id, { at }), close(restoreFocus), isOpen() }
+// edit(id, { at: "ticket" }): scrolled to the Ticket part (a ticket still to come was tapped).
 // root is the phone. The fields are filled once, when the sheet opens; a
 // sync or another phone's change never rewrites them while it is open, so
 // nothing half-typed is lost. Save sends the stop (store.addStop), or only
@@ -20,25 +21,34 @@
 // words, so the phone's own keyboard is used; the field being typed in is
 // kept in view above it. Nothing here depends on the time.
 //
-// The plan from the planner (chi#16, look A "Printed and pencilled"), only
-// while store.state.planFollow is true: a stop with fromPlanner opens with
-// the planner's day, time, name, booked and fixed printed in a box (#stPr),
-// which follows the store while open; the day line, What, Time and the
-// switch are hidden, never read into a patch, and there is no Remove. A stop
-// with tkFromPlanner has its four ticket details shown but not editable. A
-// new stop is pencilled in ("Pencil in a stop", "Pencil it in"). With
-// planFollow false the sheet is exactly as it was.
+// On the map: one row says whether the stop is On the map or Not on the map
+// (its lat and lng, which the backend's locate fills in), with a field to
+// paste a Google Maps link; the position is read from the link
+// (js/geo.js pointFromLink) and sent as the stop's lat and lng. That is how a
+// stop the geocoder put in the wrong city is put right. A new place with no
+// link pasted takes the old position off (lat and lng sent empty). This is a
+// place's position, never the phone's.
 //
 // The ticket (js/views/ticketpart.js), once migrate has made the ticket tabs
 // (store.state.ticketsReady; until then the sheet is exactly as it was): the
 // four facts are stop fields, saved with the rest; picked pictures are sent
 // after the stop is saved, one by one, each with its progress. One refused
 // keeps the sheet open with the reason; the others are saved.
+//
+// Drafts (issue 22): what is typed is kept on the phone (chi.stopDraft.*,
+// per person and stop, or per day and new stop's id) until it is saved,
+// removed or discarded. Reopening the stop, or ＋ Add a stop on that day
+// (the newest new-stop draft, with its id, so a retry is still one stop;
+// older ones are taken off), brings it back, field by field, unless another
+// phone has changed that field since. Only then does the sheet say "Your
+// unsaved changes are back." at the top and offer Discard draft.
 
+import { STORAGE_PREFIX } from "../config.js";
 import { dayHead } from "../format.js";
 import { newId } from "../time.js";
+import { pointFromLink, linkProblem, gridSpot } from "../geo.js";
+import { manageUrl } from "../tickets.js";
 import { mountTicketPart } from "./ticketpart.js";
-import { pointFromLink, linkProblem, DIRECTIONS_LINK, gridSpot } from "../geo.js";
 
 const NO_SIGNAL = "No signal. Stops need a connection.";
 const GONE = "Someone removed this stop, so it can’t be saved.";
@@ -49,22 +59,17 @@ const notSaved = (word) => "That wasn’t saved. Tap " + word + " to try again."
 // Said on the undo bar when the sheet was closed while still checking, and
 // the check then showed the stop did not land.
 const LEFT_UNSAVED = "That stop wasn’t saved.";
-// Remove on a stop the planner took over while its sheet was open (the backend's own words).
-const PLANNER_OWNS = "This stop comes from the planner. Take its row out there and it goes from here.";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
+// Said at the top of the sheet when it opens with typing kept from before.
+const BROUGHT_BACK = "Your unsaved changes are back.";
+const DRAFT = STORAGE_PREFIX + "stopDraft.";
 
 const MARKUP = `
 <div class="sheet-top"><span id="stHead">Add a stop</span><button type="button" id="stDone">Done</button></div>
 <div class="st">
-  <div class="st-pr" id="stPr" role="group" aria-label="From the planner" hidden>
-    <div class="st-pr-k">PRINTED FROM THE PLANNER</div>
-    <div class="st-pr-h"><b id="stPrT"></b><span id="stPrN"></span></div>
-    <div class="st-pr-d"><span id="stPrD"></span><i id="stPrB"></i><i id="stPrF">TIME CAN’T SLIP</i></div>
-    <p class="st-pr-w">To move it, rename it or take it off, change its row in the planner’s Plan tab. It comes in here within a few minutes.</p>
-  </div>
-  <div class="st-ours" id="stOurs" hidden>Ours to fill in</div>
+  <p class="st-msg" id="stBack" role="status" hidden></p>
   <div class="st-day" id="stDay"></div>
-  <p class="st-penw" id="stPenW" hidden>Only in the app until it has a row in the planner.</p>
+  <p class="st-msg" id="stLed" hidden></p>
   <label class="st-f"><span>What</span><input id="stWhat" maxlength="80" autocomplete="off" enterkeyhint="next"></label>
   <label class="st-f st-time"><span>Time</span><input id="stTime" type="time"></label>
   <label class="st-f"><span>A line of detail</span><input id="stDetail" maxlength="120" autocomplete="off" enterkeyhint="next"></label>
@@ -72,11 +77,12 @@ const MARKUP = `
   <label class="st-f st-time"><span>Minutes to get there</span><input id="stMin" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="next"></label>
   <label class="st-sw"><span>The time can’t slip</span><input id="stFixed" type="checkbox" role="switch"></label>
   <label class="st-f"><span>Place name or pasted Maps link</span><input id="stPlace" maxlength="200" autocomplete="off" enterkeyhint="next"></label>
-  <label class="st-f st-at"><span>Where it is</span><span class="st-at-h"><b id="stAtW">Not on the map</b><span class="g-bl pl off" id="stAtM" aria-hidden="true">NO CORNER YET</span></span><i id="stAtS"></i><input id="stPin" type="url" inputmode="url" maxlength="2000" autocomplete="off" enterkeyhint="next" placeholder="Paste a Google Maps link"></label>
-  <label class="st-f"><span>Link to a ticket or confirmation</span><input id="stLink" type="url" inputmode="url" maxlength="500" autocomplete="off" enterkeyhint="done"></label>
+  <label class="st-f st-at"><span class="st-at-h"><b id="stAtW">Not on the map</b><i id="stAtS"></i></span><input id="stPin" type="url" inputmode="url" maxlength="2000" autocomplete="off" enterkeyhint="next" placeholder="Paste a Google Maps link"></label>
+  <label class="st-f"><span>Link to a ticket or confirmation</span><input id="stLink" type="url" inputmode="url" maxlength="500" autocomplete="off" enterkeyhint="next"></label>
   <div id="stTix" hidden></div>
   <p class="st-msg" id="stMsg" role="status"></p>
-  <div class="st-btns"><button type="button" id="stDel" hidden>Remove</button><button type="button" id="stSave" disabled>Add stop</button></div>
+  <button type="button" id="stDiscard" hidden>Discard draft</button>
+  <div class="st-btns"><button type="button" id="stDel" hidden>Delete</button><button type="button" id="stSave" disabled>Add stop</button></div>
 </div>`;
 
 function el(tag, cls, text) {
@@ -100,18 +106,162 @@ const cleanMin = (v) => {
 
 // What the backend's validateStop (backend/Pure.js) would refuse in these
 // fields, in its own words, and the field to correct; null when it takes
-// them. The other limits are the fields' maxlength, the name is required
+// them, every text limit included, so a value set past a field's maxlength
+// (autofill, a script) is caught here. The name is required
 // before Save comes on, the time is cleaned and the day comes from a ticket,
 // so this is everything a save from the sheet can be refused for.
 const goodUrl = (v) => v.length <= 500 && /^https?:\/\/\S+$/i.test(v);
-function problem(v) {
+// Each text limit the backend enforces, in the order it checks them.
+const LIMITS_TEXT = [
+  ["title", 80, "Keep the name under 80 letters."],
+  ["detail", 120, "Keep the detail under 120 letters."],
+  ["gettingThere", 300, "Keep the directions under 300 letters."],
+  ["place", 200, "Keep the place under 200 letters."],
+  ["tkHow", 200, "Keep each ticket detail under 200 letters."],
+];
+const FACT_KEYS = ["tkRef", "tkName", "tkPeople", "tkSeat"];
+export function problem(v) {
   if (v.travelMin > 600) return { field: "travelMin", text: "Minutes to get there must be a whole number from 0 to 600." };
+  for (const [field, max, text] of LIMITS_TEXT) if (str(v[field]).trim().length > max) return { field, text };
   if (/^https?:/i.test(v.place) && !goodUrl(v.place)) return { field: "place", text: "That map link didn’t come through properly." };
   if (v.link && !goodUrl(v.link)) return { field: "link", text: "That link has to start with https://." };
+  if (v.tkManage && !manageUrl(v.tkManage)) return { field: "tkManage", text: "Use an https:// manage link of at most 500 letters." };
+  for (const field of FACT_KEYS) if (str(v[field]).trim().length > 60) return { field, text: "Keep each ticket detail under 60 letters." };
   return null;
 }
 
-export function mountStopSheet(root, store, { keep = null } = {}) {
+// Retain fields from an earlier opening until the user edits them. Keep the
+// original value alongside each edit so a restore can detect intervening changes.
+export function updateStopDraft(previous, original, values, addId) {
+  const fields = { ...previous?.fields };
+  const base = { ...previous?.base };
+  delete fields.stTkRef;
+  delete base.stTkRef;
+  for (const [key, value] of Object.entries(values)) {
+    if (key === "stTkRef" || original[key] === value) continue;
+    fields[key] = value;
+    if (!(key in base)) base[key] = original[key];
+  }
+  return Object.keys(fields).length ? { fields, base, addId } : null;
+}
+
+// One record per person and stop (or trip day for a new stop). Compare before
+// removal so a late save cannot clear a newer draft from another opening.
+export function stopDrafts(storage, scope) {
+  const key = DRAFT + JSON.stringify(scope);
+  return {
+    read() {
+      try {
+        const draft = JSON.parse(storage.getItem(key));
+        return draft && draft.fields && typeof draft.fields === "object" ? draft : null;
+      } catch {
+        return null;
+      }
+    },
+    write(draft) {
+      try {
+        storage.setItem(key, JSON.stringify(draft));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    clear(expected) {
+      try {
+        if (expected && storage.getItem(key) === JSON.stringify(expected)) storage.removeItem(key);
+      } catch {
+        // A storage failure must leave the editor usable.
+      }
+    },
+  };
+}
+
+// What a kept draft brings back into a sheet that opened with `original`
+// (each field's value as filled): only the fields whose saved baseline still
+// matches, so a newer value from another phone wins over that draft field.
+export function draftToRestore(draft, original) {
+  const out = {};
+  if (!draft || !draft.fields) return out;
+  for (const [id, initial] of Object.entries(original)) {
+    if (!(id in draft.fields) || !draft.base || draft.base[id] !== initial) continue;
+    const v = draft.fields[id];
+    if (typeof initial === "boolean" ? typeof v === "boolean" : typeof v === "string") out[id] = v;
+  }
+  return out;
+}
+
+// The new-stop drafts on one day: scope is [trip name, trip start, person,
+// "add", day]; each key adds that try's stop id. Returns the newest one's id
+// (so a retry still lands as one stop on the backend) and takes the older
+// ones off the phone; null when there is none.
+function draftKeys(storage) {
+  const keys = [];
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (typeof k === "string" && k.startsWith(DRAFT)) keys.push(k);
+    }
+  } catch {
+    // A storage failure must leave the editor usable.
+  }
+  return keys.map((k) => {
+    try {
+      const scope = JSON.parse(k.slice(DRAFT.length));
+      return Array.isArray(scope) ? { k, scope } : null;
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+}
+const sameScope = (a, b) => b.every((v, i) => a[i] === v);
+const when = (storage, k) => {
+  try {
+    const d = JSON.parse(storage.getItem(k));
+    return d && Number.isFinite(d.savedAt) ? d.savedAt : 0;
+  } catch {
+    return 0;
+  }
+};
+export function newestAddDraft(storage, scope) {
+  const found = draftKeys(storage)
+    .filter(({ scope: s }) => s.length === scope.length + 1 && sameScope(s, scope) && typeof s[scope.length] === "string" && s[scope.length])
+    .map(({ k, scope: s }) => ({ k, addId: s[scope.length], at: when(storage, k) }))
+    .sort((a, b) => b.at - a.at);
+  if (!found.length) return null;
+  for (const old of found.slice(1)) {
+    try {
+      storage.removeItem(old.k);
+    } catch {
+      // left for the next opening
+    }
+  }
+  return found[0].addId;
+}
+
+// Takes one new-stop draft (scope plus its stop id) off the phone.
+export function dropAddDraft(storage, scope, addId) {
+  try {
+    storage.removeItem(DRAFT + JSON.stringify([...scope, addId]));
+  } catch {
+    // left for the next opening
+  }
+}
+
+// New-stop drafts for this person and trip ([trip name, trip start, person])
+// on a day that is no longer one of the trip's days: nothing can open them.
+export function pruneAddDrafts(storage, who, days) {
+  const keep = new Set(days);
+  for (const { k, scope } of draftKeys(storage)) {
+    if (scope.length !== who.length + 3 || !sameScope(scope, who) || scope[who.length] !== "add" || keep.has(scope[who.length + 1])) continue;
+    try {
+      storage.removeItem(k);
+    } catch {
+      // left for the next load
+    }
+  }
+}
+
+export function mountStopSheet(root, store, { keep = null, storage = null } = {}) {
   const scrim = el("div", "scrim");
   scrim.id = "stopScrim";
   scrim.hidden = true;
@@ -131,25 +281,24 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   const msg = $("stMsg");
   const save = $("stSave");
   const del = $("stDel");
-  const pin = $("stPin");
+  const discard = $("stDiscard");
+  const back = $("stBack");
   const f = {
     title: $("stWhat"), time: $("stTime"), detail: $("stDetail"), gettingThere: $("stGo"), travelMin: $("stMin"),
-    fixed: $("stFixed"), place: $("stPlace"), link: $("stLink"), pin,
+    fixed: $("stFixed"), place: $("stPlace"), link: $("stLink"),
   };
+  const pin = $("stPin");
+  const ledLine = $("stLed");
   const atWord = $("stAtW");
-  const atSign = $("stAtM");
   const atSay = $("stAtS");
+  let at = { lat: "", lng: "" }; // the stop's position as the sheet opened
   const tixBox = $("stTix");
-  const pr = { box: $("stPr"), t: $("stPrT"), n: $("stPrN"), d: $("stPrD"), b: $("stPrB"), fx: $("stPrF"), ours: $("stOurs"), penw: $("stPenW") };
-  // The fields the planner owns, hidden (never removed) on a planner stop.
-  const ledParts = [dayLine, f.title.closest("label"), f.time.closest("label"), f.fixed.closest("label")];
   const part = keep ? mountTicketPart(tixBox, store, keep) : null;
   let withTix = false; // the Ticket part is shown (migrate has run): its facts are part of the stop
 
   let mode = null; // "add" or "edit" while open
   let date = null; // the day the stop is on
   let stopId = null; // the stop being changed
-  let at = { lat: "", lng: "" }; // the stop's position as the sheet opened
   let was = null; // the fields as they were filled, to send only what changed
   let refused = ""; // why the last Save was refused, until a field changes
   let phase = null; // "saving" while Save waits for the backend; "checking" when no answer came
@@ -158,8 +307,42 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   let tries = 0; // Saves sent for this add
   let saveWord = "Add stop";
   let session = 0; // one per opening, so a late answer knows whether its sheet is still the one open
-  let led = false; // this opening is of a stop the planner leads (its five fields are printed, not sent)
-  let printed = null; // that stop as last printed in the box
+
+  let drafts = null;
+  let originalInputs = {};
+  let draft = null;
+
+  // Only editable text, checkbox values and the retry id belong here. Ticket
+  // files use the separate ticket store. Preserve the raw text as typed.
+  function formValues() {
+    const controls = [...Object.values(f), pin, ...(withTix ? part.inputs() : [])];
+    return Object.fromEntries(controls.filter((field) => field.id !== "stTkRef").map((field) => [
+      field.id, field.type === "checkbox" ? field.checked : field.value,
+    ]));
+  }
+
+  // Keeps what is typed on the phone. "Discard draft" and the line at the top
+  // show only when the sheet opened with typing brought back (show()), not
+  // as soon as anyone types; with everything put back as it was, there is
+  // nothing left to discard and both go.
+  function captureDraft() {
+    if (!drafts || !mode) return;
+    const next = updateStopDraft(null, originalInputs, formValues(), addId);
+    if (!next) {
+      drafts.clear(draft);
+      draft = null;
+      broughtBack(false);
+      return;
+    }
+    draft = { ...next, savedAt: Date.now() };
+    drafts.write(draft);
+  }
+
+  function broughtBack(on) {
+    discard.hidden = !on;
+    back.hidden = !on;
+    back.textContent = on ? BROUGHT_BACK : "";
+  }
 
   const isOpen = () => sheet.classList.contains("is-open");
   const current = () => (store.state.stops || []).find((s) => s && s.id === stopId && !s.deleted) || null;
@@ -167,49 +350,36 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
 
   // The position the stop will have: from a pasted link that has one, else
   // as it was, except that a new place takes it off (the old one was for the
-  // old place). Both or neither.
-  function where(place, usePin = true) {
-    const p = usePin ? pointFromLink(pin.value) : null;
+  // old place).
+  function where(place) {
+    const p = pointFromLink(pin.value);
     if (p) return { lat: String(p.lat), lng: String(p.lng) };
     if (was && place !== was.place) return { lat: "", lng: "" };
     return at;
   }
 
-  // The "Where it is" row: a place's position, never the phone's. A directions
-  // link, or a link with no position, changes nothing that is saved: the row
-  // stays as it was, with a word on why.
   function showAt() {
-    const place = f.place.value.trim();
+    const typed = pin.value.trim() !== "";
     const p = pointFromLink(pin.value);
+    const w = where(f.place.value.trim());
+    // Where it is on the city's grid, as the Chicago app's sign said it ("about 100 S · 100 E").
+    const spot = w.lat !== "" ? gridSpot(w) : "";
+    atWord.textContent = w.lat !== "" ? "On the map" + (spot ? " · about " + spot : "") : "Not on the map";
     const bad = linkProblem(pin.value);
-    if (bad || (pin.value.trim() !== "" && !p)) {
-      paint(where(place, false));
-      atSay.textContent = bad ? DIRECTIONS_LINK : "No position in that link. Copy the long link from Google Maps’ address bar.";
-      return;
-    }
-    const w = where(place);
-    paint(w);
-    atSay.textContent = p ? "From the pasted link." : w.lat !== "" ? "Wrong spot? Paste the place’s Google Maps link to move it." : "No distance or leave-by from where you are until it is. Paste the place’s Google Maps link.";
-  }
-  function paint(w) {
-    const on = w.lat !== "";
-    const spot = on ? gridSpot(w) : "";
-    atWord.textContent = on ? "On the map" : "Not on the map";
-    atSign.textContent = on ? (spot ? "ABOUT " + spot : "ON THE MAP") : "NO CORNER YET";
-    atSign.classList.toggle("off", !on);
+    atSay.textContent = bad ? bad : p ? "From the pasted link." : typed ? "No position in that link. Copy the long link from Google Maps’ address bar." : w.lat !== "" ? "Paste a Google Maps link to move it." : "Paste a Google Maps link to put it there.";
   }
 
   // The fields as the backend takes them.
-  // A planner stop's day, name, time and fixed are never among them.
   function read() {
     const place = f.place.value.trim();
     const w = where(place);
     return {
-      ...(led ? {} : { title: f.title.value.trim(), time: cleanTime(f.time.value) }),
+      title: f.title.value.trim(),
+      time: cleanTime(f.time.value),
       detail: f.detail.value.trim(),
       gettingThere: f.gettingThere.value.trim(),
       travelMin: cleanMin(f.travelMin.value),
-      ...(led ? {} : { fixed: f.fixed.checked }),
+      fixed: f.fixed.checked,
       place,
       link: f.link.value.trim(),
       lat: w.lat,
@@ -236,7 +406,7 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     };
   }
 
-  function fill(stop) {
+  function fill(stop, { coming = false } = {}) {
     f.title.value = str(stop.title);
     f.time.value = cleanTime(stop.time);
     f.detail.value = str(stop.detail);
@@ -251,7 +421,7 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     tixBox.hidden = !withTix;
     // The keyboard's key says what Enter does: on to the ticket's facts, or done.
     f.link.enterKeyHint = withTix ? "next" : "done";
-    if (part) part.fill(withTix ? stop : {});
+    if (part) part.fill(withTix ? stop : {}, { coming: withTix && coming === true });
     at = str(stop.lat) !== "" && str(stop.lng) !== "" ? { lat: str(stop.lat), lng: str(stop.lng) } : { lat: "", lng: "" };
     was = null;
     was = read();
@@ -271,6 +441,31 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     return Object.keys(now).some((k) => now[k] !== was[k]) || (withTix && part.changed());
   }
 
+  // A stop the planner's Plan tab leads, while the trip follows it (chi#16):
+  // its name, time and can't-slip come from there, and so does whether it
+  // exists (no Delete); with the Tickets tab leading, its four ticket details
+  // too. The backend refuses the same (planner_led); this only says so first.
+  // Never while the trip does not follow the planner.
+  const PLAN_LED_LINE = "Its name, time and day come from the planner. Change them there and they come in here.";
+  const PLAN_TK_LINE = "Its ticket details come from the planner’s Tickets tab. Change them there.";
+  function planLed() {
+    const s = mode === "edit" && store.state.planFollow === true ? current() : null;
+    return { stop: !!(s && s.fromPlanner === true), tickets: !!(s && s.tkFromPlanner === true) };
+  }
+  function drawLed() {
+    const led = planLed();
+    if (led.stop) {
+      f.title.disabled = true;
+      f.time.disabled = true;
+      f.fixed.disabled = true;
+      del.hidden = true;
+    }
+    if (part) part.lockFacts(led.tickets && withTix);
+    const words = [led.stop ? PLAN_LED_LINE : "", led.tickets && withTix ? PLAN_TK_LINE : ""].filter(Boolean).join(" ");
+    ledLine.textContent = words;
+    ledLine.hidden = words === "";
+  }
+
   // Save and Remove, and the line above them: saving or checking, no
   // signal, the stop removed on another phone (what was typed stays, but
   // cannot be saved; it comes back if the stop is put back), why the last
@@ -278,7 +473,9 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   function update() {
     if (!isOpen()) return;
     const busy = phase !== null;
+    discard.disabled = busy;
     for (const field of Object.values(f)) field.disabled = busy;
+    pin.disabled = busy;
     if (withTix) part.setBusy(busy);
     sheet.classList.toggle("is-saving", phase === "saving");
     done.disabled = phase === "saving";
@@ -295,61 +492,13 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     }
     const off = !online();
     const gone = mode === "edit" && !current();
-    save.disabled = off || gone || (!led && f.title.value.trim() === "");
+    save.disabled = off || gone || f.title.value.trim() === "";
     del.disabled = off || gone;
     msg.textContent = off ? (unsaved ? NO_SIGNAL_UNSAVED : NO_SIGNAL) : gone ? GONE : refused || (unsaved ? notSaved(saveWord) : "");
+    drawLed();
   }
 
-  // The printed box: what the planner says of the stop, as the store has it
-  // now (a pull may change it while the sheet is open). textContent only.
-  function drawPrinted(stop) {
-    if (!stop) return;
-    printed = stop;
-    const time = cleanTime(stop.time);
-    pr.t.textContent = time;
-    pr.t.hidden = time === "";
-    pr.n.textContent = str(stop.title);
-    pr.d.textContent = typeof stop.date === "string" && stop.date ? dayHead(stop.date).en : "";
-    pr.b.textContent = stop.booked === true ? "BOOKED" : "NOT BOOKED";
-    pr.fx.hidden = stop.fixed !== true;
-  }
-
-  // Which sheet this opening is: a planner stop (the box, the fields it owns
-  // hidden, no Remove), a new stop pencilled in (one line under the day), or
-  // today's sheet.
-  function setLook(isLed, pencil) {
-    led = isLed;
-    pr.box.hidden = !isLed;
-    pr.ours.hidden = !isLed;
-    for (const x of ledParts) x.hidden = isLed;
-    pr.penw.hidden = !pencil;
-    if (!isLed) printed = null;
-  }
-
-  // While changing a stop, the planner may take it over (or its ticket
-  // details): the sheet takes the planner's look at once. What was typed in
-  // the fields it now owns is no longer sent.
-  function relook() {
-    if (!isOpen() || mode !== "edit" || phase) return;
-    const cur = current();
-    if (!cur) return;
-    const following = store.state.planFollow === true;
-    const nowLed = following && cur.fromPlanner === true;
-    if (nowLed !== led) {
-      setLook(nowLed, false);
-      del.hidden = nowLed;
-    }
-    if (part && withTix) {
-      const tk = following && cur.tkFromPlanner === true;
-      if (tk !== part.locked()) part.setLocked(tk);
-    }
-  }
-
-  function render() {
-    relook();
-    if (isOpen() && led) drawPrinted(current() || printed);
-    update();
-  }
+  const render = update;
 
   function show(title, day, word) {
     session += 1;
@@ -357,11 +506,33 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     unsaved = false;
     refused = "";
     tries = 0;
+    originalInputs = formValues();
+    const trip = store.state.trip;
+    drafts = storage && trip && store.state.me
+      ? stopDrafts(storage, [trip.name, trip.start, store.state.me, mode, ...(stopId ? [stopId] : [day, addId])])
+      : null;
+    draft = drafts ? drafts.read() : null;
+    const restore = draftToRestore(draft, originalInputs);
+    for (const [id, v] of Object.entries(restore)) {
+      const input = $(id);
+      if (input.type === "checkbox") input.checked = v;
+      else input.value = v;
+    }
+    if (draft) {
+      showAt();
+      // The kept draft is now exactly what was brought back (fields another
+      // phone changed since are dropped), or gone when nothing was.
+      captureDraft();
+    }
+    broughtBack(!!draft);
     head.textContent = title;
     const dh = dayHead(day);
-    dayLine.replaceChildren(el("b", "", dh.en));
+    // A stop on the evening before the first day (前夜) keeps that day: it reads so.
+    const eve = (store.state.eves || []).some((d) => d && d.date === day);
+    if (eve) dayLine.replaceChildren(el("b", "", "The evening before · " + dh.en));
+    else dayLine.replaceChildren(el("b", "", dh.en));
     saveWord = word;
-    del.hidden = mode !== "edit" || led;
+    del.hidden = mode !== "edit";
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;
@@ -377,16 +548,24 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     mode = "add";
     date = day;
     stopId = null;
-    addId = null;
-    const pencil = store.state.planFollow === true;
-    setLook(false, pencil);
+    const trip = store.state.trip;
+    const scope = storage && trip && store.state.me ? [trip.name, trip.start, store.state.me, "add", day] : null;
+    let kept = scope ? newestAddDraft(storage, scope) : null;
+    // That save did land (its answer was lost): the id is already a stop, so a
+    // retry under it would write nothing. Start blank under a new id.
+    if (kept && (store.state.stops || []).some((s) => s.id === kept)) {
+      dropAddDraft(storage, scope, kept);
+      kept = null;
+    }
+    addId = kept || newId();
     fill({});
-    if (pencil) show("Pencil in a stop", day, "Pencil it in");
-    else show("Add a stop", day, "Add stop");
+    show("Add a stop", day, "Add stop");
     return true;
   }
 
-  function edit(id) {
+  // coming: opened from a ticket still to come's own Add (the stub's, the pass
+  // case's, the Days row's): a picture added then is what was coming (fix round 1, I1).
+  function edit(id, { at = "", coming = false } = {}) {
     if (phase) return false;
     stopId = id;
     const stop = current();
@@ -396,13 +575,9 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     }
     mode = "edit";
     date = stop.date;
-    const following = store.state.planFollow === true;
-    setLook(following && stop.fromPlanner === true, false);
-    if (led) drawPrinted(stop);
-    fill(stop);
-    // Its ticket details from the planner's Tickets tab: shown, not editable.
-    if (part) part.setLocked(withTix && following && stop.tkFromPlanner === true);
+    fill(stop, { coming });
     show("Change a stop", stop.date, "Save");
+    if (at === "ticket" && withTix) sheet.scrollTop = Math.max(0, tixBox.offsetTop - 8);
     return true;
   }
 
@@ -414,6 +589,9 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     const id = stopId;
     const day = date;
     mode = null;
+    drafts = null;
+    draft = null;
+    broughtBack(false);
     stopId = null;
     addId = null;
     refused = "";
@@ -421,6 +599,7 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     phase = null;
     session += 1;
     for (const field of Object.values(f)) field.disabled = false;
+    pin.disabled = false;
     done.disabled = false;
     sheet.classList.remove("is-saving");
     sheet.classList.remove("is-open");
@@ -429,7 +608,6 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     root.classList.remove("stop-open");
     sheet.style.removeProperty("--kb");
     if (part) part.clear();
-    setLook(false, false);
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus !== true) return;
     const edit = id ? root.querySelector('.r[data-id="' + CSS.escape(id) + '"] .r-edit') : null;
@@ -440,13 +618,13 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   function onSave() {
     if (save.disabled || phase) return;
     const now = read();
-    if (!led && !now.title) return;
+    if (!now.title) return;
     // Refused here in the backend's words, with everything typed kept.
     const why = problem(now);
     if (why) {
       refused = why.text;
       update();
-      f[why.field].focus();
+      (f[why.field] || document.getElementById("st" + why.field[0].toUpperCase() + why.field.slice(1)) || f.title).focus();
       return;
     }
     send(now);
@@ -468,14 +646,10 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     if (mode === "add") {
       if (!addId) addId = newId();
       tries += 1;
+      captureDraft();
       token = store.addStop({ date, ...now }, { id: addId, quiet: true, onUnsure });
     } else if (mode === "edit") {
       const patch = diff(was, now);
-      // Both or neither: a patch with one of the two is refused by the backend.
-      if ("lat" in patch || "lng" in patch) {
-        patch.lat = now.lat;
-        patch.lng = now.lng;
-      }
       if (Object.keys(patch).length) token = store.updateStop(stopId, patch, { quiet: true, onUnsure });
       else if (current()) {
         if (withTix && part.pending()) {
@@ -495,7 +669,11 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     }
     update();
     const sentAdd = mode === "add" ? now : null;
+    const savingDrafts = drafts;
+    const submitted = formValues();
+    const savingDraft = draft && Object.entries(draft.fields).every(([field, value]) => submitted[field] === value) ? draft : null;
     store.outcome(token).then((out) => {
+      if (out && out.saved && savingDrafts) savingDrafts.clear(savingDraft);
       if (mine !== session) {
         // Closed while it was checking: the undo bar has the last word.
         if (out && !out.saved) store.notify(LEFT_UNSAVED);
@@ -548,14 +726,8 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
 
   function onRemove() {
     if (mode !== "edit" || del.disabled) return;
-    // A stop the planner leads is taken off in the planner, never here.
-    const cur = current();
-    if (cur && cur.fromPlanner === true && store.state.planFollow === true) {
-      refused = PLANNER_OWNS;
-      update();
-      return;
-    }
     const id = stopId;
+    if (drafts) drafts.clear(draft);
     store.deleteStop(id);
     stopId = null; // its row is gone: focus goes to the day's ＋ Add a stop
     close();
@@ -585,15 +757,13 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   }
 
   f.title.addEventListener("input", update);
-  pin.addEventListener("input", () => {
-    showAt();
-    update();
-  });
-  f.place.addEventListener("input", showAt);
   // A picture picked or taken off (the Ticket part says so with an input event).
   tixBox.addEventListener("input", update);
+  pin.addEventListener("input", showAt);
+  f.place.addEventListener("input", showAt);
   // Correcting any field takes the reason away.
   const edited = () => {
+    captureDraft();
     if (!refused) return;
     refused = "";
     update();
@@ -606,6 +776,18 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     if (digits !== f.travelMin.value) f.travelMin.value = digits;
   });
   save.addEventListener("click", onSave);
+  discard.addEventListener("click", () => {
+    if (!drafts || phase) return;
+    drafts.clear(draft);
+    draft = null;
+    fill(current() || {});
+    originalInputs = formValues();
+    broughtBack(false);
+    refused = "";
+    unsaved = false;
+    update();
+    done.focus({ preventScroll: true });
+  });
   del.addEventListener("click", onRemove);
   done.addEventListener("click", () => close());
   // A tap outside closes the sheet only when nothing was changed (R33).
@@ -620,7 +802,7 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
   // Enter in the directions box is its own (a new line).
   const order = [f.title, f.time, f.detail, f.gettingThere, f.travelMin, f.place, pin, f.link, ...(part ? part.inputs() : [])];
   sheet.addEventListener("keydown", (ev) => {
-    // Only the fields that show (the ticket's facts are hidden before migrate).
+    // Only the fields that show (the ticket's facts are hidden before migrate: minor 1).
     const shown = order.filter((x) => !x.closest("[hidden]"));
     const i = shown.indexOf(ev.target);
     if (ev.key !== "Enter" || i < 0 || ev.isComposing || ev.target === f.gettingThere) return;
@@ -629,7 +811,7 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     else ev.target.blur();
   });
   // The trip was taken off this phone: the sheet closes, even mid-save, and
-  // the stop it held (with its ticket's facts and pictures) is taken out of it.
+  // the stop it held is taken out of its fields.
   function wipe() {
     phase = null;
     close(false);
@@ -639,9 +821,25 @@ export function mountStopSheet(root, store, { keep = null } = {}) {
     msg.textContent = "";
     date = null;
   }
+
+  // Once a load has the trip's days: new-stop drafts on a day the trip no
+  // longer has are taken off the phone.
+  let pruned = false;
+  function prune(s) {
+    if (pruned || !storage || !s || s.status !== "ready" || !s.trip || !s.me || !(s.days || []).length) return;
+    pruned = true;
+    const days = [...s.days, ...(s.eves || [])].map((d) => d && String(d.date).slice(0, 10)).filter(Boolean);
+    pruneAddDrafts(storage, [s.trip.name, s.trip.start, s.me], days);
+  }
+
   store.subscribe((s) => {
-    if (s && s.status === "nokey") wipe();
-    else render();
+    if (s && s.status === "nokey") {
+      pruned = false;
+      wipe();
+    } else {
+      prune(s);
+      render();
+    }
   });
 
   return { add, edit, close: (restoreFocus) => close(restoreFocus), isOpen };

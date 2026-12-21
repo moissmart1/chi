@@ -1,32 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { minutesOf, nowIn, instantOf, openDayIndex, dayState, daysToGo, stopsFor, nextStopId, isPast, nextLine, stayFor, stayShownFor, NEXT_GRACE_MIN, NIGHT_ENDS_MIN, safeHref, mapsUrl, stayMapsUrl, inkFor, header, dayTotalTrip, gateDate, issueLine, checkDate } from "../js/plan.js";
+import { minutesOf, nowIn, instantOf, openDayIndex, dayState, daysToGo, stopsFor, nextStopId, isPast, nextLine, stayFor, stayShownFor, NEXT_GRACE_MIN, NIGHT_ENDS_MIN, safeHref, mapsUrl, stayMapsUrl, inkFor, header, dayTotalTrip, gateDate, issueLine, mainStop, dayMain, tidyLine, ticketStays, newTripDay, KEEP_TICKET_MIN, stubUsed, looksLikeFlight, paidAskId } from "../js/plan.js";
 
-const TZ = "America/Chicago";
-const TRIP = { start: "2026-12-26", end: "2027-01-01", tz: TZ };
-const DAYS = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"].map((date) => ({ date }));
+const TZ = "Asia/Tokyo";
+const TRIP = { start: "2037-12-10", end: "2037-12-20", tz: TZ };
+const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i) }));
 const at = (iso) => Date.parse(iso);
-const stop = (id, time, more = {}) => ({ id, date: "2026-12-28", time, title: id, place: "", travelMin: 0, deleted: false, ...more });
+const stop = (id, time, more = {}) => ({ id, date: "2037-12-12", time, title: id, place: "", travelMin: 0, deleted: false, ...more });
 
-test("Chicago time, whatever the phone thinks", () => {
-  // 13:20 on Dec 28 in Chicago is 14:20 in Toronto and 04:20 on Dec 29 in Tokyo.
-  assert.deepEqual(nowIn(TZ, at("2026-12-28T13:20:00-06:00")), { date: "2026-12-28", minutes: 800 });
-  assert.equal(instantOf(TZ, "2026-12-28", 800), at("2026-12-28T13:20:00-06:00"));
+test("Japan time, whatever the phone thinks", () => {
+  // 13:20 on Dec 12 in Japan is 23:20 on Dec 11 in Toronto.
+  assert.deepEqual(nowIn(TZ, at("2037-12-12T13:20:00+09:00")), { date: "2037-12-12", minutes: 800 });
+  assert.equal(instantOf(TZ, "2037-12-12", 800), at("2037-12-12T13:20:00+09:00"));
 });
 test("which day opens", () => {
-  assert.equal(openDayIndex(TRIP, DAYS, at("2026-12-01T12:00:00-06:00")), 0);
-  assert.equal(openDayIndex(TRIP, DAYS, at("2026-12-28T13:20:00-06:00")), 2);
-  assert.equal(openDayIndex(TRIP, DAYS, at("2026-12-29T00:30:00-06:00")), 3); // just past midnight
-  assert.equal(openDayIndex(TRIP, DAYS, at("2027-01-05T12:00:00-06:00")), 6);
+  assert.equal(openDayIndex(TRIP, DAYS, at("2037-11-15T12:00:00+09:00")), 0);
+  assert.equal(openDayIndex(TRIP, DAYS, at("2037-12-12T13:20:00+09:00")), 2);
+  assert.equal(openDayIndex(TRIP, DAYS, at("2037-12-13T00:30:00+09:00")), 3); // just past midnight
+  assert.equal(openDayIndex(TRIP, DAYS, at("2037-12-25T12:00:00+09:00")), 10);
 });
 test("days to go", () => {
-  assert.equal(daysToGo(TRIP, at("2026-12-01T12:00:00-06:00")), 25);
-  assert.equal(daysToGo(TRIP, at("2026-12-25T23:59:00-06:00")), 1);
-  assert.equal(daysToGo(TRIP, at("2026-12-26T00:00:00-06:00")), 0);
+  assert.equal(daysToGo(TRIP, at("2037-11-15T12:00:00+09:00")), 25);
+  assert.equal(daysToGo(TRIP, at("2037-12-09T23:59:00+09:00")), 1);
+  assert.equal(daysToGo(TRIP, at("2037-12-10T00:00:00+09:00")), 0);
 });
 test("a day's stops: timed in order, untimed last, deleted and bad times handled", () => {
-  const all = [stop("c", "19:00"), stop("x", ""), stop("a", "09:00"), stop("gone", "10:00", { deleted: true }), stop("odd", "9:5"), stop("other", "08:00", { date: "2026-12-29" })];
-  assert.deepEqual(stopsFor(all, "2026-12-28").map((s) => s.id), ["a", "c", "x", "odd"]);
+  const all = [stop("c", "19:00"), stop("x", ""), stop("a", "09:00"), stop("gone", "10:00", { deleted: true }), stop("odd", "9:5"), stop("other", "08:00", { date: "2037-12-13" })];
+  assert.deepEqual(stopsFor(all, "2037-12-12").map((s) => s.id), ["a", "c", "x", "odd"]);
 });
 test("next and past", () => {
   const day = [stop("a", "09:00"), stop("b", "14:00"), stop("late", "23:50"), stop("x", "")];
@@ -49,40 +49,52 @@ test("the next stop's line", () => {
   assert.equal(nextLine(stop("b", "13:20"), 800), "Now.");
 });
 test("where you sleep", () => {
-  const stays = [{ id: "s1", name: "Asakusa", firstNight: "2026-12-26", lastNight: "2026-12-28", deleted: false }, { id: "s2", name: "Niseko", firstNight: "2026-12-29", lastNight: "2026-12-31", deleted: false }, { id: "s0", name: "Gone", firstNight: "2026-12-26", lastNight: "2027-01-01", deleted: true }];
-  assert.equal(stayFor(stays, "2026-12-28").name, "Asakusa");
-  assert.equal(stayFor(stays, "2026-12-29").name, "Niseko");
-  assert.equal(stayFor(stays, "2027-01-01"), null);
+  const stays = [{ id: "s1", name: "Asakusa", firstNight: "2037-12-10", lastNight: "2037-12-12", deleted: false }, { id: "s2", name: "Niseko", firstNight: "2037-12-13", lastNight: "2037-12-15", deleted: false }, { id: "s0", name: "Gone", firstNight: "2037-12-10", lastNight: "2037-12-20", deleted: true }];
+  assert.equal(stayFor(stays, "2037-12-12").name, "Asakusa");
+  assert.equal(stayFor(stays, "2037-12-13").name, "Niseko");
+  assert.equal(stayFor(stays, "2037-12-20"), null);
 });
-test("directions: Maps starts from the phone's own position", () => {
-  const day = [stop("Meiji Shrine", "09:00", { place: "Meiji Jingu" }), stop("Lunch", "12:30", { place: "https://maps.app.goo.gl/abc" })];
+test("directions start from where the phone is: no origin, ever", () => {
+  const day = [stop("Meiji Shrine", "09:00", { place: "Meiji Jingu" }), stop("Lunch", "12:30", { place: "https://maps.app.goo.gl/abc" }), stop("Sky", "14:00", { place: "Shibuya Sky" })];
   assert.equal(mapsUrl(day[0]), "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Meiji%20Jingu");
   assert.equal(mapsUrl(day[1]), "https://maps.app.goo.gl/abc");
+  assert.equal(mapsUrl(day[2]), "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky");
   assert.equal(mapsUrl(stop("Dinner", "19:00")), "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Dinner");
-  assert.equal(mapsUrl(day[0], "Somewhere").includes("origin"), false, "a second argument is not an origin any more");
-  assert.equal(stayMapsUrl({ name: "Lodge", place: "", addressJp: "北海道虻田郡" }), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("北海道虻田郡"));
+  // An origin passed by an old caller is ignored: Maps starts from the phone.
+  assert.equal(mapsUrl(day[0], "Asakusa hotel Tokyo"), "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Meiji%20Jingu");
+  for (const s of day) assert.equal(mapsUrl(s).includes("origin"), false);
+  // A saved pin is the destination; a link in the place still wins; no pin keeps the text.
+  const D = "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=";
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "35.6584421", lng: "139.7022205" })), D + "35.6584421,139.7022205");
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { place: "Ichiran", lat: 35.5, lng: 139.5 })), D + "35.5,139.5");
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { place: "https://maps.app.goo.gl/abc", lat: "35.5", lng: "139.5" })), "https://maps.app.goo.gl/abc");
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "", lng: "" })), D + "Dinner");
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "35.5" })), D + "Dinner");
+  assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "35.5", lng: "139.5" })).includes("origin"), false);
+  assert.equal(stayMapsUrl({ name: "Lodge", place: "", addressEn: "9 Made-up Avenue, Lakeside" }), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("9 Made-up Avenue, Lakeside"));
 });
 test("links from the Sheet", () => {
   assert.equal(safeHref("https://example.test/a"), "https://example.test/a");
   for (const bad of ["javascript:alert(1)", "data:text/html,x", " https://x.test", "https://x .test", "", null, 7]) assert.equal(safeHref(bad), "");
 });
 test("the header copes with a sparse or hand-edited day", () => {
-  assert.deepEqual(header({ date: "2026-12-29", city: "Niseko" }), { line: null, colour: null, ink: null, route: null, city: "Niseko", title: "" });
-  const full = header({ date: "2026-12-28", city: "Tokyo", title: "", lineJp: "山手線", lineEn: "Yamanote Line", lineColour: "#9ACD32", fromJp: "新宿", fromEn: "Shinjuku", toJp: "渋谷", toEn: "Shibuya" });
-  assert.deepEqual([full.line.jp, full.colour, full.ink, full.route.toJp], ["山手線", "#9ACD32", "#15120F", "渋谷"]);
-  assert.equal(header({ date: "2026-12-28", lineJp: "山手線", lineColour: "green" }).colour, null);
-  assert.equal(header({ date: "2026-12-28", fromJp: "新宿" }).route, null);
-  assert.equal(inkFor("#1A1A6E"), "#FFFFFF");
+  assert.deepEqual(header({ date: "2037-12-13", city: "Niseko" }), { line: null, colour: null, ink: null, route: null, city: "Niseko", title: "" });
+  const full = header({ date: "2037-12-12", city: "Lakeside", title: "", lineEn: "Green Line", lineColour: "#9ACD32", fromEn: "North Park", toEn: "Harbour" });
+  assert.deepEqual([full.line.en, full.colour, full.ink, full.route.toEn], ["Green Line", "#9ACD32", "var(--on-pale)", "Harbour"]);
+  assert.equal(header({ date: "2037-12-12", lineEn: "Green Line", lineColour: "green" }).colour, null);
+  assert.equal(header({ date: "2037-12-12", fromEn: "North Park" }).route, null);
+  // A day's Japanese columns, typed or not, are never read (Chicago's Sheet keeps them blank).
+  assert.deepEqual(header({ date: "2037-12-12", lineJp: "x", fromJp: "y", toJp: "z" }), { line: null, colour: null, ink: null, route: null, city: "", title: "" });
+  // Which print a line's colour takes, by its lightness; the two prints themselves are the look's.
+  assert.equal(inkFor("#1A1A6E"), "var(--on-dark)");
 });
 test("the fare and the small print", () => {
-  const ex = [{ day: "2026-12-27", amount: 30, currency: "USD", rate: 0.72, deleted: false }, { day: "2026-12-27", amount: 10, currency: "CAD", rate: 0.72, deleted: false }, { day: "2026-12-27", amount: 999, currency: "USD", rate: 0.72, deleted: true }];
-  assert.equal(dayTotalTrip(ex, "2026-12-27"), 3720); // US$30.00 + US$7.20, in cents
-  assert.equal(gateDate("2026-12-27"), "12.27");
-  assert.equal(gateDate("2027-01-01"), "01.01");
-  // The guest check's own date box and its tear-off stub (no Japanese issue line).
-  assert.equal(checkDate("2026-12-27"), "12/27");
-  assert.equal(checkDate("2027-01-01"), "1/1");
-  assert.equal(issueLine("2026-12-27"), "Guest receipt · 12/27");
+  // The day's spending in US cents: US$30.00, plus $10.00 at 0.72 (US$7.20); a deleted line is out.
+  const ex = [{ day: "2037-12-11", amount: 30, currency: "USD", rate: 0.72, deleted: false }, { day: "2037-12-11", amount: 10, currency: "CAD", rate: 0.72, deleted: false }, { day: "2037-12-11", amount: 9.99, currency: "USD", rate: 0.72, deleted: true }];
+  assert.equal(dayTotalTrip(ex, "2037-12-11"), 3720);
+  assert.equal(dayTotalTrip([{ day: "2037-12-11", amount: 0.1, currency: "USD", rate: 0.72 }, { day: "2037-12-11", amount: 0.2, currency: "USD", rate: 0.72 }], "2037-12-11"), 30, "whole cents, no floating-point sum");
+  assert.equal(gateDate("2037-12-11"), "12.11");
+  assert.equal(issueLine("2037-12-11", 2, "MAT"), "2037.12.11 MAT No. 00002-01");
 });
 
 test("a place from the Sheet is only a link when safeHref says so", () => {
@@ -103,16 +115,16 @@ test("blank or missing fields never print undefined", () => {
   assert.equal(mapsUrl({ id: "x" }), "");
   assert.equal(stayMapsUrl({}), "");
   assert.deepEqual(header({}), { line: null, colour: null, ink: null, route: null, city: "", title: "" });
-  assert.equal(stayFor([{ id: "s", name: "No dates" }], "2026-12-28"), null);
+  assert.equal(stayFor([{ id: "s", name: "No dates" }], "2037-12-12"), null);
 });
 test("the open day when today is inside the trip but missing from the list", () => {
-  const some = [{ date: "2026-12-26" }, { date: "2026-12-30" }];
-  assert.equal(openDayIndex(TRIP, some, at("2026-12-28T12:00:00-06:00")), 0);
-  assert.equal(openDayIndex(TRIP, some, at("2027-01-01T12:00:00-06:00")), 1);
-  assert.equal(openDayIndex(TRIP, [{ date: "2026-12-31" }], at("2026-12-28T12:00:00-06:00")), 0);
-  assert.equal(dayState("2026-12-27", "2026-12-28"), "used");
-  assert.equal(dayState("2026-12-28", "2026-12-28"), "today");
-  assert.equal(dayState("2026-12-29", "2026-12-28"), "ahead");
+  const some = [{ date: "2037-12-10" }, { date: "2037-12-14" }];
+  assert.equal(openDayIndex(TRIP, some, at("2037-12-12T12:00:00+09:00")), 0);
+  assert.equal(openDayIndex(TRIP, some, at("2037-12-16T12:00:00+09:00")), 1);
+  assert.equal(openDayIndex(TRIP, [{ date: "2037-12-15" }], at("2037-12-12T12:00:00+09:00")), 0);
+  assert.equal(dayState("2037-12-11", "2037-12-12"), "used");
+  assert.equal(dayState("2037-12-12", "2037-12-12"), "today");
+  assert.equal(dayState("2037-12-13", "2037-12-12"), "ahead");
 });
 
 // R38: a late stop stays "next" for a while. One day: A 14:00, B 19:00 with
@@ -168,17 +180,17 @@ test("R38: untimed stops are never next", () => {
   assert.equal(nextStopId(lateDay(), hm(23, 0)), null);
 });
 test("R38: the grace does not cross midnight", () => {
-  const all = [stop("late", "23:50"), stop("bus", "", { date: "2026-12-29" })];
-  // At 00:10 on Dec 29 the 23:50 stop is on yesterday's ticket, not today's.
-  assert.equal(nextStopId(stopsFor(all, "2026-12-29"), hm(0, 10)), null);
+  const all = [stop("late", "23:50"), stop("bus", "", { date: "2037-12-13" })];
+  // At 00:10 on Dec 13 the 23:50 stop is on yesterday's ticket, not today's.
+  assert.equal(nextStopId(stopsFor(all, "2037-12-13"), hm(0, 10)), null);
   // On its own day it is next until midnight.
-  assert.equal(nextStopId(stopsFor(all, "2026-12-28"), hm(23, 59)), "late");
+  assert.equal(nextStopId(stopsFor(all, "2037-12-12"), hm(23, 59)), "late");
 });
 
 // R37: before 04:00, today's ticket shows last night's stay.
-const X = { id: "X", name: "Asakusa", firstNight: "2026-12-27", lastNight: "2026-12-28", deleted: false };
-const Y = { id: "Y", name: "Niseko", firstNight: "2026-12-29", lastNight: "2026-12-30", deleted: false };
-const DEC13 = "2026-12-29";
+const X = { id: "X", name: "Asakusa", firstNight: "2037-12-11", lastNight: "2037-12-12", deleted: false };
+const Y = { id: "Y", name: "Niseko", firstNight: "2037-12-13", lastNight: "2037-12-14", deleted: false };
+const DEC13 = "2037-12-13";
 test("R37: 00:30 on a hotel-change day shows last night's stay; 04:00 today's", () => {
   assert.equal(NIGHT_ENDS_MIN, 240);
   assert.equal(stayShownFor([X, Y], DEC13, { today: DEC13, minutes: hm(0, 30) }).id, "X");
@@ -186,12 +198,12 @@ test("R37: 00:30 on a hotel-change day shows last night's stay; 04:00 today's", 
   assert.equal(stayShownFor([X, Y], DEC13, { today: DEC13, minutes: hm(4, 0) }).id, "Y");
 });
 test("R37: the same stay both nights", () => {
-  const Z = { id: "Z", name: "One", firstNight: "2026-12-27", lastNight: "2026-12-30", deleted: false };
+  const Z = { id: "Z", name: "One", firstNight: "2037-12-11", lastNight: "2037-12-14", deleted: false };
   assert.equal(stayShownFor([Z], DEC13, { today: DEC13, minutes: hm(0, 30) }).id, "Z");
 });
 test("R37: no stay covers last night (first day, or a gap)", () => {
   assert.equal(stayShownFor([Y], DEC13, { today: DEC13, minutes: hm(0, 30) }).id, "Y");
-  assert.equal(stayShownFor([X, Y], "2026-12-27", { today: "2026-12-27", minutes: hm(0, 30) }).id, "X");
+  assert.equal(stayShownFor([X, Y], "2037-12-11", { today: "2037-12-11", minutes: hm(0, 30) }).id, "X");
 });
 test("R37: a stay covers last night but none tonight", () => {
   assert.equal(stayShownFor([X], DEC13, { today: DEC13, minutes: hm(0, 30) }).id, "X");
@@ -202,153 +214,615 @@ test("R37: a deleted stay never shows", () => {
   assert.equal(stayShownFor([{ ...X, deleted: true }], DEC13, { today: DEC13, minutes: hm(0, 30) }), null);
 });
 test("R37: other days' tickets are unchanged", () => {
-  assert.equal(stayShownFor([X, Y], "2026-12-30", { today: DEC13, minutes: hm(0, 30) }).id, "Y");
-  assert.equal(stayShownFor([X, Y], "2026-12-28", { today: DEC13, minutes: hm(0, 30) }).id, "X");
-  assert.equal(stayShownFor([X, Y], DEC13, { today: "2026-12-30", minutes: hm(0, 30) }).id, "Y");
+  assert.equal(stayShownFor([X, Y], "2037-12-14", { today: DEC13, minutes: hm(0, 30) }).id, "Y");
+  assert.equal(stayShownFor([X, Y], "2037-12-12", { today: DEC13, minutes: hm(0, 30) }).id, "X");
+  assert.equal(stayShownFor([X, Y], DEC13, { today: "2037-12-14", minutes: hm(0, 30) }).id, "Y");
   assert.equal(stayShownFor([X, Y], DEC13, {}).id, "Y");
 });
 
-// ---- where you are: the rules the screens use (miles, the grid, 70 m a minute) ----
-// Every place here is made up.
-import { hereLine, nearStops, stayDistance, inPlace, planLeave, fromHere, NEAR_M, PLACE_M, STAY_FAR_M, LEAVE_M } from "../js/plan.js";
-import { MILE_M } from "../js/geo.js";
+// ---- where you are (location build, items 5 to 8) ----
+import { hereLine, nearStops, stayDistance, inPlace, NEAR_M, LEAVE_M, PLACE_M } from "../js/plan.js";
+import { metres, walkMinutes } from "../js/geo.js";
 
-const P = { lat: 41.9, lng: -87.7 };
-const DEG = (6371008.8 * Math.PI) / 180;
-const off = (base, n, e) => ({
-  lat: +(base.lat + n / DEG).toFixed(6),
-  lng: +(base.lng + e / (DEG * Math.cos((base.lat * Math.PI) / 180))).toFixed(6),
-});
-const txt = (p) => ({ lat: String(p.lat), lng: String(p.lng) });
-const atOff = (id, time, n, e, more = {}) => stop(id, time, { ...txt(off(P, n, e)), ...more });
+const SKYAT = { lat: 35.6584421, lng: 139.7022205 };
+// A point `m` metres north of p.
+const north = (p, m) => ({ lat: p.lat + m / 111195, lng: p.lng });
+const skyStop = (over = {}) => stop("Shibuya Sky", "14:00", { lat: String(SKYAT.lat), lng: String(SKYAT.lng), travelMin: 30, ...over });
 
-test("the constants", () => {
-  assert.equal(LEAVE_M, MILE_M);
-  assert.equal(NEAR_M, 3000);
-  assert.equal(STAY_FAR_M, 50000);
-  assert.equal(PLACE_M, MILE_M);
-});
-
-test("fromHere: the sign and the words for one place", () => {
-  const f = fromHere(P, txt(off(P, -805, 0)));
-  assert.deepEqual({ ...f, m: undefined }, { m: undefined, blocks: 4, dir: "S", miles: "0.5 mi", min: 12, dist: "0.5 mi · 12 min walk" });
-  assert.equal(fromHere(P, txt(off(P, 3500, 0))).blocks, null);
-  assert.equal(fromHere(null, P), null);
-  assert.equal(fromHere(P, { lat: "", lng: "" }), null);
+test("leave-by from where you are: on time, close, late", () => {
+  const here = north(SKYAT, 1350);
+  const m = metres(here, SKYAT);
+  const walk = walkMinutes(m);
+  assert.equal(walk, 20); // 1350 m along the grid at a winter 70 m a minute = 19.3, up
+  // 13:20; leave at 13:40 -> in 20 min.
+  assert.deepEqual(hereLine(skyStop(), 800, here), { dist: "0.8 mi · 20 min walk", lead: "Leave by 13:40, in 20 min.", late: false });
+  // 13:35: 5 min to spare.
+  assert.deepEqual(hereLine(skyStop(), 815, here), { dist: "0.8 mi · 20 min walk", lead: "Leave now. 5 min to spare.", late: false });
+  assert.equal(hereLine(skyStop(), 819, here).lead, "Leave now. 1 min to spare.");
+  assert.equal(hereLine(skyStop(), 814, here).lead, "Leave by 13:40, in 6 min.");
+  assert.equal(hereLine(skyStop(), 820, here).lead, "Leave now.");
+  // 13:46: six minutes late, in vermilion.
+  assert.deepEqual(hereLine(skyStop(), 826, here), { dist: "0.8 mi · 20 min walk", lead: "About 6 min late. Leave now.", late: true });
+  // Well ahead: hours.
+  assert.equal(hereLine(skyStop(), 600, here).lead, "Leave by 13:40, in 3 h 40 min.");
 });
 
-test("hereLine: the worked day, stop at 0.5 mi south", () => {
-  const s = atOff("B", "14:30", -805, 0);
-  const from = { blocks: 4, dir: "S", miles: "0.5 mi", min: 12, dist: "0.5 mi · 12 min walk" };
-  const rows = [
-    [600, "Leave by 14:18, in 4 h 18 min.", "ok", 258],
-    [832, "Leave by 14:18, in 26 min.", "ok", 26],
-    [852, "Leave by 14:18, in 6 min.", "ok", 6],
-    [853, "Leave now. 5 min to spare.", "near", 5],
-    [857, "Leave now. 1 min to spare.", "near", 1],
-    [858, "Leave now.", "near", 0],
-    [864, "About 6 min late. Leave now.", "late", -6],
-    [869, "About 11 min late. Leave now.", "late", -11],
+test("leave-by falls back to today's line", () => {
+  const near = north(SKYAT, 500);
+  assert.equal(hereLine(skyStop(), 800, null), null, "no usable position");
+  assert.equal(hereLine(skyStop({ lat: "", lng: "" }), 800, near), null, "no coordinates");
+  assert.equal(hereLine(skyStop({ time: "" }), 800, near), null, "no time");
+  assert.equal(hereLine(skyStop(), 840, near), null, "started: Now. stands");
+  assert.equal(hereLine(skyStop(), 850, near), null);
+  assert.equal(hereLine(skyStop(), 800, north(SKYAT, LEAVE_M + 10)), null, "over a mile along the grid: not a walk");
+  assert.ok(hereLine(skyStop(), 800, north(SKYAT, LEAVE_M - 10)));
+  // A stop the geocoder put in another city: far, so it falls back.
+  assert.equal(hereLine(skyStop({ lat: "34.6937", lng: "135.5023" }), 800, near), null);
+});
+
+test("nearest stop: distances on open stops to come, the nearest tagged, the order kept", () => {
+  const here = SKYAT;
+  const stops = [
+    stop("Train", "09:10", { lat: "35.66", lng: "139.70" }),
+    stop("Bamboo", "", { id: "bam", lat: String(north(here, 900).lat), lng: String(here.lng) }),
+    stop("Tenryu", "", { id: "ten", lat: String(north(here, 650).lat), lng: String(here.lng) }),
+    stop("Far", "", { id: "far", lat: String(north(here, 5000).lat), lng: String(here.lng) }),
+    stop("Nowhere", "", { id: "now" }),
+    stop("Dinner", "18:30", { lat: String(north(here, 100).lat), lng: String(here.lng), fixed: true }),
   ];
-  for (const [minutes, lead, tone, spare] of rows) {
-    const h = hereLine(s, minutes, P);
-    assert.equal(h.lead, lead, String(minutes));
-    assert.equal(h.tone, tone);
-    assert.equal(h.spare, spare);
-    assert.equal(h.late, tone === "late");
-    assert.equal(h.dist, "0.5 mi · 12 min walk");
-    assert.equal(h.leaveBy, "14:18");
-    assert.deepEqual(h.from, from, "no raw metres in the answer");
+  const out = nearStops(stops, here);
+  assert.deepEqual(Object.keys(out).sort(), ["bam", "ten"]);
+  assert.deepEqual(out.ten, { dist: "0.4 mi · 10 min walk", near: true });
+  assert.deepEqual(out.bam, { dist: "0.6 mi · 13 min walk", near: false });
+  // One alone is not "nearest".
+  assert.deepEqual(nearStops([stops[1]], here), { bam: { dist: "0.6 mi · 13 min walk", near: false } });
+  assert.deepEqual(nearStops(stops, null), {});
+  assert.deepEqual(nearStops(stops.map((s) => ({ ...s, deleted: true })), here), {});
+});
+
+test("lodging distance", () => {
+  const here = SKYAT;
+  assert.equal(stayDistance({ lat: String(north(here, 2400).lat), lng: String(here.lng) }, here), "1.5 mi from here");
+  assert.equal(stayDistance({ lat: String(north(here, 33360).lat), lng: String(here.lng) }, here), "21 mi from here");
+  assert.equal(stayDistance({ lat: "", lng: "" }, here), "");
+  assert.equal(stayDistance({ lat: "35", lng: "139" }, null), "");
+  assert.equal(stayDistance(null, here), "");
+});
+
+test("the stamp in the place: within 15 km of the day's coordinates", () => {
+  const here = SKYAT;
+  assert.equal(inPlace({ lat: String(north(here, PLACE_M - 50).lat), lng: String(here.lng) }, here), true);
+  assert.equal(inPlace({ lat: String(north(here, PLACE_M + 50).lat), lng: String(here.lng) }, here), false);
+  assert.equal(inPlace({ lat: "", lng: "" }, here), false, "a day with no coordinates");
+  assert.equal(inPlace({ lat: "35", lng: "139" }, null), false, "no usable position");
+  assert.equal(inPlace(null, here), false, "no such day (the issue stamp)");
+});
+
+test("(b) lodging distance: nothing beyond 50 km", () => {
+  assert.equal(stayDistance({ lat: String(north(SKYAT, 49000).lat), lng: String(SKYAT.lng) }, SKYAT), "30 mi from here");
+  assert.equal(stayDistance({ lat: String(north(SKYAT, 49900).lat), lng: String(SKYAT.lng) }, SKYAT), "31 mi from here");
+  assert.equal(stayDistance({ lat: String(north(SKYAT, 51000).lat), lng: String(SKYAT.lng) }, SKYAT), "");
+});
+
+import { nightOf, staySpan } from "../js/plan.js";
+
+test("nightOf: which night of a stay is in force, the night ending at 04:00", () => {
+  const inn = { firstNight: "2037-12-10", lastNight: "2037-12-12" };
+  assert.deepEqual(nightOf(inn, { today: "2037-12-09", minutes: 1200 }), { total: 3, n: 0, state: "before" });
+  assert.deepEqual(nightOf(inn, { today: "2037-12-10", minutes: 120 }), { total: 3, n: 0, state: "before" }, "at 02:00 on the first day it is still the night before");
+  assert.deepEqual(nightOf(inn, { today: "2037-12-10", minutes: NIGHT_ENDS_MIN }), { total: 3, n: 1, state: "on" });
+  assert.deepEqual(nightOf(inn, { today: "2037-12-11", minutes: 600 }), { total: 3, n: 2, state: "on" });
+  assert.deepEqual(nightOf(inn, { today: "2037-12-12", minutes: 239 }), { total: 3, n: 2, state: "on" }, "03:59 is still last night");
+  assert.deepEqual(nightOf(inn, { today: "2037-12-12", minutes: 240 }), { total: 3, n: 3, state: "on" });
+  assert.deepEqual(nightOf(inn, { today: "2037-12-13", minutes: 60 }), { total: 3, n: 3, state: "on" }, "01:00 on the morning after the last night");
+  assert.deepEqual(nightOf(inn, { today: "2037-12-13", minutes: 600 }), { total: 3, n: 3, state: "after" });
+  assert.deepEqual(nightOf(inn, { today: "2037-12-20", minutes: 600 }), { total: 3, n: 3, state: "after" });
+  const one = { firstNight: "2037-12-08", lastNight: "2037-12-08" };
+  assert.deepEqual(nightOf(one, { today: "2037-12-08", minutes: 1300 }), { total: 1, n: 1, state: "on" });
+  assert.deepEqual(nightOf(one, { today: "2037-12-09", minutes: 100 }), { total: 1, n: 1, state: "on" });
+  assert.deepEqual(nightOf(one, { today: "2037-12-09", minutes: 300 }), { total: 1, n: 1, state: "after" });
+  // Across a month, and nights typed badly.
+  assert.deepEqual(nightOf({ firstNight: "2037-12-30", lastNight: "2038-01-01" }, { today: "2038-01-01", minutes: 600 }), { total: 3, n: 3, state: "on" });
+  assert.deepEqual(nightOf({ firstNight: "soon", lastNight: "" }, { today: "2037-12-10", minutes: 600 }), { total: 0, n: 0, state: "before" });
+});
+
+test("staySpan: the first night to the morning after the last", () => {
+  assert.equal(staySpan({ firstNight: "2037-12-10", lastNight: "2037-12-12" }), "Dec 10 to 13");
+  assert.equal(staySpan({ firstNight: "2037-12-08", lastNight: "2037-12-08" }), "Dec 8 to 9");
+  assert.equal(staySpan({ firstNight: "2037-12-30", lastNight: "2038-01-01" }), "Dec 30 to Jan 2");
+  assert.equal(staySpan({ firstNight: "2037-11-29", lastNight: "2037-11-30" }), "Nov 29 to Dec 1");
+  assert.equal(staySpan({ firstNight: "", lastNight: "2037-12-12" }), "");
+});
+
+// ---- a day that keeps its own clock (T1 現地時刻, Dec 9) ----
+import { zoneOf, daySpan, tripNow } from "../js/plan.js";
+import { dec9State, seedState, et, ET } from "./fixtures/dec9.js";
+
+const D9 = dec9State();
+const tn = (s, ms) => {
+  const n = tripNow(s, ms);
+  return [n.date, n.minutes, n.zone, n.local];
+};
+
+test("zoneOf: a day's own zone when it names a real one, else the trip's", () => {
+  const trip = { tz: TZ };
+  assert.equal(zoneOf(trip, { tz: ET }), ET);
+  assert.equal(zoneOf(trip, { tz: " America/New_York " }), ET);
+  assert.equal(zoneOf(trip, { tz: "" }), TZ);
+  assert.equal(zoneOf(trip, {}), TZ);
+  assert.equal(zoneOf(trip, null), TZ);
+  assert.equal(zoneOf(trip, { tz: "Mars/Olympus_Mons" }), TZ, "not a zone");
+  assert.equal(zoneOf(trip, { tz: 5 }), TZ);
+  assert.equal(zoneOf({}, { tz: "" }), "America/Chicago", "no trip zone: the trip's own (js/trip.js)");
+  assert.equal(zoneOf({ tz: "Europe/London" }, {}), "Europe/London");
+});
+
+test("daySpan: the eve runs midnight to midnight; Day 1 ends 30 min after its last flight", () => {
+  assert.deepEqual(daySpan(D9, "2037-12-08"), { begins: et("2037-12-08T00:00"), ends: et("2037-12-09T00:00") });
+  assert.deepEqual(daySpan(D9, "2037-12-09"), { begins: et("2037-12-09T00:00"), ends: et("2037-12-09T12:50") });
+  assert.equal(daySpan(D9, "2037-12-10"), null, "a day in the trip's zone");
+  assert.equal(daySpan(D9, "2037-12-01"), null, "no such day");
+  assert.equal(daySpan(seedState(), "2037-12-10"), null);
+});
+
+test("daySpan: without the 12:20 flight Day 1 ends at 10:30; with no stops at Japan's midnight (10:00)", () => {
+  const no1220 = dec9State({ stops: D9.stops.filter((x) => x.id !== "dec9stop0903") });
+  assert.equal(daySpan(no1220, "2037-12-09").ends, et("2037-12-09T10:30"));
+  const removed = dec9State({ stops: D9.stops.map((x) => (x.id === "dec9stop0903" ? { ...x, deleted: true } : x)) });
+  assert.equal(daySpan(removed, "2037-12-09").ends, et("2037-12-09T10:30"), "a removed stop does not count");
+  const none = dec9State({ stops: D9.stops.filter((x) => x.date !== "2037-12-09") });
+  assert.equal(daySpan(none, "2037-12-09").ends, et("2037-12-09T10:00"));
+  const untimed = dec9State({ stops: [{ id: "u", date: "2037-12-09", time: "", title: "Buy snacks" }] });
+  assert.equal(daySpan(untimed, "2037-12-09").ends, et("2037-12-09T10:00"), "an untimed stop does not count");
+  const early = dec9State({ stops: [{ id: "e", date: "2037-12-09", time: "06:00", title: "Coffee" }] });
+  assert.equal(daySpan(early, "2037-12-09").ends, et("2037-12-09T10:00"), "never before Japan's midnight");
+  const late = dec9State({ stops: [{ id: "l", date: "2037-12-09", time: "23:50", title: "Red-eye" }] });
+  assert.equal(daySpan(late, "2037-12-09").ends, et("2037-12-10T00:00"), "never after its own midnight");
+});
+
+test("tripNow: the worked case (Eastern, eve Dec 8, Day 1 Dec 9)", () => {
+  assert.deepEqual(tn(D9, et("2037-12-07T23:00")), ["2037-12-07", 1380, ET, true], "Japan is on Dec 8, the eve has not begun");
+  assert.deepEqual(tn(D9, et("2037-12-08T17:00")), ["2037-12-08", 1020, ET, true]);
+  assert.deepEqual(tn(D9, et("2037-12-09T07:00")), ["2037-12-09", 420, ET, true]);
+  assert.deepEqual(tn(D9, et("2037-12-09T11:45")), ["2037-12-09", 705, ET, true], "Japan's midnight passed at 10:00 and nothing moved");
+  assert.deepEqual(tn(D9, et("2037-12-09T12:49")), ["2037-12-09", 769, ET, true]);
+  assert.deepEqual(tn(D9, et("2037-12-09T12:50")), ["2037-12-10", 170, TZ, false]);
+  assert.deepEqual(tn(D9, et("2037-12-09T20:20")), ["2037-12-10", 620, TZ, false], "in the air");
+});
+
+test("tripNow: minute by minute around each edge", () => {
+  const edges = [
+    // The eve begins.
+    ["2037-12-07T23:59", "2037-12-07", 1439, true],
+    ["2037-12-08T00:00", "2037-12-08", 0, true],
+    // Eve to Day 1, both Eastern.
+    ["2037-12-08T23:59", "2037-12-08", 1439, true],
+    ["2037-12-09T00:00", "2037-12-09", 0, true],
+    // Japan's midnight (10:00 Eastern) moves nothing.
+    ["2037-12-09T09:59", "2037-12-09", 599, true],
+    ["2037-12-09T10:00", "2037-12-09", 600, true],
+    ["2037-12-09T10:01", "2037-12-09", 601, true],
+    // Day 1 ends at 12:50.
+    ["2037-12-09T12:49", "2037-12-09", 769, true],
+    ["2037-12-09T12:50", "2037-12-10", 170, false],
+    ["2037-12-09T12:51", "2037-12-10", 171, false],
+  ];
+  for (const [at, date, minutes, local] of edges) {
+    const n = tripNow(D9, et(at));
+    assert.deepEqual([n.date, n.minutes, n.local], [date, minutes, local], at);
   }
-  assert.equal(hereLine(s, 870, P), null);
-  assert.equal(hereLine(s, 880, P), null);
+  // Before Japan reaches Dec 8 (10:00 Eastern on Dec 7): Japan's own clock.
+  assert.deepEqual(tn(D9, et("2037-12-07T09:59")), ["2037-12-07", 1439, TZ, false]);
+  assert.deepEqual(tn(D9, et("2037-12-07T10:00")), ["2037-12-07", 600, ET, true]);
 });
 
-test("hereLine: a mile along the grid, no more", () => {
-  assert.equal(hereLine(atOff("x", "14:30", 1600, 0), 832, P).lead, "Leave by 14:07, in 15 min.");
-  assert.equal(hereLine(atOff("x", "14:30", 1600, 0), 832, P).from.dist, "1.0 mi · 23 min walk");
-  assert.equal(hereLine(atOff("x", "14:30", 1600, 0), 832, P).from.blocks, 8);
-  assert.equal(hereLine(atOff("x", "14:30", 1620, 0), 832, P), null);
-  assert.equal(hereLine(atOff("x", "14:30", -1000, 1000), 832, P), null, "2,000 m on the grid though 1,414 m straight");
-  assert.equal(hereLine(atOff("x", "14:30", -805, 0), 832, null), null);
-  assert.equal(hereLine(stop("x", "14:30"), 832, P), null, "no coordinates");
-  assert.equal(hereLine(atOff("x", "", -805, 0), 832, P), null, "no time");
+test("tripNow: without the eve row, Dec 8 17:00 Eastern is still Dec 8", () => {
+  const s = dec9State({ eves: [] });
+  assert.deepEqual(tn(s, et("2037-12-08T17:00")), ["2037-12-08", 1020, ET, true]);
+  assert.deepEqual(tn(s, et("2037-12-09T07:00")), ["2037-12-09", 420, ET, true]);
+  assert.deepEqual(tn(s, et("2037-12-09T12:50")), ["2037-12-10", 170, TZ, false]);
 });
 
-test("nearStops: loose stops within 3,000 m on the grid; the nearest is marked", () => {
-  const a = atOff("a", "", 0, 320), b = atOff("b", "", 160, 0), c = atOff("c", "", 600, -200);
-  const d = atOff("d", "", 3010, 0), timed = atOff("t", "10:00", 100, 0), gone = atOff("g", "", 50, 0, { deleted: true });
-  const out = nearStops([a, b, c, d, timed, gone], P);
-  assert.deepEqual(out, {
-    a: { from: { blocks: 2, dir: "E", miles: "0.2 mi", min: 5, dist: "0.2 mi · 5 min walk" }, dist: "0.2 mi · 5 min walk", near: false },
-    b: { from: { blocks: 1, dir: "N", miles: "0.1 mi", min: 3, dist: "0.1 mi · 3 min walk" }, dist: "0.1 mi · 3 min walk", near: true },
-    c: { from: { blocks: 4, dir: "N", miles: "0.5 mi", min: 12, dist: "0.5 mi · 12 min walk" }, dist: "0.5 mi · 12 min walk", near: false },
-  });
-  assert.deepEqual(Object.keys(out), ["a", "b", "c"], "the order never changes");
-  assert.deepEqual(nearStops([a], P), { a: { ...out.a, near: false } });
-  assert.deepEqual(nearStops([a, b], null), {});
-  const w = nearStops([atOff("w", "", 0, -60)], P).w;
-  assert.deepEqual(w.from, { blocks: 0, dir: "W", miles: "under 0.1 mi", min: 1, dist: "under 0.1 mi · 1 min walk" });
-});
-
-test("stayDistance: up to 50 km along the grid", () => {
-  const at = (n) => stayDistance(txt(off(P, n, 0)), P);
-  assert.equal(at(2250).text, "1.4 mi from here");
-  assert.equal(at(2250).from.blocks, 11);
-  assert.equal(at(2250).from.dir, "N");
-  assert.equal(at(3300).text, "2.1 mi from here");
-  assert.equal(at(3300).from.blocks, 16);
-  assert.equal(at(3500).text, "2.2 mi from here");
-  assert.equal(at(3500).from.blocks, null);
-  assert.equal(at(3500).from.dir, "N");
-  assert.equal(at(16500).text, "10 mi from here");
-  assert.equal(at(16500).from.blocks, null);
-  assert.equal(at(49000).text, "30 mi from here");
-  assert.equal(at(50100), null);
-  assert.equal("m" in at(2250).from, false);
-  assert.equal(stayDistance(txt(off(P, 2250, 0)), null), null);
-  assert.equal(stayDistance({ lat: "", lng: "" }, P), null);
-  assert.equal(stayDistance(null, P), null);
-});
-
-test("inPlace: within a mile, straight line, of the day or one of its stops", () => {
-  const day = (n, e, date = "2026-12-28") => ({ date, ...txt(off(P, n, e)) });
-  assert.equal(inPlace(day(1600, 0), [], P), true);
-  assert.equal(inPlace(day(1620, 0), [], P), false);
-  assert.equal(inPlace(day(1200, 1200), [], P), false, "1,697 m straight");
-  const far = day(9000, 0);
-  const s = (more) => ({ id: "s", date: "2026-12-28", deleted: false, ...txt(off(P, 0, 320)), ...more });
-  assert.equal(inPlace(far, [s()], P), true);
-  assert.equal(inPlace(far, [s({ deleted: true })], P), false);
-  assert.equal(inPlace(far, [s({ date: "2026-12-29" })], P), false);
-  assert.equal(inPlace(far, [s({ lat: "", lng: "" })], P), false);
-  assert.equal(inPlace({ date: "2026-12-28" }, [], P), false);
-  assert.equal(inPlace(far, [s()], null), false);
-  assert.equal(inPlace(null, [s()], P), false);
-});
-
-test("planLeave rebuilds nextLine for every minute", () => {
-  const sentence = (p) => (!p ? "" : p.kind === "now" ? "Now." : p.kind === "go" ? "Leave now." : p.kind === "leave" ? "Leave by " + p.leaveBy + ", in " + p.in + "." : "Next, in " + p.in + ".");
-  for (const s of [stop("t", "14:30", { travelMin: 25 }), stop("u", "14:30")]) {
-    for (let m = 600; m <= 900; m++) assert.equal(sentence(planLeave(s, m)), nextLine(s, m), s.id + " " + m);
+test("tripNow: a bad tz on a row is the trip's zone", () => {
+  const bad = (tz) => dec9State({ eves: D9.eves.map((d) => ({ ...d, tz })), days: D9.days.map((d) => (d.date === "2037-12-09" ? { ...d, tz } : d)) });
+  for (const tz of ["Mars/Olympus_Mons", "", "not a zone", "UTC+5"]) {
+    const s = bad(tz);
+    for (const at of ["2037-12-08T17:00", "2037-12-09T07:00", "2037-12-09T11:45"]) {
+      const ms = et(at);
+      assert.deepEqual(tn(s, ms), [nowIn(TZ, ms).date, nowIn(TZ, ms).minutes, TZ, false], tz + " " + at);
+    }
   }
-  assert.equal(planLeave(stop("n", ""), 600), null);
-  assert.deepEqual(planLeave(stop("t", "14:30", { travelMin: 25 }), 600), { kind: "leave", leaveBy: "14:05", in: "4 h 5 min" });
 });
 
-// Each rule on its own measure: the grid for distances and leave-by, the
-// straight line for the stamp. Each case below sits where the two disagree.
-test("each rule uses its own measure, and a tie keeps the first", () => {
-  // 1,600 m north and 1,600 m east: 2,263 m straight, 3,200 m on the grid.
-  assert.deepEqual(nearStops([atOff("x", "", 1600, 1600), atOff("y", "", 100, 0)], P).x, undefined, "over 3,000 m on the grid");
-  // 30 km north and 30 km east: 42 km straight, 60 km on the grid.
-  assert.equal(stayDistance(txt(off(P, 30000, 30000)), P), null, "over 50 km on the grid");
-  // 1,000 m north and 1,000 m east: 1,414 m straight (within a mile), 2,000 m on the grid.
-  assert.equal(inPlace({ date: "2026-12-28", ...txt(off(P, 1000, 1000)) }, [], P), true, "the stamp's mile is a straight line");
-  // Two loose stops the same distance away (the same spot): the first in the list is the nearest.
-  const tie = nearStops([atOff("e", "", 0, 400), atOff("n", "", 0, 400), atOff("f", "", 900, 0)], P);
-  assert.equal(tie.e.near, true);
-  assert.equal(tie.n.near, false);
-  // The board's hereLine reads the grid too: 1,000 m S and 600 m E is 1,600 m on the grid.
-  assert.equal(hereLine(atOff("g", "14:30", -1000, 600), 832, P).from.dist, "1.0 mi · 23 min walk");
+test("tripNow: with no zoned day it equals nowIn(trip.tz) at every instant", () => {
+  for (const s of [seedState(), seedState({ eves: [{ date: "2037-12-09", kind: "eve", tz: "" }] }), seedState({ trip: { start: "2037-12-10", end: "2037-12-20" } }), {}, null]) {
+    const tz = (s && s.trip && s.trip.tz) || "America/Chicago";
+    // Two whole days, every 7 minutes, across Japan's midnight and the trip's start.
+    for (let ms = at("2037-12-09T00:00:00+09:00"); ms < at("2037-12-11T00:00:00+09:00"); ms += 7 * 60000) {
+      const n = tripNow(s, ms);
+      const want = nowIn(tz, ms);
+      assert.equal(n.date, want.date);
+      assert.equal(n.minutes, want.minutes);
+      assert.equal(n.zone, tz);
+      assert.equal(n.local, false);
+    }
+  }
+  // A trip whose own zone is not Japan: still its own clock.
+  const s = seedState({ trip: { start: "2037-12-10", end: "2037-12-20", tz: "Europe/London" } });
+  assert.deepEqual(tn(s, at("2037-12-10T23:30:00Z")), ["2037-12-10", 1410, "Europe/London", false]);
+});
+
+test("openDayIndex and daysToGo take the Days clock's date when given", () => {
+  const T12 = { start: "2037-12-09", end: "2037-12-20", tz: TZ };
+  const days = D9.days;
+  const ms = et("2037-12-09T11:45"); // Dec 10 in Japan
+  assert.equal(openDayIndex(T12, days, ms), 1, "Japan's date");
+  assert.equal(openDayIndex(T12, days, ms, "2037-12-09"), 0, "the clock's date");
+  assert.equal(openDayIndex(T12, days, ms, "2037-12-08"), 0, "before the trip");
+  assert.equal(openDayIndex(T12, days, ms, "2037-12-21"), 11, "after it");
+  const eve = et("2037-12-08T17:00"); // Dec 9 in Japan
+  assert.equal(daysToGo(T12, eve), 0);
+  assert.equal(daysToGo(T12, eve, "2037-12-08"), 1);
+  assert.equal(daysToGo({ start: "2037-12-12", tz: TZ }, eve, "2037-12-08"), 4);
+  assert.equal(daysToGo(T12, eve, undefined), 0, "undefined: the trip zone's date");
+});
+
+// ---------- #102: the day's main thing, for All days ----------
+const ms = (id, time, title, more = {}) => ({ id, date: "2037-12-14", time, title, deleted: false, ...more });
+const pic = (stop, more = {}) => ({ id: "tkt" + stop, stop, who: "", page: 1, role: "", gone: "", ...more });
+
+test("mainStop: a ticketed or fixed stop beats an earlier plain one; travel, meals and check-in are left out", () => {
+  const plain = ms("a", "09:00", "Morning walk");
+  const ticketed = ms("b", "14:00", "Shibuya Sky");
+  assert.equal(mainStop([plain, ticketed], [pic("b")]).id, "b", "a ticket picture");
+  assert.equal(mainStop([plain, ms("c", "15:00", "Tea house", { tkRef: "ZX81", booked: true })], []).id, "c", "a booking (its facts)");
+  assert.equal(mainStop([plain, ms("d", "16:00", "Museum", { fixed: true })], []).id, "d", "fixed");
+  assert.equal(mainStop([plain, ticketed], [pic("b", { gone: "yes" })]).id, "a", "a picture taken off is no ticket");
+  // A fixed train is travel: left out, so the plain stop is picked.
+  assert.equal(mainStop([ms("t", "08:10", "Train north", { fixed: true }), ms("w", "11:00", "Lantern workshop")], []).id, "w");
+  for (const t of ["Snow park bus", "Flight ZZ 8 home", "Fly to Osaka", "Airport shuttle", "TAXI to hotel", "Ferry", "Hotel check-in", "Checkout", "Check out", "Ramen at Ichiran", "Coffee", "Breakfast", "Kyoto station", "Drive north", "Transfer"]) {
+    assert.equal(mainStop([ms("x", "09:00", t, { fixed: true })], []), null, t);
+  }
+  // Whole words only: "Busan market" and "Trainspotting" are not travel.
+  assert.equal(mainStop([ms("x", "09:00", "Busan market")], []).id, "x");
+  assert.equal(mainStop([ms("x", "09:00", "Trainspotting bar")], []).id, "x");
+  // Deleted or untitled stops are never picked.
+  assert.equal(mainStop([ms("x", "09:00", "Gone", { deleted: true }), ms("y", "10:00", "  ")], []), null);
+});
+
+test("mainStop: else the earliest with a time, else the first; only meals: no pick", () => {
+  assert.equal(mainStop([ms("l", "12:00", "Later thing"), ms("e", "09:30", "Early thing"), ms("u", "", "Untimed")], []).id, "e");
+  assert.equal(mainStop([ms("u1", "", "Buy gloves"), ms("u2", "", "Look around")], []).id, "u1", "untimed only: the first");
+  assert.equal(mainStop([ms("b", "08:00", "Breakfast"), ms("l", "12:30", "Lunch in Harajuku"), ms("d", "19:00", "Dinner")], []), null);
+  assert.equal(mainStop([], []), null);
+  assert.equal(mainStop(undefined, undefined), null);
+  // The earliest ticketed one, not the first in the Sheet.
+  assert.equal(mainStop([ms("p", "15:00", "Late show", { fixed: true }), ms("q", "10:00", "Early show", { fixed: true })], []).id, "q");
+});
+
+test("dayMain: Mika's line, then the picked stop with its time, then the title, then nothing", () => {
+  const day = { date: "2037-12-14", city: "Niseko", title: "A slow day in the village", main: "" };
+  const stops = [ms("w", "10:30", "Lantern workshop"), ms("o", "09:00", "Other day", { date: "2037-12-15", fixed: true })];
+  assert.deepEqual(dayMain({ ...day, main: "  Lanterns and snow " }, stops, []), { text: "Lanterns and snow", time: "", from: "sheet" });
+  assert.deepEqual(dayMain(day, stops, []), { text: "Lantern workshop", time: "10:30", from: "stop" });
+  assert.deepEqual(dayMain(day, [ms("u", "", "Look around")], []), { text: "Look around", time: "", from: "stop" }, "an untimed pick has no time");
+  assert.deepEqual(dayMain(day, [ms("b", "08:45", "Snow park bus", { fixed: true })], []), { text: "A slow day in the village", time: "", from: "title" });
+  assert.deepEqual(dayMain({ date: "2037-12-14", city: "Niseko" }, [], []), { text: "", time: "", from: "" });
+  assert.deepEqual(dayMain(undefined, undefined, undefined), { text: "", time: "", from: "" });
+  // A day from an older backend (no main field) or a hand-typed number reads as not written.
+  assert.equal(dayMain({ ...day, main: 7 }, stops, []).from, "stop");
+});
+
+// Fix round 1 (#102 review I1): the live trip's shape, every name made up.
+// With main blank, each day must lead with a real activity, or its title
+// when the day is all travel and filler; ticketed transit never beats a sight.
+test("mainStop on a trip shaped like the real one: travel, arrows, flight codes, plurals and filler are passed over", () => {
+  let n = 0;
+  const st = (date, time, title, more = {}) => ({ id: "rt" + ++n, date, time, title, deleted: false, ...more });
+  const D = (d) => "2037-12-" + String(d).padStart(2, "0");
+  const stops = [
+    st(D(9), "05:30", "Uber to the airport"), st(D(9), "08:15", "ZZ6157 Lakeport → Riverton", { fixed: true }), st(D(9), "13:05", "QX 9 Riverton → Capital", { fixed: true }),
+    st(D(10), "15:40", "Land at Terminal 9", { fixed: true }), st(D(10), "17:00", "Monorail → the city"), st(D(10), "18:30", "Check-in at the flat"), st(D(10), "20:00", "Dinner nearby"),
+    st(D(11), "08:00", "Breakfast"), st(D(11), "10:00", "Walk the old ski street"), st(D(11), "19:00", "Dinners on the hill"),
+    st(D(12), "07:25", "Leave the flat → Hill line to North station", { fixed: true }), st(D(12), "11:00", "Monkey park"),
+    st(D(13), "09:10", "Local train Hillside → CAPITAL with bags", { fixed: true }), st(D(13), "11:30", "Old temple walk"), st(D(13), "13:00", "Lunches by the gate"),
+    st(D(14), "10:02", "Express 503 Hilltown → Bayside", { fixed: true }), st(D(14), "15:00", "Train to the coast"), st(D(14), "18:00", "Arrive Bayside"),
+    st(D(15), "08:30", "Shuttles to the slopes"), st(D(15), "09:00", "Snowboard the north face", { fixed: true }),
+    st(D(16), "08:00", "Morning runs at the resort"), st(D(16), "21:00", "Metra rapid Harbour → Capital", { fixed: true }),
+    st(D(17), "09:00", "Sleep in"), st(D(17), "11:00", "Free morning"), st(D(17), "16:00", "Christmas market"),
+    st(D(18), "09:00", "Pack"), st(D(18), "13:00", "Back alleys of the old town"), st(D(18), "20:00", "Early night"),
+    st(D(19), "", "Sleep in"), st(D(19), "", "Vintage shops in the west end"), st(D(19), "19:00", "Last meals together"),
+    st(D(20), "07:00", "Taxis to the airport"), st(D(20), "10:45", "ZZ 804 Capital → Lakeport", { fixed: true }), st(D(20), "18:00", "Depart the airport, buses home"),
+  ];
+  // Tickets on the transit (the first train of Dec 12, the express on Dec 14) and on the park.
+  const ids = (title) => stops.find((s) => s.title === title).id;
+  const tickets = [pic(ids("Leave the flat → Hill line to North station")), pic(ids("Express 503 Hilltown → Bayside")), pic(ids("Monkey park"))];
+  const titles = { 9: "Off we go", 10: "Arrive in the city", 14: "West by train", 20: "Home" };
+  const got = {};
+  for (let d = 9; d <= 20; d++) got[d] = dayMain({ date: D(d), title: titles[d] || "" }, stops, tickets);
+  const want = {
+    9: ["Off we go", "", "title"],
+    10: ["Arrive in the city", "", "title"],
+    11: ["Walk the old ski street", "10:00", "stop"],
+    12: ["Monkey park", "11:00", "stop"],
+    13: ["Old temple walk", "11:30", "stop"],
+    14: ["West by train", "", "title"],
+    15: ["Snowboard the north face", "09:00", "stop"],
+    16: ["Morning runs at the resort", "08:00", "stop"],
+    17: ["Christmas market", "16:00", "stop"],
+    18: ["Back alleys of the old town", "13:00", "stop"],
+    19: ["Vintage shops in the west end", "", "stop"],
+    20: ["Home", "", "title"],
+  };
+  for (let d = 9; d <= 20; d++) assert.deepEqual([got[d].text, got[d].time, got[d].from], want[d], "Dec " + d);
+});
+
+test("mainStop: travel and filler in their other forms", () => {
+  const out = ["Two trains north", "Flights home", "Buses to the slopes", "Ferries", "A meal", "Meals", "Check-ins", "Checkouts", "Depart 08:00", "Departs at 9", "Arrives late", "Leave early", "Landing", "Land",
+    "Uber", "CTA to the Loop", "Rapid to the lake", "Metra", "Transfers", "Shuttle", "Taxi", "Sleep in", "Sleeping in", "Free morning", "Free mornings", "Brunches", "Pack", "Early night",
+    "Lakeside -> Harbour", "A → B", "ZZ804", "ZZ 8 home", "Q9 123 is not a code but this is AB12"];
+  for (const t of out) assert.equal(mainStop([ms("x", "09:00", t, { fixed: true })], []), null, t);
+  for (const t of ["Landmark tower", "Busan market", "Trainspotting bar", "Packard museum", "Free gallery", "Sleepy hollow walk", "Arrival hall art", "Day 3 museum", "Ab12 lowercase is a word"]) {
+    assert.equal(mainStop([ms("x", "09:00", t)], []).id, "x", t);
+  }
+});
+
+test("tidyLine: a leave line on one line", () => {
+  assert.equal(tidyLine("Leave by 13:50, in 38 min."), "Leave by 13:50 · in 38 min");
+  assert.equal(tidyLine("Leave now."), "Leave now");
+  assert.equal(tidyLine("Now."), "Now");
+  assert.equal(tidyLine("Next, in 12 min."), "In 12 min");
+  assert.equal(tidyLine("Leave now. 4 min to spare."), "Leave now · 4 min to spare");
+  assert.equal(tidyLine("About 5 min late. Leave now."), "About 5 min late · Leave now");
+  assert.equal(tidyLine(""), "");
+  assert.equal(tidyLine(undefined), "");
+});
+
+test("tripOver: after the last day on the plan by the Days clock; no days, never", async () => {
+  const { tripOver } = await import("../js/plan.js");
+  const s = { trip: { start: "2037-12-10", tz: "Asia/Tokyo" }, days: [{ date: "2037-12-20" }, { date: "2037-12-10" }, null, { date: 5 }] };
+  assert.equal(tripOver(s, Date.parse("2037-12-20T23:59:00+09:00")), false, "the last day itself");
+  assert.equal(tripOver(s, Date.parse("2037-12-21T00:00:00+09:00")), true);
+  assert.equal(tripOver(s, Date.parse("2037-12-20T10:30:00-05:00")), true, "a phone on Toronto time: Japan's day has turned");
+  assert.equal(tripOver({ ...s, days: [] }, Date.parse("2038-01-01T00:00:00Z")), false);
+  assert.equal(tripOver(null, Date.parse("2038-01-01T00:00:00Z")), false);
+});
+
+// ---- a new open (issue #161) ----
+test("#161: a ticket held up stays at a new open while its stop is today and within the next hour, or under way", () => {
+  const s = { trip: TRIP, days: DAYS, stops: [stop("lunch", "12:30"), stop("sky", "14:00", { travelMin: 30 }), stop("dinner", "19:00"), stop("pass", ""), stop("tmrw", "09:00", { date: "2037-12-13" }), stop("gone", "13:30", { deleted: true })] };
+  assert.equal(KEEP_TICKET_MIN, 60);
+  const t = (hhmm, date = "2037-12-12") => at(date + "T" + hhmm + ":00+09:00");
+  // Starts within the next 60 minutes: kept; 61 minutes ahead: put away.
+  assert.equal(ticketStays(s, "sky", t("13:00")), true);
+  assert.equal(ticketStays(s, "sky", t("12:59")), false);
+  // Under way: still the day's next stop (R38, 30 minutes of grace).
+  assert.equal(ticketStays(s, "sky", t("14:00")), true);
+  assert.equal(ticketStays(s, "sky", t("14:29")), true);
+  assert.equal(ticketStays(s, "sky", t("14:30")), false);
+  // Over: a stop whose time is gone and is no longer next.
+  assert.equal(ticketStays(s, "lunch", t("13:20")), false);
+  // Not today, no time, deleted, unknown: put away.
+  assert.equal(ticketStays(s, "tmrw", t("23:30")), false);
+  assert.equal(ticketStays(s, "tmrw", t("08:30", "2037-12-13")), true, "tomorrow's ticket on its own morning");
+  assert.equal(ticketStays(s, "pass", t("13:00")), false);
+  assert.equal(ticketStays(s, "gone", t("13:20")), false);
+  assert.equal(ticketStays(s, "nope", t("13:20")), false);
+  assert.equal(ticketStays(null, "sky", t("13:20")), false);
+});
+
+test("#161: a return on another day of the trip than the one it went away on", () => {
+  const s = { trip: TRIP, days: DAYS };
+  assert.equal(newTripDay(s, "2037-12-12", at("2037-12-13T00:05:00+09:00")), true, "across midnight");
+  assert.equal(newTripDay(s, "2037-12-12", at("2037-12-12T23:55:00+09:00")), false, "the same day");
+  assert.equal(newTripDay(s, "2037-12-09", at("2037-12-10T00:05:00+09:00")), true, "the eve into the first day");
+  assert.equal(newTripDay(s, "2037-12-08", at("2037-12-09T08:00:00+09:00")), false, "before the trip");
+  assert.equal(newTripDay(s, "2037-12-20", at("2037-12-21T08:00:00+09:00")), false, "after the trip");
+  assert.equal(newTripDay(s, null, at("2037-12-13T00:05:00+09:00")), false, "never seen hidden");
+  assert.equal(newTripDay({}, "2037-12-12", at("2037-12-13T00:05:00+09:00")), false, "no trip");
+});
+
+// ---- #152 C: the stop the group is out for ----
+
+import { outId, outNow, OUT_AHEAD_MIN, OUT_UNDER_WAY_MIN } from "../js/plan.js";
+
+test("(#152) outId: the next stop within the hour, else the stop under way for three hours, one at most", () => {
+  const S = [
+    { id: "a", time: "09:00", title: "Temple" },
+    { id: "b", time: "12:00", title: "Lunch" },
+    { id: "c", time: "14:00", title: "Sky deck" },
+    { id: "d", time: "", title: "Shopping" },
+  ];
+  const at = (h, m = 0) => {
+    const minutes = h * 60 + m;
+    return { state: "today", minutes, nextId: nextStopId(S, minutes), stops: S };
+  };
+  assert.equal(OUT_AHEAD_MIN, 60);
+  assert.equal(OUT_UNDER_WAY_MIN, 180);
+  assert.equal(outId(at(7, 0)), null, "07:00: Temple is two hours off, nothing under way");
+  assert.equal(outId(at(8, 0)), "a", "08:00: Temple within the hour");
+  assert.equal(outId(at(9, 10)), "a", "09:10: Temple started, still next");
+  assert.equal(outId(at(10, 0)), "a", "10:00: Temple under way, Lunch two hours off");
+  assert.equal(outId(at(11, 0)), "b", "11:00: Lunch within the hour wins");
+  assert.equal(outId(at(13, 20)), "c", "13:20: the Sky deck at 14:00");
+  assert.equal(outId(at(16, 59)), "c", "under way, under three hours");
+  assert.equal(outId(at(17, 0)), null, "three hours after: gone");
+  assert.equal(outId({ ...at(13, 20), state: "ahead" }), null, "never on another day's page");
+  assert.equal(outId({ ...at(13, 20), minutes: null }), null);
+  assert.equal(outNow(S[2], at(13, 20)), true);
+  assert.equal(outNow(S[1], at(13, 20)), false);
+  assert.equal(outNow(S[3], at(13, 20)), false, "a stop with no time never");
+});
+
+// #169 B: a stub is used from 2 hours after its stop's time (the zone of its day), or from the next day with no time.
+test("stubUsed: 2 hours after the stop's time, not before", () => {
+  const s = { status: "ready", trip: TRIP, days: DAYS, eves: [] };
+  const st = { id: "a", date: "2037-12-12", time: "09:00" };
+  assert.equal(stubUsed(s, st, at("2037-12-12T10:59:00+09:00")), false, "1 h 59 min after");
+  assert.equal(stubUsed(s, st, at("2037-12-12T11:00:00+09:00")), true, "2 h after");
+  assert.equal(stubUsed(s, st, at("2037-12-12T08:00:00+09:00")), false, "before");
+  assert.equal(stubUsed(s, st, at("2037-12-13T08:00:00+09:00")), true, "next day");
+});
+test("stubUsed: no time is used from the next day; no date never", () => {
+  const s = { status: "ready", trip: TRIP, days: DAYS, eves: [] };
+  const pass = { id: "p", date: "2037-12-12", time: "" };
+  assert.equal(stubUsed(s, pass, at("2037-12-12T23:30:00+09:00")), false, "the same day");
+  assert.equal(stubUsed(s, pass, at("2037-12-13T00:10:00+09:00")), true, "the next day");
+  assert.equal(stubUsed(s, { id: "n", time: "09:00" }, at("2037-12-30T12:00:00+09:00")), false);
+  assert.equal(stubUsed(s, { id: "n", date: "", time: "" }, at("2037-12-30T12:00:00+09:00")), false);
+});
+test("stubUsed: judged in the zone of the stop's day", () => {
+  const days = DAYS.map((d) => (d.date === "2037-12-12" ? { ...d, tz: "America/Toronto" } : d));
+  const s = { status: "ready", trip: TRIP, days, eves: [] };
+  const st = { id: "a", date: "2037-12-12", time: "09:00" }; // 09:00 Toronto is 23:00 Tokyo, +14 h
+  assert.equal(stubUsed(s, st, at("2037-12-12T10:59:00-05:00")), false);
+  assert.equal(stubUsed(s, st, at("2037-12-12T11:00:00-05:00")), true);
+});
+
+// #181 C: Who paid? under the stop that has just passed.
+test("looksLikeFlight: words, the plane sign and a flight number as typed", () => {
+  assert.equal(looksLikeFlight({ title: "Kumo Air 204 to Sapporo" }), true);
+  assert.equal(looksLikeFlight({ title: "Fly out", detail: "Flight KA204, gate 12" }), true);
+  assert.equal(looksLikeFlight({ title: "✈ Haneda" }), true);
+  assert.equal(looksLikeFlight({ title: "Leave", detail: "KA 204 departs" }), true);
+  assert.equal(looksLikeFlight({ title: "Dinner in Shibuya", detail: "Table for 3 at 1830" }), false);
+  assert.equal(looksLikeFlight({ title: "Ramen at 12 Chome" }), false);
+  assert.equal(looksLikeFlight({}), false);
+});
+
+test("paidAskId: the last stop that has passed, unless held, a flight, or rung up since", () => {
+  const D = "2037-12-12";
+  const st = (id, time, over = {}) => ({ id, date: D, time, title: "Stop " + id, ...over });
+  const stops = [st("a", "10:00"), st("b", "12:00"), st("c", "13:30"), st("d", "")];
+  // 13:20: the next is c; b is the last that has passed.
+  assert.equal(paidAskId(stops, 13 * 60 + 20, "c"), "b");
+  // 10:30 and the next is b: a.
+  assert.equal(paidAskId(stops, 10 * 60 + 30, "b"), "a");
+  // Nothing has passed yet, a stop with no time never counts.
+  assert.equal(paidAskId(stops, 9 * 60, "a"), null);
+  // Held (a ticket, a booking, one to come): paid for before.
+  assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { held: (x) => x.id === "b" }), null);
+  // A flight.
+  assert.equal(paidAskId([st("b", "12:00", { title: "Kumo Air 204" })], 13 * 60, null), null);
+  // Rung up since it began: asked with the instant of 12:00 on the trip's clock (Chicago).
+  let at = null;
+  assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { rungSince: (ms) => ((at = ms), true) }), null);
+  assert.equal(at, Date.parse("2037-12-12T12:00:00-06:00"));
+  assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { rungSince: () => false }), "b");
+  // Deleted stops are out.
+  assert.equal(paidAskId([st("a", "10:00"), st("b", "12:00", { deleted: true })], 13 * 60, null), "a");
+  // The zone is the day's own.
+  assert.equal(paidAskId(stops, 13 * 60 + 20, "c", { tz: "America/Toronto", rungSince: (ms) => ((at = ms), false) }), "b");
+  assert.equal(at, Date.parse("2037-12-12T12:00:00-05:00"));
+});
+
+import { oneAsk, ASK_SWAP_MIN } from "../js/plan.js";
+test("(#188 B) oneAsk: Lost? for the first hour, then Who paid?; different stops keep both", () => {
+  assert.equal(ASK_SWAP_MIN, 60);
+  assert.deepEqual(oneAsk({ out: "a", paid: "b", sinceMin: 5 }), { out: "a", paid: "b" });
+  assert.deepEqual(oneAsk({ out: "a", paid: "a", sinceMin: 0 }), { out: "a", paid: null });
+  assert.deepEqual(oneAsk({ out: "a", paid: "a", sinceMin: 59 }), { out: "a", paid: null });
+  assert.deepEqual(oneAsk({ out: "a", paid: "a", sinceMin: 60 }), { out: null, paid: "a" });
+  assert.deepEqual(oneAsk({ out: "a", paid: "a", sinceMin: 179 }), { out: null, paid: "a" });
+  assert.deepEqual(oneAsk({ out: "a", paid: null, sinceMin: 90 }), { out: "a", paid: null });
+  assert.deepEqual(oneAsk({ out: null, paid: "a", sinceMin: 90 }), { out: null, paid: "a" });
+});
+
+// ---- the way home over the date line (Stops.tz; audit 2026-12-07, tickets #1) ----
+// The last day on Japan's clock; its last three stops on Eastern time, after Japan's midnight.
+import { stopClocks, stopMin, stopInstant, stopZone, tripOver } from "../js/plan.js";
+const ET_TZ = "America/New_York";
+const HOME_DAY = [
+  { id: "h1", date: "2037-12-20", time: "12:10", title: "Leave for the airport", deleted: false },
+  { id: "h2", date: "2037-12-20", time: "15:20", title: "ZZ612", deleted: false },
+  { id: "h3", date: "2037-12-20", time: "14:05", tz: ET_TZ, title: "Land", deleted: false },
+  { id: "h4", date: "2037-12-20", time: "16:45", tz: ET_TZ, title: "ZZ2871", deleted: false },
+  { id: "h5", date: "2037-12-20", time: "18:30", tz: ET_TZ, title: "Land home", deleted: false },
+];
+const homeState = (stops = HOME_DAY) => ({ trip: TRIP, days: DAYS, eves: [], stops: stopClocks(TRIP, DAYS, stops) });
+const etAt = (hm) => at("2037-12-20T" + hm + ":00-05:00");
+
+test("stopClocks: a stop in its own zone is placed on its day's clock by its instant; every other stop is left as it is", () => {
+  const out = stopClocks(TRIP, DAYS, HOME_DAY);
+  assert.equal(out[0], HOME_DAY[0], "the same object: no zone of its own");
+  assert.equal(out[1], HOME_DAY[1]);
+  // 14:05 Eastern on Dec 20 is 04:05 on Dec 21 in Japan: 1440 + 245.
+  assert.deepEqual(out.slice(2).map((x) => x.dayMin), [1685, 1845, 1950]);
+  assert.deepEqual(out.map(stopMin), [730, 920, 1685, 1845, 1950]);
+  assert.equal(HOME_DAY[2].dayMin, undefined, "the stops given are never changed");
+  // Its own zone the same as its day's, a zone that is not real, no time, no date: no dayMin; a stale one taken off.
+  const plain = stopClocks(TRIP, DAYS, [
+    { id: "a", date: "2037-12-20", time: "10:00", tz: TZ },
+    { id: "b", date: "2037-12-20", time: "10:00", tz: "Nowhere/At_All" },
+    { id: "c", date: "2037-12-20", time: "", tz: ET_TZ },
+    { id: "d", date: "", time: "10:00", tz: ET_TZ },
+    { id: "e", date: "2037-12-20", time: "10:00", dayMin: 5 },
+  ]);
+  assert.deepEqual(plain.map((x) => x.dayMin), [undefined, undefined, undefined, undefined, undefined]);
+  assert.equal(stopMin(plain[4]), 600);
+  // On a day in its own zone (Days.tz), a stop in Japan's zone: before that day's midnight is negative.
+  const zoned = stopClocks(TRIP, [{ date: "2037-12-09", tz: ET_TZ }], [{ id: "z", date: "2037-12-09", time: "09:00", tz: TZ }]);
+  assert.equal(zoned[0].dayMin, -300, "09:00 in Japan is 19:00 the evening before in Eastern time");
+  assert.equal(stopZone(TRIP, { date: "2037-12-09", tz: ET_TZ }, { tz: "" }), ET_TZ);
+  assert.equal(stopZone(TRIP, null, { tz: ET_TZ }), ET_TZ);
+});
+
+test("stopsFor and the next stop: the Eastern stops after the flight, in the order they happen", () => {
+  const s = homeState();
+  const day = stopsFor(s.stops, "2037-12-20");
+  assert.deepEqual(day.map((x) => x.id), ["h1", "h2", "h3", "h4", "h5"]);
+  // 23:59 in Japan: the flight has gone, the landing is next, the connection not past.
+  assert.equal(nextStopId(day, 1439), "h3");
+  assert.equal(isPast(day[3], 1439, "h3"), false);
+  // On past Japan's midnight: 15:00 Eastern is 1800; the connection next, its grace to 17:15 Eastern.
+  assert.equal(nextStopId(day, 1800), "h4");
+  assert.equal(nextStopId(day, 1845 + NEXT_GRACE_MIN - 1), "h4");
+  assert.equal(nextStopId(day, 1845 + NEXT_GRACE_MIN), "h5");
+  assert.equal(nextLine(day[3], 1800), "Next, in 45 min.");
+  // A leave line prints the stop's own clock, never Japan's.
+  assert.equal(nextLine({ ...day[3], travelMin: 20 }, 1800), "Leave by 16:25, in 25 min.");
+  assert.equal(outId({ state: "today", minutes: 1800, nextId: "h4", stops: day }), "h4");
+});
+
+test("daySpan and tripNow: the last day holds past Japan's midnight until 30 minutes after its last Eastern stop", () => {
+  const s = homeState();
+  const begins = at("2037-12-20T00:00:00+09:00");
+  assert.deepEqual(daySpan(s, "2037-12-20"), { begins, ends: etAt("19:00") });
+  // A trip with no such stop: no span on a day in the trip's zone, as before.
+  assert.equal(daySpan({ trip: TRIP, days: DAYS, stops: [] }, "2037-12-20"), null);
+  assert.equal(daySpan(homeState(HOME_DAY.slice(0, 2)), "2037-12-20"), null);
+  const now = (ms) => tripNow(s, ms);
+  assert.deepEqual(now(at("2037-12-20T06:00:00+09:00")), { date: "2037-12-20", minutes: 360, zone: TZ, local: false });
+  assert.deepEqual(now(at("2037-12-20T23:59:00+09:00")), { date: "2037-12-20", minutes: 1439, zone: TZ, local: false });
+  assert.deepEqual(now(etAt("10:00")), { date: "2037-12-20", minutes: 1440, zone: TZ, local: false }, "Japan's midnight");
+  assert.deepEqual(now(etAt("17:05")), { date: "2037-12-20", minutes: 1865, zone: TZ, local: false });
+  assert.deepEqual(now(etAt("18:55")), { date: "2037-12-20", minutes: 1975, zone: TZ, local: false });
+  assert.deepEqual(now(etAt("19:00")), { date: "2037-12-21", minutes: 540, zone: TZ, local: false }, "then Japan's own day");
+  assert.equal(tripOver(s, etAt("18:55")), false);
+  assert.equal(tripOver(s, etAt("19:00")), true);
+  // Never into the next row's day: with a Dec 21 row the day ends at Japan's midnight, as before.
+  const more = { ...s, days: DAYS.concat([{ date: "2037-12-21" }]) };
+  assert.equal(daySpan(more, "2037-12-20"), null);
+  assert.equal(tripNow(more, etAt("13:00")).date, "2037-12-21");
+});
+
+test("stubUsed and stopInstant: an Eastern stop is used two hours after its own time, not Japan's", () => {
+  const s = homeState();
+  const conn = s.stops.find((x) => x.id === "h4");
+  assert.equal(stopInstant(s, conn), etAt("16:45"));
+  assert.equal(stubUsed(s, conn, etAt("18:44")), false);
+  assert.equal(stubUsed(s, conn, etAt("18:45")), true);
+  assert.equal(stubUsed(s, conn, at("2037-12-20T18:45:00+09:00")), false, "18:45 in Japan, 04:45 Eastern: long before");
+  assert.equal(ticketStays(s, "h4", etAt("16:30")), true);
+});
+
+test("in the place (the Chicago app's rule): within a mile of the day's point, or of one of that day's live stops", () => {
+  const here = SKYAT;
+  const day = { date: "2037-12-12", lat: "", lng: "" };
+  const near = { id: "a", date: "2037-12-12", lat: String(north(here, PLACE_M - 50).lat), lng: String(here.lng) };
+  assert.equal(inPlace(day, here, [near]), true);
+  assert.equal(inPlace(day, here, [{ ...near, deleted: true }]), false, "a removed stop does not count");
+  assert.equal(inPlace(day, here, [{ ...near, date: "2037-12-13" }]), false, "another day's stop does not count");
+  assert.equal(inPlace(day, here, [{ ...near, lat: String(north(here, PLACE_M + 50).lat) }]), false);
+  assert.equal(inPlace(day, here), false, "no stops given: the day's point alone");
 });

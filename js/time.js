@@ -10,17 +10,24 @@ export function dateIn(tz, nowMs) {
   return get("year") + "-" + get("month") + "-" + get("day");
 }
 
-// The trip day of an instant: "pre", "post" or the date, always on the
-// trip's own calendar (js/trip.js; the Trip tab's tz must agree with it).
-export function tripDay(trip, nowMs) {
-  const today = dateIn(TRIP_TZ, nowMs);
+// The day a US dollar rate is for: the trip zone's date at ms, on purpose (the
+// backend keys its rate on that date, backend/Rate.js rateKey_), not the Days
+// clock's (a day in its own zone).
+export function rateDay(ms) {
+  return dateIn(TRIP_TZ, ms);
+}
+
+// `today`: the Days clock's date (plan.js tripNow), when the caller has it;
+// else the trip zone's date at nowMs (js/trip.js; the Trip tab's tz must
+// agree with it).
+export function tripDay(trip, nowMs, today = dateIn(trip.tz || TRIP_TZ, nowMs)) {
   if (today < trip.start) return "pre";
   if (today > trip.end) return "post";
   return today;
 }
 
-export function defaultRingDay(trip, nowMs) {
-  const day = tripDay(trip, nowMs);
+export function defaultRingDay(trip, nowMs, today) {
+  const day = tripDay(trip, nowMs, today);
   return day === "post" ? trip.end : day;
 }
 

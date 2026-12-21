@@ -31,6 +31,9 @@ export function metres(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+// Chicago's own measures (the Chicago app, chi#8 and chi#12): distances along
+// the city's grid (north-south plus east-west), eight blocks to a mile, in
+// miles, walked at a winter pace of 70 m a minute.
 export const MILE_M = 1609.344;
 export const BLOCK_M = MILE_M / 8; // 201.168: eight blocks to a mile
 export const WALK_M_PER_MIN = 70; // a winter pace
@@ -103,6 +106,11 @@ export function usable(pos, now) {
   if (!Number.isFinite(at) || !Number.isFinite(acc) || acc < 0 || acc > ROUGH_M) return false;
   // A phone's clock a little ahead is allowed; a minute ahead is not believed.
   return now - at <= FRESH_MS && at - now <= 60 * 1000;
+}
+
+// A distance as this trip says it: miles (milesText).
+export function distanceText(m) {
+  return milesText(m);
 }
 
 // What a pasted directions link would give away: its start is often where

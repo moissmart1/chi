@@ -3,7 +3,7 @@
 // at 390x844, the Home Screen app's size.
 
 const assert = require("node:assert/strict");
-const { SEED, NOON28, open, until, visible } = require("./helpers.cjs");
+const { SEED, NOON12, open, until, atRest, visible } = require("./helpers.cjs");
 
 const VIEWPORT = { width: 390, height: 664 };
 
@@ -39,7 +39,7 @@ async function expectReach(page, selector, scroll) {
 }
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length === 8), "the receipt draws");
   return backend;
 }
@@ -52,7 +52,7 @@ async function keys(page, seq) {
 
 async function ringOpen(page) {
   await page.click("#ring");
-  await until(() => isOpen(page, "reg"), "the register opens");
+  await atRest(page, "#reg", { message: "the register opens" });
 }
 
 module.exports = [
@@ -94,7 +94,7 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       await page.click('#rc .rc-row[data-id="seedexp001"]');
-      await until(() => isOpen(page, "line"), "the line sheet opens");
+      await atRest(page, "#line", { message: "the line sheet opens" });
       await expectReach(page, "#lnDone");
       await expectReach(page, "#lnDel", true);
       await expectReach(page, "#lnNote", true);
@@ -117,7 +117,7 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       await page.click("#youBtn");
-      await until(() => isOpen(page, "you"), "settings open");
+      await atRest(page, "#you", { message: "settings open" });
       await expectReach(page, "#youDone");
       await expectReach(page, "#setReport", true);
     },
@@ -127,7 +127,7 @@ module.exports = [
     viewport: VIEWPORT,
     async run({ page }) {
       await ready(page);
-      await page.click('#slip button.spot[data-key="Izzah>Mo"]');
+      await page.click('#slip button.spot[data-key="Tess>Mika"]');
       await until(() => page.evaluate(() => !!document.querySelector("#slip .spot.is-armed")), "armed");
       await expectReach(page, "#stampAmt", true);
       await expectReach(page, "#slip .spot.is-armed", true);
@@ -137,7 +137,7 @@ module.exports = [
     name: "the no-key screen: the paste field and Open",
     viewport: VIEWPORT,
     async run({ page }) {
-      await open(page, { seed: SEED, nowMs: NOON28, key: null });
+      await open(page, { seed: SEED, nowMs: NOON12, key: null });
       await until(() => visible(page, "#keyPaste"), "the paste field");
       await expectReach(page, "#keyPaste");
       await expectReach(page, "#keyGo");

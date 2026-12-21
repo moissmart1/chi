@@ -1,25 +1,29 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The board between Days' top line and its rail: green street-sign blades on
-// a pole. What it says comes from js/board.js; this only draws it.
+// The strip at the top of Days (#98 C, #99 A), between the top line and the
+// rail, on the old departure board's black glass and dot screen: two clocks
+// (here amber, home green; before the trip "Chicago is 1 h behind" beside them),
+// with tonight's hotel on a paper key filling the rest (#98 C, the owner's pick C:
+// the compass needle, "1.2 km · Hotel" over 方位 Compass); after the last
+// day, 全日程 終了 and what is left to settle.
+// What it says comes from js/board.js; this only draws it.
 //
-// mountBoard({ storage, now }) -> { el, update(model, tz), clear() }
-// - el: the board's box (place it in Days, between the bar and the rail).
-// - update(model, tz): model is what boardFor gives, or null (no board). The
-//   board is there when there is a model and it was not closed today (the trip
-//   zone's date, by the real clock: chi.board keeps only the date it was
-//   closed on). Called on every Days redraw: a text that is the same is left
-//   alone. It folds open and shut in 200 ms (none under reduced motion).
-// - clear(): the trip was taken off the phone: out of the page at once with
-//   every word taken off it (update(null) leaves the last words in the page).
-// - The × closes it for today (44 px wide). A closed board is not in the
-//   page's tab order. now(): the real time, never the demo's.
-// - The plate (.g-pl): with a model that used the phone's position (from),
-//   the sign and the miles and walk to the next stop; else hidden and empty.
+// mountBoard({ onHotel(key), onMoney() }) -> { el, update(model), clear() }
+// - update(model): stripFor's model, or null (nothing at the top of Days).
+//   A word that is the same is left alone, so the strip changes only on the
+//   minute. Nothing moves, nothing closes it, nothing is kept.
+// - The clocks are one group holding the whole reading as hidden words; the key is a
+//   button (onHotel: the compass on tonight's stay; focus is on the key
+//   first, so Done gives it back). The over message is a button when there
+//   is something left to settle (onMoney), else plain words.
+// - clear(): the trip was taken off the phone: out of the page with every
+//   word taken off it.
 // Every word on it is set with textContent.
 
-import { BOARD_KEY, closedDate, isClosed } from "../board.js";
-import { TRIP_TZ } from "../trip.js";
-import { bladeEl } from "./sign.js";
+const ROSE =
+  '<svg viewBox="0 0 28 28" focusable="false"><circle cx="14" cy="14" r="12.2" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+  '<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><line x1="14" y1="2.6" x2="14" y2="5.2"/><line x1="14" y1="22.8" x2="14" y2="25.4"/><line x1="2.6" y1="14" x2="5.2" y2="14"/><line x1="22.8" y1="14" x2="25.4" y2="14"/></g>' +
+  '<path class="n" d="M14 6.2 L17 14 L11 14 Z"/><path d="M14 21.8 L17 14 L11 14 Z" fill="currentColor"/>' +
+  '<circle cx="14" cy="14" r="1.5" fill="var(--paper)" stroke="currentColor" stroke-width=".9"/></svg>';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -27,171 +31,169 @@ function el(tag, cls, text) {
   if (text !== undefined) n.textContent = text;
   return n;
 }
-const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-const FOLD_MS = 200;
+const put = (node, text) => {
+  if (node.textContent !== text) node.textContent = text;
+};
+const hide = (node) => {
+  node.setAttribute("aria-hidden", "true");
+  return node;
+};
 
-// <div class="g-X"><small></small><b></b></div>
-function pair(cls) {
-  const d = el("div", cls);
-  const small = el("small");
-  const big = el("b");
-  d.append(small, big);
-  return { d, small, b: big };
-}
-
-export function mountBoard({ storage = null, now = () => Date.now() } = {}) {
-  const store = storage || (() => {
-    try {
-      return globalThis.localStorage;
-    } catch {
-      return null;
-    }
-  })();
-  const get = () => {
-    try {
-      return store ? store.getItem(BOARD_KEY) : null;
-    } catch {
-      return null;
-    }
-  };
-  const set = (v) => {
-    try {
-      if (store) store.setItem(BOARD_KEY, v);
-    } catch {
-      // nowhere to keep it: it is closed for this visit only
-    }
-  };
-
+export function mountBoard({ onHotel = () => {}, onMoney = () => {} } = {}) {
   const wrap = el("div", "brd-wrap");
   wrap.hidden = true;
-  wrap.inert = true;
-  const clip = el("div");
-  const brd = el("div", "brd g-brd");
-  brd.setAttribute("role", "group");
-  brd.setAttribute("aria-label", "Next stop board");
-  const pole = el("i", "g-pole");
-  pole.setAttribute("aria-hidden", "true");
 
-  const top = el("div", "g-blade g-top");
-  const nm = pair("g-nm");
-  const no = pair("g-no");
-  top.append(nm.d, no.d);
-
-  const lv = el("div", "g-blade g-lv");
-  const left = pair("");
-  const right = pair("");
-  lv.append(left.d, right.d);
-
-  const ft = el("div", "g-ft");
-  const pl = el("div", "g-pl");
-  pl.hidden = true;
-  const x = el("button", "brd-x", "×");
-  x.type = "button";
-  x.setAttribute("aria-label", "Close the board for today");
-  ft.append(pl, x);
-
-  brd.append(pole, top, lv, ft);
-  clip.append(brd);
-  wrap.append(clip);
-
-  let shown = false;
-  let plate = ""; // what the plate says now ("" when it is hidden)
-  let tzNow = TRIP_TZ;
-  let foldTimer = null;
-
-  function show(on) {
-    if (on === shown) return;
-    shown = on;
-    clearTimeout(foldTimer);
-    if (on) {
-      wrap.hidden = false;
-      wrap.inert = false;
-      wrap.classList.remove("is-shut");
-      return;
-    }
-    wrap.inert = true;
-    if (calm()) {
-      wrap.hidden = true;
-      return;
-    }
-    wrap.classList.add("is-shut");
-    // Out of the page once folded: when the fold ends, or soon after if it never reports.
-    foldTimer = setTimeout(() => {
-      if (!shown) wrap.hidden = true;
-    }, FOLD_MS + 200);
-  }
-  wrap.addEventListener("transitionend", (ev) => {
-    if (ev.target === wrap && !shown) wrap.hidden = true;
+  // ---- the clocks and the key ----
+  const clk = el("div", "brd led clk");
+  clk.setAttribute("role", "group");
+  const clkIn = el("div", "led-in");
+  // The whole reading for a screen reader, as words in the page (VoiceOver does not
+  // reliably speak a group's label while swiping); the lit words are hidden from it.
+  const reading = el("span", "clk-vh");
+  reading.id = "brdSay";
+  const clock = () => {
+    const c = hide(el("div", "clk-c"));
+    c.append(el("small"), el("b"));
+    return c;
+  };
+  const first = clock();
+  const second = clock();
+  const sep = hide(el("i", "clk-sep"));
+  const say = hide(el("div", "clk-say"));
+  const sayL1 = el("span");
+  const sayL2 = el("b");
+  say.append(sayL1, sayL2);
+  const key = el("button", "clk-key");
+  key.type = "button";
+  key.id = "brdKey";
+  // The needle: black, its north tip vermilion (drawn, not a font glyph).
+  const rose = hide(el("span", "clk-rose"));
+  rose.innerHTML = ROSE;
+  const keyWords = el("span");
+  const keyBig = el("b");
+  const keyFar = el("span", "k-far");
+  const keyDot = el("span", "k-dot", " · ");
+  keyBig.append(keyFar, keyDot, el("span", "k-hotel", "Hotel"));
+  const keySmall = el("small");
+  keySmall.append(document.createTextNode("Compass"));
+  keyWords.append(keyBig, keySmall);
+  key.append(rose, keyWords);
+  clkIn.append(reading, first, sep, second, say, key);
+  clk.append(clkIn);
+  key.addEventListener("click", () => {
+    key.focus({ preventScroll: true });
+    onHotel(key);
   });
 
-  const put = (node, text) => {
-    if (node.textContent !== text) node.textContent = text;
-  };
-  // The plate: its children are made again only when what it says changes.
-  function drawPlate(from) {
-    const want = from ? [from.blocks, from.dir, from.dist].join("|") : "";
-    if (want === plate) return;
-    plate = want;
-    pl.hidden = !from;
-    if (from) {
-      const d = el("span", "dist", from.dist);
-      pl.replaceChildren(bladeEl(from), d);
-    } else pl.replaceChildren();
+  // ---- after the last day ----
+  let over = null;
+  let overBig = null;
+  let overSmall = null;
+  let overL1 = null;
+  let overL2 = null;
+  // A button while there is something to settle, plain words once settled.
+  function overEl(button) {
+    if (over && (over.tagName === "BUTTON") === button) return over;
+    const had = !!over && over.contains(document.activeElement);
+    const n = el(button ? "button" : "div", "brd led is-over");
+    n.id = "brdOver";
+    if (button) {
+      n.type = "button";
+      n.addEventListener("click", () => onMoney());
+    }
+    const inner = el("div", "led-in");
+    const lamp = hide(el("div", "led-big"));
+    overSmall = el("small");
+    overBig = el("b");
+    lamp.append(overSmall, overBig);
+    const txt = el("div", "led-txt");
+    overL1 = el("span", "led-1");
+    overL2 = el("span", "led-2");
+    txt.append(overL1, overL2);
+    inner.append(lamp, txt);
+    if (button) inner.append(hide(el("i", "led-go", "▸")));
+    n.append(inner);
+    if (over) over.replaceWith(n);
+    else wrap.append(n);
+    over = n;
+    if (had) focusAway();
+    return n;
   }
 
-  function update(model, tz) {
-    tzNow = tz || TRIP_TZ;
-    if (!model || isClosed(get(), tzNow, now())) {
-      show(false);
-      return;
-    }
-    brd.dataset.kind = model.kind;
-    if (model.kind === "before") {
-      brd.removeAttribute("data-tone");
-      put(nm.small, model.small);
-      put(nm.b, model.big);
-      no.d.hidden = true;
-      lv.hidden = true;
-      drawPlate(null);
-    } else {
-      brd.dataset.tone = model.tone;
-      put(nm.small, "Next stop");
-      put(nm.b, model.name);
-      no.d.hidden = false;
-      put(no.small, "At");
-      put(no.b, model.time);
-      lv.hidden = false;
-      const cls = "g-blade g-lv " + model.tone;
-      if (lv.className !== cls) lv.className = cls;
-      put(left.small, model.l.small);
-      put(left.b, model.l.big);
-      right.d.hidden = !model.r;
-      if (model.r) {
-        put(right.small, model.r.small);
-        put(right.b, model.r.big);
-      }
-      drawPlate(model.from);
-    }
-    show(true);
-  }
-
-  x.addEventListener("click", () => {
-    set(closedDate(tzNow, now()));
-    // Focus goes to Days' own first control, not into the page's end.
+  // Focus in something that went: Days' own first control.
+  function focusAway() {
     const view = wrap.closest("section, .view");
     const count = view && view.querySelector("#dayCount");
     if (count && !count.hidden) count.focus({ preventScroll: true });
-    show(false);
-  });
+  }
+
+  function drawClock(node, c) {
+    node.classList.toggle("is-home", !!c.home);
+    put(node.firstChild, c.small);
+    put(node.lastChild, c.big);
+  }
+
+  function update(m) {
+    if (!m) {
+      if (wrap.contains(document.activeElement)) focusAway();
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    if (m.kind === "over") {
+      if (clk.isConnected) {
+        if (clk.contains(document.activeElement)) focusAway();
+        clk.remove();
+      }
+      const n = overEl(!!m.go);
+      wrap.dataset.kind = "over";
+      put(overSmall, m.small);
+      put(overBig, m.big);
+      put(overL1, m.l1);
+      put(overL2, m.l2);
+      overL2.hidden = !m.l2;
+      if (m.go) {
+        if (n.getAttribute("aria-label") !== m.aria) n.setAttribute("aria-label", m.aria);
+      }
+      return;
+    }
+    if (over) {
+      if (over.contains(document.activeElement)) focusAway();
+      over.remove();
+      over = null;
+    }
+    if (!clk.isConnected) wrap.append(clk);
+    wrap.dataset.kind = "clocks";
+    put(reading, m.aria);
+    drawClock(first, m.first);
+    drawClock(second, m.second);
+    say.hidden = !m.say;
+    put(sayL1, m.say ? m.say.l1 : "");
+    put(sayL2, m.say ? m.say.l2 : "");
+    clk.classList.toggle("has-key", !!m.key);
+    if (!m.key) {
+      if (document.activeElement === key) focusAway();
+      key.hidden = true;
+      return;
+    }
+    key.hidden = false;
+    key.dataset.stay = m.key.id;
+    put(keyFar, m.key.far);
+    keyFar.hidden = keyDot.hidden = !m.key.far;
+    keyBig.classList.toggle("has-far", !!m.key.far);
+    if (key.getAttribute("aria-label") !== m.key.aria) key.setAttribute("aria-label", m.key.aria);
+  }
 
   function clear() {
-    clearTimeout(foldTimer);
-    shown = false;
-    wrap.inert = true;
-    wrap.hidden = true;
-    wrap.classList.add("is-shut");
-    for (const n of [nm.small, nm.b, no.small, no.b, left.small, left.b, right.small, right.b]) n.textContent = "";
-    drawPlate(null);
+    update(null);
+    for (const n of [...first.children, ...second.children, sayL1, sayL2, keyFar]) n.textContent = "";
+    reading.textContent = "";
+    key.removeAttribute("aria-label");
+    delete key.dataset.stay;
+    if (over) {
+      over.remove();
+      over = null;
+    }
   }
 
   return { el: wrap, update, clear };
