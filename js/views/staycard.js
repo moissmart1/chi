@@ -1,50 +1,49 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The hotel card: where you sleep, to hold up to a taxi driver. A sheet on
+// The hotel card: where you sleep. A sheet on
 // the ticket's own stock, opened from a ticket's stay row.
 //
 // mountStayCard(root, store, { driver, where }) -> { open(stayId), close(restoreFocus), isOpen() }
 // root is the phone. The card draws from store.state.stays only, so it opens
 // with no signal; nothing is fetched. It redraws on every store change while
-// open, and closes itself when its stay is gone. The name and the address are
-// large, in Japanese when there is Japanese; under them ここまでお願いします
-// (Please take me here.), the note, a map link and the booking link. A stay's optional photo comes
+// open, and closes itself when its stay is gone. The name and the address
+// (addressEn) are large; under them the note, a map link and the booking
+// link. A stay's optional photo comes
 // first, as a stop's does on its ticket. Text from
 // the Sheet goes in with textContent; a link only through safeHref.
 //
-// 運転手さんへ Show to driver: when the stay has a Japanese name or address,
-// the card's one bold key opens the driver's screen (js/views/driver.js,
-// mounted once by the app and handed in as `driver`) with 宿泊 and the stay's
-// name in its dark bar. Done, Escape and the scrim close it, back to the card
-// (inert while the screen is up). Closing the card closes it too; a stay that
-// loses its Japanese closes it.
+// Show to driver: when the stay has an address (addressEn), the card's one
+// bold key opens the driver's screen (js/views/driver.js, mounted once by the
+// app and handed in as `driver`) with "Stay" and the stay's name in its dark
+// bar. Done, Escape and the scrim close it, back to the card (inert while the
+// screen is up). Closing the card closes it too; a stay that loses its
+// address closes it.
 //
 // With a usable position (js/where.js) and the stay's coordinates, the card
-// also says how far (up to 50 km): 現在地 2.4 km from here. Otherwise nothing
+// also says how far (up to 50 km): 2.4 km from here. Otherwise nothing
 // is added. While the card is open it looks again every 15 seconds, so a
 // distance from a position no longer usable is taken off.
 //
-// The booking (look A, 予約票): Edit is always the last key under the note
+// The booking (look A): Edit is always the last key under the note
 // (onEdit(stayId): the app closes the card and opens Edit stay). When the stay
 // has a booking (js/tickets.js stayMark: pictures, or the facts alone), a
-// ruled form closes the name and address block: 予約 Booking, the dates, the
+// ruled form closes the name and address block: Booking, the dates, the
 // booking number (or the pages, or the name on it) and the night (by clock, in
-// the trip's zone). Under 運転手さんへ is 予約票 Show booking
+// the trip's zone). Under Show to driver is Show booking
 // (onBooking(stayId, button): the app holds the booking up, js/views/stub.js)
 // and a line saying whether its pictures are on this phone. Only rules and
 // type, no drawn objects. Without a booking the card is as it was, plus Edit.
 //
-// 電話 Call (#171): when the stay has a phone, a key beside Map and Booking
+// Call (#171): when the stay has a phone, a key beside Map and Booking
 // dials it (tel:, digits and a leading + only in the link).
 //
-// 記入用 For forms (issue 88, look A): when the stay has an address in Latin
-// letters (addressEn) or a phone, the card ends, after a tear line, with the
-// arrival card's two boxes, each with its own Copy: the stay's name and that
+// For forms (issue 88, look A): when the stay has an address (addressEn) or
+// a phone, the card ends, after a tear line, with two boxes, each with its
+// own Copy: the stay's name and that
 // address (the name once: left off when a comma part of the address is it), and the
 // phone as typed. Copy copies exactly what its box shows and says Copied ✓
-// for 2 s, or Not copied (the text is then selected, to copy by hand). The
-// driver's screen is not given either: it stays Japanese only.
+// for 2 s, or Not copied (the text is then selected, to copy by hand).
 //
-// 入室方法 How to get in (issue 136, look C, the red-ruled box): on a self
+// How to get in (issue 136, look C, the red-ruled box): on a self
 // check-in stay only (stay.selfCheckin), the entry the owner typed in Edit
 // stay, its first line (the door code) large and the lines after it under
 // it, with no signal like the rest of the card. On the arrival night (the
@@ -60,10 +59,9 @@ import { copyText } from "../clip.js";
 import { stayMark } from "../tickets.js";
 import { nightsShort, nightsLong, nightLabel, stayArrow, cardCell, entryWords } from "../staywords.js";
 import { ownerOf } from "../check.js";
-import { keyJp } from "../keyjp.js";
 
 const MARKUP = `
-<div class="sheet-top"><span>Where you sleep<i>宿泊</i></span><button type="button" id="stayDone">Done</button></div>
+<div class="sheet-top"><span>Where you sleep</span><button type="button" id="stayDone">Done</button></div>
 <div class="sy" id="stayBody"></div>`;
 
 function el(tag, cls, text) {
@@ -96,9 +94,7 @@ function bookingForm(stay, tag) {
   form.setAttribute("aria-label", "Booking");
   const head = el("div", "bk-hd");
   const title = el("span");
-  const jpTitle = el("span", "", "予約");
-  jpTitle.setAttribute("aria-hidden", "true");
-  title.append(jpTitle, " Booking");
+  title.append("Booking");
   head.append(title);
   const arrow = stayArrow(stay);
   if (arrow) {
@@ -113,14 +109,12 @@ function bookingForm(stay, tag) {
   const cell = cardCell(stay, tag.mark);
   const left = el("div");
   const lsmall = el("small");
-  const ljp = el("span", "", cell.jp);
-  ljp.setAttribute("aria-hidden", "true");
-  lsmall.append(ljp, el("i", "", cell.en));
+  lsmall.append(el("i", "", cell.en));
   left.append(lsmall, el("b", "", cell.value));
   grid.append(left);
   if (short) {
     const right = el("div");
-    const rsmall = el("small", "", "泊");
+    const rsmall = el("small");
     rsmall.setAttribute("aria-hidden", "true");
     rsmall.append(el("i", "", nightLabel(tag.night)));
     const rb = el("b", "", short);
@@ -132,7 +126,7 @@ function bookingForm(stay, tag) {
   return form;
 }
 
-// 入室方法 How to get in (issue 136): the red-ruled box for one self
+// How to get in (issue 136): the red-ruled box for one self
 // check-in stay's words (staywords.js entryWords). owner: Type it in is drawn
 // when it is empty.
 export function entryBox(w, owner, door = false) {
@@ -141,9 +135,7 @@ export function entryBox(w, owner, door = false) {
   box.setAttribute("aria-label", "How to get in");
   const head = el("div", "en-k");
   const title = el("span");
-  const jp = el("span", "", "入室方法");
-  jp.setAttribute("aria-hidden", "true");
-  title.append(jp, " How to get in");
+  title.append("How to get in");
   head.append(title, el("i", "", w.head));
   const inside = el("div", "en-in");
   if (w.none) inside.append(el("b", "en-none", w.none));
@@ -175,27 +167,20 @@ export function doorPaper(stay, entry, owner = false) {
   const lines = entry && !entry.none && entry.how ? entry.how.split("\n") : [];
   if (lines.length > 4) words = { ...entry, how: lines.slice(0, 3).join("\n") + "\n… more on the Hotel card" };
   if (words) p.append(entryBox(words, owner, true));
-  const jp = str(stay.nameJp);
-  const adJp = str(stay.addressJp);
+  const adr = str(stay.addressEn);
   const ad = el("div", "door-ad");
-  ad.append(el("b", "", jp || str(stay.name)));
-  const adr = adJp || str(stay.addressEn);
+  ad.append(el("b", "", str(stay.name)));
   if (adr) ad.append(el("span", "", adr));
   p.append(ad);
   const keys = el("div", "door-keys");
-  if (jp || adJp) {
+  if (adr) {
     const drv = el("button", "door-k1");
     drv.type = "button";
-    drv.append(keyJp("運転手さんへ"), "Show to driver");
-    drv.setAttribute("aria-label", "運転手さんへ Show to driver");
+    drv.append("Show to driver");
     keys.append(drv);
   }
   const map = stayMapsUrl(stay);
-  if (map) {
-    const m = link("door-k2", "", map);
-    m.append(keyJp("地図", true), " Map ↗");
-    keys.append(m);
-  }
+  if (map) keys.append(link("door-k2", "Map ↗", map));
   if (keys.children.length === 1) keys.classList.add("is-one");
   if (keys.children.length) p.append(keys);
   const foot = el("div", "door-foot");
@@ -205,9 +190,7 @@ export function doorPaper(stay, entry, owner = false) {
   const inKey = el("button", "door-in");
   inKey.type = "button";
   inKey.setAttribute("aria-label", "Done");
-  const seal = el("i", "", "済");
-  seal.setAttribute("aria-hidden", "true");
-  inKey.append(seal, "Done");
+  inKey.append("Done");
   foot.append(card, inKey);
   p.append(foot);
   return p;
@@ -234,43 +217,33 @@ function card(stay, far = "", tag = null, entry = null, owner = false) {
     img.src = photo;
     nodes.push(img);
   }
-  const jp = str(stay.nameJp);
-  const en = str(stay.name);
-  const big = jp || en;
-  if (big) nodes.push(el("div", "sy-name", big));
-  if (jp && en) nodes.push(el("div", "sy-en", en));
-  const address = str(stay.addressJp);
+  const name = str(stay.name);
+  if (name) nodes.push(el("div", "sy-name", name));
+  const address = str(stay.addressEn);
   if (address) nodes.push(el("div", "sy-ad", address));
   if (tag) nodes.push(bookingForm(stay, tag));
   // Other days: under the booking form, or the address.
   if (entry && entry.when !== "tonight") nodes.push(entryBox(entry, owner));
-  const ask = el("div", "sy-ask");
-  ask.append(el("b", "", "ここまでお願いします"), el("span", "", "Please take me here."));
-  nodes.push(ask);
   const note = str(stay.note);
   if (note) nodes.push(el("div", "sy-note", note));
   const btns = el("div", "r-btns");
   const map = stayMapsUrl(stay);
-  if (map) {
-    const m = link("r-map sy-map", "", map);
-    m.append(keyJp("地図", true), " Map ↗");
-    btns.append(m);
-  }
+  if (map) btns.append(link("r-map sy-map", "Map ↗", map));
   const booking = safeHref(stay.link);
   if (booking) btns.append(link("r-map alt", "Booking ↗", booking));
   // Call the stay (#171): its phone as a tel: link, digits and a leading + only.
   const tel = telHref(stay.phone);
   if (tel) {
     const call = el("a", "r-map alt sy-tel");
-    call.append(keyJp("電話", true), " Call");
+    call.append("Call");
     // The number it dials, as typed (#179 A): the same text as For forms.
     call.append(el("b", "sy-telno", str(stay.phone).trim()));
     call.href = tel;
-    call.setAttribute("aria-label", "Call " + (str(stay.name) || str(stay.nameJp) || "the stay") + ", " + str(stay.phone));
+    call.setAttribute("aria-label", "Call " + (str(stay.name) || "the stay") + ", " + str(stay.phone));
     btns.append(call);
   }
   const compass = el("button", "r-map alt sy-cp");
-  compass.append(keyJp("方位", true), " Compass");
+  compass.append("Compass");
   compass.type = "button";
   btns.append(compass);
   // Edit stay: always the last key, so the row is always drawn.
@@ -279,22 +252,22 @@ function card(stay, far = "", tag = null, entry = null, owner = false) {
   edit.setAttribute("aria-label", "Edit stay");
   btns.append(edit);
   nodes.push(btns);
-  if (jp || address) {
+  if (address) {
     const drv = el("button", "drv");
     drv.type = "button";
     const words = el("span");
-    words.append(keyJp("運転手さんへ"), "Show to driver");
+    words.append("Show to driver");
     const arrow = el("i", "", "›");
     arrow.setAttribute("aria-hidden", "true");
     drv.append(words, arrow);
-    drv.setAttribute("aria-label", "運転手さんへ Show to driver");
+    drv.setAttribute("aria-label", "Show to driver");
     nodes.push(drv);
   }
   if (tag) {
     const key = el("button", "bk-key");
     key.type = "button";
     const words = el("span");
-    words.append(keyJp("予約票"), "Show booking");
+    words.append("Show booking");
     const nl = nightsLong(tag.night);
     const goes = el("i", "", nl ? nl + " ›" : "›");
     goes.setAttribute("aria-hidden", "true");
@@ -303,12 +276,12 @@ function card(stay, far = "", tag = null, entry = null, owner = false) {
     nodes.push(key);
     const line = el("div", "sy-tkline");
     const m = tag.mark;
-    line.append(el("b", m.kind === "pics" && !m.saved ? "is-dash" : "", "券"), el("span", "", m.kind === "ref" ? "Reference only" : m.label + " · " + (m.saved ? "on this phone" : "needs signal once")));
+    line.append(el("span", "", m.kind === "ref" ? "Reference only" : m.label + " · " + (m.saved ? "on this phone" : "needs signal once")));
     nodes.push(line);
   }
   if (far) {
     const d = el("div", "sy-dist");
-    d.append(el("span", "here", "現在地"), el("span", "dist", far));
+    d.append(el("span", "dist", far));
     nodes.push(d);
   }
   const forms = forForms(stay);
@@ -339,11 +312,11 @@ export function formsAddress(stay) {
 }
 
 // One ruled box: its small caption, the value, its Copy key.
-function formsBox(which, jp, en, value) {
+function formsBox(which, en, value) {
   const box = el("div", "sy-box");
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", en);
-  box.append(el("span", "sy-cap", jp + " " + en), el("span", "sy-v", value));
+  box.append(el("span", "sy-cap", en), el("span", "sy-v", value));
   const key = el("button", "", "Copy");
   key.type = "button";
   key.dataset.copy = which;
@@ -352,24 +325,22 @@ function formsBox(which, jp, en, value) {
   return box;
 }
 
-// 記入用 For forms, or null when the stay has neither.
+// For forms, or null when the stay has neither.
 function forForms(stay) {
   const address = formsAddress(stay);
   const phone = str(stay.phone);
   if (!address && !phone) return null;
   const part = el("div", "sy-ff");
   const head = el("div", "sy-ff-h");
-  const jp = el("b", "", "記入用");
-  jp.setAttribute("aria-hidden", "true");
-  head.append(jp, "For forms", el("small", "", "What the arrival card asks for"));
+  head.append("For forms");
   part.append(head);
-  if (address) part.append(formsBox("address", "日本の連絡先", "Address in Japan", address));
-  if (phone) part.append(formsBox("phone", "電話番号", "Phone", phone));
+  if (address) part.append(formsBox("address", "Address", address));
+  if (phone) part.append(formsBox("phone", "Phone", phone));
   return part;
 }
 
 // What the driver's screen (js/views/driver.js) shows for one stay.
-export const driverWhat = (stay) => ({ mark: "宿泊", title: str(stay.name) || str(stay.nameJp), nameJp: stay.nameJp, addressJp: stay.addressJp });
+export const driverWhat = (stay) => ({ mark: "Stay", title: str(stay.name), name: str(stay.name), address: str(stay.addressEn) });
 
 export function mountStayCard(root, store, { driver = null, where = null, keep = null, clock = null, onCompass = () => {}, onEdit = () => {}, onBooking = () => {} } = {}) {
   const scrim = el("div", "scrim");
@@ -471,7 +442,7 @@ export function mountStayCard(root, store, { driver = null, where = null, keep =
       close(false);
       return;
     }
-    // Redrawn with the stay's words; closed when it lost its Japanese.
+    // Redrawn with the stay's words; closed when it lost its address.
     if (driverOpen()) driver.update(driverWhat(stay));
     const far = where ? stayDistance(stay, where.current()) : "";
     const tag = tagOf(stay);

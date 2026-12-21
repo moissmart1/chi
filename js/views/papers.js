@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // 書類入れ Papers (issue #94, the owner's pick B on 2026-11-30): the papers for the
-// whole trip (insurance, an eSIM, a rail pass, a passport copy), opened from
+// whole trip (insurance, an eSIM, a transit pass, a passport copy), opened from
 // the 書類 slip that sticks out of the top of the pass case
 // (js/views/passcase.js). A sheet of the reservation pad (.sheet.ck, the trip
 // check's paper and print): 旅行中 For the whole trip, not for one day and how
@@ -47,7 +47,7 @@ export function mountPapers(phone, store, keep, { clock = null, onPaper = () => 
   sheet.inert = true;
   const top = el("div", "sheet-top");
   const title = el("span");
-  title.append(deco("i", "ck-h", "書類入れ"), el("i", "", "Documents"));
+  title.append(el("i", "", "Documents"));
   const done = el("button", "", "Done");
   done.type = "button";
   done.id = "papersDone";
@@ -90,7 +90,7 @@ export function mountPapers(phone, store, keep, { clock = null, onPaper = () => 
     const st = p.status;
     b.setAttribute("aria-label", "Document: " + p.title + (st ? ", " + st.label + (st.kind === "have" ? ", on this phone" : ", needs signal once") : ", no picture yet. Add it") + whoseWords(p.whose));
     const d = el("span", "ck-d");
-    d.append(deco("i", "", p.jp));
+    d.append(deco("i", "", p.word));
     const m = el("span", "ck-b");
     m.append(el("b", "", p.title || "Document"), el("span", "ck-w", line(p)));
     b.append(d, m, whoseCol(p.whose));
@@ -102,7 +102,7 @@ export function mountPapers(phone, store, keep, { clock = null, onPaper = () => 
     sig = JSON.stringify(list);
     const hadFocus = body.contains(document.activeElement) ? document.activeElement.dataset.id || document.activeElement.className : null;
     const sec = el("div", "ck-sec");
-    sec.append(deco("i", "ck-jp", "旅行中"), "For the whole trip, not for one day");
+    sec.append("For the whole trip, not for one day");
     const kept = list.filter((p) => p.status && p.status.kind === "have").length;
     if (list.length) sec.append(el("em", "", kept + " on this phone"));
     const rows = el("div", "ck-rows");

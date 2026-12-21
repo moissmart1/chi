@@ -119,7 +119,7 @@ test("bookStampSVG: a long name is made to fit its arc; every drawing in the lib
     assert.ok(bookStampSVG(1, { ...D1, motif: key }, DEFS).includes(MOTIFS[key]), key);
   }
   assert.equal(Object.keys(MOTIFS).length, 12);
-  assert.match(MOTIFS.crest, />MAT</);
+  assert.match(MOTIFS.crest, />WENDY’S</);
   assert.equal((MOTIFS.crest.match(/M[\d.]+ [\d.]+L/g) || []).length, 12, "twelve ticks");
 });
 

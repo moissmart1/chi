@@ -28,7 +28,7 @@ test("the bar holds exactly Days, To-do, Tickets, Money, Photos, Settings and Ad
   assert.deepEqual(keys, ["days", "beforeBtn", "ticketsBtn", "money", "photosBtn", "youBtn", "ring"]);
   const photos = nav[1].match(/<button\b[^>]*id="photosBtn"[^>]*>([\s\S]*?)<\/button>/);
   assert.match(photos[0], /\bhidden\b/, "hidden until the desk can be opened");
-  assert.equal(photos[1], "Photos<small>写真部</small>", "the word and 写真部, no icon, no pill");
+  assert.equal(photos[1], "Photos", "the word alone, no icon, no pill");
 });
 
 test("Settings leaves the phone's bar only while Photos is in it; the rail keeps it", () => {

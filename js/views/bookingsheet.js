@@ -2,7 +2,7 @@
 // The booking sheet (version 50, 1A, the owner's pick on 2026-11-28): a booking is
 // not a ticket. Its slip on an open stop (.r-bk, js/views/ticket.js) opens a
 // sheet of the reservation pad, the trip check sheet's paper and print: the
-// slip with its counterfoil 控 (the time, the title, the facts), the sentence
+// slip with its counterfoil (the time, the title, the facts), the sentence
 // for staff, the confirmation's pages (tap one to enlarge it) and whether
 // they are on this phone. Never a torn stub; the screen is not kept awake.
 //
@@ -47,9 +47,7 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
   sheet.inert = true;
   const top = el("div", "sheet-top");
   const title = el("span");
-  const h = el("i", "ck-h", "予約票");
-  h.setAttribute("aria-hidden", "true");
-  title.append(h, el("i", "", "Booking"));
+  title.append(el("i", "", "Booking"));
   const done = el("button", "", "Done");
   done.type = "button";
   done.id = "bksDone";
@@ -98,16 +96,16 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
 
   function facts(stop) {
     const rows = [
-      ["予約番号", "Booking ref", str(stop.tkRef)],
-      ["名義", "Name", str(stop.tkName)],
-      ["人数", "People", str(stop.tkPeople)],
-      ["座席", "Seat", str(stop.tkSeat)],
-    ].filter((r) => r[2]);
+      ["Booking ref", str(stop.tkRef)],
+      ["Name", str(stop.tkName)],
+      ["People", str(stop.tkPeople)],
+      ["Seat", str(stop.tkSeat)],
+    ].filter((r) => r[1]);
     if (!rows.length) return null;
     const dl = el("dl", "bks-f");
-    for (const [jp, en, v] of rows) {
+    for (const [en, v] of rows) {
       const d = el("div");
-      d.append(el("dt", "", jp + " " + en), el("dd", "", v));
+      d.append(el("dt", "", en), el("dd", "", v));
       dl.append(d);
     }
     return dl;
@@ -127,12 +125,10 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
     sheet.setAttribute("aria-label", "Booking: " + name);
     const time = /^\d{2}:\d{2}$/.test(stop.time || "") ? stop.time : "";
 
-    // The slip and its counterfoil 控.
+    // The slip and its counterfoil.
     const slip = el("div", "bks-slip");
     const stub = el("div", "rv-stub");
-    const hk = el("b", "bks-hk", "控");
-    hk.setAttribute("aria-hidden", "true");
-    stub.append(el("span", "rv-no", time), hk);
+    stub.append(el("span", "rv-no", time));
     const b = el("div", "bks-b");
     const day = stop.date ? dayHead(stop.date, []).en : "";
     b.append(el("span", "rv-l", [day, time].filter(Boolean).join(" · ")), el("b", "bks-t", name));
@@ -146,16 +142,14 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
     const said = staffLines(stop);
     if (said) {
       const p = el("p", "bks-say");
-      const jp = el("b", "", said.jp);
-      jp.lang = "ja";
-      p.append(jp, el("span", "", said.en));
+      p.append(el("span", "", said.en));
       parts.push(p);
     }
 
     // The confirmation's pages.
     const pages = pagesOf();
     if (pages.length) {
-      const cap = el("div", "bks-cap", "予約確認書 Confirmation, " + pagesWord(pages.length));
+      const cap = el("div", "bks-cap", "Confirmation, " + pagesWord(pages.length));
       cap.append(el("span", "", "Tap to enlarge"));
       const grid = el("div", "bks-pages" + (pages.length === 1 ? " is-one" : ""));
       const nums = pictureNumbers(store.state.tickets, keep.have);
@@ -178,9 +172,9 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
 
     // Whether it works with no signal.
     const kept = el("p", "bks-kept");
-    if (!pages.length) kept.append(el("b", "", "文字"), el("span", "", "Text only, always on this phone."));
-    else if (pages.every((t) => keep.have(t.id))) kept.append(el("b", "", "保存済"), el("span", "", "On this phone. Works with no signal."));
-    else kept.append(el("b", "is-dash", "未保存"), el("span", "", "Not on this phone yet. Needs signal once."));
+    if (!pages.length) kept.append(el("span", "", "Text only, always on this phone."));
+    else if (pages.every((t) => keep.have(t.id))) kept.append(el("span", "", "On this phone. Works with no signal."));
+    else kept.append(el("span", "", "Not on this phone yet. Needs signal once."));
     parts.push(kept);
     body.replaceChildren(...parts);
     if (hadFocus && opened) done.focus({ preventScroll: true });

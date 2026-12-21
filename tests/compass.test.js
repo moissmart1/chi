@@ -44,11 +44,11 @@ test("turns take the short way round", () => {
 });
 
 test("directions and distances in words", () => {
-  assert.deepEqual(pointOf(0), { jp: "北", en: "north" });
-  assert.deepEqual(pointOf(112), { jp: "東", en: "east" }, "just short of southeast");
-  assert.deepEqual(pointOf(125), { jp: "南東", en: "southeast" });
-  assert.deepEqual(pointOf(359), { jp: "北", en: "north" });
-  assert.deepEqual(pointOf(-45), { jp: "北西", en: "northwest" });
+  assert.deepEqual(pointOf(0), { short: "N", en: "north" });
+  assert.deepEqual(pointOf(112), { short: "E", en: "east" }, "just short of southeast");
+  assert.deepEqual(pointOf(125), { short: "SE", en: "southeast" });
+  assert.deepEqual(pointOf(359), { short: "N", en: "north" });
+  assert.deepEqual(pointOf(-45), { short: "NW", en: "northwest" });
   assert.equal(distanceText(3), "10 m");
   assert.equal(distanceText(347), "350 m");
   assert.equal(distanceText(1360), "1.4 km");

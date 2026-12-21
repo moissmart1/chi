@@ -809,20 +809,8 @@ function start() {
     onEdit: (id) => paperSheet.edit(id),
     onAdd: () => paperSheet.add(),
   });
-  // A meal's slip (the meal line): a box with picks on the day's ticket opens
-  // it; Show staff holds up the driver's card with the shop's words over it,
-  // and closing that comes back to the slip.
-  const mealSheet = mountMealSheet(phone, store, {
-    onStaff: (pick, back) => driver.open({
-      mark: "食",
-      title: pick.name || pick.nameJp,
-      nameJp: pick.nameJp,
-      addressJp: "",
-      to: "お店の方へ",
-      ask: ["このお店を", "探しています。"],
-      foot: "Show this to ask the way, or at the door.",
-    }, back),
-  });
+  // A meal's slip (the meal line): a box with picks on the day's ticket opens it.
+  const mealSheet = mountMealSheet(phone, store);
   const closeDaySheets = () => {
     compass.close(false);
     driver.close(false);
@@ -1357,32 +1345,9 @@ function start() {
     }
     return out;
   };
-  // An open stop's 行先 (#95): the driver's screen with the stop's time and
-  // title for the one holding the phone. While it is up a store change
-  // redraws it from the stop as it is now; a stop removed, or one that lost
-  // its Japanese, closes it. Done gives focus back to the block (found again
-  // if a redraw replaced it).
-  let driverStop = null;
-  const liveStop = (id) => (store.state.stops || []).find((x) => x && x.id === id && !x.deleted) || null;
-  const stopWhat = (st) => ({ mark: "行先", title: [st.time, st.title].filter(Boolean).join(" "), nameJp: st.nameJp, addressJp: st.addressJp });
-  const openStopDriver = (id, button) => {
-    const st = liveStop(id);
-    if (!st) return;
-    closeForDays();
-    const block = () => (button.isConnected ? button : document.querySelector('#rail .r[data-id="' + CSS.escape(id) + '"] .dst'));
-    if (driver.open(stopWhat(st), block)) driverStop = id;
-  };
-  driver.onChange((on) => {
-    if (!on) driverStop = null;
-  });
+  // A trip taken off the phone: the driver's screen closes and empties.
   store.subscribe((s) => {
-    if (s && s.status === "nokey") {
-      driver.close(false);
-      return;
-    }
-    if (!driverStop || !driver.isOpen()) return;
-    const st = liveStop(driverStop);
-    driver.update(st ? stopWhat(st) : null);
+    if (s && s.status === "nokey") driver.close(false);
   });
   // A look-only link (issue 103): every callback but All days does nothing (the keys are not drawn; this is the guard behind).
   const days = mountDays(document.getElementById("vDays"), store, {
@@ -1406,7 +1371,7 @@ function start() {
       closeForDays();
       stayCard.open(id, row);
     },
-    // The door's Show to driver (#183 L2 C): the stay's Japanese on the driver's screen; Done gives focus back to the key.
+    // The door's Show to driver (#183 L2 C): the stay's address on the driver's screen; Done gives focus back to the key.
     onDoorDriver: (id, key) => {
       if (viewer()) return;
       const stay = (store.state.stays || []).find((x) => x && x.id === id && !x.deleted);
@@ -1458,7 +1423,6 @@ function start() {
     },
     // The booking slip: the booking sheet (it closes the others itself).
     onBooking: (id, button) => (viewer() ? undefined : bookingSheet.open(id, button)),
-    onDriver: (id, button) => (viewer() ? undefined : openStopDriver(id, button)),
     // A meal's box: its slip (the other sheets over Days close first).
     onMeal: (date, meal, opener) => {
       if (viewer()) return;

@@ -5,7 +5,7 @@
 // meal with a status only its one row), read-only.
 
 export const MEALS = ["breakfast", "lunch", "dinner"];
-export const LABEL = { breakfast: ["朝食", "Breakfast"], lunch: ["昼食", "Lunch"], dinner: ["夕食", "Dinner"] };
+export const LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 // When a meal is over, in minutes past midnight in the trip's zone: 10:30, 15:00, 22:00.
 export const ENDS = { breakfast: 630, lunch: 900, dinner: 1320 };
 const STATUS = ["included", "flight", "planned"];
@@ -71,5 +71,5 @@ export function mapsUrl(pick) {
 // The box's name for a screen reader: "Lunch, next meal: Kiri Soba, 4 min, 2 picks".
 export function boxLabel(entry, isNext) {
   const w = boxWords(entry);
-  return LABEL[entry.meal][1] + (isNext ? ", next meal" : "") + (w.main ? ": " + w.main : "") + (w.sub ? ", " + w.sub.split(" · ").join(", ") : "");
+  return LABEL[entry.meal] + (isNext ? ", next meal" : "") + (w.main ? ": " + w.main : "") + (w.sub ? ", " + w.sub.split(" · ").join(", ") : "");
 }

@@ -26,26 +26,16 @@ test("part of a place finds it and marks it in the sub line", () => {
   assert.equal(r[0].sub.slice(...r[0].marks.sub), "village");
 });
 
-test("the title, place, Japanese name and sign are searched, Japanese as typed; the detail is not", () => {
+test("the title and place are searched; the detail is not", () => {
   const s = state([
     stop({ id: "d", date: "2037-12-13", title: "A", detail: "Booked for 14:00" }),
-    stop({ id: "j", date: "2037-12-13", title: "B", signJp: "渋谷スカイ", place: "Sky deck" }),
-    stop({ id: "n", date: "2037-12-13", title: "C", nameJp: "一蘭 渋谷店" }),
+    stop({ id: "p", date: "2037-12-13", title: "B", place: "Sky deck" }),
   ]);
   assert.deepEqual(findStops(s, "booked", NOW), []);
-  assert.deepEqual(findStops(s, "渋谷", NOW).map((x) => x.id), ["j", "n"]);
-  const r = findStops(s, "スカイ", NOW)[0];
-  assert.equal(r.sub, "Day 3 \u00b7 渋谷スカイ \u00b7 Sky deck", "a match only in the sign shows the sign");
-  assert.equal(r.sub.slice(...r.marks.sub), "スカイ");
-  const n = findStops(s, "一蘭", NOW)[0];
-  assert.equal(n.sub, "Day 3 \u00b7 一蘭 渋谷店");
-  assert.equal(n.sub.slice(...n.marks.sub), "一蘭");
-});
-
-test("a plain kana finds a voiced one and the underline covers the whole character", () => {
-  const r = findStops(state([stop({ date: "2037-12-13", title: "東京ダンス" })]), "東京タ", NOW);
-  assert.equal(r.length, 1);
-  assert.equal(r[0].title.slice(...r[0].marks.title), "東京ダ");
+  const r = findStops(s, "sky", NOW)[0];
+  assert.equal(r.id, "p");
+  assert.equal(r.sub, "Day 3 \u00b7 Sky deck");
+  assert.equal(r.sub.slice(...r.marks.sub), "Sky");
 });
 
 test("a stop on the evening before is found as Day 1 and goes before that day's stops", () => {

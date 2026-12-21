@@ -10,38 +10,38 @@ import { slotModel } from "../js/nextticket.js";
 import { printOf } from "../js/bulkbatch.js";
 
 const PEOPLE = ["Mika", "Aron", "Tess"];
-const FULL = "board=ひかり 123 博多; en=Hikari 123 for Hakata; kind=shinkansen; from=品川 Shinagawa; to=名古屋 Nagoya; arr=10:15; track=24; car=7; seats=10A Mika, 10B Aron, 10C Tess; gate=suica; off=Arrives track 15.; walk=Down the stairs.; miss=11:00 ひかり 125";
+const FULL = "board=Lake Flyer 123 Harbour; en=Lake Flyer 123 for Harbour; kind=train; from=North Park; to=Riverton; arr=10:15; track=24; car=7; seats=10A Mika, 10B Aron, 10C Tess; gate=card; off=Arrives track 15.; walk=Down the stairs.; miss=11:00 Lake Flyer 125";
 const stop = (id, time, ride, o = {}) => ({ id, date: "2037-12-12", time, title: "Ride " + id, ride, deleted: false, tkSeat: "", ...o });
 
 test("parseRide: the full line, every key", () => {
   assert.deepEqual(parseRide(FULL), {
-    board: "ひかり 123 博多", en: "Hikari 123 for Hakata", kind: "shinkansen",
-    from: { jp: "品川", en: "Shinagawa" }, to: { jp: "名古屋", en: "Nagoya" }, arr: "10:15", track: "24", car: "7",
+    board: "Lake Flyer 123 Harbour", en: "Lake Flyer 123 for Harbour", kind: "train",
+    from: { en: "North Park" }, to: { en: "Riverton" }, arr: "10:15", track: "24", car: "7",
     seats: [{ seat: "10A", who: "Mika" }, { seat: "10B", who: "Aron" }, { seat: "10C", who: "Tess" }],
-    gate: "suica", fare: "", noic: false, off: "Arrives track 15.", walk: "Down the stairs.", miss: "11:00 ひかり 125",
+    gate: "card", fare: "", nocard: false, off: "Arrives track 15.", walk: "Down the stairs.", miss: "11:00 Lake Flyer 125",
   });
 });
 
 test("parseRide: order and spacing free, keys in any case, unknown keys ignored", () => {
-  const r = parseRide("  TRACK = 3 ;board=こだま 700 新大阪;  colour = red ; Kind=BUS");
-  assert.equal(r.board, "こだま 700 新大阪");
+  const r = parseRide("  TRACK = 3 ;board=Bus 700 Lakeside;  colour = red ; Kind=BUS");
+  assert.equal(r.board, "Bus 700 Lakeside");
   assert.equal(r.track, "3");
   assert.equal(r.kind, "bus");
   assert.equal(r.colour, undefined);
 });
 
 test("parseRide: absent keys are empty; kind is train by default", () => {
-  assert.deepEqual(parseRide("board=快速 東京"), {
-    board: "快速 東京", en: "", kind: "train", from: { jp: "", en: "" }, to: { jp: "", en: "" }, arr: "", track: "", car: "", seats: [], gate: "", fare: "", noic: false, off: "", walk: "", miss: "",
+  assert.deepEqual(parseRide("board=Rapid Harbour"), {
+    board: "Rapid Harbour", en: "", kind: "train", from: { en: "" }, to: { en: "" }, arr: "", track: "", car: "", seats: [], gate: "", fare: "", nocard: false, off: "", walk: "", miss: "",
   });
 });
 
 test("parseRide: a key that breaks its rule is dropped, the rest stays", () => {
-  const base = "board=ひかり 123 博多; track=24";
+  const base = "board=Lake Flyer 123 Harbour; track=24";
   const cases = [
-    ["en=" + "x".repeat(41), "en", ""], ["kind=plane", "kind", "train"], ["from=" + "あ".repeat(31), "from", { jp: "", en: "" }],
-    ["to=" + "a".repeat(31), "to", { jp: "", en: "" }], ["arr=25:00", "arr", ""], ["arr=9:30", "arr", ""], ["car=12345", "car", ""],
-    ["seats=" + "1A, ".repeat(21), "seats", []], ["gate=card", "gate", ""], ["fare=" + "¥".repeat(13), "fare", ""], ["noic=no", "noic", false],
+    ["en=" + "x".repeat(41), "en", ""], ["kind=plane", "kind", "train"], ["kind=shinkansen", "kind", "train"], ["from=" + "f".repeat(31), "from", { en: "" }],
+    ["to=" + "a".repeat(31), "to", { en: "" }], ["arr=25:00", "arr", ""], ["arr=9:30", "arr", ""], ["car=12345", "car", ""],
+    ["seats=" + "1A, ".repeat(21), "seats", []], ["gate=suica", "gate", ""], ["gate=ic", "gate", ""], ["fare=" + "$".repeat(13), "fare", ""], ["nocard=no", "nocard", false],
     ["off=" + "o".repeat(91), "off", ""], ["walk=" + "w".repeat(91), "walk", ""], ["miss=" + "m".repeat(61), "miss", ""],
   ];
   for (const [bad, key, want] of cases) {
@@ -49,7 +49,7 @@ test("parseRide: a key that breaks its rule is dropped, the rest stays", () => {
     assert.deepEqual(r[key], want, bad);
     assert.equal(r.track, "24", bad);
   }
-  assert.equal(parseRide("board=ひかり; track=123456789").track, "");
+  assert.equal(parseRide("board=Flyer; track=123456789").track, "");
 });
 
 test("parseRide: no board, or a board too long, is no card; empty and non-strings are null", () => {
@@ -58,7 +58,7 @@ test("parseRide: no board, or a board too long, is no card; empty and non-string
 });
 
 test("parseRide: a 400-letter line reads", () => {
-  const line = ("board=ひかり 123 博多; off=" + "o".repeat(90) + "; walk=" + "w".repeat(90) + "; miss=" + "m".repeat(60) + "; en=" + "e".repeat(25) + "; seats=" + "1A, ".repeat(19) + "1A; x=").padEnd(400, "z");
+  const line = ("board=Lake Flyer 123 Harbour; off=" + "o".repeat(90) + "; walk=" + "w".repeat(90) + "; miss=" + "m".repeat(60) + "; en=" + "e".repeat(17) + "; seats=" + "1A, ".repeat(19) + "1A; x=").padEnd(400, "z");
   assert.equal([...line].length, 400);
   const r = parseRide(line);
   assert.equal(r.off.length, 90);
@@ -80,24 +80,22 @@ test("parseRide: seats must each be a seat (row number and A to E) with an optio
 });
 
 test("parseRide: a key given twice is dropped, not guessed", () => {
-  const r = parseRide("board=ひかり 123 博多; track=24; track=25; car=7");
+  const r = parseRide("board=Lake Flyer 123 Harbour; track=24; track=25; car=7");
   assert.equal(r.track, "");
   assert.equal(r.car, "7");
-  assert.equal(parseRide("board=ひかり; board=こだま"), null, "two boards: no card");
+  assert.equal(parseRide("board=Flyer; board=Rapid"), null, "two boards: no card");
 });
 
-test("parseRide: Japanese and English split at the first ASCII letter", () => {
+test("parseRide: a station is its words as typed", () => {
   const r = (v) => parseRide("board=b; from=" + v).from;
-  assert.deepEqual(r("東京 Tokyo"), { jp: "東京", en: "Tokyo" });
-  assert.deepEqual(r("富山駅前 Toyama Station"), { jp: "富山駅前", en: "Toyama Station" });
-  assert.deepEqual(r("東京"), { jp: "東京", en: "" });
-  assert.deepEqual(r("Tokyo"), { jp: "", en: "Tokyo" });
+  assert.deepEqual(r("North Park"), { en: "North Park" });
+  assert.deepEqual(r("  Harbour Station "), { en: "Harbour Station" });
 });
 
-test("rideCard: mine prints my seat; the others in trip order with their names; the band says reserved seat", () => {
+test("rideCard: mine prints my seat; the others in trip order with their names; the band says the kind", () => {
   const c = rideCard(stop("a", "08:11", FULL), [], "aron", PEOPLE);
   assert.deepEqual(c.seat, { mode: "mine", mine: "10B", others: [{ seat: "10A", who: "Mika" }, { seat: "10C", who: "Tess" }], all: ["10A", "10B", "10C"] });
-  assert.deepEqual(c.band, { jp: "新幹線指定券", en: "Reserved seat" });
+  assert.deepEqual(c.band, { en: "Train" });
   assert.equal(c.line, "08:11 · Track 24 · Car 7 · 10B");
   assert.equal(c.rest, "Track 24 · Car 7 · 10B");
   const t = rideCard(stop("a", "08:11", FULL), [], "Tess", PEOPLE);
@@ -128,16 +126,16 @@ test("rideCard: no seats is mode none, and tkSeat is never read", () => {
   const c = rideCard(stop("a", "08:11", "board=b; track=2", { tkSeat: "Car 9 · 4D" }), [], "Mika", PEOPLE);
   assert.deepEqual(c.seat, { mode: "none", mine: "", others: [], all: [] });
   assert.equal(c.line, "08:11 · Track 2");
-  assert.deepEqual(rideCard(stop("a", "08:11", "board=b; kind=shinkansen"), [], "", []).band, { jp: "新幹線", en: "Shinkansen" });
+  assert.deepEqual(rideCard(stop("a", "08:11", "board=b; kind=bus"), [], "", []).band, { en: "Bus" });
 });
 
 test("rideCard: the change is the next ride 1 to 45 minutes after the arrival, the same day", () => {
-  const first = stop("a", "08:11", "board=ひかり 123 博多; arr=10:15");
-  const next = (time, o = {}) => stop("b", time, "board=特急 しなの 長野; to=長野 Nagano; gate=paper; fare=¥990; noic=yes; walk=Up the stairs.; miss=11:00", o);
+  const first = stop("a", "08:11", "board=Lake Flyer 123 Harbour; arr=10:15");
+  const next = (time, o = {}) => stop("b", time, "board=Express Hilltown; to=Hilltown; gate=paper; fare=US$9.90; nocard=yes; walk=Up the stairs.; miss=11:00", o);
   const c = rideCard(first, [first, next("10:30")], "", PEOPLE);
   assert.deepEqual(c.change, {
-    id: "b", min: 15, time: "10:30", board: "特急 しなの 長野", to: { jp: "長野", en: "Nagano" }, walk: "Up the stairs.",
-    chips: [{ text: "現金 CASH ¥990", style: "inv" }, { text: "きっぷ PAPER TICKET", style: "" }, { text: "Suica", style: "no" }], miss: "11:00",
+    id: "b", min: 15, time: "10:30", board: "Express Hilltown", to: { en: "Hilltown" }, walk: "Up the stairs.",
+    chips: [{ text: "CASH US$9.90", style: "inv" }, { text: "PAPER TICKET", style: "" }, { text: "Transit card", style: "no" }], miss: "11:00",
   });
   assert.equal(rideCard(first, [first, next("11:00")], "", PEOPLE).change.min, 45);
   assert.equal(rideCard(first, [first, next("11:01")], "", PEOPLE).change, null, "46 minutes");
@@ -146,30 +144,29 @@ test("rideCard: the change is the next ride 1 to 45 minutes after the arrival, t
   assert.equal(rideCard(first, [first, next("10:30", { date: "2037-12-13" })], "", PEOPLE).change, null, "another day");
   assert.equal(rideCard(first, [first, next("10:30", { ride: "" })], "", PEOPLE).change, null, "not a ride");
   // A deleted ride is skipped for the live one after it; a stop with no ride between is passed over.
-  const live = stop("c", "10:40", "board=快速 長野");
+  const live = stop("c", "10:40", "board=Rapid Hilltown");
   const plain = stop("p", "10:20", "");
   assert.equal(rideCard(first, [first, next("10:30", { deleted: true }), plain, live], "", PEOPLE).change.id, "c");
-  const noArr = stop("a", "08:11", "board=ひかり 123 博多");
+  const noArr = stop("a", "08:11", "board=Lake Flyer 123 Harbour");
   assert.equal(rideCard(noArr, [noArr, next("08:30")], "", PEOPLE).change, null, "no arrival");
 });
 
-test("rideCard: the gate and the chips, for every gate, with and without a fare and noic", () => {
+test("rideCard: the gate and the chips, for every gate, with and without a fare and nocard", () => {
   const card = (rest) => rideCard(stop("a", "08:11", "board=b; " + rest), [], "", []);
-  assert.deepEqual(card("gate=suica").gate, { kind: "suica", big: "Suica タッチ", say: "Tap your own Suica at the gate. Your seat is on it. Nothing to show, no paper." });
-  assert.deepEqual(card("gate=ic").gate, { kind: "ic", big: "IC タッチ", say: "Tap any IC card. The fare comes off it." });
-  assert.deepEqual(card("gate=voucher").gate, { kind: "voucher", big: "引換", say: "Show the voucher at the counter first." });
-  for (const g of ["suica", "ic", "voucher"]) {
+  assert.deepEqual(card("gate=card").gate, { kind: "card", big: "TAP CARD", say: "Tap your transit card or pass at the gate. Nothing to show, no paper." });
+  assert.deepEqual(card("gate=voucher").gate, { kind: "voucher", big: "VOUCHER", say: "Show the voucher at the counter first." });
+  for (const g of ["card", "voucher"]) {
     assert.deepEqual(card("gate=" + g).chips, []);
-    assert.deepEqual(card("gate=" + g + "; fare=¥100").chips, [], "a fare prints only for cash or paper");
-    assert.deepEqual(card("gate=" + g + "; noic=yes").chips, [{ text: "Suica", style: "no" }]);
+    assert.deepEqual(card("gate=" + g + "; fare=US$1").chips, [], "a fare prints only for cash or paper");
+    assert.deepEqual(card("gate=" + g + "; nocard=yes").chips, [{ text: "Transit card", style: "no" }]);
   }
   assert.equal(card("gate=paper").gate, null);
-  assert.deepEqual(card("gate=paper").chips, [{ text: "きっぷ PAPER TICKET", style: "" }]);
-  assert.deepEqual(card("gate=paper; fare=¥500; noic=yes").chips, [{ text: "現金 CASH ¥500", style: "inv" }, { text: "きっぷ PAPER TICKET", style: "" }, { text: "Suica", style: "no" }]);
+  assert.deepEqual(card("gate=paper").chips, [{ text: "PAPER TICKET", style: "" }]);
+  assert.deepEqual(card("gate=paper; fare=US$5; nocard=yes").chips, [{ text: "CASH US$5", style: "inv" }, { text: "PAPER TICKET", style: "" }, { text: "Transit card", style: "no" }]);
   assert.equal(card("gate=cash").gate, null);
-  assert.deepEqual(card("gate=cash").chips, [{ text: "現金 CASH", style: "inv" }]);
-  assert.deepEqual(card("gate=cash; fare=¥300").chips, [{ text: "現金 CASH ¥300", style: "inv" }]);
-  assert.deepEqual(card("noic=yes").chips, [{ text: "Suica", style: "no" }]);
+  assert.deepEqual(card("gate=cash").chips, [{ text: "CASH", style: "inv" }]);
+  assert.deepEqual(card("gate=cash; fare=US$3").chips, [{ text: "CASH US$3", style: "inv" }]);
+  assert.deepEqual(card("nocard=yes").chips, [{ text: "Transit card", style: "no" }]);
   assert.equal(card("").gate, null);
 });
 
@@ -184,7 +181,7 @@ test("a flight with a ride cell is not a ride card; a deleted stop is none", () 
 
 // ---- the Tickets tab and the slot on Days ----
 const TRIP = { name: "Trip", start: "2037-12-10", end: "2037-12-20", tz: "Asia/Tokyo" };
-const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineJp: "線", lineEn: "Line", lineColour: "#336699" }));
+const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineEn: "Line", lineColour: "#336699" }));
 const state = (stops, tickets) => ({ status: "ready", me: "Aron", people: PEOPLE.map((name) => ({ name })), trip: TRIP, days: DAYS, stops, tickets, ticketsReady: true });
 const pic = (id, stopId) => ({ id, stop: stopId, who: "", seat: "", page: 1, mime: "image/png" });
 const BEFORE = Date.parse("2037-12-11T10:00:00+09:00");
@@ -196,7 +193,7 @@ test("pass case: a pictured ride keeps its place and carries its card; a stop wi
   assert.deepEqual([c.next.id, ...c.later.map((t) => t.id)], ["z", "a"]);
   assert.equal(c.next.ride, null);
   const a = c.later[0];
-  assert.equal(a.ride.board, "ひかり 123 博多");
+  assert.equal(a.ride.board, "Lake Flyer 123 Harbour");
   assert.equal(a.ride.line, "08:11 · Track 24 · Car 7 · 10B");
   assert.equal(a.title, "Ride a");
   assert.equal(c.toCome, 2);
@@ -208,20 +205,20 @@ test("pass case: a pictured ride keeps its place and carries its card; a stop wi
 test("slot on Days: a ride's title is the board and from → to; its line is the day and the card's line", () => {
   const s = state([stop("a", "08:11", FULL)], [pic("pa", "a")]);
   const m = slotModel(s, BEFORE, { have: () => true });
-  assert.equal(m.title, "ひかり 123 博多 · Shinagawa → Nagoya");
+  assert.equal(m.title, "Lake Flyer 123 Harbour · North Park → Riverton");
   assert.equal(m.line, "Sat Dec 12 · 08:11 · Track 24 · Car 7 · 10B");
-  assert.match(m.aria, /Hikari 123 for Hakata, Sat Dec 12 08:11, track 24, car 7, your seat 10B/);
+  assert.match(m.aria, /Lake Flyer 123 for Harbour, Sat Dec 12 08:11, track 24, car 7, your seat 10B/);
   // Today, with a leave line: the lead then the track, car and seat.
   const t = slotModel(s, DAY, { have: () => true });
   assert.match(t.line, / · Track 24 · Car 7 · 10B$/);
   // A ride without from or to: the board alone.
-  const b = slotModel(state([stop("a", "08:11", "board=快速 東京; track=2")], [pic("pa", "a")]), BEFORE, { have: () => true });
-  assert.equal(b.title, "快速 東京");
+  const b = slotModel(state([stop("a", "08:11", "board=Rapid Harbour; track=2")], [pic("pa", "a")]), BEFORE, { have: () => true });
+  assert.equal(b.title, "Rapid Harbour");
   assert.equal(b.line, "Sat Dec 12 · 08:11 · Track 2");
 });
 
 test("bulk add's print: a stop with no ride line prints as before; one given a ride line since is changed (Take all back leaves it)", () => {
   const plain = { id: "s", date: "2037-12-12", time: "08:11", title: "Train" };
   assert.equal(printOf({ ...plain, ride: "" }), printOf(plain));
-  assert.notEqual(printOf({ ...plain, ride: "board=ひかり 123 博多" }), printOf(plain));
+  assert.notEqual(printOf({ ...plain, ride: "board=Lake Flyer 123 Harbour" }), printOf(plain));
 });

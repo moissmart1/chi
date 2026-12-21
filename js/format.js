@@ -4,7 +4,6 @@
 import { HOME_CURRENCY, HOME_SIGN, TRIP_SIGN, TRIP_UTC_OFFSET_MS, TRIP_ZONE_WORD } from "./trip.js";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WK = ["日", "月", "火", "水", "木", "金", "土"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // The trip's owner: the first person by order, or "the organiser" with no trip loaded.
@@ -40,22 +39,22 @@ export function typed(e) {
 const parts = (date) => date.split("-").map(Number); // "2037-12-11" -> [2037, 12, 11]
 const weekday = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
-// A receipt day heading: { jp, en, city }.
+// A receipt day heading: { en, city }.
 export function dayHead(day, days) {
-  if (day === "pre") return { jp: "出発前", en: "Before the trip", city: "" };
+  if (day === "pre") return { en: "Before the trip", city: "" };
   const [y, m, d] = parts(day);
   const w = weekday(y, m, d);
   const row = (days || []).find((x) => x.date === day);
-  return { jp: m + "月" + d + "日(" + WK[w] + ")", en: WD[w] + " " + MON[m - 1] + " " + d, city: (row && row.city) || "" };
+  return { en: WD[w] + " " + MON[m - 1] + " " + d, city: (row && row.city) || "" };
 }
 
 const WD_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-// A date's weekday: { jp: "水", en: "Wed", long: "Wednesday" }.
+// A date's weekday: { en: "Wed", long: "Wednesday" }.
 export function weekdayOf(day) {
   const [y, m, d] = parts(day);
   const w = weekday(y, m, d);
-  return { jp: WK[w], en: WD[w], long: WD_LONG[w] };
+  return { en: WD[w], long: WD_LONG[w] };
 }
 
 // The register's day: "Sat 12", or "Before" for before the trip.

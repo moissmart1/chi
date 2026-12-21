@@ -20,14 +20,13 @@
 //   over Days.
 //
 // sealFor(kind, person, name, cls): a whose seal (.wh-s), used by the slot,
-// the pass case, the stub and the Days 券 line:
+// the pass case, the stub and the Days ticket line:
 //   "me" your picture with the vermilion ring (initials with none), "other"
-//   another holder's picture with an ink ring, "all" 全, "none" a dashed ring.
+//   another holder's picture with an ink ring, "all" the word All, "none" a dashed ring.
 //   It is decoration inside a labelled button: alt="" and aria-hidden.
 
 import { slotModel } from "../nextticket.js";
 import { fillSeal } from "../picture.js";
-import { keyJp } from "../keyjp.js";
 import { sameName } from "../tickets.js";
 
 const LOOK_MS = 30000;
@@ -45,7 +44,7 @@ export function sealFor(kind, person, name, cls = "") {
   const s = el("span", "wh-s" + (kind === "me" ? " is-me" : kind === "other" ? " is-dim" : kind === "all" ? " is-all" : kind === "none" ? " is-none" : "") + (cls ? " " + cls : ""));
   s.setAttribute("aria-hidden", "true");
   if (kind === "me" || kind === "other") fillSeal(s, person || null, name || "");
-  else if (kind === "all") s.textContent = "全";
+  else if (kind === "all") s.textContent = "All";
   return s;
 }
 
@@ -62,8 +61,6 @@ export function mountNextTicket(phone, store, { clock = null, keep = null, where
   const seal = el("span", "ntk-seal");
   const mid = el("span", "ntk-m");
   const label = el("small", "ntk-l");
-  const lj = el("span", "ntk-lj");
-  lj.setAttribute("aria-hidden", "true");
   const le = el("span", "ntk-le");
   // The warning in the label's place: an earlier stop where you have no code.
   const warn = el("span", "ntk-w");
@@ -72,7 +69,7 @@ export function mountNextTicket(phone, store, { clock = null, keep = null, where
   const w3 = el("span", "ntk-w3");
   warn.append(w1, w2, w3);
   warn.hidden = true;
-  label.append(lj, le, warn);
+  label.append(le, warn);
   const title = el("b", "ntk-t");
   const tag = el("em", "ntk-tag");
   tag.setAttribute("aria-hidden", "true");
@@ -85,7 +82,7 @@ export function mountNextTicket(phone, store, { clock = null, keep = null, where
   line.append(lw, ld);
   mid.append(label, title, line);
   const go = el("span", "ntk-go");
-  go.append(keyJp("切符"), el("span", "", "Show"));
+  go.append(el("span", "", "Show"));
   b.append(seal, mid, go);
   const lip = el("span", "ntk-lip");
   lip.setAttribute("aria-hidden", "true");
@@ -123,10 +120,8 @@ export function mountNextTicket(phone, store, { clock = null, keep = null, where
       box.style.removeProperty("--line-ink");
     }
     const warned = !!m.warn;
-    set(lj, warned ? "" : m.label.jp + " ");
     set(le, warned ? "" : m.label.en);
     box.classList.toggle("has-warn", warned);
-    lj.hidden = warned;
     le.hidden = warned;
     warn.hidden = !warned;
     set(w1, !warned ? "" : sideways && sideways.matches ? "No code: " : "No code for you at ");
@@ -139,7 +134,7 @@ export function mountNextTicket(phone, store, { clock = null, keep = null, where
     set(lw, head);
     set(ld, m.line.slice(head.length));
     if (b.getAttribute("aria-label") !== m.aria) b.setAttribute("aria-label", m.aria);
-    // The seal: your picture (mine), 全 (all of us, a reference), an empty dashed ring (none).
+    // The seal: your picture (mine), All (all of us, a reference), an empty dashed ring (none).
     const me = typeof s.me === "string" ? s.me : "";
     const person = k === "mine" ? (s.people || []).find((p) => p && sameName(p.name, me)) || null : null;
     const want = JSON.stringify([k, me, photoSig(person)]);

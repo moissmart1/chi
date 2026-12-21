@@ -5,10 +5,9 @@
 // findStops(state, query, nowMs)
 //   -> [{ id, date, time, title, sub, dayNo, line, used, marks }]
 // A match is the query (trimmed, two characters or more, case and accents
-// folded) inside the title, place, Japanese name or Japanese sign of a stop
+// folded) inside the title or place of a stop
 // that is not deleted and sits on a day of the plan or on its evening before
-// (前夜: shown as that day's, "Day 1 \u00b7 The evening before"). A match only in
-// the Japanese name or sign is shown in the sub line, so the hit makes sense. Results run by date, then in the
+// (shown as that day's, "Day 1 \u00b7 The evening before"). Results run by date, then in the
 // Days screen's order, at most MAX_HITS of them (30 results means 30 or more).
 // marks: { title, sub }, each null or the [start, end) of the match in that
 // text, so the view can underline it with text nodes and a <mark> element;
@@ -21,7 +20,6 @@ export const MAX_HITS = 30;
 // One character at a time, so a position in the folded text is a position in
 // the original: accents off, case off, width variants folded.
 const MARKS = /[\u0300-\u036f]/g;
-const KANA_MARK = /[\u3099\u309a]/;
 function fold(text) {
   let out = "";
   const at = []; // at[i]: where in the original the folded character i came from
@@ -42,14 +40,12 @@ function fold(text) {
 }
 
 // [start, end) of the first match of needle in text (original positions), or
-// null. A voiced kana is a kana and a mark, so a plain kana ends inside it: the
-// match then takes in the mark, and the underline covers the whole character.
+// null.
 function spot(text, needle) {
   const h = fold(text);
   const k = h.out.indexOf(needle);
   if (k < 0) return null;
-  let end = k + needle.length;
-  while (end < h.out.length && KANA_MARK.test(h.out[end])) end++;
+  const end = k + needle.length;
   return [h.at[k], h.to[end - 1]];
 }
 
@@ -67,18 +63,9 @@ export function findStops(state, query, nowMs) {
     for (const stop of stopsFor(stops, date)) {
       const title = str(stop.title);
       const place = str(stop.place);
-      const jps = [str(stop.nameJp), str(stop.signJp)].filter(Boolean);
       const inTitle = spot(title, needle);
       const inPlace = place ? spot(place, needle) : null;
-      let jp = null; // the Japanese name or sign the match is in, with its range
-      for (const t of jps) {
-        const r = spot(t, needle);
-        if (r) {
-          jp = { text: t, range: r };
-          break;
-        }
-      }
-      if (!inTitle && !inPlace && !jp) continue;
+      if (!inTitle && !inPlace) continue;
       const m = stopMin(stop);
       const used = date < now.date || (date === now.date && m !== null && m < now.minutes);
       const lead = label;
@@ -88,10 +75,7 @@ export function findStops(state, query, nowMs) {
         if (range) subMark = [sub.length + 3 + range[0], sub.length + 3 + range[1]];
         sub += " \u00b7 " + t;
       };
-      if (!inTitle && !inPlace && jp) {
-        add(jp.text, jp.range);
-        if (place) sub += " \u00b7 " + place;
-      } else if (place) add(place, inPlace);
+      if (place) add(place, inPlace);
       if (used) sub += " \u00b7 used";
       if (m === null) sub += " \u00b7 no time set";
       hits.push({

@@ -75,7 +75,7 @@ export function mountBoard({ onHotel = () => {}, onMoney = () => {} } = {}) {
   const keyDot = el("span", "k-dot", " · ");
   keyBig.append(keyFar, keyDot, el("span", "k-hotel", "Hotel"));
   const keySmall = el("small");
-  keySmall.append(hide(el("i", "", "方位")), document.createTextNode("Compass"));
+  keySmall.append(document.createTextNode("Compass"));
   keyWords.append(keyBig, keySmall);
   key.append(rose, keyWords);
   clkIn.append(reading, first, sep, second, say, key);

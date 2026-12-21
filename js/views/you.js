@@ -80,7 +80,7 @@ const FAILED_MS = 3000; // how long a row says it did not
 const PULLED_MS = 4000; // how long Planner payments says what came in
 
 const MARKUP = `
-<div class="sheet-top"><span>Settings<i>設定</i></span><button type="button" id="youDone">Done</button></div>
+<div class="sheet-top"><span>Settings</span><button type="button" id="youDone">Done</button></div>
 <div class="set">
   <div class="set-h" id="setWhoH">Which one are you?</div>
   <div class="set-who" id="setWho"></div>
@@ -101,15 +101,15 @@ const MARKUP = `
     <input type="file" accept="image/*" id="setPicFile" tabindex="-1" aria-hidden="true" hidden>
   </div>
   <button type="button" class="set-r" id="setSound"><span>Stamp sound</span><b id="setSoundV">On</b></button>
-  <button type="button" class="set-r set-where" id="setWhere" hidden><span><span class="set-where-l"><span class="here">現在地</span>Location</span><small id="setWhereS"></small><small id="setWhereWhy" hidden></small></span><b id="setWhereV" data-w="Phone said no"></b></button>
-  <button type="button" class="set-r" id="setBulk" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">一括</span>Add tickets</span><small>Many ticket files at once, yours or anyone’s on the trip</small></span><b>Open</b></button>
+  <button type="button" class="set-r set-where" id="setWhere" hidden><span><span class="set-where-l">Location</span><small id="setWhereS"></small><small id="setWhereWhy" hidden></small></span><b id="setWhereV" data-w="Phone said no"></b></button>
+  <button type="button" class="set-r" id="setBulk" hidden><span><span class="set-bulk-l">Add tickets</span><small>Many ticket files at once, yours or anyone’s on the trip</small></span><b>Open</b></button>
   <button type="button" class="set-r" id="setPlanTake" aria-expanded="false" aria-controls="plannerReview" hidden><span>Import from planner</span><b>Open</b></button>
   <div id="plannerReview" class="sl" hidden></div>
-  <button type="button" class="set-r" id="setPapers"><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">書類</span>Documents</span><small>insurance, eSIM, rail pass</small></span><b>Open</b></button>
-  <button type="button" class="nt" id="setListNt" hidden><span class="nt-k" aria-hidden="true">検札</span><span class="nt-t" id="setListNtT"></span><u>Check ›</u></button>
-  <button type="button" class="set-r" id="setCheck" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">点検</span>Trip check</span><small id="setCheckS">What the trip is still missing, and who has opened</small></span><b id="setCheckV">Open</b></button>
-  <button type="button" class="set-r" id="setLinks" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">合鍵</span>Links</span><small>A new link for someone, or revoke one</small></span><b>Open</b></button>
-  <button type="button" class="set-r" id="setPhone" hidden><span><span class="set-bulk-l"><span class="ikk" aria-hidden="true">端末</span>This phone</span><small id="setPhoneS"></small></span><b id="setPhoneV"></b></button>
+  <button type="button" class="set-r" id="setPapers"><span><span class="set-bulk-l">Documents</span><small>insurance, eSIM, transit pass</small></span><b>Open</b></button>
+  <button type="button" class="nt" id="setListNt" hidden><span class="nt-t" id="setListNtT"></span><u>Check ›</u></button>
+  <button type="button" class="set-r" id="setCheck" hidden><span><span class="set-bulk-l">Trip check</span><small id="setCheckS">What the trip is still missing, and who has opened</small></span><b id="setCheckV">Open</b></button>
+  <button type="button" class="set-r" id="setLinks" hidden><span><span class="set-bulk-l">Links</span><small>A new link for someone, or revoke one</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setPhone" hidden><span><span class="set-bulk-l">This phone</span><small id="setPhoneS"></small></span><b id="setPhoneV"></b></button>
   <button type="button" class="set-r" id="setTix" hidden><span>Ticket pictures<small id="setTixS"></small></span><b id="setTixV">On Wi‑Fi and mobile</b></button>
   <button type="button" class="set-r" id="setHist"><span>History<small>Every change, with undo</small></span><b>Open</b></button>
   <button type="button" class="set-r" id="setFreshRow"><span>Last updated<small>Tap to refresh</small></span><b id="setFresh" data-w="Up to date 00:00"></b></button>

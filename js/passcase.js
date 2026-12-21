@@ -107,8 +107,8 @@ function laterWhose(stop, me, people) {
   return { kind: other ? "all" : "mine", seat: lineSeatFor(stop, me, people), holders: [], count: 0 };
 }
 
-// A paper's kind in the case's kanji (issue #94).
-export const PAPER_JP = { insurance: "保険", esim: "通信", pass: "周遊券", passport: "旅券", other: "書類" };
+// A paper's kind in a word (issue #94).
+export const PAPER_WORD = { insurance: "Insurance", esim: "eSIM", pass: "Transit pass", passport: "Passport", other: "Document" };
 const livePapers = (s) => (s && s.status === "ready" ? list(s.papers).filter((p) => p && typeof p.id === "string" && p.id && !p.deleted) : []);
 
 export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
@@ -138,8 +138,8 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
     const mark = paperMark(p, tickets, have);
     return {
       id: p.id,
-      kind: PAPER_JP[p.kind] ? p.kind : "other",
-      jp: PAPER_JP[p.kind] || PAPER_JP.other,
+      kind: PAPER_WORD[p.kind] ? p.kind : "other",
+      word: PAPER_WORD[p.kind] || PAPER_WORD.other,
       title: str(p.title),
       note: str(p.note),
       status: mark ? statusOf(mark) : null,

@@ -181,7 +181,8 @@ export function mountPlanTake(entry, panel, store, storage) {
         if (!rows.length && !more) continue;
         const h = dayHead(day.date, store.state.days);
         const heading = el("h3", "sl-hd");
-        heading.append(el("b", "", h.en), el("span", "", day.eve ? "前夜 · " + h.jp : h.jp));
+        heading.append(el("b", "", h.en));
+        if (day.eve) heading.append(el("span", "", "The evening before"));
         nodes.push(heading, ...rows);
         if (more) nodes.push(el("p", "sl-key", more));
         count += rows.length + (more ? 1 : 0);

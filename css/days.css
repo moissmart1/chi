@@ -18,10 +18,10 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
    The mark's words are drawn here, not in the markup: the counter's own text stays "Day 3 of 11". It is the app's boxed tag (支払, 指定). */
 .bar-all{display:inline-flex;vertical-align:middle;align-items:center;gap:4px;margin-left:8px;height:22px;padding:0 6px 1px;border:1.5px solid var(--dim);border-radius:2px;color:var(--text);
   font-style:normal;font-size:12px;font-weight:900;white-space:nowrap}
-.bar-all::before{content:"全日程 All days"}
+.bar-all::before{content:"All days"}
 .bar-all::after{content:"▾";font-size:9px;color:var(--dim)}
 /* On a 320 px phone there is no room for the English: the Japanese alone. */
-@media (max-width:350px){ .bar-all::before{content:"全日程"} }
+@media (max-width:350px){ .bar-all::before{content:"All"} }
 /* The Today key (Mo, 2026-12-12; look A): after the 全日程 mark, only while another day is in view. The mark's own box, filled. */
 .bar-today{flex:none;display:inline-flex;align-items:center;min-width:44px;min-height:44px;margin:-4px auto -4px -2px;padding:0;border:0;background:none;color:var(--text);font:inherit;touch-action:manipulation}
 .bar-today[hidden]{display:none}
@@ -32,7 +32,7 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .bar-today:focus-visible{outline:none}
 .bar-today:focus-visible span{outline:2px solid var(--text);outline-offset:2px}
 /* Room for the key: with a word ("used") the mark is the Japanese alone; at 320 the word is not drawn (it stays in the text). */
-.bar-t.with-key.has-word .bar-all::before{content:"全日程"}
+.bar-t.with-key.has-word .bar-all::before{content:"All"}
 @media (max-width:350px){
   .bar-today{margin-left:-5px}
   .bar-today span{padding:0 6px 1px}

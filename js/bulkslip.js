@@ -104,10 +104,10 @@ export function defaultPick(card) {
   return card && card.choices && card.choices.length ? "c0" : "out";
 }
 
-// "Day 5", or "前夜" for the evening before the first day (issue 124).
+// "Day 5", or "The evening before" for the evening before the first day (issue 124).
 const dayName = (date, state) => {
   const m = dayMark(date, state.days || [], state.eves);
-  return m === "前夜" ? m : "Day " + m.slice(1);
+  return m === "Eve" ? "The evening before" : "Day " + m.slice(1);
 };
 
 // A file card's head and name: its line (id, day and time) or its file name.

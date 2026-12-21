@@ -34,8 +34,8 @@ const hasTotal = (night) => !!night && night.total > 0;
 
 export function nightsShort(night) {
   if (!hasTotal(night)) return "";
-  if (night.total === 1) return "1泊";
-  return night.state === "on" ? night.n + " / " + night.total + "泊" : night.total + "泊";
+  if (night.total === 1) return "1 night";
+  return night.state === "on" ? night.n + " / " + night.total + " nights" : night.total + " nights";
 }
 
 export function nightsLong(night) {
@@ -88,14 +88,14 @@ export function stayDayNums(stay, days) {
 
 export function peopleWord(v) {
   const t = str(v);
-  return /^\d+$/.test(t) ? t + "名" : t;
+  return /^\d+$/.test(t) ? t + (t === "1" ? " person" : " people") : t;
 }
 
 export function cardCell(stay, mark) {
   const ref = str(stay && stay.tkRef);
-  if (ref) return { jp: "予約番号", en: "Booking no.", value: ref };
-  if (mark && mark.kind === "pics") return { jp: "予約確認書", en: "Confirmation", value: mark.label };
-  return { jp: "予約", en: "Booking", value: str(stay && stay.tkName) || "Booked" };
+  if (ref) return { en: "Booking no.", value: ref };
+  if (mark && mark.kind === "pics") return { en: "Confirmation", value: mark.label };
+  return { en: "Booking", value: str(stay && stay.tkName) || "Booked" };
 }
 
 // How to get in to a self check-in stay (issue 136, look C), or null when it

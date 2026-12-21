@@ -10,23 +10,21 @@
 //   clock.now(), never Date.now(), and is judged in the trip's time zone.
 // - where: the phone's position (js/where.js), or null. While its choice is
 //   unset (an older Not now reads as unset), today's next stop prints
-//   "現在地 From here? Turn on" (.r-hereoff, Q4 C): a tap asks the phone, and
+//   "From here? Turn on" (.r-hereoff, Q4 C): a tap asks the phone, and
 //   nothing declines; it stays until Location is on. Never shown while the
 //   phone has no signal (the store's online false). Location Off in You
 //   stays off: never asked again.
 // - onHotel(key): the strip's hotel key was tapped (the compass on tonight's
-//   stay, js/app.js openCompass). onMoney(): the strip's 全日程 終了 was
+//   stay, js/app.js openCompass). onMoney(): the strip's "All days · Over" was
 //   tapped while something is left to settle.
 // - onAllDays(): the counter was tapped. onStay(stayId): a ticket's stay row
 //   was tapped. onAddStop(date): a ticket's ＋ Add a stop was tapped.
 //   onStop(stopId, hint): an open stop's Edit was tapped; hint { at: "ticket" }
 //   when it was the empty place of a ticket still to come (.r-tk0).
 // - tickets: { mark(stop, state), stayMark(stay, state), subscribe(fn) } (the
-//   券 box and Show ticket, and a stay's booking on its 宿泊 line,
+//   ticket line and Show ticket, and a stay's booking on its Tonight line,
 //   js/tickets.js), or null; onTicket(stopId, button): Show ticket was tapped;
 //   onBooking(stopId, button): an open stop's booking slip (.r-bk) was tapped.
-//   onDriver(stopId, button): an open stop's 行先 block (its Japanese for a
-//   taxi driver) was tapped.
 // - The door (#183 L2 C, js/staywords.js doorNow): on arrival night a slip
 //   (.door-slip) stands between the strip and the rail with the stay's code,
 //   address, Show to driver (onDoorDriver(stayId, button)) and Map; Hotel card
@@ -80,7 +78,6 @@
 // redraw.
 
 import { STORAGE_PREFIX } from "../config.js";
-import { keyJp } from "../keyjp.js";
 import { TRIP_TZ } from "../trip.js";
 import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, nightOf, NIGHT_ENDS_MIN, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
 import { issuer, dayShort, dayHead } from "../format.js";
@@ -97,7 +94,6 @@ import { pinOn } from "./compass.js";
 import { doorPaper } from "./staycard.js";
 import { doorNow, nightsShort } from "../staywords.js";
 import { ownerOf } from "../check.js";
-import { transitFor, packFor } from "../bags.js";
 import { mealsFor, mealNow } from "../meals.js";
 import { cardFrames } from "../frames.js";
 import { frameState, shortLine, two } from "../photos.js";
@@ -124,7 +120,7 @@ const drawn = new WeakMap();
 // line, and without its distances (they move as the phone does).
 const LEAD = /(<b class="r-lv)(?: is-late)?(">)[^<]*(<\/b>)/;
 const DIST = /(<span class="dist">)[^<]*(<\/span>)/g;
-// And without its 券 (or 予) line and the words on Show ticket's right (whose
+// And without its ticket (or booking) line and the words on Show ticket's right (whose
 // it is, a picture reaching this phone, a person's picture changed: issue
 // #83) and on the booking slip's right (its pages reaching this phone), so a
 // row keeps its node, and Show ticket or the slip the focus handed back to it.
@@ -181,7 +177,7 @@ function patchRows(rows, fresh) {
   while (rows.children.length > want.length) rows.lastElementChild.remove();
 }
 
-// The 前夜 strip: its heading replaced when it changed, its rows patched as
+// The evening-before strip: its heading replaced when it changed, its rows patched as
 // the ticket's own are.
 function patchEve(old, fresh) {
   const h = old.querySelector(".eve-h");
@@ -190,7 +186,7 @@ function patchEve(old, fresh) {
   const rows = old.querySelector(".rows");
   const nr = fresh.querySelector(".rows");
   if (rows && nr) patchRows(rows, nr);
-  // The strip's 宿泊 row: replaced when it changed, added when new, gone when gone.
+  // The strip's Tonight row: replaced when it changed, added when new, gone when gone.
   const st = old.querySelector(":scope > .tk-stay");
   const ns = fresh.querySelector(":scope > .tk-stay");
   if (st && ns) {
@@ -253,7 +249,7 @@ function patchTicket(old, fresh) {
   return old;
 }
 
-export function mountDays(root, store, { clock, where = null, storage = null, onHotel = () => {}, onMoney = () => {}, onAllDays = () => {}, onStay = () => {}, onStop = () => {}, onAddStop = () => {}, onStampBook = () => {}, held = () => false, tickets = null, onTicket = () => {}, onBooking = () => {}, onDriver = () => {}, onPaid = () => {}, onDoorDriver = () => {}, onDoorEdit = () => {}, onMeal = () => {}, seal = null, ready = null, frames = null, onFrame = () => {}, onFrameNo = () => {} } = {}) {
+export function mountDays(root, store, { clock, where = null, storage = null, onHotel = () => {}, onMoney = () => {}, onAllDays = () => {}, onStay = () => {}, onStop = () => {}, onAddStop = () => {}, onStampBook = () => {}, held = () => false, tickets = null, onTicket = () => {}, onBooking = () => {}, onPaid = () => {}, onDoorDriver = () => {}, onDoorEdit = () => {}, onMeal = () => {}, seal = null, ready = null, frames = null, onFrame = () => {}, onFrameNo = () => {} } = {}) {
   const count = el("button", "bar-t");
   count.type = "button";
   count.id = "dayCount";
@@ -310,9 +306,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   slip.setAttribute("aria-live", "off"); // the count is not read at every step (rdySay says the start and the end)
   slip.hidden = true;
   const slipP = el("p");
-  const slipB = el("b", "", "ご案内");
-  slipB.setAttribute("aria-hidden", "true");
-  slipP.append(slipB, document.createTextNode("Your tickets, seats and door codes are here, saved so they work with no signal."));
+  slipP.append(document.createTextNode("Your tickets, seats and door codes are here, saved so they work with no signal."));
   const slipC = el("div", "here-c");
   slip.append(slipP, slipC);
   // The door (#183 L2 C): a slip at the head of Days on arrival night, with the
@@ -359,10 +353,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     } else {
       const head = el("div", "door-h");
       const lead = el("span");
-      const jp = el("b", "", "宿泊");
-      jp.setAttribute("aria-hidden", "true");
-      lead.append(jp, "Tonight");
-      const nm = typeof shown.stay.name === "string" && shown.stay.name.trim() ? shown.stay.name.trim() : typeof shown.stay.nameJp === "string" ? shown.stay.nameJp.trim() : "";
+      lead.append("Tonight");
+      const nm = typeof shown.stay.name === "string" ? shown.stay.name.trim() : "";
       head.append(lead, el("strong", "", nm));
       const nights = nightsShort(shown.night);
       if (nights) head.append(el("i", "", nights));
@@ -389,9 +381,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     slip.hidden = !line || !!doorSig;
     if (!line) return;
     const a = el("span");
-    const box = el("i", "box", line.jp);
-    box.setAttribute("aria-hidden", "true");
-    a.append(box, document.createTextNode(line.text));
+    a.append(document.createTextNode(line.text));
     const parts = [a];
     if (line.right) parts.push(el("span", "", line.right));
     if (line.pct !== null) {
@@ -423,7 +413,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const v = typeof t === "string" ? t.trim() : "";
     if (!v) return "";
     const s1 = v.charAt(0).toUpperCase() + v.slice(1);
-    return /[.!?。]$/.test(s1) ? s1 : s1 + ".";
+    return /[.!?]$/.test(s1) ? s1 : s1 + ".";
   };
   // Inserting or taking out the slip never moves what the reader is looking at: when the view is
   // scrolled, it moves by what the rail moved (a browser that anchors the scroll itself moves nothing).
@@ -455,7 +445,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       const b = el("div", "fr-b");
       const h = el("p", "fr-h");
       if (f.daily === true) {
-        const chip = el("i", "fr-chip", "毎日");
+        const chip = el("i", "fr-chip", "Daily");
         chip.setAttribute("aria-hidden", "true");
         h.append(chip);
       }
@@ -686,7 +676,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (!moves && !again) recheck = false;
   }
 
-  // 伝言: copy a stop's meeting details and pin a note showing exactly what went.
+  // Copy meeting details: copy a stop's meeting details and pin a note showing exactly what went.
   const msgTimers = new WeakMap();
   async function copyMeeting(r, key) {
     const s = store.state;
@@ -706,9 +696,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       note.setAttribute("role", "status");
       const head = el("div", "r-memo-h");
       const lead = el("span");
-      const jp = el("i", "", "伝言");
-      jp.setAttribute("aria-hidden", "true");
-      lead.append(jp, el("span", "r-memo-t"));
+      lead.append(el("span", "r-memo-t"));
       const tick = el("b", "", "✓");
       tick.setAttribute("aria-hidden", "true");
       head.append(lead, tick);
@@ -728,7 +716,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const rest = () => {
       if (!key.isConnected) return;
       key.classList.remove("is-done");
-      key.replaceChildren(keyJp("伝言"), "Copy meeting details");
+      key.replaceChildren("Copy meeting details");
     };
     if (ok) {
       key.classList.add("is-done");
@@ -800,7 +788,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (dates.length) parts.push(el("span", "bar-n", "Day " + (cur + 1) + " of " + dates.length));
     if (word) parts.push(" ", el("i", "", word));
     if (dates.length) {
-      // The boxed 全日程 mark follows the word (#190 B, A). Its words are drawn by css/days.css (.bar-all), so the counter's own text stays "Day 3 of 11 today".
+      // The boxed "All days" mark follows the word (#190 B, A). Its words are drawn by css/days.css (.bar-all), so the counter's own text stays "Day 3 of 11 today".
       const mark = el("em", "bar-all");
       mark.setAttribute("aria-hidden", "true");
       parts.push(mark);
@@ -1046,13 +1034,6 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       onAddStop(add.dataset.date);
       return;
     }
-    // 行先 on an open stop: its driver's screen (the row stays open).
-    const dst = ev.target.closest(".dst");
-    if (dst) {
-      const r = dst.closest(".r[data-id]");
-      if (r) onDriver(r.dataset.id, dst);
-      return;
-    }
     // Who paid? under the stop that has just passed: the register, with the stop's name in "what was it?".
     const who = ev.target.closest(".r-who");
     if (who) {
@@ -1078,14 +1059,14 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       if (r) onStop(r.dataset.id, { at: "ticket", coming: true });
       return;
     }
-    // A frame's line (写真): Photos on that frame. The row stays as it is.
+    // A frame's line: Photos on that frame. The row stays as it is.
     const frl = ev.target.closest(".r-fr");
     if (frl) {
       onFrame(Number(frl.dataset.frame), frl);
       return;
     }
     // Lost? on a closed row (#152 C): the stop opens (the note has its place
-    // under the keys) and its meeting details are copied as 伝言 copies them.
+    // under the keys) and its meeting details are copied as Copy meeting details copies them.
     const lost = ev.target.closest(".r-lost");
     if (lost) {
       const r = lost.closest(".r[data-id]");
@@ -1283,7 +1264,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const onCards = dm ? cardFrames(dm, now) : {};
     days.forEach((day, i) => {
       const state = states[i];
-      // 前夜: the evening before this day.
+      // The evening before this day.
       const eve = eveBefore(s.eves, day.date);
       const dayStops = stopsFor(stops, day.date);
       const nextId = state === "today" ? nextStopId(dayStops, now.minutes) : null;
@@ -1297,8 +1278,6 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         state,
         header: header(day),
         stops: dayStops,
-        // Bags sent ahead: on their way today, and to pack tonight (js/bags.js).
-        bag: { transit: transitFor(stops, day.date), pack: packFor(stops, day.date) },
         stays,
         total: dayTotalTrip(expenses, day.date),
         today: now.date,
@@ -1335,10 +1314,10 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         model.meals = meals;
         model.mealNow = mealNow(state, now.minutes);
       }
-      // A day in its own zone (T1 現地時刻): its word, and the two clocks while it is today.
+      // A day in its own zone (T1 local time): its word, and the two clocks while it is today.
       const zone = zoneOf(s.trip, day);
       model.zone = zone === home ? null : { word: zoneWord(zone), clocks: state === "today" ? zoneClocks(s, nowMs, zone) : null };
-      // 前夜: the evening before this day, with its stops, judged by its own day.
+      // The evening before this day, with its stops, judged by its own day.
       const eveStops = eve ? stopsFor(stops, eve.date) : [];
       if (eveStops.length) {
         const eveState = dayState(eve.date, now.date);
@@ -1369,7 +1348,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         const near = nearStops(dayStops, here);
         if (Object.keys(near).length) model.near = near;
       }
-      // The stops with a ticket: the 券 box and Show ticket. None, no key at all.
+      // The stops with a ticket: the ticket line and Show ticket. None, no key at all.
       if (tickets && !viewer) {
         const tix = {};
         for (const st of model.eve ? eveStops.concat(dayStops) : dayStops) {
@@ -1377,7 +1356,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
           if (m) tix[st.id] = m;
         }
         if (Object.keys(tix).length) model.tix = tix;
-        // The night's stay with a booking: 券 and the key-tag chip on its line,
+        // The night's stay with a booking: how it stands and the key-tag chip on its line,
         // with that ticket's own night (today's, before 04:00, last night's).
         const m = model.stay && tickets.stayMark ? tickets.stayMark(model.stay, s) : null;
         if (m) model.stayTag = { ...m, ...nightOf(model.stay, { today: day.date, minutes: day.date === now.date ? now.minutes : NIGHT_ENDS_MIN }) };
@@ -1534,7 +1513,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   render(store.state);
   store.subscribe(render);
   if (where) where.subscribe(() => render(store.state));
-  // A picture reaching this phone turns its 券 box solid.
+  // A picture reaching this phone updates its ticket line.
   if (tickets && tickets.subscribe) tickets.subscribe(() => render(store.state));
   // The desk's changes (its index, a shot added): the frame lines are drawn again; the slip may go.
   if (frames && frames.subscribe) frames.subscribe(() => {

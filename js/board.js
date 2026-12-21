@@ -124,7 +124,7 @@ export function hotelKey(s, nowMs, { here = null, pinOf = () => null } = {}) {
 
 export function overFor(s, nowMs, owed) {
   if (!ready(s) || !tripOver(s, nowMs)) return null;
-  const head = { kind: "over", small: "全日程", big: "終了", l1: "The trip is over." };
+  const head = { kind: "over", small: "All days", big: "Over", l1: "The trip is over." };
   const o = owed() || {};
   const open = list(o.list);
   const held = o.held > 0 ? o.held : 0;

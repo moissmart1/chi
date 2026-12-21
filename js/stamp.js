@@ -77,7 +77,7 @@ export function paidStampSVG(seed) {
     '<g mask="url(#pm' + id + ')" fill="' + INK + '">' +
     '<circle cx="50" cy="50" r="43" fill="none" stroke="' + INK + '" stroke-width="5.5"/>' +
     '<circle cx="' + f1(50 + sx) + '" cy="' + f1(50 + sy) + '" r="45.4" fill="none" stroke="' + INK + '" stroke-width="1.2" opacity=".4" stroke-linecap="round" stroke-dasharray="' + f1(30 + r() * 60) + " " + f1(20 + r() * 40) + '"/>' +
-    '<text x="' + f1(tx) + '" y="70" text-anchor="middle" font-family="Zen Antique, Hiragino Mincho ProN, Yu Mincho, serif" font-size="58">済</text>' +
+    '<text x="' + f1(tx) + '" y="60" text-anchor="middle" font-family="Zen Kaku Gothic New, Hiragino Sans, sans-serif" font-weight="900" font-size="27" textLength="64" lengthAdjust="spacingAndGlyphs">PAID</text>' +
     "</g></svg>";
 }
 
@@ -108,8 +108,8 @@ export function gateStampSVG(seed, place, date, mark) {
     '<text x="50" y="82" font-size="13">' + esc(mark) + "</text></g></svg>";
 }
 
-// The square seal (角印) that lands on a settled slip's head: 精算済 in a
-// double box, with "SETTLED 2037.12.19" under it. `day` is "YYYY-MM-DD"; it
+// The square seal that lands on a settled slip's head: SETTLED in a
+// double box, with "2037.12.19" under it. `day` is "YYYY-MM-DD"; it
 // is printed only when it is one, so the string is built from digits and
 // constants and may be set with innerHTML. The wear's ids carry a "b", so the
 // seal never shares a mask with the paid stamp drawn from the same seed.
@@ -119,11 +119,11 @@ export function boxSealSVG(seed, day) {
   const r = rng(id);
   const defs = wear("b" + id, r, 100);
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day));
-  const date = m ? "SETTLED " + m[1] + "." + m[2] + "." + m[3] : "SETTLED";
+  const date = m ? m[1] + "." + m[2] + "." + m[3] : "";
   return '<svg viewBox="0 0 100 46" width="100%" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" +
     '<g mask="url(#pmb' + id + ')" fill="' + INK + '" text-anchor="middle">' +
     '<rect x="2" y="2" width="96" height="42" rx="2" fill="none" stroke="' + INK + '" stroke-width="2.6"/>' +
     '<rect x="5.5" y="5.5" width="89" height="35" fill="none" stroke="' + INK + '" stroke-width=".9"/>' +
-    '<text x="50" y="27" font-size="19" font-family="Zen Antique, Hiragino Mincho ProN, Yu Mincho, serif" letter-spacing="4" textLength="66" lengthAdjust="spacingAndGlyphs">精算済</text>' +
-    '<text x="50" y="37.5" font-size="7.5" font-family="Zen Kaku Gothic New, Hiragino Sans, sans-serif" font-weight="900" letter-spacing=".6" textLength="' + (m ? 80 : 36) + '" lengthAdjust="spacingAndGlyphs">' + date + "</text></g></svg>";
+    '<text x="50" y="' + (m ? 27 : 30) + '" font-size="16" font-family="Zen Kaku Gothic New, Hiragino Sans, sans-serif" font-weight="900" letter-spacing="2" textLength="72" lengthAdjust="spacingAndGlyphs">SETTLED</text>' +
+    (m ? '<text x="50" y="37.5" font-size="7.5" font-family="Zen Kaku Gothic New, Hiragino Sans, sans-serif" font-weight="900" letter-spacing=".6" textLength="44" lengthAdjust="spacingAndGlyphs">' + date + "</text>" : "") + "</g></svg>";
 }

@@ -32,7 +32,7 @@ const MSG = {
 };
 
 const MARKUP = `
-<div class="sheet-top"><span>Back to the hotel<i>帰り道</i></span><button type="button" id="cpDone">Done</button></div>
+<div class="sheet-top"><span>Back to the hotel</span><button type="button" id="cpDone">Done</button></div>
 <div class="cp" id="cpBody">
   <div class="cp-pick" id="cpPick" role="group" aria-label="Which hotel" hidden></div>
   <div class="cp-to" id="cpTo"><b id="cpName"></b><span id="cpEn"></span></div>
@@ -41,17 +41,17 @@ const MARKUP = `
       <circle cx="100" cy="100" r="96" class="cp-rim"/>
       <circle cx="100" cy="100" r="78" class="cp-ring"/>
       <g id="cpTicks"></g>
-      <text x="100" y="40" class="cp-n">北</text>
-      <text x="160" y="104" class="cp-l">東</text>
-      <text x="100" y="168" class="cp-l">南</text>
-      <text x="40" y="104" class="cp-l">西</text>
+      <text x="100" y="40" class="cp-n">N</text>
+      <text x="160" y="104" class="cp-l">E</text>
+      <text x="100" y="168" class="cp-l">S</text>
+      <text x="40" y="104" class="cp-l">W</text>
       <text x="100" y="22" class="cp-ne">N</text>
     </svg>
     <svg class="cp-needle" id="cpNeedle" viewBox="0 0 200 200" focusable="false">
       <path d="M100 30 L111 100 L100 92 L89 100 Z" class="cp-tip"/>
       <path d="M100 170 L111 100 L100 108 L89 100 Z" class="cp-tail"/>
     </svg>
-    <span class="cp-hub">宿</span>
+    <span class="cp-hub">H</span>
   </div>
   <div class="lcd cp-lcd" id="cpLcd">
     <div class="cp-far" id="cpFar">– – –</div>
@@ -239,11 +239,10 @@ export function mountCompass(root, store, { clock, storage, where } = {}) {
       pinRow.hidden = true;
       return;
     }
-    const jp = str(s.nameJp);
     const en = str(s.name);
-    nameEl.textContent = jp || en;
-    enEl.textContent = jp && en ? en : "";
-    enEl.hidden = !(jp && en);
+    nameEl.textContent = en;
+    enEl.textContent = "";
+    enEl.hidden = true;
 
     const t = spot;
     hotelBearing = t && here ? bearing(here, t) : null;
@@ -260,7 +259,7 @@ export function mountCompass(root, store, { clock, storage, where } = {}) {
       const p = pointOf(deg);
       const f = distanceText(m);
       if (far.textContent !== f) far.textContent = f;
-      const w = (m > HERE_M ? p.jp + " · " : "") + wayText(m, deg, here.accuracy);
+      const w = (m > HERE_M ? p.short + " · " : "") + wayText(m, deg, here.accuracy);
       if (way.textContent !== w) way.textContent = w;
     } else {
       if (far.textContent !== "– – –") far.textContent = "– – –";

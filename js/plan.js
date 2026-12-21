@@ -4,7 +4,6 @@
 // be missing or blank, because a person can type into the Sheet by hand.
 
 import { dateIn } from "./time.js";
-import { bagKind } from "./bags.js";
 import { tripCents } from "./money.js";
 import { TRIP_TZ } from "./trip.js";
 import { metres, walkMinutes, distanceText, point } from "./geo.js";
@@ -321,10 +320,9 @@ export const looksLikeFlight = (stop) => {
 // It is the last timed stop whose time has gone (isPast), and only when it carries nothing that was paid for
 // before (ticket, booking or a ticket still to come: `held(stop)`), is not a flight, and nothing has been
 // rung up for today since it began (`rungSince(instantMs)`). stops in stopsFor order.
-const NOT_PAID = new Set(["collect", "leave"]);
 export function paidAskId(stops, minutes, nextId, { held = () => false, rungSince = () => false, tz = TRIP_TZ } = {}) {
   let last = null;
-  for (const x of stops) if (!x.deleted && !NOT_PAID.has(bagKind(x)) && isPast(x, minutes, nextId) && (!last || stopMin(x) >= stopMin(last))) last = x;
+  for (const x of stops) if (!x.deleted && isPast(x, minutes, nextId) && (!last || stopMin(x) >= stopMin(last))) last = x;
   if (!last || held(last) || looksLikeFlight(last)) return null;
   return rungSince(instantOf(tz, last.date, stopMin(last))) ? null : last.id;
 }
@@ -598,7 +596,7 @@ export function viewMapsUrl(stop) {
 export function stayMapsUrl(stay) {
   const link = safeHref(stay.place);
   if (link) return link;
-  const q = str(stay.place) || str(stay.addressJp) || str(stay.name);
+  const q = str(stay.place) || str(stay.addressEn) || str(stay.name);
   return q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : "";
 }
 
@@ -614,15 +612,14 @@ export function inkFor(hex) {
 
 export function header(day) {
   const d = day || {};
-  const jp = str(d.lineJp);
   const en = str(d.lineEn);
   const ink = inkFor(d.lineColour);
-  const fromJp = str(d.fromJp), fromEn = str(d.fromEn), toJp = str(d.toJp), toEn = str(d.toEn);
+  const fromEn = str(d.fromEn), toEn = str(d.toEn);
   return {
-    line: jp || en ? { jp, en } : null,
+    line: en ? { en } : null,
     colour: ink ? d.lineColour : null,
     ink,
-    route: (fromJp || fromEn) && (toJp || toEn) ? { fromJp, fromEn, toJp, toEn } : null,
+    route: fromEn && toEn ? { fromEn, toEn } : null,
     city: str(d.city),
     title: str(d.title),
   };
@@ -637,7 +634,7 @@ export function header(day) {
 // on the real trip the brief's first list led most days with travel).
 const NOT_MAIN_RE = new RegExp("\\b(?:" + [
   "trains?", "flights?", "fly", "flies", "bus(?:es)?", "shuttles?", "tax(?:i|is|ies)", "ferry", "ferries", "transfers?", "drives?",
-  "airports?", "stations?", "jr", "shinkansen", "rapid", "ubers?", "lands?", "landing", "landed", "leave", "leaving",
+  "airports?", "stations?", "cta", "metra", "rapid", "ubers?", "lands?", "landing", "landed", "leave", "leaving",
   "arrive[sd]?", "arriving", "departs?", "departing", "check[- ]?ins?", "check[- ]?outs?", "sleep(?:ing)? in", "free mornings?",
   "pack", "packing", "early nights?", "breakfasts?", "brunch(?:es)?", "lunch(?:es)?", "dinners?", "suppers?", "meals?", "ramen", "coffees?",
 ].join("|") + ")\\b", "i");
@@ -690,7 +687,7 @@ export function gateDate(date) {
 }
 
 export function issueLine(date, dayNumber, mark) {
-  return date.replace(/-/g, ".") + " " + mark + "発行 " + String(dayNumber).padStart(5, "0") + "-01";
+  return date.replace(/-/g, ".") + " " + mark + " No. " + String(dayNumber).padStart(5, "0") + "-01";
 }
 
 // A stop's stub is used (#169 B): the trip clock is 2 hours or more past the

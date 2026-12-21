@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The Tickets tab's pass case (定期入れ): which ticket is in the window, what
+// The Tickets tab's pass case: which ticket is in the window, what
 // stands in each pocket, the counts, and when the Tickets key takes Before's
 // place. Every stop, picture and reference here is made up.
 import test from "node:test";
@@ -8,7 +8,7 @@ import { emptyWindowWords, passCase, tripStarted } from "../js/passcase.js";
 
 const TZ = "Asia/Tokyo";
 const TRIP = { name: "Trip", start: "2037-12-10", end: "2037-12-20", tz: TZ };
-const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineJp: "線", lineEn: "Line", lineColour: "#336699" }));
+const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineEn: "Line", lineColour: "#336699" }));
 const at = (iso) => Date.parse(iso);
 const stop = (id, date, time, o = {}) => ({ id, date, time, title: "Stop " + id, detail: "", place: "", travelMin: 0, deleted: false, tkRef: "", tkName: "", tkPeople: "", tkSeat: "", ...o });
 const pic = (id, stopId, o = {}) => ({ id, stop: stopId, who: "", seat: "", page: 1, mime: "image/png", ...o });
@@ -131,7 +131,7 @@ test("a ticket's fields: time, title, detail, seat, the day's number and line, t
   assert.equal(n.title, "Stop c");
   assert.equal(n.seat, "Car 3 · 7A");
   assert.equal(n.day, 3);
-  assert.deepEqual(n.line, { jp: "線", en: "Line" });
+  assert.deepEqual(n.line, { en: "Line" });
   assert.equal(n.colour, "#336699");
   // This phone's person's code first (Mika), as the stub opens on it.
   assert.equal(n.first, "pc2");
@@ -455,10 +455,10 @@ test("#94: papers are listed in the order added, with their kanji, note, status,
   s.papers = [paperOf("pp-ins01", "insurance", "Travel insurance", { note: "Policy TEST-1" }), paperOf("pp-esim1", "esim", "eSIM"), paperOf("pp-none1", "passport", "Passport copy"), paperOf("pp-gone1", "pass", "Rail pass", { deleted: true })];
   s.tickets.push(pic("pi1", "", { paper: "pp-ins01", page: 1 }), pic("pi2", "", { paper: "pp-ins01", page: 2 }), pic("pe1", "", { paper: "pp-esim1", who: "Mika" }), pic("pg1", "", { paper: "pp-gone1" }));
   const c = passCase(s, NOON, { have: (id) => id !== "pi2" && (KEPT.has(id) || id.startsWith("p")) });
-  assert.deepEqual(c.papers.map((p) => [p.id, p.kind, p.jp, p.title, p.note]), [
-    ["pp-ins01", "insurance", "保険", "Travel insurance", "Policy TEST-1"],
-    ["pp-esim1", "esim", "通信", "eSIM", ""],
-    ["pp-none1", "passport", "旅券", "Passport copy", ""],
+  assert.deepEqual(c.papers.map((p) => [p.id, p.kind, p.word, p.title, p.note]), [
+    ["pp-ins01", "insurance", "Insurance", "Travel insurance", "Policy TEST-1"],
+    ["pp-esim1", "esim", "eSIM", "eSIM", ""],
+    ["pp-none1", "passport", "Passport", "Passport copy", ""],
   ]);
   assert.deepEqual(c.papers[0].status, { kind: "needs", label: "2 pages", ref: "" });
   assert.equal(c.papers[0].first, "pi1");
@@ -471,8 +471,8 @@ test("#94: papers are listed in the order added, with their kanji, note, status,
   const bare = passCase(full(), NOON, { have });
   assert.deepEqual([c.toCome, c.todayLeft, c.next.id], [bare.toCome, bare.todayLeft, bare.next.id]);
   assert.equal(passCase({ ...s, papers: [] }, NOON, { have }).papers.length, 0);
-  const jp = passCase(state({ papers: ["pass", "other"].map((k, i) => paperOf("pp-kind0" + i, k, k)) }), NOON, { have }).papers.map((p) => p.jp);
-  assert.deepEqual(jp, ["周遊券", "書類"]);
+  const words = passCase(state({ papers: ["pass", "other"].map((k, i) => paperOf("pp-kind0" + i, k, k)) }), NOON, { have }).papers.map((p) => p.word);
+  assert.deepEqual(words, ["Transit pass", "Document"]);
 });
 
 test("#94: with a paper and no ticket the case is not empty; before the trip the Tickets tab stays off (fix 1: Before keeps its key; papers are in You)", () => {

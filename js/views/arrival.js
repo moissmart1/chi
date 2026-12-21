@@ -28,9 +28,8 @@ const el = (tag, cls, text) => {
 
 const DIGIT = [..."0123456789"];
 const LATIN = [..."ABDEGHKMNOPRSTUY"];
-const KANJI = [..."出発到着東京行先定刻"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const poolOf = (ch) => (/[0-9]/.test(ch) ? DIGIT : /[A-Za-z]/.test(ch) ? LATIN : /[぀-ヿ一-鿿]/.test(ch) ? KANJI : null);
+const poolOf = (ch) => (/[0-9]/.test(ch) ? DIGIT : /[A-Za-z]/.test(ch) ? LATIN : null);
 
 // Every character is a cell: the hidden final word holds the width, the one on top flickers.
 function cellsOf(text, host) {
@@ -117,14 +116,13 @@ export function mountArrival(root, { stripEl } = {}) {
       r3.append(g);
       return [cellsOf(label, l), cellsOf(time, b)];
     };
-    // A live landing (flight status) may say how early or late it was: "現地 Local · 18 min early".
-    const [localL, localT] = clock("is-local", typeof words.localLabel === "string" && words.localLabel ? words.localLabel : "現地 Local", words.local);
-    const [homeL, homeT] = clock("is-home", "自宅 Home", words.home);
+    const [localL, localT] = clock("is-local", "Local", words.local);
+    const [homeL, homeT] = clock("is-home", "Home", words.home);
     // The eight groups, in order: [cells, ms].
     const groups = [
-      [cellsOf("到着 ARRIVAL", w("", r1)), 34],
+      [cellsOf("ARRIVAL", w("", r1)), 34],
       [cellsOf(words.date, w("", r1)), 34],
-      [cellsOf("到着", inv), 170],
+      [cellsOf("ARR", inv), 170],
       [cellsOf(words.city, city), 135],
       [localL, 34],
       [localT, 110],

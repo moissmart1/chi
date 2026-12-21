@@ -1,10 +1,10 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The Tickets tab (定期入れ, the pass case; option A of the tickets-tab
+// The Tickets tab (the pass case; option A of the tickets-tab
 // mock-up, which the owner picked on 2026-11-18). From the trip's first day its key
 // stands in Before's place in the bar. A leather case: the next ticket in its
-// clear window with a paper-white 切符 Show ticket key under it, then card
+// clear window with a paper-white Show ticket key under it, then card
 // slots for the rest of today, earlier today (still to show), later days, and
-// the earlier days in the back pocket, which is folded (使用済 Earlier days,
+// the earlier days in the back pocket, which is folded (Earlier days,
 // Show / Hide; shut on every load). Calmer tab (2026-12-08): the ticket is
 // first; tonight's stay, the Before slip and the Papers slip are plain lines
 // in a foot (div.pc-foot) inside the case, after the last pocket.
@@ -23,7 +23,7 @@
 // - setBefore(open): how many Before items are still open (the slip's count;
 //   no slip at 0).
 // - Tonight's stay: when tonight's stay has a booking (passCase's hook), one
-//   line in the foot: 今夜の宿 Tonight's stay, its name, and 予約票 Show booking
+//   line in the foot: Tonight's stay, its name, and Show booking
 //   (onStay(stayId, button): the app holds the booking up, js/views/stub.js).
 //   The booking number is on that booking and on the Days hotel card. It
 //   shows even with no stop ticket at all.
@@ -33,8 +33,8 @@
 //   pictures already on this phone, js/tickets.js); nothing is fetched here.
 // - Whose each ticket is (passCase's whose, js/tickets.js whoseOf; issue #83,
 //   the owner's pick B-2): the window's ticket carries a holder's line along its
-//   foot as a commuter pass does (your seal, your name 様 and seat, the other
-//   holders' seals; 全 ALL OF US; a dashed seal NONE FOR YOU YET), Show
+//   foot as a commuter pass does (your seal, your name and seat, the other
+//   holders' seals; ALL OF US; a dashed seal NONE FOR YOU YET), Show
 //   ticket's right side says Yours / All of us / Not yours, and every slot
 //   has a whose column (a seal and Yours, All of us or None yet; a reference
 //   keeps its number). Every label says it in words too.
@@ -48,7 +48,7 @@
 //   a pocket it is a dashed slot. A tap on either opens the stub (onTicket),
 //   which says where the real ticket is (js/views/stub.js).
 // - Papers for the whole trip (issue #94): once the backend
-//   sends papers (store.state.papersReady), a line in the foot, 書類 Papers for
+//   sends papers (store.state.papersReady), a line in the foot, Documents for
 //   the whole trip · N · Open (onPapers(button): the app shows the papers sheet,
 //   js/views/papers.js). Papers never stand in a pocket here.
 // Every title, detail, seat and reference goes in with textContent.
@@ -60,7 +60,6 @@ import { sealFor, photoSig } from "./nextticket.js";
 import { sameName, letGoUrls } from "../tickets.js";
 import { rideSay } from "./ridecard.js";
 import { dayHead } from "../format.js";
-import { keyJp } from "../keyjp.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
 
@@ -79,7 +78,7 @@ function button(cls) {
   b.type = "button";
   return b;
 }
-// Japanese beside an English label: decoration, not read out.
+// A mark beside an English label: decoration, not read out.
 function deco(tag, cls, text) {
   const n = el(tag, cls, text);
   n.setAttribute("aria-hidden", "true");
@@ -88,26 +87,25 @@ function deco(tag, cls, text) {
 
 // A ticket still to come (issue #125, the owner's pick A): its words, by kind.
 const LATER = {
-  boarding: { jp: "搭乗券", en: "Boarding pass", st: "Not in " + APP_NAME + ". It’s in the airline’s app", win: ["航空会社", "アプリ"], winEn: "Airline’s app", aria: "Boarding pass, not in " + APP_NAME, where: "It is in the airline’s app", say: "Check in with it in the airline’s app. Your boarding pass shows there.", add: "Add a screenshot here ›" },
-  pickup: { jp: "引換", en: "Ticket to collect", st: "Not in " + APP_NAME + ". You collect it there", win: ["窓口"], winEn: "At the counter", aria: "Ticket to collect, not in " + APP_NAME, where: "You collect it at the counter", say: "Show it at the counter there.", add: "Add a screenshot here ›" },
-  later: { jp: "切符", en: "Ticket", st: "Not in " + APP_NAME + " yet", win: ["まだ"], winEn: "Not yet", aria: "Ticket, not in " + APP_NAME + " yet", where: "It has not come yet", say: "", add: "Add it here ›" },
+  boarding: { en: "Boarding pass", st: "Not in " + APP_NAME + ". It’s in the airline’s app", winEn: "Airline’s app", aria: "Boarding pass, not in " + APP_NAME, where: "It is in the airline’s app", say: "Check in with it in the airline’s app. Your boarding pass shows there.", add: "Add a screenshot here ›" },
+  pickup: { en: "Ticket to collect", st: "Not in " + APP_NAME + ". You collect it there", winEn: "At the counter", aria: "Ticket to collect, not in " + APP_NAME, where: "You collect it at the counter", say: "Show it at the counter there.", add: "Add a screenshot here ›" },
+  later: { en: "Ticket", st: "Not in " + APP_NAME + " yet", winEn: "Not yet", aria: "Ticket, not in " + APP_NAME + " yet", where: "It has not come yet", say: "", add: "Add it here ›" },
 };
 export const laterWords = (k) => LATER[k] || LATER.later;
 
-// "券 3 codes · on this phone", "券 1 code · needs signal once", "番号のみ Reference only",
-// "券 Not in MAT. It’s in the airline’s app" (a ticket still to come).
+// "3 codes · on this phone", "1 code · needs signal once", "Reference only",
+// "Not in MAT. It’s in the airline’s app" (a ticket still to come).
 function statusLine(st, later = "") {
   const line = el("small", "pc-st");
   if (st.kind === "later") {
-    line.append(deco("b", "pc-kb is-dash", "券"), laterWords(later).st);
+    line.append(laterWords(later).st);
     return line;
   }
   if (st.kind === "ref") {
-    line.append(deco("span", "pc-jp", "番号のみ"), " Reference only");
+    line.append("Reference only");
     return line;
   }
-  const box = deco("b", "pc-kb" + (st.kind === "needs" ? " is-dash" : ""), "券");
-  line.append(box, st.label + (st.kind === "have" ? " · on this phone" : " · needs signal once"));
+  line.append(st.label + (st.kind === "have" ? " · on this phone" : " · needs signal once"));
   return line;
 }
 const statusWords = (st) => (st.kind === "later" ? "" : st.kind === "ref" ? "reference only" + (st.ref ? ", " + st.ref : "") : st.label + (st.kind === "have" ? ", on this phone" : ", needs signal once"));
@@ -169,7 +167,6 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       if (w.seat) line.append(el("span", "wh-name-s", w.seat));
     } else if (w.kind === "mine") {
       const b = el("b", "", me.toUpperCase());
-      b.append(el("i", "", "様"));
       line.append(sealFor("me", personOf(me), me, "s30"), b);
       if (w.seat) line.append(el("span", "wh-name-s", w.seat));
     } else if (w.kind === "all") {
@@ -225,14 +222,14 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
   };
 
   // A ride (js/ride.js) in the window: the board text, the line, where from and to and how through the gate, and the seat box.
-  const GATE_WORD = { suica: "tap your Suica", ic: "tap an IC card", voucher: "show the voucher", cash: "cash" };
+  const GATE_WORD = { card: "tap your transit card", voucher: "show the voucher", cash: "cash" };
   function rideMain(r, when) {
     const main = el("span", "pc-tm");
     main.append(el("span", "pc-rd-t", r.board));
     const line = [when || r.time, r.track && "Track " + r.track, r.car && "Car " + r.car].filter(Boolean).join(" · ");
     if (line) main.append(el("span", "pc-rd-l", line));
-    const to = r.to.en || r.to.jp;
-    const route = [r.from.en || r.from.jp, to].filter(Boolean).join(" → ") + (r.arr && to ? " " + r.arr : "");
+    const to = r.to.en;
+    const route = [r.from.en, to].filter(Boolean).join(" → ") + (r.arr && to ? " " + r.arr : "");
     const gate = r.gateWord === "paper" ? (r.fare ? "cash, paper ticket" : "paper ticket") : GATE_WORD[r.gateWord] || "";
     const small = [route, gate].filter(Boolean).join(" · ");
     if (small) main.append(el("span", "pc-rd-s", small));
@@ -243,7 +240,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     if (s.mode === "none") return null;
     const box = el("span", "pc-rd-seat" + (s.mode === "mine" ? "" : " is-many"));
     const cap = el("small");
-    cap.append(deco("span", "", "席 "), s.mode === "mine" ? "YOUR SEAT" : "SEATS");
+    cap.append(s.mode === "mine" ? "YOUR SEAT" : "SEATS");
     const b = el("b");
     (s.mode === "mine" ? [s.mine] : s.all).forEach((x, i) => {
       if (i) b.append(el("br"));
@@ -275,11 +272,9 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const name = el("span", "pc-bn");
     // As the stub's band (#169 B): the ticket's own date and Day N; the line only colours it.
     // A ride's band names its kind, as its card does.
-    if (t.ride) name.append(deco("span", "", t.ride.band.jp), el("i", "", t.ride.band.en));
-    else if (t.date) {
-      const dh = dayHead(t.date, []);
-      name.append(dh.jp, el("i", "", dh.en));
-    } else name.append("切符", el("i", "", "Ticket"));
+    if (t.ride) name.append(t.ride.band.en);
+    else if (t.date) name.append(dayHead(t.date, []).en);
+    else name.append("Ticket");
     band.append(name);
     if (t.day > 0) band.append(el("span", "num", "Day " + t.day));
     const body = el("span", "pc-tb");
@@ -299,14 +294,14 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const main = el("span", "pc-tm");
     const kind = el("span", "pc-kind");
     const kk = el("span");
-    if (t.later) kk.append(deco("span", "", laterWords(t.later).jp), el("i", "", laterWords(t.later).en));
-    else kk.append(deco("span", "", t.status.kind === "ref" ? "予約" : "切符"), el("i", "", t.status.kind === "ref" ? "Reservation" : "Ticket"));
+    if (t.later) kk.append(el("i", "", laterWords(t.later).en));
+    else kk.append(el("i", "", t.status.kind === "ref" ? "Reservation" : "Ticket"));
     kind.append(kk, el("b", "", when));
     main.append(kind, el("span", "pc-title", t.title || "Ticket"));
     if (t.detail) main.append(el("span", "pc-detail", t.detail));
     if (t.lead) {
       const lv = el("span", "pc-lv");
-      lv.append(deco("span", "pc-tag", "こんど"), el("span", "pc-lt", t.lead));
+      lv.append(deco("span", "pc-tag", "Next"), el("span", "pc-lt", t.lead));
       main.append(lv);
     }
     main.append(statusLine(t.status, t.later));
@@ -316,19 +311,12 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       const w = laterWords(t.later);
       const side = el("span", "pc-side");
       const box = el("span", "pc-th0");
-      const jp = deco("b", "");
-      w.win.forEach((part, i) => {
-        if (i) jp.append(el("br"));
-        jp.append(part);
-      });
-      box.append(jp, w.winEn);
+      box.append(w.winEn);
       side.append(box);
       body.append(side);
     } else if (t.status.kind === "ref" && t.status.ref) {
       const side = el("span", "pc-side");
-      const r = el("span", "pc-refno", t.status.ref);
-      r.append(deco("small", "", "予約番号"));
-      side.append(r);
+      side.append(el("span", "pc-refno", t.status.ref));
       body.append(side);
     } else if (t.first) {
       const side = el("span", "pc-side");
@@ -383,9 +371,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     if (!t.ride && (t.later || t.status.kind !== "have")) n.append(statusLine(t.status, t.later));
     b.append(time, n);
     if (t.status.kind === "ref" && t.status.ref) {
-      const r = el("span", "pc-refno", t.status.ref);
-      r.append(deco("small", "", "予約番号"));
-      b.append(r);
+      b.append(el("span", "pc-refno", t.status.ref));
     } else if (t.whose && t.whose.kind !== "ref") b.append(whoseCol(t));
     else b.append(deco("span", "pc-d", "›"));
     wrap.append(b);
@@ -398,7 +384,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const box = el("div", "pc-stay");
     const label = el("div", "pc-stay-l");
     const lw = el("span");
-    lw.append(deco("span", "", "今夜の宿 "), "Tonight’s stay");
+    lw.append("Tonight’s stay");
     const short = nightsShort(k);
     label.append(lw);
     if (short) label.append(deco("span", "", short));
@@ -406,7 +392,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     if (k.ref) {
       const r = el("div", "pc-stay-r");
       const sm = el("small");
-      sm.append(deco("span", "", "予約番号 "), "Booking no.");
+      sm.append("Booking no.");
       r.append(sm, el("b", "", k.ref));
       box.append(r);
     }
@@ -414,7 +400,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     show.dataset.act = "stay";
     show.dataset.stay = k.id;
     const w = el("span");
-    w.append(keyJp("予約票"), "Show booking");
+    w.append("Show booking");
     const nl = nightsLong(k);
     show.append(w, deco("i", "", nl ? nl + " ›" : "›"));
     show.setAttribute("aria-label", "Show booking: " + k.name + (nl ? ", " + nl.toLowerCase() : ""));
@@ -431,10 +417,10 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     return "Not yours";
   }
 
-  function foil(jp, en, right) {
+  function foil(en, right) {
     const f = el("div", "pc-foil");
     const l = el("span");
-    l.append(deco("span", "", jp + " "), el("i", "", en));
+    l.append(el("i", "", en));
     f.append(l, el("span", "", right));
     return f;
   }
@@ -454,7 +440,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       k.setAttribute("aria-label", "Copy the booking ref " + t.ref);
       const l = el("span");
       const cap = el("b");
-      cap.append(deco("span", "", "予約番号 "), "Booking ref");
+      cap.append("Booking ref");
       l.append(cap, el("span", "pc-ref", t.ref));
       k.append(l, el("i", "", "Copy"));
       out.push(k);
@@ -465,7 +451,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       k.dataset.id = t.id;
       k.setAttribute("aria-label", "Show booking: " + (t.title || "the booking"));
       const l = el("span");
-      l.append(keyJp("予約票"), "Show booking");
+      l.append("Show booking");
       k.append(l);
       out.push(k);
     }
@@ -513,9 +499,9 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     nodes.push(bar);
 
     const box = el("div", "pc-case");
-    const top = foil("次", "Next", "");
+    const top = foil("Next", "");
     // With nothing left today, never "Today · 0 left" over a later day's ticket (#168).
-    top.lastChild.append(deco("span", "", "本日 "), !c.tickets ? "Today" : c.todayLeft ? "Today · " + c.todayLeft + " left" : "Nothing left today");
+    top.lastChild.append(!c.tickets ? "Today" : c.todayLeft ? "Today · " + c.todayLeft + " left" : "Nothing left today");
     box.append(top);
     const win = el("div", "pc-win");
     win.id = "pcWin";
@@ -531,7 +517,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       show.dataset.act = "show";
       show.dataset.id = c.next.id;
       const w = el("span");
-      w.append(keyJp("切符"), "Show ticket");
+      w.append("Show ticket");
       show.append(w);
       const sw = showWords(c.next);
       if (sw) show.append(el("i", "", sw));
@@ -539,7 +525,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       box.append(show);
     } else {
       const none = el("div", "pc-none");
-      if (!c.tickets) none.append(el("b", "", "No tickets on any stop yet."), el("span", "", "Open a stop, tap Edit, then add it under 切符 Ticket."));
+      if (!c.tickets) none.append(el("b", "", "No tickets on any stop yet."), el("span", "", "Open a stop, tap Edit, then add it under Ticket."));
       else none.append(el("b", "", "No ticket still to come."), el("span", "", emptyWindowWords(c)));
       win.append(none);
       box.append(win);
@@ -552,11 +538,11 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     };
     if (c.today.length) box.append(pocket(c.today, "today"));
     if (c.earlier.length) {
-      box.append(foil("本日", "Earlier today · still here to show", String(c.earlier.length)));
+      box.append(foil("Earlier today · still here to show", String(c.earlier.length)));
       box.append(pocket(c.earlier, "earlier"));
     }
     if (c.later.length) {
-      box.append(foil("明日から", "Later days", c.later.length + " in this pocket"));
+      box.append(foil("Later days", c.later.length + " in this pocket"));
       box.append(pocket(c.later, "later"));
     }
     if (c.used.length) {
@@ -565,7 +551,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       f.dataset.act = "used";
       f.setAttribute("aria-expanded", usedOpen ? "true" : "false");
       const l = el("span");
-      l.append(deco("span", "", "使用済 "), el("i", "", "Earlier days · " + c.used.length + " used"));
+      l.append(el("i", "", "Earlier days · " + c.used.length + " used"));
       f.append(l, el("span", "", usedOpen ? "Hide" : "Show ›"));
       box.append(f);
       const up = pocket(c.used, "used");
@@ -580,7 +566,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       slip.id = "pcSlip";
       slip.dataset.act = "before";
       slip.setAttribute("aria-label", "To-do: " + beforeOpen + " still to book. Open");
-      slip.append(deco("b", "", "予約票"), el("span", "", beforeOpen + " still to book"), el("u", "", "Open"));
+      slip.append(el("span", "", beforeOpen + " still to book"), el("u", "", "Open"));
       foot.append(slip);
     }
     if (store.state.papersReady) {
@@ -589,7 +575,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       pp.id = "ppSlip";
       pp.dataset.act = "papers";
       pp.setAttribute("aria-label", "Documents for the whole trip" + (n ? ": " + n : ", none yet") + ". Open");
-      pp.append(deco("b", "", "書類"), el("span", "", "Documents for the whole trip" + (n ? " · " + n : "")), el("u", "", "Open"));
+      pp.append(el("span", "", "Documents for the whole trip" + (n ? " · " + n : "")), el("u", "", "Open"));
       foot.append(pp);
     }
     if (foot.children.length) box.append(foot);

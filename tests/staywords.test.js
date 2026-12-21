@@ -8,7 +8,7 @@ test("nights: before, on, after", () => {
   const before = { total: 3, n: 0, state: "before" };
   const on = { total: 3, n: 2, state: "on" };
   const after = { total: 3, n: 3, state: "after" };
-  assert.deepEqual([nightsShort(before), nightsShort(on), nightsShort(after)], ["3泊", "2 / 3泊", "3泊"]);
+  assert.deepEqual([nightsShort(before), nightsShort(on), nightsShort(after)], ["3 nights", "2 / 3 nights", "3 nights"]);
   assert.deepEqual([nightsLong(before), nightsLong(on), nightsLong(after)], ["3 nights", "Night 2 of 3", "3 nights"]);
   assert.deepEqual([nightLabel(before), nightLabel(on), nightLabel(after)], ["Nights", "Night", "Nights"]);
 });
@@ -16,7 +16,7 @@ test("nights: before, on, after", () => {
 test("nights: one night reads the same in every state", () => {
   for (const state of ["before", "on", "after"]) {
     const n = { total: 1, n: state === "before" ? 0 : 1, state };
-    assert.equal(nightsShort(n), "1泊");
+    assert.equal(nightsShort(n), "1 night");
     assert.equal(nightsLong(n), "1 night");
     assert.equal(nightLabel(n), "Night");
   }
@@ -52,15 +52,16 @@ test("stayDayNums", () => {
 });
 
 test("peopleWord", () => {
-  assert.equal(peopleWord("3"), "3名");
+  assert.equal(peopleWord("3"), "3 people");
+  assert.equal(peopleWord("1"), "1 person");
   assert.equal(peopleWord(" 2 adults "), "2 adults");
   assert.equal(peopleWord(""), "");
   assert.equal(peopleWord(undefined), "");
 });
 
 test("cardCell", () => {
-  assert.deepEqual(cardCell({ tkRef: "TSB-4827-KQ" }, { kind: "ref" }), { jp: "予約番号", en: "Booking no.", value: "TSB-4827-KQ" });
-  assert.deepEqual(cardCell({}, { kind: "pics", label: "2 pages" }), { jp: "予約確認書", en: "Confirmation", value: "2 pages" });
-  assert.deepEqual(cardCell({ tkName: "M. EXAMPLE" }, { kind: "ref" }), { jp: "予約", en: "Booking", value: "M. EXAMPLE" });
-  assert.deepEqual(cardCell({}, { kind: "ref" }), { jp: "予約", en: "Booking", value: "Booked" });
+  assert.deepEqual(cardCell({ tkRef: "TSB-4827-KQ" }, { kind: "ref" }), { en: "Booking no.", value: "TSB-4827-KQ" });
+  assert.deepEqual(cardCell({}, { kind: "pics", label: "2 pages" }), { en: "Confirmation", value: "2 pages" });
+  assert.deepEqual(cardCell({ tkName: "M. EXAMPLE" }, { kind: "ref" }), { en: "Booking", value: "M. EXAMPLE" });
+  assert.deepEqual(cardCell({}, { kind: "ref" }), { en: "Booking", value: "Booked" });
 });

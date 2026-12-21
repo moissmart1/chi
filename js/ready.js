@@ -18,7 +18,7 @@
 // reason given.
 //
 // phoneReady(state, nowMs, env) -> null (no line anywhere) or
-//   { kind, n, total, where, toGo, mode, soon, strip, l1, jp, right, key, aria, keyAria, items, sheet }
+//   { kind, n, total, where, toGo, mode, soon, strip, l1, right, key, aria, keyAria, items, sheet }
 // env = { have, lasting, mode, shell, kept, standalone, online, fetching, progress, failed, noStore, queueFailed, cacheFailed, first }
 // first: this phone has never yet been ready (chi.readyOnce unset): the strip says a first pass whatever the date.
 // noStore: this window has no lasting storage at all (no IndexedDB, or the
@@ -58,8 +58,6 @@ const ONLY_OPEN = "“Only when I open one”";
 const OFF_EXT = "No signal · plan and tickets saved here. Boarding pass: airline app";
 const OFF_EXT_ARIA = "No signal. The plan and saved tickets are on this phone. The next boarding pass is in the airline’s app, not in " + APP_NAME + ". Details";
 
-export const KEY_JP = "取込";
-
 // Progress of a pass: when one starts, of = n; while it runs, at = of - n + 1
 // (never above of; if n grows, of grows with it); no pass, null.
 export function track(prev, n, fetching) {
@@ -74,29 +72,29 @@ export function track(prev, n, fetching) {
 function lineWords(kind, n, mode, total, progress, ext = false) {
   switch (kind) {
     case "ready":
-      return { jp: "圏外OK", l1: "Ready for no signal", right: total === 0 ? "the trip" : total === 1 ? "trip · 1 ticket" : "trip · all " + total + " tickets" };
+      return { l1: "Ready for no signal", right: total === 0 ? "the trip" : total === 1 ? "trip · 1 ticket" : "trip · all " + total + " tickets" };
     case "ready-off":
-      return { jp: "圏外", l1: ext ? OFF_EXT : "No signal · everything is on this phone", right: "" };
+      return { l1: ext ? OFF_EXT : "No signal · everything is on this phone", right: "" };
     case "missing":
-      return { jp: "", l1: n === 1 ? "1 ticket not saved for no signal yet" : n + " tickets not saved for no signal yet", right: "", key: "Download now" };
+      return { l1: n === 1 ? "1 ticket not saved for no signal yet" : n + " tickets not saved for no signal yet", right: "", key: "Download now" };
     case "fetching":
-      return { jp: "保存中", l1: "Saving tickets for no signal · " + progress.at + " of " + progress.of, right: "" };
+      return { l1: "Saving tickets for no signal · " + progress.at + " of " + progress.of, right: "" };
     case "failed":
-      return { jp: "", l1: pics(n) + " could not be downloaded", right: "", key: "Retry" };
+      return { l1: pics(n) + " could not be downloaded", right: "", key: "Retry" };
     case "wait":
       return mode === "open"
-        ? { jp: "", l1: n === 1 ? "1 picture needs signal once" : n + " pictures need signal once", right: "" }
-        : { jp: "", l1: n === 1 ? "1 picture comes when signal is back" : n + " pictures come when signal is back", right: "" };
+        ? { l1: n === 1 ? "1 picture needs signal once" : n + " pictures need signal once", right: "" }
+        : { l1: n === 1 ? "1 picture comes when signal is back" : n + " pictures come when signal is back", right: "" };
     case "setup":
-      return { jp: "", l1: "Setting up for no signal", right: "A moment" };
+      return { l1: "Setting up for no signal", right: "A moment" };
     case "nokeep-queue":
-      return { jp: "", l1: "Couldn’t save unsent changes", right: "" };
+      return { l1: "Couldn’t save unsent changes", right: "" };
     case "nokeep-fails":
-      return { jp: "", l1: "Pictures can’t be saved right now", right: "" };
+      return { l1: "Pictures can’t be saved right now", right: "" };
     case "nokeep-cache":
-      return { jp: "", l1: "This phone holds an older plan", right: "" };
+      return { l1: "This phone holds an older plan", right: "" };
     default:
-      return { jp: "", l1: "Nothing is kept in this window", right: "" };
+      return { l1: "Nothing is kept in this window", right: "" };
   }
 }
 
@@ -157,16 +155,16 @@ function soonKey(kind, n, progress) {
 export const waitWords = (left) => (left <= 120 ? "about a minute" : "a few minutes");
 
 // The lower line of the notice at the head of Days (#184 B), from the model:
-// null (nothing to say there) or { jp, text, right, pct }. pct (0 to 100) only
+// null (nothing to say there) or { text, right, pct }. pct (0 to 100) only
 // while saving, for the printed scale. "Only when I open one" has no lower line.
 export function slipLine(m) {
   if (!m || m.mode === "open") return null;
   if (m.kind === "fetching" && m.progress) {
     const { at, of, left } = m.progress;
-    return { jp: "保存中", text: "Saving " + at + " of " + of, right: waitWords(left), pct: of > 0 ? Math.round(((of - left) / of) * 100) : 0 };
+    return { text: "Saving " + at + " of " + of, right: waitWords(left), pct: of > 0 ? Math.round(((of - left) / of) * 100) : 0 };
   }
-  if (m.kind === "ready" || m.kind === "ready-off") return { jp: "保存済", text: (m.total === 1 ? "1 saved" : "All " + m.total + " saved") + (". Close " + APP_NAME + " whenever you like."), right: "", pct: null };
-  if (m.kind === "wait") return { jp: "圏外", text: "No signal. " + (m.n === 1 ? "1 comes" : m.n + " come") + " when signal is back.", right: "", pct: null };
+  if (m.kind === "ready" || m.kind === "ready-off") return { text: (m.total === 1 ? "1 saved" : "All " + m.total + " saved") + (". Close " + APP_NAME + " whenever you like."), right: "", pct: null };
+  if (m.kind === "wait") return { text: "No signal. " + (m.n === 1 ? "1 comes" : m.n + " come") + " when signal is back.", right: "", pct: null };
   return null;
 }
 
@@ -233,10 +231,10 @@ export function phoneReady(s, nowMs, env) {
   const w = lineWords(why === "fails" ? "nokeep-fails" : why === "queue" ? "nokeep-queue" : why === "cache" ? "nokeep-cache" : kind, n, mode, total, progress, ext);
   const soon = MISSING.includes(kind) && online && (toGo === 1 || toGo === 2) ? { key: soonKey(kind, n, progress) } : null;
   let strip = null;
-  if (kind === "ready-off") strip = { tone: "green", jp: "圏外", text: w.l1 };
+  if (kind === "ready-off") strip = { tone: "green", text: w.l1 };
   else if (kind === "wait") strip = { tone: "red", text: "No signal. " + tickets(n) + (n === 1 ? " is" : " are") + " not on this phone." };
   // "Only when I open one" is the person's choice: no strip for it, but one and two days before.
-  else if (MISSING.includes(kind) && online && ((toGo <= 2 && (mode === "all" || soon)) || (kind === "fetching" && first))) strip = { tone: "amber", ...(w.jp ? { jp: w.jp } : {}), text: w.l1, right: w.right || "", key: w.key || "" };
+  else if (MISSING.includes(kind) && online && ((toGo <= 2 && (mode === "all" || soon)) || (kind === "fetching" && first))) strip = { tone: "amber", text: w.l1, right: w.right || "", key: w.key || "" };
   // Unsent changes not saved (why "queue"): the strip already says so in full (js/views/net.js KEEP_OPEN), not twice.
   else if (kind === "nokeep" && why !== "queue" && toGo <= 2) strip = { tone: "amber", text: w.l1, right: "", key: "" };
   return {
@@ -252,7 +250,6 @@ export function phoneReady(s, nowMs, env) {
     soon,
     strip,
     l1: w.l1,
-    jp: w.jp,
     right: w.right,
     key: w.key || "",
     ext: kind === "ready-off" && ext,

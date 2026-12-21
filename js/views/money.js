@@ -10,7 +10,6 @@ import { tripDay } from "../time.js";
 import { tripNow } from "../plan.js";
 import { mountSlip, viewerOwed, paidTripText } from "./slip.js";
 import { beforeTrip } from "./working.js";
-import { keyJp } from "../keyjp.js";
 import { tripMoney, dollars, typed, dayHead, issuer, pt, freshText, sentence, tripSpan, tripTime, ownerName } from "../format.js";
 import { HOME_CURRENCY, TRIP_CURRENCY } from "../trip.js";
 import { copyText } from "../clip.js";
@@ -202,12 +201,9 @@ function drawLine(e, ctx) {
     t.append(small);
   }
   if (held) {
-    // 保留, held: its US dollars count on the receipt, its Canadian dollars are not known yet (#119).
+    // Held: its US dollars count on the receipt, its Canadian dollars are not known yet (#119).
     const why = el("small", "rc-why");
-    const mark = el("i", "rc-hold", "保留");
-    mark.lang = "ja";
-    mark.setAttribute("aria-hidden", "true");
-    why.append(mark, "No rate yet. Not in the Canadian dollar totals");
+    why.append("No rate yet. Not in the Canadian dollar totals");
     t.append(why);
     row.setAttribute("aria-label", e.title + ", " + typed(e) + ", held: no rate yet, not in the Canadian dollar totals");
   }
@@ -222,7 +218,7 @@ function drawDay(day, lines, ctx) {
   group.dataset.day = day;
   const h = dayHead(day, ctx.days);
   const head = el("div", "rc-day");
-  head.append(el("span", "", h.en), el("i", "", h.jp));
+  head.append(el("span", "", h.en));
   if (h.city) head.append(el("span", "rc-city", h.city));
   group.append(head);
   if (!lines.length) {
@@ -238,7 +234,7 @@ function drawDay(day, lines, ctx) {
     const held = lines.filter((e) => ctx.held.has(e));
     const counted = lines.filter((e) => !ctx.held.has(e));
     const sub = el("div", "rc-sub");
-    sub.append(el("span", "", "小計 subtotal"), fig("b", "rc-cad", dollars(sum(counted, cadCents))), fig("b", "", tripMoney(sum(counted, tripCents) + heldTrip(held))));
+    sub.append(el("span", "", "Subtotal"), fig("b", "rc-cad", dollars(sum(counted, cadCents))), fig("b", "", tripMoney(sum(counted, tripCents) + heldTrip(held))));
     group.append(sub);
     if (held.length) group.append(heldLine(held));
   }
@@ -246,14 +242,11 @@ function drawDay(day, lines, ctx) {
   return group;
 }
 
-// "保留 1 line in US$ not counted yet US$30.00", under a subtotal or the total.
+// "1 line in US$ not counted yet US$30.00", under a subtotal or the total.
 function heldLine(held) {
   const row = el("div", "rc-held");
   const words = el("span");
-  const mark = el("i", "rc-hold", "保留");
-  mark.lang = "ja";
-  mark.setAttribute("aria-hidden", "true");
-  words.append(mark, heldWords(held.length));
+  words.append(heldWords(held.length));
   row.append(words, fig("b", "", tripMoney(heldTrip(held))));
   return row;
 }
@@ -267,7 +260,7 @@ function drawReceipt(rc, s, live, ctx, parts, query) {
   const all = live.concat(held);
   const head = parts.head;
   head.replaceChildren(el("b", "", issuer(s.people)), document.createTextNode([s.trip.name, tripSpan(s.trip)].filter(Boolean).join(", ")));
-  head.append(el("div", "rc-no", "レシート No." + String(all.length).padStart(4, "0")));
+  head.append(el("div", "rc-no", "Receipt No." + String(all.length).padStart(4, "0")));
   // Up to date as of the last check that found nothing new, or the last load (#146).
   const checked = Number.isFinite(s.checkedAt) ? s.checkedAt : s.loadedAt;
   if (checked !== null && checked !== undefined) {
@@ -296,7 +289,7 @@ function drawReceipt(rc, s, live, ctx, parts, query) {
 
   const totalTrip = sum(live, tripCents) + heldTrip(held);
   const tot = el("div", "rc-tot");
-  tot.append(el("span", "", query ? "合計 Trip total" : "合計 Total"), fig("b", "", tripMoney(totalTrip)));
+  tot.append(el("span", "", query ? "Trip total" : "Total"), fig("b", "", tripMoney(totalTrip)));
   const inDollars = el("div", "rc-sub");
   inDollars.append(el("span", "", "in Canadian dollars"), fig("b", "", dollars(sum(live, cadCents))));
   const heldTotal = held.length ? [heldLine(held)] : [];
@@ -308,14 +301,8 @@ function drawReceipt(rc, s, live, ctx, parts, query) {
   if (mine) {
     const share = dollars(working(ctx.me, live, []).share);
     const words = el("span");
-    // Held US dollars are not in it (fix round 1, M1): the receipt's own 保留 mark, and its words for the ear.
-    if (held.length) {
-      const mark = el("i", "rc-hold", "保留");
-      mark.lang = "ja";
-      mark.setAttribute("aria-hidden", "true");
-      words.append(mark);
-    }
-    words.append("あなたの分 your share");
+    // Held US dollars are not in it (fix round 1, M1): its words for the ear say so.
+    words.append("Your share");
     each.append(words, fig("b", "", share));
     if (held.length) {
       each.setAttribute("role", "group");
@@ -325,7 +312,7 @@ function drawReceipt(rc, s, live, ctx, parts, query) {
     if (ctx.provisional) each.setAttribute("aria-describedby", "moneyProvisional");
   }
   const foot = el("div", "rc-f");
-  foot.append(el("i", "", "毎度ありがとうございます"), document.createTextNode("Thank you, come again."), el("div", "bars"));
+  foot.append(document.createTextNode("Thank you, come again."), el("div", "bars"));
 
   // The frame only when it is not already there (first draw, or after the
   // no-trip branch emptied #rc). Everything below the find line's rule is
@@ -350,7 +337,7 @@ export function mountMoney(root, store, { onRing = () => {}, onLine = () => {}, 
   preGo.type = "button";
   preGo.id = "sayPreGo";
   const histBtn = el("button", "hist-btn");
-  histBtn.append(keyJp("履歴", true), " History");
+  histBtn.append("History");
   histBtn.type = "button";
   histBtn.id = "histBtn";
   const histN = el("span", "hist-n");
@@ -442,10 +429,7 @@ export function mountMoney(root, store, { onRing = () => {}, onLine = () => {}, 
   const findRow = el("div", "rc-find-row");
   const findL = el("label", "rc-find-l");
   findL.htmlFor = "rcQuery";
-  const findJa = el("i", "", "品名");
-  findJa.lang = "ja";
-  findJa.setAttribute("aria-hidden", "true");
-  findL.append(findJa, document.createTextNode("Find"));
+  findL.append(document.createTextNode("Find"));
   const input = el("input", "rc-q");
   input.id = "rcQuery";
   input.type = "search";

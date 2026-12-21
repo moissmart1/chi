@@ -2,18 +2,15 @@
 // A meal's slip (the meal line, option B): a tap on a box with picks on the
 // day's ticket opens it. The reservation pad's paper (.sheet.ck), read-only:
 // the meal and the day, then each pick (two at most): First pick / Or with
-// its score, the name, the Japanese name, Why, Order, Walk and Know, and the keys
-// 店員 Show staff (only with a Japanese name) and 地図 Map ↗ (a Maps search
-// built on the phone, js/meals.js mapsUrl). An optional Commons photo of a
+// its score, the name, Why, Order, Walk and Know, and the key Map ↗ (a Maps
+// search built on the phone, js/meals.js mapsUrl). An optional Commons photo of a
 // pick beside its name, with its credit; a photo that fails to load (no
 // signal) is left out with its credit.
 //
-// mountMealSheet(phone, store, { onStaff }) -> { open(date, meal, opener), close(restoreFocus), isOpen() }
+// mountMealSheet(phone, store) -> { open(date, meal, opener), close(restoreFocus), isOpen() }
 // - open(date, meal, opener): false when that meal has no picks. Focus goes to
 //   Close; Close, Escape and the scrim close it and give focus back to the
 //   opener (an element, or a function giving one: a redraw may replace the box).
-// - onStaff(pick, opener): Show staff was tapped (app.js holds up the driver's
-//   card with the shop's words; closing it comes back here).
 // - It redraws from the store on a sync; when the meal's picks are gone it closes.
 // meal-open is on the phone while it is up (a new release waits; no arrow keys).
 // Every word from the Sheet goes in with textContent; no URL is taken from it
@@ -21,7 +18,6 @@
 
 import { mealsFor, mapsUrl, LABEL } from "../meals.js";
 import { dayHead } from "../format.js";
-import { keyJp } from "../keyjp.js";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -33,7 +29,7 @@ function el(tag, cls, text) {
 // A photo that failed to load is not asked for again (this visit).
 const failed = new Set();
 
-export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
+export function mountMealSheet(phone, store) {
   const scrim = el("div", "scrim");
   scrim.id = "mealScrim";
   scrim.hidden = true;
@@ -46,9 +42,7 @@ export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
   const head = el("div", "mls-h");
   const tag = el("span");
   const which = el("span", "mls-w");
-  const mark = el("b", "", "食");
-  mark.setAttribute("aria-hidden", "true");
-  tag.append(mark, which);
+  tag.append(which);
   const day = el("strong");
   const done = el("button", "", "Close");
   done.type = "button";
@@ -79,12 +73,7 @@ export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
     p.append(h);
     const top = el("div", "mls-top");
     const names = el("div");
-    names.append(el("strong", "", pick.name || pick.nameJp));
-    if (pick.nameJp && pick.name) {
-      const jp = el("em", "", pick.nameJp);
-      jp.lang = "ja";
-      names.append(jp);
-    }
+    names.append(el("strong", "", pick.name));
     top.append(names);
     let credit = null;
     if (pick.img && !failed.has(pick.img)) {
@@ -112,14 +101,7 @@ export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
       p.append(r);
     }
     const keys = el("div", "mls-keys");
-    if (pick.nameJp) {
-      const staff = el("button", "r-map mls-staff");
-      staff.type = "button";
-      staff.dataset.i = String(i);
-      staff.append(keyJp("店員", true), " Show staff");
-      keys.append(staff);
-    }
-    const map = el("a", "r-map alt", "地図 Map ↗");
+    const map = el("a", "r-map alt", "Map ↗");
     map.href = mapsUrl(pick);
     map.target = "_blank";
     map.rel = "noopener";
@@ -143,7 +125,7 @@ export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
     if (next === sig) return;
     sig = next;
     const hadFocus = sheet.contains(document.activeElement);
-    const [, en] = LABEL[e.meal];
+    const en = LABEL[e.meal];
     which.textContent = en;
     day.textContent = dayHead(at.date).en + " · " + (e.picks.length === 2 ? "2 picks" : "1 pick");
     sheet.setAttribute("aria-label", en + ", " + dayHead(at.date).en);
@@ -192,15 +174,6 @@ export function mountMealSheet(phone, store, { onStaff = () => {} } = {}) {
 
   done.addEventListener("click", () => close());
   scrim.addEventListener("click", () => close());
-  body.addEventListener("click", (ev) => {
-    const staff = ev.target.closest(".mls-staff");
-    if (!staff) return;
-    const e = entryOf();
-    const i = Number(staff.dataset.i);
-    const pick = e && e.picks[i];
-    if (pick) onStaff(pick, () => body.querySelector('.mls-staff[data-i="' + i + '"]') || done);
-  });
-  // Escape: the driver's card over it takes the key first (js/views/driver.js).
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !ev.isComposing && !ev.defaultPrevented && opened) close();
   });

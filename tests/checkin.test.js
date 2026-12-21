@@ -94,7 +94,7 @@ test("openFlights: this person's, soonest first; a flight with no picture yet co
 });
 
 test("stripWords: the sentence the strip prints", () => {
-  assert.deepEqual(stripWords(flight()), { jp: "搭乗手続", text: "Check-in is open · Kumo Air 204 to Sapporo · airline app", title: "Kumo Air 204 to Sapporo" });
+  assert.deepEqual(stripWords(flight()), { text: "Check-in is open · Kumo Air 204 to Sapporo · airline app", title: "Kumo Air 204 to Sapporo" });
   assert.equal(stripWords(flight({ title: "" })).text, "Check-in is open · airline app");
 });
 

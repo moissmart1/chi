@@ -17,19 +17,19 @@ test("the detail is never the meeting place", () => {
   assert.match(meetText({ ...sky, place: "", detail: "Booking ref ABC123, 2 adults" }, day, trip), /Meet: place not set$/);
   assert.match(meetText({ ...sky, place: "https://maps.app.goo.gl/x", detail: "Klook order 4KX9QZ · show QR" }, day, trip), /Meet: place not set$/);
 });
-test("a link-like place falls back to the sign, then to place not set", () => {
-  assert.equal(meetText({ ...sky, place: "https://maps.example/x", signJp: "渋谷" }, day, trip).split("\n").slice(2).join("|"), "Meet: 渋谷");
+test("a link-like place is place not set", () => {
+  assert.match(meetText({ ...sky, place: "https://maps.example/x" }, day, trip), /Meet: place not set$/);
   assert.match(meetText({ ...sky, place: "35.6580, 139.7016" }, day, trip), /Meet: place not set$/);
-  assert.match(meetText({ ...sky, place: "https://x.test", signJp: "https://x.test/#k=S" }, day, trip), /Meet: place not set$/);
+  assert.match(meetText({ ...sky, place: "https://x.test" }, day, trip), /Meet: place not set$/);
 });
 test("hostile fields: links, keys, line breaks", () => {
   const hostile = ["maps.app.goo.gl/AbCdEf123", "google.com/maps/place/Shibuya+Sky/@35.658,139.702,17z", "moissmart1.github.io/mat/#k=SECRETKEY", "Lobby (link moissmart1.github.io/mat/#k=SECRETKEY)", "#k=SECRETKEY", "k=SECRETKEY", "Lobby, see https://x.test/#k=S", "goo.gl", "Pin 35.6580, 139.7016", "(35.6580, 139.7016)", "geo:35.658,139.7016", "www.example.test"];
   for (const h of hostile) {
-    const t = meetText({ ...sky, place: h, title: h, signJp: h }, day, trip);
+    const t = meetText({ ...sky, place: h, title: h }, day, trip);
     assert.equal(t, "A stop\nSat Dec 12, 14:00\nMeet: place not set", h);
   }
-  const lines = meetText({ ...sky, title: "Sky\nConf# 99887766", place: "Lobby\nRoom 1203, booking 5566", signJp: "渋谷\nREF1" }, day, trip);
-  assert.equal(lines, "Sky\nSat Dec 12, 14:00\nMeet: Lobby\n渋谷");
+  const lines = meetText({ ...sky, title: "Sky\nConf# 99887766", place: "Lobby\nRoom 1203, booking 5566" }, day, trip);
+  assert.equal(lines, "Sky\nSat Dec 12, 14:00\nMeet: Lobby");
   assert.equal(meetText({ ...sky, title: "https://example.test/ticket/123" }, day, trip).split("\n")[0], "A stop");
 });
 test("plain words that merely look odd stay", () => {
@@ -50,15 +50,14 @@ test("nothing private is in the text", () => {
 test("it reads only the allowed fields", () => {
   const src = readFileSync(new URL("../js/meet.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
   const fields = new Set([...src.matchAll(/\bs\.(\w+)/g)].map((m) => m[1]));
-  assert.deepEqual([...fields].sort(), ["date", "gettingThere", "place", "signJp", "time", "title"]);
+  assert.deepEqual([...fields].sort(), ["date", "gettingThere", "place", "time", "title"]);
 });
 test("markup in a title stays text", () => {
   assert.equal(meetText({ ...sky, title: "<b>Hi</b>" }, day, trip).split("\n")[0], "<b>Hi</b>");
 });
-test("an empty place is place not set, never the sign; the sign stands in only for a link", () => {
-  assert.equal(meetText({ ...sky, place: "", signJp: "列車" }, day, trip).split("\n")[2], "Meet: place not set");
-  assert.equal(meetText({ ...sky, place: "   ", signJp: "送迎" }, day, trip).split("\n")[2], "Meet: place not set");
-  assert.equal(meetText({ ...sky, place: "https://x.test/y", signJp: "渋谷" }, day, trip).split("\n")[2], "Meet: 渋谷");
+test("an empty place is place not set", () => {
+  assert.equal(meetText({ ...sky, place: "" }, day, trip).split("\n")[2], "Meet: place not set");
+  assert.equal(meetText({ ...sky, place: "   " }, day, trip).split("\n")[2], "Meet: place not set");
 });
 test("U+2028 and U+2029 are line breaks", () => {
   assert.equal(meetText({ ...sky, place: "Lobby\u2028Conf 99887766" }, day, trip).split("\n")[2], "Meet: Lobby");
@@ -93,19 +92,16 @@ test("no meet-by line without a time, with nothing said, or when it would fall o
 
 import { hasSpot, spotWords } from "../js/meet.js";
 
-test("(#152) hasSpot: a place in words, or the sign for a place that is a link; never place not set", () => {
-  assert.equal(hasSpot({ place: "Hachiko exit" }), true);
-  assert.equal(hasSpot({ place: "https://maps.example.test/x", signJp: "ハチ公口" }), true);
+test("(#152) hasSpot: a place in words; never place not set", () => {
+  assert.equal(hasSpot({ place: "North exit" }), true);
   assert.equal(hasSpot({ place: "https://maps.example.test/x" }), false);
-  assert.equal(hasSpot({ place: "", signJp: "ハチ公口" }), false, "meetText says place not set then");
   assert.equal(hasSpot({ place: "  " }), false);
   assert.equal(hasSpot({}), false);
   assert.equal(hasSpot(null), false);
 });
 
-test("(#152 A) spotWords: place in words, sign for a link, nothing for a bare link, first line only", () => {
-  assert.equal(spotWords({ place: "Hachiko exit" }), "Hachiko exit");
-  assert.equal(spotWords({ place: "https://maps.example.test/x", signJp: "ハチ公口" }), "ハチ公口");
+test("(#152 A) spotWords: place in words, nothing for a bare link, first line only", () => {
+  assert.equal(spotWords({ place: "North exit" }), "North exit");
   assert.equal(spotWords({ place: "https://maps.example.test/x" }), "");
   assert.equal(spotWords({ place: "North gate\nsecond line" }), "North gate");
   assert.equal(spotWords({}), "");

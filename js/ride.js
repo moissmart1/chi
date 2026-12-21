@@ -9,8 +9,8 @@
 // (gettingThere, note, tkSeat). No board= on it, no card: the stop is as before.
 // A key that breaks its rule is dropped; the rest still prints.
 //
-// parseRide(text) -> null | { board, en, kind, from:{jp,en}, to:{jp,en}, arr,
-//   track, car, seats:[{seat, who}], gate, fare, noic, off, walk, miss }
+// parseRide(text) -> null | { board, en, kind, from:{en}, to:{en}, arr,
+//   track, car, seats:[{seat, who}], gate, fare, nocard, off, walk, miss }
 // rideCard(stop, stops, me, people) -> null | { id, date, time, kind, band,
 //   board, en, from, to, arr, track, car, seat:{ mode, mine, others, all },
 //   gate, chips, off, change, line, rest }
@@ -24,18 +24,14 @@
 import { stopsFor, minutesOf } from "./plan.js";
 import { sameName } from "./tickets.js";
 
-const KINDS = ["shinkansen", "express", "train", "bus"];
-const GATES = ["suica", "ic", "paper", "cash", "voucher"];
+const KINDS = ["train", "bus"];
+const GATES = ["card", "paper", "cash", "voucher"];
 const LIMIT = { board: 30, en: 40, from: 30, to: 30, track: 8, car: 4, seats: 80, fare: 12, off: 90, walk: 90, miss: 60 };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const len = (v) => [...v].length;
 
-// "東京 Tokyo" -> { jp: "東京", en: "Tokyo" }: Japanese is all before the first ASCII letter.
-function halves(v) {
-  const i = v.search(/[A-Za-z]/);
-  if (i === -1) return { jp: v.trim(), en: "" };
-  return { jp: v.slice(0, i).trim(), en: v.slice(i).trim() };
-}
+// A station as typed: { en }.
+const place = (v) => ({ en: v.trim() });
 
 // "16A, 16B Mika": each entry a seat (a row number, then A to E) and maybe a
 // name. Any entry that is not (an empty one, a name first, a missing comma
@@ -75,15 +71,15 @@ export function parseRide(text) {
     board: raw.board,
     en: text_("en"),
     kind,
-    from: fits("from") ? halves(raw.from) : { jp: "", en: "" },
-    to: fits("to") ? halves(raw.to) : { jp: "", en: "" },
+    from: fits("from") ? place(raw.from) : { en: "" },
+    to: fits("to") ? place(raw.to) : { en: "" },
     arr: TIME.test(raw.arr || "") ? raw.arr : "",
     track: text_("track"),
     car: text_("car"),
     seats: fits("seats") ? seatList(raw.seats) : [],
     gate,
     fare: text_("fare"),
-    noic: String(raw.noic || "").toLowerCase() === "yes",
+    nocard: String(raw.nocard || "").toLowerCase() === "yes",
     off: text_("off"),
     walk: text_("walk"),
     miss: text_("miss"),
@@ -96,25 +92,22 @@ const rideOf = (stop) => (stop && !stop.deleted && stop.tkLater !== "boarding" ?
 export const isRide = (stop) => rideOf(stop) !== null;
 
 const BAND = {
-  shinkansen: { jp: "新幹線", en: "Shinkansen" },
-  express: { jp: "特急券", en: "Ltd Express" },
-  train: { jp: "乗車券", en: "Train" },
-  bus: { jp: "バス", en: "Bus" },
+  train: { en: "Train" },
+  bus: { en: "Bus" },
 };
 
 const GATE = {
-  suica: { kind: "suica", big: "Suica タッチ", say: "Tap your own Suica at the gate. Your seat is on it. Nothing to show, no paper." },
-  ic: { kind: "ic", big: "IC タッチ", say: "Tap any IC card. The fare comes off it." },
-  voucher: { kind: "voucher", big: "引換", say: "Show the voucher at the counter first." },
+  card: { kind: "card", big: "TAP CARD", say: "Tap your transit card or pass at the gate. Nothing to show, no paper." },
+  voucher: { kind: "voucher", big: "VOUCHER", say: "Show the voucher at the counter first." },
 };
 
 function chipsOf(r) {
   const out = [];
   const cashy = r.gate === "cash" || r.gate === "paper";
-  if (cashy && r.fare) out.push({ text: "現金 CASH " + r.fare, style: "inv" });
-  if (r.gate === "paper") out.push({ text: "きっぷ PAPER TICKET", style: "" });
-  if (r.gate === "cash" && !r.fare) out.push({ text: "現金 CASH", style: "inv" });
-  if (r.noic) out.push({ text: "Suica", style: "no" });
+  if (cashy && r.fare) out.push({ text: "CASH " + r.fare, style: "inv" });
+  if (r.gate === "paper") out.push({ text: "PAPER TICKET", style: "" });
+  if (r.gate === "cash" && !r.fare) out.push({ text: "CASH", style: "inv" });
+  if (r.nocard) out.push({ text: "Transit card", style: "no" });
   return out;
 }
 
@@ -141,7 +134,7 @@ export function rideCard(stop, stops, me, people) {
   const r = rideOf(stop);
   if (!r) return null;
   const seat = seatOf(r, me, people);
-  const band = r.kind === "shinkansen" && r.seats.length ? { jp: "新幹線指定券", en: "Reserved seat" } : BAND[r.kind];
+  const band = BAND[r.kind];
   const time = hhmm(stop.time);
 
   // The change: the next ride the same day that leaves 1 to 45 minutes after this one arrives.

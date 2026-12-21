@@ -99,7 +99,7 @@ export function doneTodos(todos) {
   return list.map((t, i) => ({ t, i })).sort((a, b) => (at(b.t) === at(a.t) ? a.i - b.i : at(b.t) > at(a.t) ? 1 : -1)).map((x) => x.t);
 }
 
-// "済 Mika · Dec 3" (the day in the phone's own zone), or "Booked in the planner",
+// "Done: Mika · Dec 3" (the day in the phone's own zone), or "Booked in the planner",
 // or for a tick whose Status the planner computes, that it works it out.
 export function tickedLine(t) {
   const who = str(t && t.tickedBy);
@@ -107,8 +107,8 @@ export function tickedLine(t) {
   // True for as long as the row stays so, formula or not by now: nothing writes it later (ruling 6a).
   if (t.plannerComputes === true) return "Marked done by " + who + ". The planner worked this one out itself, so the app left it as it was.";
   const day = localDay(Date.parse(t.tickedAt));
-  if (!day) return "済 " + who;
-  return "済 " + who + " · " + dayHead(day, []).en.split(" ").slice(1).join(" ");
+  if (!day) return "Done: " + who;
+  return "Done: " + who + " · " + dayHead(day, []).en.split(" ").slice(1).join(" ");
 }
 
 // What an undone tick left in the planner, worth saying on the undo bar,

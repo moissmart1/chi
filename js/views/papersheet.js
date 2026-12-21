@@ -2,7 +2,7 @@
 // Paper 書類 (issue #94): add or change a paper for the whole trip, on the
 // stay sheet's pattern (js/views/staysheet.js): the same sheet on the ticket
 // stock, scrim, focus, Escape, inert and the keyboard kept clear. Five kind
-// keys (Insurance, eSIM, Rail pass, Passport copy, Other), Name (filled from
+// keys (Insurance, eSIM, Transit pass, Passport copy, Other), Name (filled from
 // the kind until it is typed in), Note, one line, then the stop sheet's own
 // Ticket part for a paper (js/views/ticketpart.js, { on: "paper" }: pictures
 // or a PDF, each for all of us or one person) and one line on who keeps them.
@@ -24,7 +24,7 @@ import { newId } from "../time.js";
 const KINDS = [
   ["insurance", "Insurance", "Travel insurance"],
   ["esim", "eSIM", "eSIM"],
-  ["pass", "Rail pass", "Rail pass"],
+  ["pass", "Transit pass", "Transit pass"],
   ["passport", "Passport copy", "Passport copy"],
   ["other", "Other", ""],
 ];
@@ -41,7 +41,7 @@ const REMOVE = "Delete";
 const REMOVE_AGAIN = "Tap again to delete";
 
 const MARKUP = `
-<div class="sheet-top"><span id="ppHead">Document<i>書類</i></span><button type="button" id="ppDone">Done</button></div>
+<div class="sheet-top"><span id="ppHead">Document</span><button type="button" id="ppDone">Done</button></div>
 <div class="st">
   <div class="file-for pp-kinds" id="ppKinds" role="group" aria-label="What kind of paper"></div>
   <label class="st-f"><span>Name</span><input id="ppTitle" maxlength="60" autocomplete="off" enterkeyhint="next"></label>

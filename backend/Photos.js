@@ -1,4 +1,4 @@
-// The Photo Desk (写真部): the travellers' photos for the paper's numbered
+// The Photo Desk: the travellers' photos for the paper's numbered
 // frames, kept in photo books (separate private spreadsheets the backend
 // made itself at migrate, photoSetup_), never in the trip Sheet.
 //

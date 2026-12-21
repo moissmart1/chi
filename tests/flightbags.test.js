@@ -58,10 +58,10 @@ test("bagsFor: not a flight with its pass in the airline's app, or no flight num
 
 test("cutoffs: departure minus the minutes, in time order; a blank cell gives none", () => {
   const c = cutoffs(row(), stop());
-  assert.deepEqual(c.map((x) => [x.key, x.time, x.jp, x.en]), [
-    ["checkin", "15:40", "手続締切", "Check-in closes"],
-    ["drop", "15:55", "預け締切", "Bag drop closes"],
-    ["gate", "16:10", "搭乗口", "Gate closes"],
+  assert.deepEqual(c.map((x) => [x.key, x.time, x.en]), [
+    ["checkin", "15:40", "Check-in closes"],
+    ["drop", "15:55", "Bag drop closes"],
+    ["gate", "16:10", "Gate closes"],
   ]);
   assert.deepEqual(cutoffs(row({ checkinMin: "", gateMin: "" }), stop()).map((x) => x.key), ["drop"]);
   assert.deepEqual(cutoffs(row({ dropMin: 0, checkinMin: "", gateMin: "" }), stop())[0].time, "16:25");

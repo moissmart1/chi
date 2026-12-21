@@ -68,9 +68,9 @@ test("every tool has a name, a description and a schema", () => {
 
 test("Claude adds a stop: validated, logged as Claude (as the owner, whatever `as` says), undoable", async () => {
   const fake = createFakeBackend({});
-  const r = fake.mcp(rpc("tools/call", { name: "add_stop", arguments: { date: "2037-12-12", title: "Shibuya Sky", time: "14:00", travel_min: 30, sign_jp: "渋谷" } }), { ...T, as: "Aron" });
+  const r = fake.mcp(rpc("tools/call", { name: "add_stop", arguments: { date: "2037-12-12", title: "Shibuya Sky", time: "14:00", travel_min: 30 } }), { ...T, as: "Aron" });
   const stop = body(r).stop;
-  assert.deepEqual([stop.title, stop.travelMin, stop.signJp], ["Shibuya Sky", 30, "渋谷"]);
+  assert.deepEqual([stop.title, stop.travelMin], ["Shibuya Sky", 30]);
   const log = fake.tables.Log.at(-1);
   assert.deepEqual([log.who, log.via], ["Mika", "claude"]);
   const u = fake.mcp(rpc("tools/call", { name: "undo", arguments: { log_id: body(r).log_id } }), T);
@@ -183,10 +183,10 @@ test("tools/list names the twelve tools in order, each schema listing its own ar
   assert.deepEqual(tools.map((t) => t.name), ["get_trip", "explain_debt", "add_expense", "add_stop", "change_stop", "remove_stop", "save_stay", "remove_stay", "set_day", "get_history", "undo", "sync_payments"]);
   const props = Object.fromEntries(tools.map((t) => [t.name, Object.keys(t.inputSchema.properties).sort()]));
   assert.deepEqual(props.add_expense, ["amount", "currency", "day", "kind", "note", "paid_by", "split", "title"]);
-  assert.deepEqual(props.add_stop, ["address_jp", "booked", "date", "detail", "fixed", "getting_there", "link", "name_jp", "note", "photo", "place", "sign_jp", "time", "title", "travel_min"]);
+  assert.deepEqual(props.add_stop, ["booked", "date", "detail", "fixed", "getting_there", "link", "note", "photo", "place", "time", "title", "travel_min"]);
   assert.deepEqual(props.change_stop, [...props.add_stop, "id"].sort());
-  assert.deepEqual(props.save_stay, ["address_en", "address_jp", "first_night", "id", "last_night", "link", "name", "name_jp", "note", "phone", "photo", "place", "tk_name", "tk_people", "tk_ref", "tk_room"]);
-  assert.deepEqual(props.set_day, ["city", "date", "from_en", "from_jp", "line_colour", "line_en", "line_jp", "title", "to_en", "to_jp"]);
+  assert.deepEqual(props.save_stay, ["address_en", "first_night", "id", "last_night", "link", "name", "note", "phone", "photo", "place", "tk_name", "tk_people", "tk_ref", "tk_room"]);
+  assert.deepEqual(props.set_day, ["city", "date", "from_en", "line_colour", "line_en", "title", "to_en"]);
   assert.deepEqual(props.undo, ["log_id"]);
   assert.deepEqual(props.sync_payments, []);
   const req = Object.fromEntries(tools.map((t) => [t.name, (t.inputSchema.required || []).slice().sort()]));
@@ -285,16 +285,16 @@ test("the write tools map their arguments to the API and answer { <kind>, log_id
   assert.equal(refusal(fake, "change_stop", { id: s.stop.id, title: "x" }), "Bring it back first.");
   assert.equal(refusal(fake, "remove_stop", { id: "nosuchstop1" }), "That stop isn’t there any more.");
 
-  const stay = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", name_jp: "旅館", address_jp: "住所", note: "late check-in" });
+  const stay = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", address_en: "1 Example Street", note: "late check-in" });
   assert.match(stay.stay.id, /^[A-Za-z][A-Za-z0-9]{19}$/);
-  assert.deepEqual([stay.stay.nameJp, stay.stay.addressJp, stay.stay.firstNight], ["旅館", "住所", "2037-12-14"]);
+  assert.deepEqual([stay.stay.addressEn, stay.stay.firstNight], ["1 Example Street", "2037-12-14"]);
   const again = ok(fake, "save_stay", { id: stay.stay.id, name: "Ryokan Two", first_night: "2037-12-14", last_night: "2037-12-16" });
   assert.deepEqual([again.stay.id, again.stay.name, again.stay.lastNight], [stay.stay.id, "Ryokan Two", "2037-12-16"]);
   assert.equal(ok(fake, "remove_stay", { id: stay.stay.id }).stay.deleted, true);
   assert.equal(refusal(fake, "save_stay", { name: "x", first_night: "2037-12-15", last_night: "2037-12-14" }), "The last night can’t be before the first.");
 
-  const day = ok(fake, "set_day", { date: "2037-12-14", city: "Kyoto", line_jp: "東海道新幹線", line_en: "Tokaido Shinkansen", line_colour: "#0072BC", from_jp: "東京", from_en: "Tokyo", to_jp: "京都", to_en: "Kyoto", title: "West" });
-  assert.deepEqual(day.day, { date: "2037-12-14", city: "Kyoto", title: "West", lineJp: "東海道新幹線", lineEn: "Tokaido Shinkansen", lineColour: "#0072BC", fromJp: "東京", fromEn: "Tokyo", toJp: "京都", toEn: "Kyoto", lat: "", lng: "", tz: "", kind: "", main: "" });
+  const day = ok(fake, "set_day", { date: "2037-12-14", city: "Lakeside", line_en: "Lake Line", line_colour: "#0072BC", from_en: "Harbour", to_en: "Lakeside", title: "West" });
+  assert.deepEqual(day.day, { date: "2037-12-14", city: "Lakeside", title: "West", lineJp: "", lineEn: "Lake Line", lineColour: "#0072BC", fromJp: "", fromEn: "Harbour", toJp: "", toEn: "Lakeside", lat: "", lng: "", tz: "", kind: "", main: "" });
   assert.equal(refusal(fake, "set_day", { date: "2037-12-14", line_colour: "blue" }), "Use a colour like #2FB6E8.");
   assert.equal(refusal(fake, "set_day", { date: "2038-01-01", city: "x" }), "That day isn’t on this trip.");
 
@@ -302,23 +302,6 @@ test("the write tools map their arguments to the API and answer { <kind>, log_id
   assert.deepEqual([e.expense.amount, e.expense.currency, e.expense.paidBy, e.expense.split, e.expense.note, e.expense.kind, e.expense.day, e.expense.rate], [12.5, "CAD", "Aron", ["Mika", "Aron"], "airport", "transport", "2037-12-13", 0.72]);
   assert.equal(refusal(fake, "add_expense", { title: "x", amount: 1, currency: "JPY", paid_by: "Mika" }), "Use US or Canadian dollars.");
   assert.equal(refusal(fake, "add_expense", { title: "x", amount: 1, currency: "USD", paid_by: "Nobody" }), "Pick who paid.");
-});
-
-test("the connector sets a stop's Japanese for a taxi driver (#95): add_stop and change_stop take name_jp and address_jp", () => {
-  const fake = createFakeBackend(plan, { clock: () => "2037-12-11T01:00:00.000Z" });
-  const s = ok(fake, "add_stop", { date: "2037-12-12", title: "Dinner, Torihana", time: "19:00", name_jp: "炭火焼鳥 鳥花 湖畔店", address_jp: "架空県湖畔市港町9-9-9 みどりビル3階" });
-  assert.deepEqual([s.stop.nameJp, s.stop.addressJp], ["炭火焼鳥 鳥花 湖畔店", "架空県湖畔市港町9-9-9 みどりビル3階"]);
-  const row = fake.tables.Stops.find((r) => r.id === s.stop.id);
-  assert.deepEqual([row.name_jp, row.address_jp], ["炭火焼鳥 鳥花 湖畔店", "架空県湖畔市港町9-9-9 みどりビル3階"]);
-  // change_stop with only the address keeps the name.
-  const c = ok(fake, "change_stop", { id: s.stop.id, address_jp: "架空県湖畔市港町1-2-3" });
-  assert.deepEqual([c.stop.nameJp, c.stop.addressJp], ["炭火焼鳥 鳥花 湖畔店", "架空県湖畔市港町1-2-3"]);
-  const n = ok(fake, "change_stop", { id: s.stop.id, name_jp: "" });
-  assert.deepEqual([n.stop.nameJp, n.stop.addressJp], ["", "架空県湖畔市港町1-2-3"]);
-  assert.equal(refusal(fake, "change_stop", { id: s.stop.id, address_jp: "あ".repeat(201) }), "Keep the address under 200 letters.");
-  // get_trip reads them with the stop.
-  const trip = ok(fake, "get_trip", {});
-  assert.equal(trip.stops.find((x) => x.id === s.stop.id).addressJp, "架空県湖畔市港町1-2-3");
 });
 
 test("change_stop writes only the columns that changed (a hand-typed cell elsewhere is kept)", () => {
@@ -594,13 +577,13 @@ test("R35: an `as` that names no one refuses every write with -32602 and stores 
 
 test("save_stay with an id changes only the fields given; an empty string clears one", () => {
   const fake = createFakeBackend(plan);
-  const s = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", name_jp: "旅館", address_jp: "京都市東山区", note: "late check-in", place: "Gion", link: "https://example.test/r" }).stay;
+  const s = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", address_en: "5 Hill Road", note: "late check-in", place: "Gion", link: "https://example.test/r" }).stay;
   const moved = ok(fake, "save_stay", { id: s.id, last_night: "2037-12-16" }).stay;
   assert.deepEqual(moved, { ...s, lastNight: "2037-12-16" });
   const row = fake.tables.Stays.find((r) => r.id === s.id);
-  assert.deepEqual([row.address_jp, row.note, row.link], ["京都市東山区", "late check-in", "https://example.test/r"]);
+  assert.deepEqual([row.address_en, row.note, row.link], ["5 Hill Road", "late check-in", "https://example.test/r"]);
   const cleared = ok(fake, "save_stay", { id: s.id, note: "" }).stay;
-  assert.deepEqual([cleared.note, cleared.addressJp, cleared.lastNight], ["", "京都市東山区", "2037-12-16"]);
+  assert.deepEqual([cleared.note, cleared.addressEn, cleared.lastNight], ["", "5 Hill Road", "2037-12-16"]);
   assert.equal(fake.tables.Log.at(-1).via, "claude");
 });
 
@@ -687,14 +670,14 @@ test("an e-Transfer address that is an ordinary word hides only a field that is 
 
 test("save_stay never undoes another phone's edit made while Claude's request is on its way", async () => {
   const fake = createFakeBackend(plan);
-  const s = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", note: "orig", address_jp: "京都" }).stay;
+  const s = ok(fake, "save_stay", { name: "Ryokan", first_night: "2037-12-14", last_night: "2037-12-15", note: "orig", address_en: "5 Hill Road" }).stay;
   fake.beforeConnectorWrite = (body) => {
     if (body.action !== "saveStay") return;
     fake.beforeConnectorWrite = null;
-    fake({ key: "test-key", actor: "Aron", action: "saveStay", args: { stay: { id: s.id, name: "Ryokan", firstNight: "2037-12-14", lastNight: "2037-12-15", note: "phone B edit", addressJp: "京都" } } });
+    fake({ key: "test-key", actor: "Aron", action: "saveStay", args: { stay: { id: s.id, name: "Ryokan", firstNight: "2037-12-14", lastNight: "2037-12-15", note: "phone B edit", addressEn: "5 Hill Road" } } });
   };
   const moved = ok(fake, "save_stay", { id: s.id, last_night: "2037-12-16" }).stay;
-  assert.deepEqual([moved.note, moved.lastNight, moved.addressJp], ["phone B edit", "2037-12-16", "京都"]);
+  assert.deepEqual([moved.note, moved.lastNight, moved.addressEn], ["phone B edit", "2037-12-16", "5 Hill Road"]);
   const loaded = (await app(fake, "load", {})).data.stays.find((x) => x.id === s.id);
   assert.deepEqual([loaded.note, loaded.lastNight], ["phone B edit", "2037-12-16"]);
   const log = fake.tables.Log.at(-1);

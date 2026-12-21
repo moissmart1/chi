@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The settlement slip (旅費精算書): who pays whom right now, the stamp spot on
+// The settlement slip: who pays whom right now, the stamp spot on
 // each open transfer, stamped payments (newest first, folded beyond two),
 // show the working, the routing sentence, the e-Transfer address, Remind,
 // who can't pay you yet (#166) and the Simplify switch (the owner's alone,
@@ -26,7 +26,7 @@ import { HOME_CURRENCY, TRIP_CURRENCY, HOME_SIGN, TRIP_SIGN } from "../trip.js";
 
 const ARM_MS = 8000;
 // Settling (effect 1A, Mo 2026-12-06): the last stamp lands; SEAL_MS later a
-// 精算済 seal as wide as the receipt comes down across the payments (it hits
+// SETTLED seal as wide as the receipt comes down across the payments (it hits
 // the paper IMPACT_MS after it starts: the thud), the paper dips, the ink
 // spreads and the receipt tears off the head; FILE_MS after the seal started
 // the slip folds to its filed line (mock-up 2B), the square seal on the head.
@@ -102,7 +102,7 @@ const CUR_KEY = {
   [TRIP_CURRENCY]: [TRIP_SIGN + " → " + HOME_SIGN, "Enter it in Canadian dollars"],
 };
 
-// The words of the 振込先 field: the address and its sub-line, or, with no
+// The words of the Send it to field: the address and its sub-line, or, with no
 // address saved (empty or spaces), the sentence that says so.
 export function payWords(toName, address) {
   const a = address === undefined || address === null ? "" : String(address).trim();
@@ -152,7 +152,7 @@ export function cantPay(v) {
 
 // The line under the form: tells someone with something to pay to send first.
 export const footLine = (mine) =>
-  mine ? "Send it from your bank, then stamp 済 here. What’s left is always what’s shown here." : "Stamp it the moment you send. What’s left is always what’s shown here.";
+  mine ? "Send it from your bank, then stamp it paid here. What’s left is always what’s shown here." : "Stamp it the moment you send. What’s left is always what’s shown here.";
 
 const plain = (cents) => Math.floor(cents / 100) + "." + String(cents % 100).padStart(2, "0");
 
@@ -201,7 +201,7 @@ export function filedText(st) {
 
 const COUNT = ["", "One person", "Two people", "Three people", "Four people", "Five people", "Six people", "Seven people", "Eight people", "Nine people", "Ten people"];
 
-// The voucher's 但 line (what it is for): "Japan, Dec 10 to 20, 2037. Three people."
+// The voucher's purpose line (what it is for): "Chicago, Dec 26 to Jan 1, 2027. Two people."
 // Text from the Sheet: it goes on the page with textContent only.
 export function purposeLine(trip, people) {
   const n = people.length;
@@ -386,12 +386,12 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     return "Paid " + dayHead(localDay(ms), []).en + ".";
   }
 
-  // 振込先: where to send it, printed on the row that is yours to pay.
+  // Send it to: where to send it, printed on the row that is yours to pay.
   function payField(v, t) {
     const w = payWords(t.to, v.address[t.to]);
     const box = el("div", "s-pay");
     const l = el("span", "s-pay-l");
-    l.append(el("b", "", "振込先"), "Send it to");
+    l.append("Send it to");
     box.append(l);
     if (w.none) {
       box.append(el("span", "s-pay-a is-none", w.none));
@@ -459,7 +459,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     const spot = button("spot" + (armed ? " is-armed" : ""));
     spot.dataset.key = t.key;
     spot.setAttribute("aria-label", armed ? "Tap again to mark paid" : "Mark " + t.from + " to " + t.to + " as paid");
-    spot.append(el("span", "ghost", "済"));
+    spot.append(el("span", "ghost", "PAID"));
     row.append(left, spot);
 
     const mine = !!v.me && t.from === v.me;
@@ -575,33 +575,28 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
 
   // The settled slip (mock-up 2B): everything under the head in a fold, the
   // filed line with Open, the binder holes and the square seal.
-  // The voucher (mock-up 1A): the carbon copy (控) of a 精算書 torn from a
-  // pad, its form printed in indigo: a revenue-stamp box, the title, the copy
-  // mark and its number, then the column heads.
+  // The voucher (mock-up 1A): the carbon copy of a settlement form torn from
+  // a pad, its form printed in indigo: the title, the copy's number, then the
+  // column heads.
   function voucherHead(v) {
     const h = el("div", "cf-h");
-    const inshi = el("div", "cf-inshi");
-    inshi.setAttribute("aria-hidden", "true");
-    inshi.append(el("b", "", "収入"), el("b", "", "印紙"));
     const t = el("div", "slip-t cf-t");
-    t.append(el("b", "", "旅費精算書"), el("span", "", "Trip settlement · " + v.mark));
+    t.append(el("span", "", "Trip settlement · " + v.mark));
     const no = el("div", "cf-no");
-    no.append(el("b", "", "控"), el("i", "", voucherNo(v.stamps.length)));
-    h.append(inshi, t, no);
+    no.append(el("i", "", voucherNo(v.stamps.length)));
+    h.append(t, no);
     return h;
   }
 
   // How it adds up (#151 A): one sentence a person, under the transfers. The
   // figures are working() for each person and the settlement's own balance.
-  // cents: the shares differ only by rounding (#186 A): the 端数 line under them.
+  // cents: the shares differ only by rounding (#186 A): the rounding line under them.
   function whyBlock(lines, cents = false) {
     const box = el("div", "cf-why");
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "How it adds up");
     const h = el("div", "cf-why-h");
-    const jp = el("b", "", "内訳");
-    jp.setAttribute("aria-hidden", "true");
-    h.append(jp, el("span", "", "How it adds up"));
+    h.append(el("span", "", "How it adds up"));
     box.append(h);
     for (const l of lines) {
       const p = fillParts(el("p"), l.parts);
@@ -610,9 +605,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     }
     if (cents) {
       const n = el("p", "cf-why-n");
-      const jp = el("b", "", "端数");
-      jp.setAttribute("aria-hidden", "true");
-      n.append(jp, CENTS_NOTE);
+      n.append(CENTS_NOTE);
       box.append(n);
     }
     return box;
@@ -621,7 +614,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
   function cols() {
     const c = el("div", "cf-cols");
     c.setAttribute("aria-hidden", "true");
-    c.append(el("span", "", "支払 → 受取\u3000From → to, amount"), el("span", "", "済 Paid"));
+    c.append(el("span", "", "From → to, amount"), el("span", "", "Paid"));
     return c;
   }
 
@@ -782,7 +775,7 @@ export function mountSlip(slip, store, { onAddress = () => {} } = {}) {
     }
     const foot = el("div", "slip-f", footLine(!!v.me && v.open.some((t) => t.from === v.me)));
     const but = el("div", "cf-but");
-    but.append(el("b", "", "但"), el("span", "", v.purpose));
+    but.append(el("span", "", v.purpose));
     const body = [cols(), ...rows, whyBlock(why, cents), but, foot, ...(v.me ? [simpBlock(v)] : [])];
     const st = seal.phase === "sealed" || seal.phase === "filed" ? settledOf(v.open, v.stamps) : null;
     const split = !!st && seal.phase === "sealed";

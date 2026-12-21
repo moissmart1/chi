@@ -76,7 +76,7 @@ const DATA_KEYS = ["trip", "people", "days", "stops", "stays", "expenses", "paym
 // names it), and marked gone when it is lifted from History.
 // A ticket is one picture of a stop's ticket (js/tickets.js), marked gone when removed.
 // A paper is one of the papers for the whole trip (issue #94): insurance, an
-// eSIM, a rail pass, a passport copy; its pictures are tickets with paper set.
+// eSIM, a transit pass, a passport copy; its pictures are tickets with paper set.
 const LIST = { expense: "expenses", payment: "payments", person: "people", stop: "stops", stay: "stays", day: "days", todo: "todos", stamp: "stamps", ticket: "tickets", paper: "papers" };
 const KEY_FIELD = { expense: "id", payment: "id", person: "name", stop: "id", stay: "id", day: "date", todo: "id", ticket: "id", paper: "id" };
 const FLAG = { expense: "deleted", payment: "removed", stop: "deleted", stay: "deleted", stamp: "gone", ticket: "gone", paper: "deleted" };

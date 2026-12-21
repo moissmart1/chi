@@ -9,7 +9,7 @@ const pick = (over = {}) => ({ date: D, meal: "lunch", rank: 1, status: "", time
 
 test("the three meals, their words and when each is over", () => {
   assert.deepEqual(MEALS, ["breakfast", "lunch", "dinner"]);
-  assert.deepEqual(LABEL.lunch, ["昼食", "Lunch"]);
+  assert.deepEqual(LABEL.lunch, "Lunch");
   assert.deepEqual(ENDS, { breakfast: 630, lunch: 900, dinner: 1320 });
 });
 

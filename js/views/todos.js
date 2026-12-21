@@ -113,7 +113,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
   const band = el("div", "bw-band");
   const title = el("h2", "bw-title");
   title.id = "bwTitle";
-  title.append(el("span", "", "予約票"), el("i", "", "Reservation slips · Before we go"));
+  title.append(el("i", "", "Reservation slips · Before we go"));
   const count = el("span", "num");
   // "2 yours" (#91): the open items waiting on this phone's person; read as "5 open, 2 yours".
   const mineN = el("span", "num is-me");
@@ -177,10 +177,10 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     st.append(no, ...marks.filter(Boolean));
     return st;
   }
-  // A seal printed by the planner, in the form's blue: a person's, or 全 for all of us.
+  // A seal printed by the planner, in the form's blue: a person's, or All for all of us.
   function asgSeal(name) {
     if (name === null) {
-      const s = el("span", "bw-seal is-asg is-all", "全");
+      const s = el("span", "bw-seal is-asg is-all", "All");
       s.setAttribute("aria-hidden", "true");
       return s;
     }
@@ -250,7 +250,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const head = button("bw-b");
     head.dataset.act = "open";
     head.setAttribute("aria-controls", moreId);
-    const label = el("span", "rv-l", "予約するもの Booking");
+    const label = el("span", "rv-l", "Booking");
     label.setAttribute("aria-hidden", "true");
     head.append(label, el("span", "bw-n", t.item));
     const due = dueEl(t, today);
@@ -294,7 +294,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     tick.dataset.act = "tick";
     tick.setAttribute("aria-label", "Mark done: " + t.item);
     const spot = el("span", "bw-spot");
-    spot.append(el("span", "ghost", "済"));
+    spot.append(el("span", "ghost", "DONE"));
     tick.append(el("span", "bw-tick-t", "Mark done"), spot);
     // On your own link someone else's claim is theirs: no Take it over.
     if (personal && t.claimedBy && !mine) ctl.append(tick);
@@ -344,7 +344,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const main = el("div", "bw-dm");
     main.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
     if (plannerPending(t)) main.append(el("p", "bw-pl", PENDING));
-    const mark = t.tickedBy ? seal(t.tickedBy) : el("span", "bw-seal is-booked", "済");
+    const mark = t.tickedBy ? seal(t.tickedBy) : el("span", "bw-seal is-booked", "Done");
     mark.setAttribute("aria-hidden", "true");
     r.append(stub(t.id, position, mark), main);
     drawn.set(r, JSON.stringify(["d", t.id, slipNo(t.id, position), t.item, tickedLine(t), plannerPending(t), picKey(t.tickedBy)]));
@@ -507,7 +507,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     if (!fresh.length) {
       const none = el("div", "bw-none");
       none.dataset.id = "-";
-      none.append(el("b", "", "済"), " All done. Nothing left to book.");
+      none.append("All done. Nothing left to book.");
       drawn.set(none, "none");
       fresh.push(none);
     }
@@ -519,7 +519,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const done = doneTodos(todos.filter((t) => !landed.has(t.id)));
     doneB.hidden = !done.length;
     perf.hidden = !done.length;
-    doneB.textContent = "済 Done (" + done.length + ")";
+    doneB.textContent = "Done (" + done.length + ")";
     doneB.setAttribute("aria-expanded", String(doneOpen && done.length > 0));
     doneBox.hidden = !(doneOpen && done.length);
     patch(doneBox, done.map((t, i) => doneRow(t, i)));

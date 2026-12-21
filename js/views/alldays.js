@@ -26,7 +26,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 
 const MARKUP = `
 <div class="sheet-top"><span>All days</span><button type="button" id="allDaysDone">Done</button></div>
-<label class="ad-find"><b aria-hidden="true">検索</b><input type="search" id="allDaysFind" placeholder="Find a stop by name or place" aria-label="Find a stop by name or place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" id="allDaysClear" hidden>Clear</button></label>
+<label class="ad-find"><input type="search" id="allDaysFind" placeholder="Find a stop by name or place" aria-label="Find a stop by name or place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" id="allDaysClear" hidden>Clear</button></label>
 <p class="ad-n" id="allDaysCount" role="status"></p>
 <div class="ad" id="allDaysHits" hidden></div>
 <div class="ad" id="allDaysList"></div>`;

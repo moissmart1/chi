@@ -71,7 +71,7 @@ test("directions start from where the phone is: no origin, ever", () => {
   assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "", lng: "" })), D + "Dinner");
   assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "35.5" })), D + "Dinner");
   assert.equal(mapsUrl(stop("Dinner", "19:00", { lat: "35.5", lng: "139.5" })).includes("origin"), false);
-  assert.equal(stayMapsUrl({ name: "Lodge", place: "", addressJp: "北海道虻田郡" }), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("北海道虻田郡"));
+  assert.equal(stayMapsUrl({ name: "Lodge", place: "", addressEn: "9 Made-up Avenue, Lakeside" }), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("9 Made-up Avenue, Lakeside"));
 });
 test("links from the Sheet", () => {
   assert.equal(safeHref("https://example.test/a"), "https://example.test/a");
@@ -79,10 +79,12 @@ test("links from the Sheet", () => {
 });
 test("the header copes with a sparse or hand-edited day", () => {
   assert.deepEqual(header({ date: "2037-12-13", city: "Niseko" }), { line: null, colour: null, ink: null, route: null, city: "Niseko", title: "" });
-  const full = header({ date: "2037-12-12", city: "Tokyo", title: "", lineJp: "山手線", lineEn: "Yamanote Line", lineColour: "#9ACD32", fromJp: "新宿", fromEn: "Shinjuku", toJp: "渋谷", toEn: "Shibuya" });
-  assert.deepEqual([full.line.jp, full.colour, full.ink, full.route.toJp], ["山手線", "#9ACD32", "#15120F", "渋谷"]);
-  assert.equal(header({ date: "2037-12-12", lineJp: "山手線", lineColour: "green" }).colour, null);
-  assert.equal(header({ date: "2037-12-12", fromJp: "新宿" }).route, null);
+  const full = header({ date: "2037-12-12", city: "Lakeside", title: "", lineEn: "Green Line", lineColour: "#9ACD32", fromEn: "North Park", toEn: "Harbour" });
+  assert.deepEqual([full.line.en, full.colour, full.ink, full.route.toEn], ["Green Line", "#9ACD32", "#15120F", "Harbour"]);
+  assert.equal(header({ date: "2037-12-12", lineEn: "Green Line", lineColour: "green" }).colour, null);
+  assert.equal(header({ date: "2037-12-12", fromEn: "North Park" }).route, null);
+  // A day's Japanese columns, typed or not, are never read (Chicago's Sheet keeps them blank).
+  assert.deepEqual(header({ date: "2037-12-12", lineJp: "x", fromJp: "y", toJp: "z" }), { line: null, colour: null, ink: null, route: null, city: "", title: "" });
   assert.equal(inkFor("#1A1A6E"), "#FFFFFF");
 });
 test("the fare and the small print", () => {
@@ -91,7 +93,7 @@ test("the fare and the small print", () => {
   assert.equal(dayTotalTrip(ex, "2037-12-11"), 3720);
   assert.equal(dayTotalTrip([{ day: "2037-12-11", amount: 0.1, currency: "USD", rate: 0.72 }, { day: "2037-12-11", amount: 0.2, currency: "USD", rate: 0.72 }], "2037-12-11"), 30, "whole cents, no floating-point sum");
   assert.equal(gateDate("2037-12-11"), "12.11");
-  assert.equal(issueLine("2037-12-11", 2, "MAT"), "2037.12.11 MAT発行 00002-01");
+  assert.equal(issueLine("2037-12-11", 2, "MAT"), "2037.12.11 MAT No. 00002-01");
 });
 
 test("a place from the Sheet is only a link when safeHref says so", () => {
@@ -523,9 +525,9 @@ test("mainStop on a trip shaped like the real one: travel, arrows, flight codes,
     st(D(11), "08:00", "Breakfast"), st(D(11), "10:00", "Walk the old ski street"), st(D(11), "19:00", "Dinners on the hill"),
     st(D(12), "07:25", "Leave the flat → Hill line to North station", { fixed: true }), st(D(12), "11:00", "Monkey park"),
     st(D(13), "09:10", "Local train Hillside → CAPITAL with bags", { fixed: true }), st(D(13), "11:30", "Old temple walk"), st(D(13), "13:00", "Lunches by the gate"),
-    st(D(14), "10:02", "Express 503 Hilltown → Bayside", { fixed: true }), st(D(14), "15:00", "Shinkansen to the coast"), st(D(14), "18:00", "Arrive Bayside"),
+    st(D(14), "10:02", "Express 503 Hilltown → Bayside", { fixed: true }), st(D(14), "15:00", "Train to the coast"), st(D(14), "18:00", "Arrive Bayside"),
     st(D(15), "08:30", "Shuttles to the slopes"), st(D(15), "09:00", "Snowboard the north face", { fixed: true }),
-    st(D(16), "08:00", "Morning runs at the resort"), st(D(16), "21:00", "JR rapid Harbour → Capital", { fixed: true }),
+    st(D(16), "08:00", "Morning runs at the resort"), st(D(16), "21:00", "Metra rapid Harbour → Capital", { fixed: true }),
     st(D(17), "09:00", "Sleep in"), st(D(17), "11:00", "Free morning"), st(D(17), "16:00", "Christmas market"),
     st(D(18), "09:00", "Pack"), st(D(18), "13:00", "Back alleys of the old town"), st(D(18), "20:00", "Early night"),
     st(D(19), "", "Sleep in"), st(D(19), "", "Vintage shops in the west end"), st(D(19), "19:00", "Last meals together"),
@@ -556,8 +558,8 @@ test("mainStop on a trip shaped like the real one: travel, arrows, flight codes,
 
 test("mainStop: travel and filler in their other forms", () => {
   const out = ["Two trains north", "Flights home", "Buses to the slopes", "Ferries", "A meal", "Meals", "Check-ins", "Checkouts", "Depart 08:00", "Departs at 9", "Arrives late", "Leave early", "Landing", "Land",
-    "Uber", "JR pass day", "Rapid to Otaru", "Shinkansen", "Transfers", "Shuttle", "Taxi", "Sleep in", "Sleeping in", "Free morning", "Free mornings", "Brunches", "Pack", "Early night",
-    "Kyoto -> Osaka", "A → B", "ZZ804", "ZZ 8 home", "Q9 123 is not a code but this is AB12"];
+    "Uber", "CTA to the Loop", "Rapid to the lake", "Metra", "Transfers", "Shuttle", "Taxi", "Sleep in", "Sleeping in", "Free morning", "Free mornings", "Brunches", "Pack", "Early night",
+    "Lakeside -> Harbour", "A → B", "ZZ804", "ZZ 8 home", "Q9 123 is not a code but this is AB12"];
   for (const t of out) assert.equal(mainStop([ms("x", "09:00", t, { fixed: true })], []), null, t);
   for (const t of ["Landmark tower", "Busan market", "Trainspotting bar", "Packard museum", "Free gallery", "Sleepy hollow walk", "Arrival hall art", "Day 3 museum", "Ab12 lowercase is a word"]) {
     assert.equal(mainStop([ms("x", "09:00", t)], []).id, "x", t);
@@ -723,15 +725,6 @@ test("(#188 B) oneAsk: Lost? for the first hour, then Who paid?; different stops
   assert.deepEqual(oneAsk({ out: "a", paid: "a", sinceMin: 179 }), { out: null, paid: "a" });
   assert.deepEqual(oneAsk({ out: "a", paid: null, sinceMin: 90 }), { out: "a", paid: null });
   assert.deepEqual(oneAsk({ out: null, paid: "a", sinceMin: 90 }), { out: null, paid: "a" });
-});
-
-test("paidAskId: a bag collected or left is not paid for; a bag sent is (cash)", () => {
-  const AT = 800; // 13:20
-  const mk = (sign) => [stop("a", "10:00", { signJp: sign }), stop("b", "15:00")];
-  assert.equal(paidAskId(mk("受取"), AT, "b"), null);
-  assert.equal(paidAskId(mk("預け"), AT, "b"), null);
-  assert.equal(paidAskId(mk("発送"), AT, "b"), "a");
-  assert.equal(paidAskId(mk(""), AT, "b"), "a");
 });
 
 // ---- the way home over the date line (Stops.tz; audit 2026-12-07, tickets #1) ----

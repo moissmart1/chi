@@ -26,7 +26,9 @@
 //   state or stamp did, so a press landing keeps its landing and a person
 //   holding a stamp up is left alone.
 
-import { bookStampSVG, countText, dayNumber, departureDay, tripClock, tripDate, lockedLine, monthDay, spanText, stateOf, tiltOf, usableDefs, weekdayOf } from "../stampbook.js";
+import { bookStampSVG, countText, dayNumber, departureDay, esc, tripClock, tripDate, lockedLine, monthDay, spanText, stateOf, tiltOf, usableDefs, weekdayOf } from "../stampbook.js";
+import { APP_NAME } from "../config.js";
+import { TRIP_PLACE } from "../trip.js";
 import { calm, wetInk } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { fillSeal } from "../picture.js";
@@ -43,10 +45,10 @@ const BUMP_MS = 220;
 const SETTLE_MS = 700;
 
 const MARKUP = `
-<div class="bk-top"><span class="bk-title"><i>スタンプ帳</i> Stamp book</span><span class="bk-n" id="bookN"></span><button type="button" id="bookDone">Done</button></div>
+<div class="bk-top"><span class="bk-title">Stamp book</span><span class="bk-n" id="bookN"></span><button type="button" id="bookDone">Done</button></div>
 <div class="bk-scroll" id="bookScroll" tabindex="-1">
   <div class="bk-page" id="bookPage">
-    <div class="bk-h"><b>MAT 記念スタンプ帳</b><span id="bookSpan"></span></div>
+    <div class="bk-h"><b>${esc(APP_NAME + " · " + TRIP_PLACE + " stamp book")}</b><span id="bookSpan"></span></div>
     <div class="bk-grid" id="bookGrid"></div>
   </div>
   <p class="bk-say" id="bookSay" role="status" aria-live="polite"></p>
@@ -67,11 +69,11 @@ function el(tag, cls, text) {
 const list = (v) => (Array.isArray(v) ? v : []);
 const isoMs = (iso) => Date.parse(iso);
 
-// 現地: the second, small square chop pressed over a stamp's corner.
+// HERE: the second, small square chop pressed over a stamp's corner.
 export function chop() {
   const c = el("span", "chop");
   c.setAttribute("aria-hidden", "true");
-  c.append(el("span", "", "現地"));
+  c.append(el("span", "", "HERE"));
   return c;
 }
 
@@ -155,7 +157,7 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
   function ghost(d, st) {
     const g = el("span", "bk-ghost");
     // The book's stamp is the departure stamp whatever the Sheet row calls it (the pop-up says the same).
-    const big = d.date ? dayNumber(d.date) : "出発";
+    const big = d.date ? dayNumber(d.date) : "Start";
     const small = st === "open" ? "PRESS" : d.date ? weekdayOf(d.date) : "";
     g.append(el("b", "", big));
     if (small) g.append(el("small", "", small));
@@ -227,7 +229,7 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
     row.hidden = !d;
     if (!d) return;
     const head = $("bookTH");
-    head.replaceChildren(el("i", "", day ? "今日" : "発行"), " " + (day ? "Today" : "The book"));
+    head.replaceChildren(day ? "Today" : "The book");
     $("bookWho").replaceChildren(...whoNodes(m.s, d));
   }
 

@@ -1422,10 +1422,10 @@ function updateStop_(args, ctx) {
 
 // ---- where things are: locate ----
 // For each stop, stay and day with no coordinates, asks Apps Script's own
-// geocoder (Env.js geocode_, region jp). Each row has its forms of question:
+// geocoder (Env.js geocode_, region us). Each row has its forms of question:
 // a stop its place with its day's city, then its title with its day's city
 // (and when the day has coordinates, an answer more than LOCATE_NEAR_M from
-// them counts as not found: a common name in another city); a stay its Japanese
+// them counts as not found: a common name in another city); a stay its street
 // address, then its name with its place; a day its city. A stop whose place
 // is a Maps link with a position is read without asking.
 // Fair to every row: a row costs at most one lookup a call; rows never tried
@@ -1479,7 +1479,7 @@ function locate_() {
   readTable_("Stays").forEach(function (r) {
     var id = cellText_(r.id);
     if (id === "" || cellSet_(r.deleted_at) || coordsOf_(r).lat !== "") return;
-    rows.push({ key: "stay:" + id, tab: "Stays", col: "id", ref: id, queries: clean([r.address_jp, cellText_(r.name) + " " + placeText(r.place)]) });
+    rows.push({ key: "stay:" + id, tab: "Stays", col: "id", ref: id, queries: clean([r.address_en, cellText_(r.name) + " " + placeText(r.place)]) });
   });
   readTable_("Stops").forEach(function (r) {
     var id = cellText_(r.id);
@@ -1522,7 +1522,7 @@ function locate_() {
         left--;
         var got = null;
         try {
-          got = geocode_(q, "jp");
+          got = geocode_(q, "us");
         } catch (e) {
           got = null;
         }
@@ -1593,7 +1593,7 @@ function saveStay_(args, ctx) {
   var cur = plan.fromRow(row);
   if (cur.deleted) return err_("bad_input", MSG_.editDeleted);
   // A new address or place: the old coordinates were for the old one. A new name alone is no move.
-  if (v.value.addressJp !== cur.addressJp || v.value.place !== cur.place) {
+  if (v.value.addressEn !== cur.addressEn || v.value.place !== cur.place) {
     v.value.lat = "";
     v.value.lng = "";
   }
@@ -3425,7 +3425,7 @@ function undo_(args, ctx) {
       delete patch.lng;
       // But a restored place, address or city is not where the coordinates now
       // are (locate may have found the new one since): clear them so locate asks again.
-      var posCols = { stop: ["place"], stay: ["address_jp", "place"], day: ["city"] }[entry.kind] || [];
+      var posCols = { stop: ["place"], stay: ["address_en", "place"], day: ["city"] }[entry.kind] || [];
       if (posCols.some(function (c) { return patch[c] !== undefined; })) {
         patch.lat = "";
         patch.lng = "";

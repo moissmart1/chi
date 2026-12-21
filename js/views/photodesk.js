@@ -70,7 +70,6 @@ export function namesText(names) {
 
 // Every word this panel puts on the page (brief 3.5), in one place.
 export const WORDS = {
-  seal: "写真部",
   title: "Photos",
   close: "Close",
   back: "Back",
@@ -96,8 +95,8 @@ export const WORDS = {
   rollEdge: (n) => "ROLL 01 · " + n + " EXP",
   day: (n) => "DAY " + n,
   today: "TODAY",
-  daily: "毎日",
-  done: "済",
+  daily: "Daily",
+  done: "Done",
   now: (t) => "NOW " + t,
   frameOf: (n, total) => "FRAME " + two(n) + " OF " + total,
   openUntil: (to) => "Now, until " + to,
@@ -167,7 +166,7 @@ function key(cls, text, data = {}) {
 }
 
 const MARKUP = `
-<div class="pd-top"><span class="pd-title"><i>写真部</i>Photos</span><span class="pd-n" id="pdN"></span><button type="button" id="pdDone">Close</button></div>
+<div class="pd-top"><span class="pd-title">Photos</span><span class="pd-n" id="pdN"></span><button type="button" id="pdDone">Close</button></div>
 <div class="pd-scroll" id="pdScroll" tabindex="-1">
   <div class="pd-nowbox" id="pdNowBox"></div>
   <p class="pd-say" id="pdSay" role="status" aria-live="polite"></p>

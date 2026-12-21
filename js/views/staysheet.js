@@ -43,13 +43,13 @@ const NOT_SAVED = "That wasn’t saved. Tap Save to try again.";
 const LEFT_UNSAVED = "That stay’s booking wasn’t saved.";
 
 const MARKUP = `
-<div class="sheet-top"><span id="syHead">Edit stay<i>宿泊</i></span><button type="button" id="syDone">Done</button></div>
+<div class="sheet-top"><span id="syHead">Edit stay</span><button type="button" id="syDone">Done</button></div>
 <div class="st">
   <div class="st-day" id="syDay"></div>
-  <p class="st-say">The name, Japanese address and nights come from the planner. Here you add the booking and the details for forms.</p>
+  <p class="st-say">The name, address and nights come from the planner. Here you add the booking and the details for forms.</p>
   <div id="syTix"></div>
   <div class="en-edit" id="syEntryPart" hidden>
-    <div class="st-sec"><b aria-hidden="true">入室</b>Getting in<i>Only people on this trip see it</i></div>
+    <div class="st-sec">Getting in<i>Only people on this trip see it</i></div>
     <div class="en-pick" role="group" aria-label="Getting in"><button type="button" id="syDesk" aria-pressed="true">Front desk</button><button type="button" id="sySelf" aria-pressed="false">Self check-in</button></div>
     <label class="st-f" id="syEntryF"><span>Entry: the door code first, then how to get in</span><textarea id="syEntry" rows="3" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
     <p class="en-hint" id="syEntryHint">The first line is printed large on the card. Empty, the card says the code is not in ${APP_NAME} yet.</p>
@@ -176,7 +176,7 @@ export function mountStaySheet(root, store, keep, { onClose = () => {} } = {}) {
     const span = staySpan(stay);
     const total = nightOf(stay, {}).total;
     const nights = total ? total + (total === 1 ? " night" : " nights") : "";
-    dayLine.replaceChildren(el("b", "", str(stay.name).trim() || str(stay.nameJp).trim()), el("i", "", [span, nights].filter(Boolean).join(" · ")));
+    dayLine.replaceChildren(el("b", "", str(stay.name).trim()), el("i", "", [span, nights].filter(Boolean).join(" · ")));
   }
 
   // opts.to "entry": scrolled to Getting in (the owner's phone only).

@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // A flight's bags and cut-offs (the Bags tab, typed into the Sheet by hand and read-only
-// in the app). Pure: no DOM, no store. (js/bags.js is about takkyubin and is not touched.)
+// in the app). Pure: no DOM, no store.
 //
 // flightNoOf(stop) -> the first flight number in the stop's title, in the backend's compared form ("GK104"), or "".
 // bagsFor(bags, stop, who) -> null or { cabinKg, cabinPcs, cabinSize, checkedKg, checkedPcs, board, boardNote,
@@ -10,7 +10,7 @@
 //   same: the flight has no row for a person. null: no row, or the stop is not a flight with its boarding pass in
 //   the airline's app (tkLater "boarding").
 // hasBags(bags, stop) -> whether the flight has any row at all (whoever it is for).
-// cutoffs(row, stop) -> [{ key, jp, en, time, at }] in time order: time "HH:MM" is the stop's time minus the minutes,
+// cutoffs(row, stop) -> [{ key, en, time, at }] in time order: time "HH:MM" is the stop's time minus the minutes,
 //   at the same in minutes from midnight of the stop's day (negative when it falls the day before). [] without a time.
 // ladderAt(cuts, nowMin, isToday) -> { next, rows }: next the index of the first cut-off not yet passed (-1 when none,
 //   or not today), rows[i] "past" | "next" | "" and left[i] the words for the next one.
@@ -79,21 +79,21 @@ const hhmm = (n) => {
   return String(Math.floor(d / 60)).padStart(2, "0") + ":" + String(d % 60).padStart(2, "0");
 };
 const CUTS = [
-  ["drop", "dropMin", "預け締切", "Bag drop closes"],
-  ["checkin", "checkinMin", "手続締切", "Check-in closes"],
-  ["gate", "gateMin", "搭乗口", "Gate closes"],
+  ["drop", "dropMin", "Bag drop closes"],
+  ["checkin", "checkinMin", "Check-in closes"],
+  ["gate", "gateMin", "Gate closes"],
 ];
 
 export function cutoffs(row, stop) {
   const dep = minutesOfTime(stop && stop.time);
   if (!row || dep === null) return [];
   const out = [];
-  for (const [key, cell, jp, en] of CUTS) {
+  for (const [key, cell, en] of CUTS) {
     if (typeof row[cell] !== "number") continue;
     const at = dep - row[cell];
     // A cut-off before the stop's own midnight is left out (the ladder reads one day).
     if (at < 0) continue;
-    out.push({ key, jp, en, time: hhmm(at), at });
+    out.push({ key, en, time: hhmm(at), at });
   }
   return out.sort((a, b) => a.at - b.at);
 }

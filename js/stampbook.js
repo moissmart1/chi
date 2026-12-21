@@ -20,7 +20,8 @@
 import { rng, wear } from "./stamp.js";
 import { dateIn, tripDate, tripClock } from "./time.js";
 import { localDay } from "./format.js";
-import { TRIP_UTC_OFFSET_MS, TRIP_TZ, HOME_TZ } from "./trip.js";
+import { TRIP_UTC_OFFSET_MS, TRIP_TZ, HOME_TZ, TRIP_PLACE } from "./trip.js";
+import { APP_NAME } from "./config.js";
 
 export const INKS = { shu: "#D63C1E", matsu: "#2B6A4C", ai: "#28408F" };
 
@@ -40,8 +41,10 @@ export const esc = (v) => String(v === undefined || v === null ? "" : v).replace
 // are drawn with a 2.6 round stroke and no fill (see DRAW below).
 const F = 'fill="currentColor" stroke="none"';
 const round2 = (n) => Math.round(n * 100) / 100;
+// How much a line of n letters has to shrink to fit `room` units of arc.
+const fit = (n, each, room) => Math.min(1, room / Math.max(1, n * each));
 
-// The issue crest: the letters MAT inside a ring of twelve short ticks.
+// The issue crest: the app's name (APP_NAME, js/config.js) inside a ring of twelve short ticks.
 function crest() {
   let ticks = "";
   for (let i = 0; i < 12; i++) {
@@ -51,7 +54,7 @@ function crest() {
     ticks += "M" + round2(60 + c * 17) + " " + round2(57 + s * 17) + "L" + round2(60 + c * 21) + " " + round2(57 + s * 21);
   }
   return '<path stroke-width="2.2" d="' + ticks + '"/>' +
-    '<text x="60" y="61.6" text-anchor="middle" font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900" font-size="12.5" letter-spacing=".5" ' + F + ">MAT</text>";
+    '<text x="60" y="61" text-anchor="middle" font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900" font-size="' + round2(12.5 * fit([...APP_NAME].length, 8, 30)) + '" ' + F + ">" + esc(APP_NAME.toUpperCase()) + "</text>";
 }
 
 export const MOTIFS = {
@@ -203,13 +206,11 @@ function tag(id) {
   return h.toString(36);
 }
 
-// How much a line of n letters has to shrink to fit `room` units of arc.
-const fit = (n, each, room) => Math.min(1, room / Math.max(1, n * each));
 
 // Stamp zero, the departure stamp: the book's issue stamp, drawn with the
 // person's name and the day they pressed it. `by` is { name, day } (day
-// "YYYY-MM-DD", as groupDay gives it). 出発 over a mountain, JAPAN and the year
-// of the first day stamp on the top arc, the name and day on the bottom one,
+// "YYYY-MM-DD", as groupDay gives it). DEPARTURE over a mountain, the trip's
+// place (TRIP_PLACE), the year of the first day stamp and the app's name on the top arc, the name and day on the bottom one,
 // the trip's span under the mountain; in the definition's ink, worn by the
 // seed like every stamp. Every text is escaped.
 function departureSVG(sid, d, defs, by) {
@@ -221,8 +222,8 @@ function departureSVG(sid, d, defs, by) {
   const span = days.length ? days[0].slice(5).replace("-", ".") + (days.length > 1 ? " → " + days[days.length - 1].slice(5).replace("-", ".") : "") : "";
   const name = String(by && by.name !== undefined && by.name !== null ? by.name : "").trim().toUpperCase();
   const day = by && typeof by.day === "string" && validDay(by.day) ? by.day.slice(5).replace("-", ".") : "";
-  const top = "JAPAN" + (year ? " " + year : "") + " ★ MAT";
-  const bottom = [name, day, "ALL ABOARD"].filter(Boolean).join(" ・ ");
+  const top = TRIP_PLACE.toUpperCase() + (year ? " " + year : "") + " ★ " + APP_NAME.toUpperCase();
+  const bottom = [name, day, "ALL ABOARD"].filter(Boolean).join(" · ");
   const topK = fit([...top].length, 14, 200);
   const botK = fit([...bottom].length, 12, 228);
   const mask = wear(id, r, 200);
@@ -233,7 +234,7 @@ function departureSVG(sid, d, defs, by) {
     '<g fill="currentColor" font-family="Zen Kaku Gothic New,Hiragino Sans,sans-serif" font-weight="900">' +
     '<text font-size="' + round2(15 * topK) + '" letter-spacing="' + round2(3 * topK) + '"><textPath href="#ta' + id + '" startOffset="50%" text-anchor="middle">' + esc(top) + "</textPath></text>" +
     '<text font-size="' + round2(13 * botK) + '" letter-spacing="' + round2(2 * botK) + '"><textPath href="#tb' + id + '" startOffset="50%" text-anchor="middle">' + esc(bottom) + "</textPath></text>" +
-    '<text x="100" y="62" text-anchor="middle" font-family="Zen Antique,Hiragino Mincho ProN,serif" font-weight="400" font-size="22">出発</text>' +
+    '<text x="100" y="60" text-anchor="middle" font-size="15" letter-spacing="2">DEPARTURE</text>' +
     (span ? '<text x="100" y="142" text-anchor="middle" font-family="DotGothic16,Zen Kaku Gothic New,monospace" font-weight="400" font-size="12.5">' + esc(span) + "</text>" : "") +
     "</g></g></svg>";
 }

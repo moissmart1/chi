@@ -105,8 +105,8 @@ test("a tick on a Status the planner computes is done and never pending, and its
 
 test("the done line: who ticked it and the day (the phone's own calendar), or booked in the planner", () => {
   const at = new Date(2037, 11, 3, 9, 30).toISOString(); // Dec 3, 09:30 on this machine's clock
-  assert.equal(tickedLine(item({ tickedBy: "Mika", tickedAt: at })), "済 Mika · Dec 3");
-  assert.equal(tickedLine(item({ tickedBy: "Mika", tickedAt: "" })), "済 Mika");
+  assert.equal(tickedLine(item({ tickedBy: "Mika", tickedAt: at })), "Done: Mika · Dec 3");
+  assert.equal(tickedLine(item({ tickedBy: "Mika", tickedAt: "" })), "Done: Mika");
   assert.equal(tickedLine(item({ status: "Booked" })), "Booked in the planner");
 });
 

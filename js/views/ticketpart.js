@@ -99,9 +99,9 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
   box.classList.add("tkp");
   const head = el("div", "st-sec tkp-h");
   const count = el("i", "", "Optional");
-  if (onPaper) head.append(el("b", "", "写"), "Pictures", count);
-  else if (onStay) head.append(el("b", "", "切符"), "Ticket", count);
-  else head.append(el("b", "", "券"), "Ticket or booking", count);
+  if (onPaper) head.append("Pictures", count);
+  else if (onStay) head.append("Ticket", count);
+  else head.append("Ticket or booking", count);
   const have = el("div", "tkp-have");
   const none = el("p", "st-none", W.none);
   const pick = el("label", "tkp-add");
@@ -116,7 +116,7 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
   say.setAttribute("role", "status");
   const facts = el("div", "tkp-facts");
   const fhead = el("div", "st-sec tkp-fh");
-  fhead.append(el("b", "", "控"), W.shown);
+  fhead.append(W.shown);
   const fields = {};
   const pair = () => el("div", "st-2");
   const rows = [pair(), pair()];
@@ -218,7 +218,7 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
       img.alt = "";
       img.src = made || url(blob);
       th.append(img);
-    } else th.append(el("b", "", "券"));
+    } else th.append(el("b", "", "Ticket"));
     return th;
   }
 
@@ -291,8 +291,8 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
   function roleRow(how, key, role, off) {
     const fr = el("div", "file-for file-role");
     fr.append("This is ");
-    for (const [v, jp, en] of [["", "切符", "Ticket"], ["booking", "予約", "Booking"]]) {
-      const b = el("button", role === v ? "is-on" : "", jp + " " + en);
+    for (const [v, en] of [["", "Ticket"], ["booking", "Booking"]]) {
+      const b = el("button", role === v ? "is-on" : "", en);
       b.type = "button";
       b.dataset[how === "pick" ? "role" : "setrole"] = key + "|" + v;
       b.setAttribute("aria-pressed", String(role === v));

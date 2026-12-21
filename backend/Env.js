@@ -94,7 +94,7 @@ function withPlannerLock_(fn) {
 // no Cloud project). -> { lat, lng } for the first answer, or null. Used only
 // by locate (Actions.js), never with a phone's position.
 function geocode_(query, region) {
-  var r = Maps.newGeocoder().setRegion(region || "jp").geocode(query);
+  var r = Maps.newGeocoder().setRegion(region || "us").geocode(query);
   if (!r || r.status !== "OK" || !r.results || !r.results.length) return null;
   var loc = r.results[0].geometry && r.results[0].geometry.location;
   return loc && typeof loc.lat === "number" && typeof loc.lng === "number" ? { lat: loc.lat, lng: loc.lng } : null;

@@ -34,11 +34,11 @@ import { fillSeal } from "../picture.js";
 import { sameName } from "../tickets.js";
 
 const MARKUP = `
-<div class="sheet-top"><span><i class="ck-h" aria-hidden="true">点検表</i><i>Trip check</i></span><button type="button" id="ckDone">Done</button></div>
-<div class="ck-sec" id="ckMissH"><i class="ck-jp" aria-hidden="true">未済</i><span id="ckMissT"></span><em id="ckMissE">by date · tap to fix</em></div>
+<div class="sheet-top"><span><i>Trip check</i></span><button type="button" id="ckDone">Done</button></div>
+<div class="ck-sec" id="ckMissH"><span id="ckMissT"></span><em id="ckMissE">by date · tap to fix</em></div>
 <div class="ck-rows" id="ckRows" role="list"></div>
 <p class="ck-none" id="ckNone" hidden>Nothing is missing from today on.</p>
-<p class="ck-foot">Read from the trip as this phone holds it. A stay’s nights, Japanese name and address are typed in the Google Sheet, on the Stays tab.<a id="ckSheet" target="_blank" rel="noopener" hidden>Open the Sheet ↗</a></p>`;
+<p class="ck-foot">Read from the trip as this phone holds it. A stay’s nights, name and address are typed in the Google Sheet, on the Stays tab.<a id="ckSheet" target="_blank" rel="noopener" hidden>Open the Sheet ↗</a></p>`;
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -78,19 +78,14 @@ export function mountCheck(phone, store, { clock, beforeOpen = () => {}, onOpenL
   roll.hidden = true;
   const rollHead = el("div", "ck-rh");
   rollHead.setAttribute("role", "row");
-  const headCell = (cls, jp, words, label) => {
+  const headCell = (cls, words, label) => {
     const c = el("span", cls);
     c.setAttribute("role", "columnheader");
     c.setAttribute("aria-label", label);
-    if (cls) {
-      const j = el("i", "ck-jp", jp);
-      j.setAttribute("aria-hidden", "true");
-      c.append(j, document.createTextNode(words));
-    } else c.append(document.createTextNode(jp), el("br"), document.createTextNode(words));
+    c.append(document.createTextNode(words));
     return c;
   };
-  const stampHead = headCell("", "出発", "Stamp", "Stamp");
-  rollHead.append(headCell("ck-rt", "点呼", "Check-in", "Check-in"), stampHead, headCell("", "圏外", "Ready", "Ready"));
+  rollHead.append(headCell("ck-rt", "Check-in", "Check-in"), headCell("", "Stamp", "Stamp"), headCell("", "Ready", "Ready"));
   const rollRows = el("div", "ck-rb");
   rollRows.setAttribute("role", "rowgroup");
   roll.append(rollHead, rollRows);
@@ -140,7 +135,7 @@ export function mountCheck(phone, store, { clock, beforeOpen = () => {}, onOpenL
   function row(l) {
     const date = el("span", "ck-d");
     const wd = weekdayOf(l.date);
-    date.append(el("i", "", l.date.slice(5).replace("-", ".")), el("small", "", wd.jp + " " + wd.en));
+    date.append(el("i", "", l.date.slice(5).replace("-", ".")), el("small", "", wd.en));
     date.setAttribute("aria-hidden", "true");
     const body = el("span", "ck-b");
     body.append(el("span", "ck-l", l.label), el("b", "", l.title), el("span", "ck-w", l.why));
@@ -187,13 +182,13 @@ export function mountCheck(phone, store, { clock, beforeOpen = () => {}, onOpenL
       mark = el("span", "ck-mk");
       mark.style.setProperty("--rot", tiltOf(mine.seed) + "deg");
       mark.innerHTML = bookStampSVG(mine.seed, issue, defs, { name: mine.who, day: mine.day });
-    } else mark = el("span", "ck-no", issue ? "出" : "印");
+    } else mark = el("span", "ck-no", "–");
     mark.setAttribute("aria-hidden", "true");
     stampCell.append(mark);
     const readyCell = el("div", "ck-st");
     readyCell.setAttribute("role", "cell");
     readyCell.setAttribute("aria-label", r.readyLabel);
-    const box = el("span", r.ready === "ok" ? "ck-ok" : "ck-no", "済");
+    const box = el("span", r.ready === "ok" ? "ck-ok" : "ck-no", "OK");
     box.setAttribute("aria-hidden", "true");
     readyCell.append(box);
     row.append(who, stampCell, readyCell);
@@ -226,9 +221,6 @@ export function mountCheck(phone, store, { clock, beforeOpen = () => {}, onOpenL
     const defs = usableDefs(s.stampDefs);
     const issue = defs.find((d) => !d.date) || null;
     const stamps = rollStamps(s);
-    // Header cell two: the departure stamp (出発), over Stamp.
-    const jp = issue ? "出発" : "点呼"; // stamp zero is the departure stamp, whatever the Sheet row calls it
-    stampHead.firstChild.textContent = jp;
     rollRows.replaceChildren(...s.roll.filter((e) => e && typeof e === "object" && typeof e.name === "string" && e.name.trim()).map((e) => rollLine(e, s, sameName(e.name, s.me), stamps, issue, defs)));
   }
 

@@ -261,8 +261,8 @@ const dayOf = (date, days) => (days || []).findIndex((x) => x && x.date === date
 const isEve = (date, eves) => !!date && (eves || []).some((x) => x && x.date === date);
 // A date tickets can land on: a day of the trip or an eve.
 const onTrip = (date, s) => !!dayOf(date, s.days) || isEve(date, s.eves);
-// "D5" for a day of the trip, "前夜" for an eve, else "".
-export const dayMark = (date, days, eves) => (dayOf(date, days) ? "D" + dayOf(date, days) : isEve(date, eves) ? "前夜" : "");
+// "D5" for a day of the trip, "Eve" for an eve, else "".
+export const dayMark = (date, days, eves) => (dayOf(date, days) ? "D" + dayOf(date, days) : isEve(date, eves) ? "Eve" : "");
 
 // { d: "D5" (or "前夜"), when: "Mon 11:00", title } for a stop of the trip.
 export function stopLabel(stop, days, eves) {
@@ -369,9 +369,9 @@ function stopForRow(row, s) {
   const date = str(row.start_date);
   const n = dayOf(date, days);
   const eve = !n && isEve(date, s.eves);
-  // How the day reads on a card: "Day 5" / "D5", or the eve's 前夜 (never "Day 0").
-  const dayName = n ? "Day " + n : "前夜";
-  const dayShort = n ? "D" + n : "前夜";
+  // How the day reads on a card: "Day 5" / "D5", or the eve's "The evening before" / "Eve" (never "Day 0").
+  const dayName = n ? "Day " + n : "The evening before";
+  const dayShort = n ? "D" + n : "Eve";
   const near = new Set([...words(row.title), ...words(row.provider)]);
   const onDay = stops.filter((x) => x.date === date);
   const named = (list) => list.filter((x) => shares(words(x.title), near));

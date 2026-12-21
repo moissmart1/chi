@@ -39,10 +39,10 @@ test("typed shows the figure as entered", () => {
 });
 
 test("dayHead", () => {
-  assert.deepEqual(dayHead("pre", []), { jp: "出発前", en: "Before the trip", city: "" });
-  assert.deepEqual(dayHead("2037-12-11", [{ date: "2037-12-11", city: "Tokyo" }]), { jp: "12月11日(金)", en: "Fri Dec 11", city: "Tokyo" });
-  assert.deepEqual(dayHead("2037-12-10", [{ date: "2037-12-10", city: "" }]), { jp: "12月10日(木)", en: "Thu Dec 10", city: "" });
-  assert.deepEqual(dayHead("2037-12-13", []), { jp: "12月13日(日)", en: "Sun Dec 13", city: "" });
+  assert.deepEqual(dayHead("pre", []), { en: "Before the trip", city: "" });
+  assert.deepEqual(dayHead("2037-12-11", [{ date: "2037-12-11", city: "Lakeside" }]), { en: "Fri Dec 11", city: "Lakeside" });
+  assert.deepEqual(dayHead("2037-12-10", [{ date: "2037-12-10", city: "" }]), { en: "Thu Dec 10", city: "" });
+  assert.deepEqual(dayHead("2037-12-13", []), { en: "Sun Dec 13", city: "" });
 });
 
 test("issuer is the first letters of the names in order", () => {

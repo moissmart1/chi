@@ -68,7 +68,7 @@ var TABS = {
   // paper: the paper a picture is on (issue #94), set instead of stop or stay.
   Tickets: ["id", "stop", "who", "seat", "page", "mime", "w", "h", "size", "chunks", "by", "at", "gone", "planner_id", "stay", "role", "paper"],
   TicketData: ["ticket", "n", "data"],
-  // Papers for the whole trip (issue #94): insurance, an eSIM, a rail pass, a
+  // Papers for the whole trip (issue #94): insurance, an eSIM, a transit pass, a
   // passport copy. Their pictures are Tickets rows with paper set.
   Papers: ["id", "kind", "title", "note", "added_by", "added_at", "deleted_at"],
   // Meals (the meal line on each day's ticket): one row per pick (rank 1 or
@@ -815,7 +815,7 @@ function bagNotes_(v) {
     var hot = t.charAt(0) === "!";
     if (hot) t = t.slice(1).trim();
     var mark = "";
-    var i = t.search(/[:：]/);
+    var i = t.search(/:/);
     if (i > 0 && i <= 4) { mark = t.slice(0, i).trim(); t = t.slice(i + 1).trim(); }
     if (!t) return;
     out.push({ mark: mark, text: t.slice(0, 140), hot: hot });
@@ -2618,7 +2618,7 @@ function ticketSnap_(t, stopTitle) {
   return snap;
 }
 
-// ---- the Photo Desk (写真部) ----
+// ---- the Photo Desk ----
 // The pure half of backend/Photos.js. The limits are js/photos.js LIMITS
 // (a test holds the two equal): a photo is a JPEG the phone made, at most
 // 1080 wide and 1350 tall (what Instagram posts), at most maxChars base64

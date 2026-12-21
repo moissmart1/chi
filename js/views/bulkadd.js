@@ -112,7 +112,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
   sheet.inert = true;
   const top = el("div", "sheet-top");
   const topT = el("span", "", "Add tickets");
-  const topI = el("i", "", "一括");
+  const topI = el("i", "", "");
   topT.append(topI);
   const topB = btn("", "Cancel");
   topB.id = "bulkTop";
@@ -591,11 +591,11 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
   function drawTop() {
     // The list's slip: 一括, then adding and added (bulk C).
     if (mode === "list") {
-      topI.textContent = phase === "adding" ? "adding" : phase === "added" ? "added" : "一括";
+      topI.textContent = phase === "adding" ? "adding" : phase === "added" ? "added" : "";
       topB.textContent = phase === "adding" || phase === "added" ? "Done" : "Cancel";
       return;
     }
-    if (phase === "empty") topI.textContent = "一括";
+    if (phase === "empty") topI.textContent = "";
     else if (phase === "fetching") topI.textContent = "from the list";
     else if (phase === "adding" || phase === "added") topI.textContent = "added";
     else if (mode === "list") topI.textContent = "from the list · " + plural(files.length + [...chgFiles.values()].reduce((n, l) => n + l.length, 0), "file", "files");
@@ -620,7 +620,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
 
   // The owner's phone: the list and its folder, looked at now.
   function checkLine() {
-    const a = aside("表", "", "The planner’s list and its ticket files: ");
+    const a = aside("", "The planner’s list and its ticket files: ");
     const b = btn("ba-link", "Check the list now");
     b.id = "bulkCheckList";
     a.lastChild.append(b);
@@ -687,7 +687,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     topTk.append(left, right);
     const b = el("div", "ba-band");
     const t = el("b");
-    t.append(el("span", punched ? "ba-ai is-shu" : "ba-ai", punched ? "済" : "帯"), band, el("small", "", small));
+    t.append(band, el("small", "", small));
     b.append(t);
     if (action) {
       const u = btn("ba-untie", actionLabel);
@@ -726,13 +726,13 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
   function choiceBtn(c, i, card) {
     const b = btn("");
     b.dataset.choice = card.key + "|" + i;
-    // A stay to add: 宿 Add the stay and its booking, its name and nights.
+    // A stay to add: Add the stay and its booking, its name and nights.
     if (c.newStay) {
       const sp = el("span", "", "Add the stay and its booking");
       const n = nightsOf(c.newStay);
       sp.append(el("small", "", c.newStay.name + " · " + (n === 1 ? "night of " + monthDay(c.newStay.firstNight) : spanOf(c.newStay))));
       b.classList.add("is-yado");
-      b.append(el("b", "", "宿"), sp, el("i", "", "›"));
+      b.append(sp, el("i", "", "›"));
       return b;
     }
     const lab = placeLabel(c);
@@ -755,7 +755,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     c.dataset.card = card.key;
     const q = el("div", "ba-q");
     const stayCard = card.kind === "newstay" || card.kind === "stays";
-    q.append(el("span", "", card.kind === "limit" ? "満員 Too many" : stayCard ? "宿泊 A STAY" : "どちら？ Which one?"), el("i", "", card.onList ? (card.rowIds.join(" ") || "on the list") + (stayCard ? " · lodging" : "") : "not on the list"));
+    q.append(el("span", "", card.kind === "limit" ? "Too many" : stayCard ? "A STAY" : "Which one?"), el("i", "", card.onList ? (card.rowIds.join(" ") || "on the list") + (stayCard ? " · lodging" : "") : "not on the list"));
     const big = el("div", "ba-big");
     const pv = el("div", "ba-pv");
     if (card.file.pic) {
@@ -806,7 +806,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     const c = el("div", "ba-card");
     c.dataset.card = card.key;
     const q = el("div", "ba-q");
-    q.append(el("span", "", card.kind === "changed" ? "変更 Changed" : "取消 Off the list"), el("i", "", card.rowIds.join(" ")));
+    q.append(el("span", "", card.kind === "changed" ? "Changed" : "Off the list"), el("i", "", card.rowIds.join(" ")));
     const big = el("div", "ba-big");
     const pv = el("div", "ba-pv");
     if (card.file && card.file.pic) {
@@ -826,7 +826,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
       const sp = el("span", "", ch.label);
       sp.append(el("small", "", ch.sub));
       if (ch.act === "keep") b.append(sp, el("i", "", "›"));
-      else b.append(el("b", "", ch.act === "off" ? "外" : "換"), sp, el("i", "", "›"));
+      else b.append(sp, el("i", "", "›"));
       opts.append(b);
     }
     c.append(q, big, opts);
@@ -835,9 +835,8 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     return c;
   }
 
-  function aside(sealText, strong, rest, cls = "") {
+  function aside(strong, rest, cls = "") {
     const a = el("div", "ba-aside" + (cls ? " " + cls : ""));
-    a.append(el("span", "ba-ring", sealText));
     const t = el("span");
     if (strong) t.append(el("b", "", strong), " ");
     t.append(rest);
@@ -847,16 +846,14 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
 
   function untiedList(items) {
     const box = el("div", "ba-list");
-    // The stays first, under 宿泊: each with its day, name, line, file and dates, and the 宿 mark.
+    // The stays first, under "On a stay": each with its day, name, line, file and dates.
     const onStays = items.filter(isStayPlace);
     if (onStays.length) {
-      box.append(el("div", "ba-lh", "On a stay 宿泊"));
+      box.append(el("div", "ba-lh", "On a stay"));
       for (const it of onStays) {
         const lab = placeLabel(it);
         const d = el("div", "ba-lb");
-        const yado = el("span", "ba-seal yado", "宿");
-        yado.setAttribute("aria-hidden", "true");
-        d.append(el("b", "", lab.d), el("span", "", lab.title), el("small", "", [it.rowIds.join(" "), it.file.name, it.pages > 1 ? it.pages + " pages" : "", lab.when].filter(Boolean).join(" · ")), yado);
+        d.append(el("b", "", lab.d), el("span", "", lab.title), el("small", "", [it.rowIds.join(" "), it.file.name, it.pages > 1 ? it.pages + " pages" : "", lab.when].filter(Boolean).join(" · ")));
         box.append(d);
       }
     }
@@ -924,7 +921,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     const total = checked.size + r.cards.length;
     if (r.cards.length) {
       const h = el("div", "ba-h");
-      h.append(el("span", "", "検札 To look at · " + (checked.size + 1) + " of " + total));
+      h.append(el("span", "", "To look at · " + (checked.size + 1) + " of " + total));
       const dots = el("span", "ba-dots");
       dots.setAttribute("aria-hidden", "true");
       for (let i = 0; i < Math.min(total, 8); i++) dots.append(el("span", i < checked.size ? "is-done" : i === checked.size ? "is-on" : ""));
@@ -938,58 +935,58 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
       }
       if (next.childNodes.length) nodes.push(next);
     } else if (checked.size) {
-      nodes.push(el("div", "ba-h", "検札 All " + checked.size + " looked at"));
+      nodes.push(el("div", "ba-h", "All " + checked.size + " looked at"));
     }
     const there = r.out.filter((o) => o.kind === "there");
     if (there.length) {
       const names = there.map((o) => o.label + " is on " + placeTitle(o)).join("; ");
-      nodes.push(aside("既", there.length + " already there:", names + ". Left out."));
+      nodes.push(aside(there.length + " already there:", names + ". Left out."));
     }
     const notT = r.out.filter((o) => o.kind === "notTicket");
     if (notT.length) {
       const bad = notT.filter((o) => o.file.unreadable);
       const odd = notT.filter((o) => !o.file.unreadable);
-      if (odd.length) nodes.push(aside("外", plural(odd.length, "file isn’t a ticket file:", "files aren’t ticket files:"), odd.map((o) => o.file.name).join(", ") + ". Left out."));
-      if (bad.length) nodes.push(aside("外", plural(bad.length, "file couldn’t be read", "files couldn’t be read") + " on this phone:", bad.map((o) => o.file.name).join(", ") + ". Try a screenshot instead."));
+      if (odd.length) nodes.push(aside(plural(odd.length, "file isn’t a ticket file:", "files aren’t ticket files:"), odd.map((o) => o.file.name).join(", ") + ". Left out."));
+      if (bad.length) nodes.push(aside(plural(bad.length, "file couldn’t be read", "files couldn’t be read") + " on this phone:", bad.map((o) => o.file.name).join(", ") + ". Try a screenshot instead."));
     }
     const inactive = r.out.filter((o) => o.kind === "inactive");
-    if (inactive.length) nodes.push(aside("止", plural(inactive.length, "not active", "not active") + " on the list:", inactive.map((o) => o.label + " (" + o.why.replace(/^on the list as /, "") + ")").join(", ") + ". Left out."));
+    if (inactive.length) nodes.push(aside(plural(inactive.length, "not active", "not active") + " on the list:", inactive.map((o) => o.label + " (" + o.why.replace(/^on the list as /, "") + ")").join(", ") + ". Left out."));
     const mineOut = r.out.filter((o) => o.kind === "leftOut");
-    if (mineOut.length) nodes.push(aside("除", plural(mineOut.length, "left out", "left out") + ":", mineOut.map((o) => o.label).join(", ") + "."));
+    if (mineOut.length) nodes.push(aside(plural(mineOut.length, "left out", "left out") + ":", mineOut.map((o) => o.label).join(", ") + "."));
     const hand = r.out.filter((o) => o.kind === "hand").map((o) => ({ label: o.label, ...placeOf(o) })).concat(mode === "list" ? handPre : []);
-    if (hand.length) nodes.push(aside("手", plural(hand.length, "stop was", "stops were") + " filled by hand:", hand.map((o) => o.label.split(" · ")[0] + " on " + placeTitle(o)).join("; ") + ". The list’s are left out."));
+    if (hand.length) nodes.push(aside(plural(hand.length, "stop was", "stops were") + " filled by hand:", hand.map((o) => o.label.split(" · ")[0] + " on " + placeTitle(o)).join("; ") + ". The list’s are left out."));
     if (mode === "list") {
-      if (fetching.failed.length) nodes.push(aside("外", plural(fetching.failed.length, "file wasn’t fetched:", "files weren’t fetched:"), fetching.failed.map((x) => x.label + " (" + x.why + ")").join(", ") + ".", "is-warn"));
+      if (fetching.failed.length) nodes.push(aside(plural(fetching.failed.length, "file wasn’t fetched:", "files weren’t fetched:"), fetching.failed.map((x) => x.label + " (" + x.why + ")").join(", ") + ".", "is-warn"));
       const qd = plan ? plan.quiet : null;
       if (qd) {
         const bits = [];
         if (qd.noFile) bits.push(plural(qd.noFile, "line has", "lines have") + " no file yet");
         if (qd.outside) bits.push(plural(qd.outside, "is", "are") + " outside the trip’s days");
         if (qd.unlisted) bits.push(plural(qd.unlisted, "file in the folder isn’t", "files in the folder aren’t") + " on the list");
-        if (bits.length) nodes.push(aside("表", "", "On the list: " + bits.join(", ") + "."));
+        if (bits.length) nodes.push(aside("", "On the list: " + bits.join(", ") + "."));
         if (qd.skipped) {
-          const a = aside("除", "", plural(qd.skipped, "line", "lines") + " left out before on this phone. ");
+          const a = aside("", plural(qd.skipped, "line", "lines") + " left out before on this phone. ");
           const b = btn("ba-link", "Restore");
           b.id = "bulkUnskip";
           a.lastChild.append(b);
           nodes.push(a);
         }
       }
-    } else if (list && list.error) nodes.push(aside("表", "", list.error, "is-warn"));
-    else if (list && list.warn && list.warn.length) nodes.push(aside("表", "", list.warn.join(" "), "is-warn"));
+    } else if (list && list.error) nodes.push(aside("", list.error, "is-warn"));
+    else if (list && list.warn && list.warn.length) nodes.push(aside("", list.warn.join(" "), "is-warn"));
     if (mode === "list") {
       // (the list's own lines above)
-    } else if (list && !list.error && r.quiet) nodes.push(aside("表", "", plural(r.quiet, "line", "lines") + " on the list " + (r.quiet === 1 ? "has" : "have") + " no file here."));
+    } else if (list && !list.error && r.quiet) nodes.push(aside("", plural(r.quiet, "line", "lines") + " on the list " + (r.quiet === 1 ? "has" : "have") + " no file here."));
     else if (!list) {
-      const a = aside("表", "", "No list: every file not matched is looked at by hand. ");
+      const a = aside("", "No list: every file not matched is looked at by hand. ");
       const b = btn("ba-link", "Choose list");
       b.id = "bulkChooseList";
       a.lastChild.append(b);
       nodes.push(a);
     }
-    nodes.push(aside(String(LIMITS.perTrip), "", "", "is-count"));
+    nodes.push(aside("", "", "is-count"));
     const cnt = nodes[nodes.length - 1].lastChild;
-    cnt.append("Pictures on the trip: ", el("b", "", r.now + " now, " + r.after + " after this"), ".");
+    cnt.append("Pictures on the trip: ", el("b", "", r.now + " now, " + r.after + " after this"), " (at most " + LIMITS.perTrip + ").");
     const done = r.listDone || [];
     const n = sure.length + done.filter((d) => d.act === "replace" || d.act === "first" || d.act === "add").length;
     const offs = done.filter((d) => d.act === "off").reduce((k, d) => k + d.card.drop.length, 0);
@@ -999,7 +996,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     const sp = el("span");
     const small = (r.cards.length ? (r.cards.length === 1 ? "the 1 not looked at stays out" : "the " + r.cards.length + " not looked at stay out") + " · " : "") + "on every phone";
     const words = n && offs ? "Add " + n + ", take " + offs + " off" : n ? "Add " + n + " now" : offs ? "Take " + offs + " off now" : "Nothing to add yet";
-    sp.append(el("b", "", "入鋏"), words, el("small", "", small));
+    sp.append(words, el("small", "", small));
     key.append(el("span", "ba-hole"), sp, el("i", "", "›"));
     nodes.push(key);
     return nodes;
@@ -1077,7 +1074,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
         }
         nodes.push(box);
       }
-      if (notAdded.some((x) => x.why.startsWith("details not filled"))) nodes.push(aside("控", "", "Details not filled can be added from the stop’s Edit sheet.", "is-warn"));
+      if (notAdded.some((x) => x.why.startsWith("details not filled"))) nodes.push(aside("", "Details not filled can be added from the stop’s Edit sheet.", "is-warn"));
       // Take all back (bulk C): the batch's own row, as History shows it.
       if (mode === "list" && a.batch && takeBack) {
         const b = takeBack.find(a.batch.at) || a.batch;
@@ -1290,7 +1287,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     let nodes;
     if (phase === "empty") {
       nodes = [emptyZone()];
-      if (list && (list.error || (list.warn && list.warn.length))) nodes.push(aside("表", "", list.error || list.warn.join(" "), "is-warn"));
+      if (list && (list.error || (list.warn && list.warn.length))) nodes.push(aside("", list.error || list.warn.join(" "), "is-warn"));
       const p = el("p", "ba-say");
       p.append("Yours, or anyone’s on the trip. The conductor sorts them; you only look at the odd ones. ", el("b", "", NOTHING_SENT));
       nodes.push(p);
@@ -2050,7 +2047,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
     replan();
     body.replaceChildren();
     say.textContent = "";
-    topI.textContent = "一括";
+    topI.textContent = "";
     topB.textContent = "Cancel";
     fileIn.value = "";
     listIn.value = "";

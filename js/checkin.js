@@ -56,7 +56,7 @@ export function closeMinutes(stop) {
   if (carrierOf(stop) === "UA") return UA_DOMESTIC_RE.test((stop.title || "") + " " + (stop.detail || "")) ? c.dom : c.intl;
   return c.dom;
 }
-export const WORDS = { jp: "搭乗手続", open: "Online check-in is open", how: "Do it in the airline app. Your boarding pass comes there.", strip: "Check-in is open", app: "airline app" };
+export const WORDS = { open: "Online check-in is open", how: "Do it in the airline app. Your boarding pass comes there.", strip: "Check-in is open", app: "airline app" };
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,7 +98,7 @@ export function openFlights(s, nowMs, done = []) {
 
 export function stripWords(stop) {
   const title = stop && typeof stop.title === "string" ? stop.title.trim() : "";
-  return { jp: WORDS.jp, text: [WORDS.strip, title, WORDS.app].filter(Boolean).join(" · "), title };
+  return { text: [WORDS.strip, title, WORDS.app].filter(Boolean).join(" · "), title };
 }
 
 export function readDone(storage) {

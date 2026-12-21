@@ -149,7 +149,7 @@ const over = (me, owed) => overFor(seedState({ me, people: PEOPLE }), DEC21, owe
 
 test("after the last day: the trip is over, and what is left for me, opening Money", () => {
   const oneOwe = owedOf([{ from: "Aron", to: "Mika", cents: 22173 }], { Mika: 22173, Aron: -22173, Tess: 0 });
-  assert.deepEqual(over("Aron", oneOwe), { kind: "over", small: "全日程", big: "終了", l1: "The trip is over.", l2: "You owe Mika $221.73 · open Money", go: "money", aria: "The trip is over. You owe Mika $221.73. Open Money" });
+  assert.deepEqual(over("Aron", oneOwe), { kind: "over", small: "All days", big: "Over", l1: "The trip is over.", l2: "You owe Mika $221.73 · open Money", go: "money", aria: "The trip is over. You owe Mika $221.73. Open Money" });
   assert.equal(over("Mika", oneOwe).l2, "Aron owes you $221.73 · open Money");
   const two = owedOf([{ from: "Aron", to: "Mika", cents: 20000 }, { from: "Tess", to: "Mika", cents: 2173 }], { Mika: 22173, Aron: -20000, Tess: -2173 });
   assert.equal(over("Mika", two).l2, "You’re owed $221.73 in all · open Money");
@@ -161,7 +161,7 @@ test("after the last day: the trip is over, and what is left for me, opening Mon
 });
 
 test("after the last day, all settled: the trip is over, alone, and it opens nothing", () => {
-  assert.deepEqual(over("Mika", NONE), { kind: "over", small: "全日程", big: "終了", l1: "The trip is over.", l2: "", go: null, aria: "The trip is over." });
+  assert.deepEqual(over("Mika", NONE), { kind: "over", small: "All days", big: "Over", l1: "The trip is over.", l2: "", go: null, aria: "The trip is over." });
   assert.deepEqual(overFor(seedState({ people: PEOPLE }), jp("2038-01-30T10:00"), NONE).l1, "The trip is over.", "weeks later, still");
 });
 

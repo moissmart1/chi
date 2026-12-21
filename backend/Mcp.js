@@ -149,7 +149,7 @@ function mcpStopFields_(args) {
     out.time = time;
   }
   if (args.travel_min !== undefined && args.travel_min < 0) mcpBad_("travel_min has to be 0 or more.");
-  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "name_jp", "address_jp"].forEach(function (k) {
+  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "booked", "link", "photo", "note"].forEach(function (k) {
     if (args[k] !== undefined) out[mcpCamel_(k)] = args[k];
   });
   return out;
@@ -203,8 +203,8 @@ function mcpWrite_(kind, action, args, who) {
 // What a reply must not hold. anywhere: the trip key, the token, and each
 // e-Transfer address that looks like an email or a phone number (hidden
 // wherever it appears). whole: every stored e-Transfer address, hidden when a
-// whole text is that address (an address like "Tokyo" must not hide the word
-// in "Tokyo Tower").
+// whole text is that address (an address like "Chicago" must not hide the word
+// in "Chicago Theatre").
 // The secrets hidden wherever they appear, in a connector reply or in the
 // owner's error log (reportError_ in Actions.js): the shared key while it
 // exists, the token and the planner's id.
@@ -420,7 +420,7 @@ function mcpSaveStay_(args, who) {
   if (args.id === undefined) {
     ["name", "first_night", "last_night"].forEach(function (k) { if (args[k] === undefined) mcpBad_(k + " is missing."); });
   }
-  ["name", "first_night", "last_night", "name_jp", "address_jp", "note", "place", "link", "photo", "tk_ref", "tk_name", "tk_people", "tk_room", "address_en", "phone"].forEach(function (k) {
+  ["name", "first_night", "last_night", "note", "place", "link", "photo", "tk_ref", "tk_name", "tk_people", "tk_room", "address_en", "phone"].forEach(function (k) {
     if (args[k] !== undefined) stay[mcpCamel_(k)] = args[k];
   });
   var request = { stay: stay };
@@ -493,13 +493,10 @@ function mcpTools_() {
       travel_min: { type: "integer", description: "Minutes it takes to get there, 0 to 600.", required: false, minimum: 0, maximum: 600 },
       fixed: arg("boolean", "True when the time can’t move (a booking)."),
       place: arg("string", "A place name or a Google Maps link."),
-      sign_jp: arg("string", "The place name in Japanese, as on the signs."),
       booked: arg("boolean", "True when it is booked."),
       link: arg("string", "A https:// link, such as the booking."),
       photo: arg("string", "A https:// link to a photo."),
       note: arg("string", "A note, under 300 letters."),
-      name_jp: arg("string", "The place’s full name in Japanese, to show a taxi driver."),
-      address_jp: arg("string", "The address in Japanese, to show a taxi driver."),
     };
   };
   var changeArgs = stopArgs(false);
@@ -545,8 +542,6 @@ function mcpTools_() {
         first_night: arg("string", "The first night, YYYY-MM-DD. Needed without an id."),
         last_night: arg("string", "The last night, YYYY-MM-DD. Needed without an id."),
         id: arg("string", "The stay’s id, from get_trip, to change that stay; fields left out keep their values."),
-        name_jp: arg("string", "The name in Japanese."),
-        address_jp: arg("string", "The address in Japanese, to show a taxi driver."),
         note: arg("string", "A note, under 300 letters."),
         place: arg("string", "A place name or a Google Maps link."),
         link: arg("string", "A https:// link, such as the booking."),
@@ -554,8 +549,8 @@ function mcpTools_() {
         tk_ref: arg("string", "The booking reference (tkRef), under 60 letters."),
         tk_name: arg("string", "The name the booking is under (tkName), under 60 letters."),
         tk_people: arg("string", "How many people are in the room (tkPeople), under 60 letters."),
-        tk_room: arg("string", "The room, such as Tatami room for 3 (tkRoom), under 60 letters."),
-        address_en: arg("string", "The address in Latin letters, as a visitor writes it on a form such as the arrival card (addressEn), under 160 letters."),
+        tk_room: arg("string", "The room, such as King room for 2 (tkRoom), under 60 letters."),
+        address_en: arg("string", "The street address, as written on a form (addressEn), under 160 letters."),
         phone: arg("string", "The stay’s phone number (phone): digits, spaces, +, - and brackets, under 24."),
       },
       run: mcpSaveStay_,
@@ -569,13 +564,10 @@ function mcpTools_() {
         date: arg("string", "The day, YYYY-MM-DD, one of the trip’s days.", true),
         city: arg("string", "The city."),
         title: arg("string", "The day’s title, under 80 letters."),
-        line_jp: arg("string", "The train line in Japanese."),
-        line_en: arg("string", "The train line in English."),
+        line_en: arg("string", "The train line, like Blue Line."),
         line_colour: arg("string", "The line’s colour, like #2FB6E8."),
-        from_jp: arg("string", "The station it starts from, in Japanese."),
-        from_en: arg("string", "The station it starts from, in English."),
-        to_jp: arg("string", "The station it ends at, in Japanese."),
-        to_en: arg("string", "The station it ends at, in English."),
+        from_en: arg("string", "The station or place it starts from."),
+        to_en: arg("string", "The station or place it ends at."),
       },
       run: mcpSetDay_,
     },

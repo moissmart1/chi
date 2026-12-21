@@ -29,6 +29,7 @@
 // Every word is set with textContent.
 
 import { APP_NAME } from "../config.js";
+import { TRIP_PLACE } from "../trip.js";
 import { ownerOf, shortDay, stampDay } from "../check.js";
 import { groupDay } from "../stampbook.js";
 import { clock as timeOf, localDay } from "../format.js";
@@ -55,7 +56,7 @@ const HOME_FULL = "Four at-home links is the most. Revoke one to add another.";
 const HOME_MAX_NAME = 24;
 
 const MARKUP = `
-<div class="sheet-top"><span><i class="lk-h" aria-hidden="true">再発行</i><i>Links</i></span><button type="button" id="lkDone">Done</button></div>
+<div class="sheet-top"><span><i>Links</i></span><button type="button" id="lkDone">Done</button></div>
 <span class="set-vh" id="lkHear" role="status"></span>
 <p class="lk-say" id="lkSay" role="status" hidden></p>
 <div id="lkBody"></div>`;
@@ -72,7 +73,7 @@ function button(cls, text, onTap) {
   b.addEventListener("click", onTap);
   return b;
 }
-// Kanji that only decorate: the words beside them say the same.
+// Marks that only decorate: the words beside them say the same.
 function printed(cls, text) {
   const n = el("i", cls, text);
   n.setAttribute("aria-hidden", "true");
@@ -167,15 +168,15 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     const cell = el("div", "lk-st");
     cell.setAttribute("aria-hidden", "true");
     const day = madeDay(p);
-    const mark = (cls, jp) => {
+    const mark = (cls, word) => {
       const s = el("span", "lk-mk" + cls);
-      s.append(el("span", "", jp));
+      s.append(el("span", "", word));
       if (day) s.append(el("small", "", stampDay(day)));
       return s;
     };
-    if (p.mark === "" && !p.home && cancelled.has(p.name)) cell.append(mark(" is-void", "無効"));
-    // An at-home link: always 発行済 (its opens are not recorded, so never 未開封).
-    else if (p.mark !== "" && p.mark !== "x") cell.append(p.self || p.opened || p.home ? mark("", "発行済") : mark(" is-wait", "未開封"));
+    if (p.mark === "" && !p.home && cancelled.has(p.name)) cell.append(mark(" is-void", "VOID"));
+    // An at-home link: always ISSUED (its opens are not recorded, so never UNOPENED).
+    else if (p.mark !== "" && p.mark !== "x") cell.append(p.self || p.opened || p.home ? mark("", "ISSUED") : mark(" is-wait", "UNOPENED"));
     return cell;
   }
 
@@ -246,13 +247,13 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     li.append(who, stampOf(p));
     return li;
   }
-  // An at-home link's row (issue 103): the seal 入, never a picture.
+  // An at-home link's row (issue 103): the seal Home, never a picture.
   function homeRow(p) {
     const li = el("div", "lk-row");
     li.setAttribute("role", "listitem");
     li.dataset.home = p.name;
     const who = el("div", "lk-who");
-    const seal = el("span", "seal", "入");
+    const seal = el("span", "seal", "Home");
     seal.setAttribute("aria-hidden", "true");
     const words = el("div", "lk-w");
     words.append(el("b", "", p.name), ...linesOf(p), actsOf(p));
@@ -321,7 +322,7 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
   function drawList() {
     const head = el("div", "lk-sec");
     const t = el("span", "");
-    t.append(printed("lk-jp", "合鍵簿"), el("span", "", "Each person’s own link"));
+    t.append(el("span", "", "Each person’s own link"));
     const c = el("span", "", "Link");
     c.setAttribute("aria-hidden", "true");
     head.append(t, c);
@@ -333,7 +334,7 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     // At home (issue 103): the look-only links, between the people and the foot.
     const homeHead = el("div", "lk-sec");
     const ht = el("span", "");
-    ht.append(printed("lk-jp", "入場券"), el("span", "", "At home · sees Days only"));
+    ht.append(el("span", "", "At home · sees Days only"));
     const hc = el("span", "", "Link");
     hc.setAttribute("aria-hidden", "true");
     homeHead.append(ht, hc);
@@ -356,12 +357,11 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     const tk = el("div", "lk-tk");
     const top = el("div", "lk-k");
     const own = el("span", "");
-    if (held.home) own.append(printed("lk-jp", "入場券"), el("span", "", "At-home link"));
-    else own.append(printed("lk-jp", "乗車証"), el("span", "", "Own link"));
+    if (held.home) own.append(el("span", "", "At-home link"));
+    else own.append(el("span", "", "Own link"));
     const trip = str(store.state.trip && store.state.trip.start).slice(0, 4);
-    top.append(own, el("span", "", "Japan" + (trip ? " " + trip : "")));
-    const re = printed("lk-re", "再");
-    re.append(el("br"), "発行");
+    top.append(own, el("span", "", TRIP_PLACE + (trip ? " " + trip : "")));
+    const re = printed("lk-re", "NEW");
     const end = el("div", "lk-end");
     end.append(el("span", "", "The link ends"), el("i", "lk-dot", "…" + tailOf(key)));
     tk.append(top, el("h2", "", name), el("div", "lk-d", "Made " + shortDay(localDay(madeMs)) + " · " + at), re, el("div", "lk-perf"), end);

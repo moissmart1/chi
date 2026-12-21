@@ -6,7 +6,7 @@ import { remindText, sentCents, settledOf, filedText, purposeLine, voucherNo } f
 test("a stamp is drawn from its seed: the same seed, the same stamp", () => {
   assert.equal(paidStampSVG(42), paidStampSVG(42));
   assert.notEqual(paidStampSVG(42), paidStampSVG(43));
-  assert.ok(paidStampSVG(42).includes("済"));
+  assert.ok(paidStampSVG(42).includes(">PAID<"));
   assert.ok(paidStampSVG(42).startsWith("<svg"));
 });
 
@@ -42,9 +42,9 @@ test("the gate stamp escapes what it prints", () => {
   assert.ok(quoted.includes("&quot;&amp;") && quoted.includes("&#39;"));
 });
 
-test("the settled seal prints 精算済 and the day, from digits only", () => {
+test("the settled seal prints SETTLED and the day, from digits only", () => {
   const svg = boxSealSVG(77, "2037-12-19");
-  assert.ok(svg.startsWith("<svg") && svg.includes("精算済") && svg.includes("SETTLED 2037.12.19"));
+  assert.ok(svg.startsWith("<svg") && svg.includes(">SETTLED</text>") && svg.includes(">2037.12.19</text>"));
   assert.equal(boxSealSVG(77, "2037-12-19"), svg, "the same seed, the same seal");
   assert.ok(svg.includes('mask="url(#pmb77)"'), "its own mask, never the paid stamp's");
   assert.equal(paidStampSVG(77).includes("pmb77"), false);

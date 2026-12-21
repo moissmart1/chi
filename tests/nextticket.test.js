@@ -9,7 +9,7 @@ import { passCase } from "../js/passcase.js";
 
 const TZ = "Asia/Tokyo";
 const TRIP = { name: "Trip", start: "2037-12-10", end: "2037-12-20", tz: TZ };
-const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineJp: "線", lineEn: "Line", lineColour: "#9ACD32" }));
+const DAYS = Array.from({ length: 11 }, (_, i) => ({ date: "2037-12-" + (10 + i), lineEn: "Line", lineColour: "#9ACD32" }));
 const PEOPLE = [{ name: "Mika" }, { name: "Aron" }, { name: "Tess" }];
 const at = (iso) => Date.parse(iso);
 const stop = (id, date, time, o = {}) => ({ id, date, time, title: "Shibuya Sky", detail: "", place: "", travelMin: 0, deleted: false, tkRef: "", tkName: "", tkPeople: "", tkSeat: "", ...o });
@@ -27,11 +27,11 @@ const sky = (o = {}, pics = null) =>
     tickets: pics || [pic("m", "sky", { who: "Mika", seat: "Car 7 · 10A" }), pic("a", "sky", { who: "Aron", seat: "Car 7 · 10B" }), pic("t", "sky", { who: "Tess", seat: "Car 7 · 10C" })],
   });
 
-test("the labels: whose in words, the Japanese apart", () => {
+test("the labels: whose in words", () => {
   assert.deepEqual(LABELS, {
-    mine: { jp: "あなたの切符", en: "Your next ticket" },
-    all: { jp: "全員", en: "Next ticket · all of us" },
-    none: { jp: "つぎの切符", en: "Next ticket" },
+    mine: { en: "Your next ticket" },
+    all: { en: "Next ticket · all of us" },
+    none: { en: "Next ticket" },
   });
 });
 
@@ -48,9 +48,9 @@ test("mine, another day (before the trip): the date, time and my seat; no tag", 
   assert.equal(typeof m.ink, "string");
 });
 
-test("mine, today with a leave line: こんど, the lead as the case prints it, nothing else", () => {
+test("mine, today with a leave line: Next, the lead as the case prints it, nothing else", () => {
   const m = slotModel(sky(), NOON, { have });
-  assert.equal(m.tag, "こんど");
+  assert.equal(m.tag, "Next");
   assert.equal(m.line, "Leave by 13:30 · in 10 min");
   assert.equal(m.line, passCase(sky(), NOON, { have }).next.lead, "one source with the pass case");
   assert.equal(m.aria, "Show your ticket: Shibuya Sky, Leave by 13:30 · in 10 min, Car 7 · 10B");
@@ -58,7 +58,7 @@ test("mine, today with a leave line: こんど, the lead as the case prints it, 
 
 test("today with no leave line (no time): Today and the seat", () => {
   const m = slotModel(sky({ time: "" }), NOON, { have });
-  assert.equal(m.tag, "こんど");
+  assert.equal(m.tag, "Next");
   assert.equal(m.line, "Today · Car 7 · 10B");
   assert.equal(m.aria, "Show your ticket: Shibuya Sky, today, Car 7 · 10B");
 });
@@ -133,13 +133,13 @@ test("yours first: a stop where only others have codes is passed over for your n
   // On the day: its own leave line (it is not the case's window), the warning by the time.
   const day = slotModel(s, NOON, { have });
   assert.equal(day.id, "tea");
-  assert.equal(day.tag, "", "こんど stays on the day's next stop (Sky), as Days and the Tickets window have it");
+  assert.equal(day.tag, "", "Next stays on the day's next stop (Sky), as Days and the Tickets window have it");
   assert.equal(day.line, "All of us · In 3 h 40 min");
   assert.equal(day.warn.text, "No code for you at Shibuya Sky · 14:00");
   assert.equal(day.aria, "Show the ticket for all of us: Tea ceremony, In 3 h 40 min, Mat 2. No code for you at Shibuya Sky, today 14:00");
   // Past Sky: no warning.
   const later = slotModel(s, at("2037-12-12T14:31:00+09:00"), { have });
-  assert.deepEqual([later.id, later.warn, later.lineWhose, later.tag], ["tea", null, "", "こんど"], "past Sky: no warning, the label is back, and tea is the day's next stop");
+  assert.deepEqual([later.id, later.warn, later.lineWhose, later.tag], ["tea", null, "", "Next"], "past Sky: no warning, the label is back, and tea is the day's next stop");
   // The tea ceremony with no ticket at all: your own code on the next day, the same warning.
   const own = slotModel({ ...s, stops: s.stops.map((x) => (x.id === "tea" ? { ...x, tkSeat: "" } : x)), tickets: s.tickets.filter((t) => t.id !== "o") }, BEFORE, { have });
   assert.deepEqual([own.id, own.whose.kind, own.warn.text, own.line], ["nara", "mine", "No code for you at Shibuya Sky · Sat 12", "Yours · Sun Dec 13 · 10:08 · Car 5 · 3B"]);
@@ -188,6 +188,6 @@ test("#125: a ticket still to come (no picture, in the airline's app) is never t
   assert.equal(passCase(s, NOON, { have }).next.id, "fl", "the case's window holds the flight");
   const m = slotModel(s, NOON, { have });
   assert.equal(m.id, "sky");
-  assert.equal(m.tag, "こんど", "marked as the first ticket with a picture, as before #125");
+  assert.equal(m.tag, "Next", "marked as the first ticket with a picture, as before #125");
   assert.equal(slotModel(state({ stops: [stop("fl", "2037-12-12", "15:00", { tkLater: "pickup" })] }), NOON, { have }), null);
 });

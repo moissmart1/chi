@@ -120,10 +120,7 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
     node.dataset.tip = id;
     node.setAttribute("role", "status");
     const p = document.createElement("p");
-    const b = document.createElement("b");
-    b.textContent = "ご案内";
-    b.setAttribute("aria-hidden", "true");
-    p.append(b, document.createTextNode(TIPS[id].text));
+    p.append(document.createTextNode(TIPS[id].text));
     const got = document.createElement("button");
     got.type = "button";
     got.textContent = "Got it";

@@ -9,8 +9,6 @@
 //   night         a night with no stay (a run of them is one line); not a
 //                 night on a long-haul flight (the next day's zone is 3 hours
 //                 or more away from this day's, by UTC offset)
-//   stay-jp       a stay with neither a Japanese name nor an address; only
-//                 when its first night falls on a day in Japan's zone
 //   stay-booking  a stay with no booking number and no picture
 //   ticket        a fixed-time stop with no picture and no facts; not when
 //                 its cost line says free (the word, or an amount of 0)
@@ -26,17 +24,6 @@
 //                 booked", "to confirm" or "TBC" (any case, as whole words:
 //                 "Notconfirmedly" and "unconfirmedly" are not matched);
 //                 the why quotes the words as the note has them
-//   papers        (#139) an international arrival day (a day in Japan's zone
-//                 right after a row in another zone; "Japan" and any spelling
-//                 of Asia/Tokyo are the same zone), from 3 days before it to
-//                 the day itself, while some trip person has no arrival paper
-//                 of their own in Papers: a picture with their name on a paper
-//                 of kind "other" (the only kind an arrival form can be filed
-//                 under; an insurance card, eSIM, rail pass or passport copy
-//                 never is). A picture for everyone does not count (the
-//                 arrival QR is each person's own). Papers are for the whole
-//                 trip (they carry no day). One line for the day, naming
-//                 everyone missing; only once the tickets and papers are loaded
 //   etransfer     (#166) someone owed money on the slip with no e-Transfer
 //                 address: nobody can pay them; dated today; a tap opens
 //                 Money, or You at the address when it is the owner's own
@@ -77,7 +64,7 @@
 
 import { APP_NAME } from "./config.js";
 import { tripNow, stayFor, nightOf, minutesOf, zoneOf, instantOf, looksLikeFlight, stopsFor } from "./plan.js";
-import { ticketKinds, ticketMark, whoseOf, stayPictures, paperPictures, sameName } from "./tickets.js";
+import { ticketKinds, ticketMark, whoseOf, stayPictures, sameName } from "./tickets.js";
 import { point, metres, distanceText } from "./geo.js";
 import { departureDay, groupDay, usableDefs } from "./stampbook.js";
 import { owedList, tripSimplify } from "./money.js";
@@ -98,7 +85,6 @@ export function ownerOf(s) {
   return !!first && sameName(first.name, s.me);
 }
 
-const JAPAN_ZONE = "Asia/Tokyo";
 // The zone of a date's row (eves and days); the trip's own when there is none.
 const zoneOn = (s, date) => zoneOf(s.trip, list(s.eves).concat(list(s.days)).find((d) => d && d.date === date));
 // A zone's offset from UTC, in minutes, around noon of that date.
@@ -109,26 +95,25 @@ const offsetMin = (zone, date) => {
 // Crossing an ocean overnight: day d and day d+1 sit 3 hours or more apart.
 const flightNight = (s, date) => Math.abs(offsetMin(zoneOn(s, dayPlus(date, 1)), date) - offsetMin(zoneOn(s, date), date)) >= 180;
 // A cost line that says free: the whole word, or an amount of exactly 0.
-const FREE_RE = /(?<![\w-])free(?![\w-])|[¥$]\s?0(?![\d,.]*\d)/i;
-// Any amount above zero: a ¥, ￥ or $ sign (CA$15 too) before a number, or a number before 円 or yen.
-const PAID_RE = /[¥￥$]\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?(?:円|yen\b)/gi;
-// Free only when the cost line says the thing itself is free and carries no paid amount ("free cancellation" beside ¥3,000 is not free).
+const FREE_RE = /(?<![\w-])free(?![\w-])|\$\s?0(?![\d,.]*\d)/i;
+// Any amount above zero: a $ sign (US$15, CA$15 too) before a number, or a number before USD, CAD or dollars.
+const PAID_RE = /\$\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?(?:usd|cad|dollars?)\b/gi;
+// Free only when the cost line says the thing itself is free and carries no paid amount ("free cancellation" beside $30 is not free).
 const isFree = (detail) => {
   if (!FREE_RE.test(detail)) return false;
   for (const m of detail.matchAll(PAID_RE)) if (Number((m[1] || m[2]).replace(/,/g, "")) > 0) return false;
   return true;
 };
 
-const STAY_LABEL = "宿泊 Stay";
-const TICKET_LABEL = "券 Ticket";
-const FLIGHT_LABEL = "航空券 Flight";
-const PLACE_LABEL = "行先 Place";
-const NOTE_LABEL = "備考 Note";
-const PAPERS_LABEL = "書類 Documents";
-const ENTRY_LABEL = "入室 Entry";
-const PAY_LABEL = "振込先 e-Transfer";
-// The order of one date's lines: the day's papers and stays', then the stops'.
-const RANK = { papers: 0, night: 1, "stay-jp": 2, "stay-booking": 3, entry: 4, ticket: 5, codes: 6, place: 7, note: 8, etransfer: 9 };
+const STAY_LABEL = "Stay";
+const TICKET_LABEL = "Ticket";
+const FLIGHT_LABEL = "Flight";
+const PLACE_LABEL = "Place";
+const NOTE_LABEL = "Note";
+const ENTRY_LABEL = "Entry";
+const PAY_LABEL = "e-Transfer";
+// The order of one date's lines: the day's stays', then the stops'.
+const RANK = { night: 1, "stay-booking": 3, entry: 4, ticket: 5, codes: 6, place: 7, note: 8, etransfer: 9 };
 // How far ahead a self check-in stay with no entry is listed (#136): its first night today or in the next 2 days.
 const ENTRY_AHEAD = 2;
 // The stay kinds added in simfix 3 (#178, #159, #160, #179): after entry.
@@ -146,41 +131,10 @@ export function staleWords(stop) {
   return "";
 }
 
-// Japan's zone however the Sheet spells it: "Asia/Tokyo" in any case, its
-// alias "Japan", or any id the engine resolves to Asia/Tokyo (fix round 1, M6).
-const JAPAN_NAMES = ["asia/tokyo", "japan"];
-const inJapan = (zone) => {
-  const z = String(zone || "").trim();
-  if (JAPAN_NAMES.includes(z.toLowerCase())) return true;
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: z }).resolvedOptions().timeZone === JAPAN_ZONE;
-  } catch {
-    return false;
-  }
-};
-// The paper kinds that are never the arrival form (js/views/papersheet.js);
-// "other", and a kind this phone does not know, can be (fix round 1, I2).
-const NOT_ARRIVAL = ["insurance", "esim", "pass", "passport"];
-
-// The international arrival days (#139): each row in Japan's zone whose row
-// before it (eves and days, by date) is in another zone.
-export function arrivalDays(s) {
-  const rows = list(s && s.eves)
-    .concat(list(s && s.days))
-    .filter((d) => d && typeof d.date === "string" && DATE_RE.test(d.date))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const out = [];
-  for (let i = 1; i < rows.length; i++) {
-    if (rows[i].date === rows[i - 1].date) continue;
-    if (inJapan(zoneOf(s.trip, rows[i])) && !inJapan(zoneOf(s.trip, rows[i - 1]))) out.push(rows[i].date);
-  }
-  return out;
-}
-const PAPERS_AHEAD = 3;
 
 // "A", "A and B", "A, B and C".
 const nameList = (names) => (names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]);
-const nameOf = (stay) => (stay ? str(stay.name) || str(stay.nameJp) : "");
+const nameOf = (stay) => (stay ? str(stay.name) : "");
 
 // The last timed stop of its day (a long-haul flight leaves at the end of it).
 const lastTimed = (s, stop) => {
@@ -236,9 +190,6 @@ export function missing(s, nowMs) {
     const total = nightOf(stay, {}).total;
     const title = (nameOf(stay) || "A stay") + ", " + total + (total === 1 ? " night" : " nights");
     const date = first > today ? first : today;
-    if (!str(stay.nameJp) && !str(stay.addressJp) && zoneOn(s, first) === JAPAN_ZONE) {
-      out.push({ id: "stay-jp:" + stay.id, kind: "stay-jp", date, time: "", label: STAY_LABEL, title, why: "No Japanese name or address: nothing to show a driver", open: { type: "stay", id: stay.id } });
-    }
     const pics = s.ticketsReady === true ? stayPictures(stay, tickets) : [];
     if (!str(stay.tkRef) && !pics.length) {
       out.push({ id: "stay-booking:" + stay.id, kind: "stay-booking", date, time: "", label: STAY_LABEL, title, why: "No booking number or page", open: { type: "stay-edit", id: stay.id } });
@@ -317,30 +268,7 @@ export function missing(s, nowMs) {
     });
   }
 
-  // 8. An arrival day in Japan with someone's arrival papers not in MAT (#139).
-  if (s.ticketsReady === true && s.papersReady === true && people.length) {
-    const papers = list(s.papers).filter((p) => p && typeof p.id === "string" && p.id && !p.deleted && !NOT_ARRIVAL.includes(p.kind));
-    const holders = [];
-    for (const p of papers) for (const t of paperPictures(p, tickets)) if (str(t.who)) holders.push(str(t.who));
-    const without = people.filter((n) => !holders.some((h) => sameName(h, n)));
-    if (without.length) {
-      for (const date of arrivalDays(s)) {
-        if (today > date || today < dayPlus(date, -PAPERS_AHEAD)) continue;
-        out.push({
-          id: "papers:" + date,
-          kind: "papers",
-          date,
-          time: "",
-          label: PAPERS_LABEL,
-          title: "No arrival documents in " + APP_NAME + " for " + nameList(without),
-          why: "The arrival form QR can go in Documents.",
-          open: { type: "papers" },
-        });
-      }
-    }
-  }
-
-  // 9. Someone owed money with no e-Transfer address (#166): nobody can pay
+  // 8. Someone owed money with no e-Transfer address (#166): nobody can pay
   // them. What they are owed is the slip's, under the trip's Simplify setting.
   for (const l of owedNoAddress(s)) {
     out.push({
@@ -355,8 +283,8 @@ export function missing(s, nowMs) {
     });
   }
 
-  // By date; a date's papers and stays first, then its stops by time (untimed last).
-  const stayKind = (l) => l.kind === "papers" || l.kind === "night" || l.kind === "stay-jp" || l.kind === "stay-booking" || l.kind === "entry" || l.kind in SIMFIX3_RANK;
+  // By date; a date's stays first, then its stops by time (untimed last).
+  const stayKind = (l) => l.kind === "night" || l.kind === "stay-booking" || l.kind === "entry" || l.kind in SIMFIX3_RANK;
   const mins = (l) => {
     const m = minutesOf(l.time);
     return m === null || m === undefined ? Infinity : m;
@@ -440,14 +368,14 @@ export function clockMinutes(text) {
 // within 40 letters, never past another "check" or the end of a sentence or
 // part (".", ";", "/", a new line; a dot inside a time or "p.m." is not one),
 // "closes (at)", "until", "no later than" or "latest" before a time, or a
-// range ("15:00-18:00", "3pm to 6pm", "15:00〜22:00": the second time); or
+// range ("15:00-18:00", "3pm to 6pm", "15:00~22:00": the second time); or
 // "by" a time straight after it ("Check-in by 6pm", never "code sent by
 // 15:00"). The first in the note counts. A close at or before the first time
 // after "check-in" (its opening), or before 06:00, is the next day's: plus
 // 1440 ("until 2am", "3pm to 12am", "Checkin 16:00, breakfast 7:00-9:00").
 const WIN = String.raw`(?:(?!check)(?:[^.;/\n]|(?<=\d)\.(?=\d)|(?<=\b[ap])\.|(?<=\b[ap]\.m)\.))`;
 const CLOSE_RES = [
-  new RegExp(String.raw`check[\s-]?in${WIN}{0,40}?(?:closes?\s+(?:at\s+)?(${CLOCK})|until\s+(${CLOCK})|(?:no\s+later\s+than|latest)\s+(${CLOCK})|${CLOCK}\s*(?:[-–~〜～]+|to)\s*(${CLOCK}))`, "i"),
+  new RegExp(String.raw`check[\s-]?in${WIN}{0,40}?(?:closes?\s+(?:at\s+)?(${CLOCK})|until\s+(${CLOCK})|(?:no\s+later\s+than|latest)\s+(${CLOCK})|${CLOCK}\s*(?:[-–~]+|to)\s*(${CLOCK}))`, "i"),
   new RegExp(String.raw`check[\s-]?in[\s:,-]*by\s+(${BY_CLOCK})`, "i"),
 ];
 const CLOCK_G = new RegExp(CLOCK, "gi");
@@ -470,10 +398,10 @@ const hhmm = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + Str
 const hasWords = (text, words) => new RegExp("(?<![\\p{L}\\p{N}])" + words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "iu").test(text);
 const ARRIVE_RE = /(?<![\p{L}])(?:check[\s-]?in|arriv(?:e|es|ed|al|ing))(?![\p{L}])/iu;
 // A travel leg, by its title: a bus, train, shuttle, taxi, transfer, ferry, flight, drive, or a route.
-const TRAVEL_RE = /(?<![\p{L}])(?:bus(?:es)?|trains?|shinkansen|shuttles?|limousine|tax(?:i|is)|ferry|ferries|transfers?|flights?|drives?|ubers?)(?![\p{L}])|\u2192|->/iu;
+const TRAVEL_RE = /(?<![\p{L}])(?:bus(?:es)?|trains?|shuttles?|limousine|tax(?:i|is)|ferry|ferries|transfers?|flights?|drives?|ubers?)(?![\p{L}])|\u2192|->/iu;
 // When the group gets to a stay on its first night (#159), in minutes past
 // midnight (past 24:00 when a leg runs over), or null. Of the day's timed
-// stops, the stay's own are those that name it (name or Japanese name, in the
+// stops, the stay's own are those that name it (its name, in the
 // title, detail or getting there) or lie within 1 km of its pin: the first of
 // them that also says check-in or arrive; else the last of them ("Drop the
 // bags" in the morning is not the arrival); else the last that says check-in
@@ -482,7 +410,7 @@ const TRAVEL_RE = /(?<![\p{L}])(?:bus(?:es)?|trains?|shinkansen|shuttles?|limous
 export function arrivalAt(s, stay) {
   const date = str(stay && stay.firstNight);
   const pin = point(stay);
-  const names = [str(stay && stay.name), str(stay && stay.nameJp)].filter(Boolean);
+  const names = [str(stay && stay.name)].filter(Boolean);
   const day = stopsFor(list(s && s.stops).filter((x) => x && typeof x === "object" && typeof x.id === "string"), date).filter((x) => minutesOf(x.time) !== null);
   const words = (x) => [x.title, x.detail, x.gettingThere].map(str).join("\n");
   const ours = (x) => names.some((n) => hasWords(words(x), n)) || (pin && point(x) && metres(pin, x) <= 1000);
@@ -520,9 +448,9 @@ export function pinGap(s, stay) {
 // on into a time or amount after it. phoneKey: the digits, an extension
 // ("ext 12", "x12", "内線12") left off, "+81" or "0081" read as Japan's
 // leading 0, a leading 1 on 11 digits dropped (North America).
-const PHONE_RE = /(?<=^|\s|\p{L}[:：]|(?<![\p{L}])(?:[Tt][Ee][Ll]|[Pp][Hh](?:[Oo][Nn][Ee])?)\.)[+(0][\d\s().-]*\d(?!\d|[:：,.]\d)/gu;
+const PHONE_RE = /(?<=^|\s|\p{L}:|(?<![\p{L}])(?:[Tt][Ee][Ll]|[Pp][Hh](?:[Oo][Nn][Ee])?)\.)[+(0][\d\s().-]*\d(?!\d|[:,.]\d)/gu;
 export function phoneKey(text) {
-  let d = str(text).replace(/\s*(?:ext\.?|x|内線)\s*\d+\s*$/i, "").replace(/\D/g, "");
+  let d = str(text).replace(/\s*(?:ext\.?|x)\s*\d+\s*$/i, "").replace(/\D/g, "");
   if (d.startsWith("0081")) d = d.slice(2);
   if (d.length === 11 && d[0] === "1") d = d.slice(1);
   else if (d.startsWith("81")) {

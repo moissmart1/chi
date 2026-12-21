@@ -25,7 +25,7 @@
 // Every word is set with textContent.
 
 import { STORAGE_PREFIX, CACHE_PREFIX } from "../config.js";
-import { phoneReady, sheetFor, slipLine, track, KEY_JP, refillAfter, refillTick, REFILL_START } from "../ready.js";
+import { phoneReady, sheetFor, slipLine, track, refillAfter, refillTick, REFILL_START } from "../ready.js";
 import { aheadPictures, fetchMode, isFetching } from "../tickets.js";
 import { standalone } from "./first.js";
 
@@ -103,9 +103,7 @@ export function mountReady(phone, store, { keep, clock, storage, durable = true,
   sheet.dataset.kind = "";
   const top = el("div", "sheet-top");
   const title = el("span");
-  const titleJp = el("i", "rdy-tjp", "端末");
-  titleJp.setAttribute("aria-hidden", "true");
-  title.append(titleJp, document.createTextNode("This phone"));
+  title.append(document.createTextNode("This phone"));
   const done = el("button", "", "Done");
   done.type = "button";
   done.id = "rdyDone";
@@ -117,10 +115,8 @@ export function mountReady(phone, store, { keep, clock, storage, durable = true,
   const sheetKey = el("button", "go-btn rdy-go");
   sheetKey.type = "button";
   sheetKey.id = "rdyGo";
-  const goJp = el("i", "", KEY_JP);
-  goJp.setAttribute("aria-hidden", "true");
   const goT = el("span");
-  sheetKey.append(goJp, goT);
+  sheetKey.append(goT);
   body.append(verdict, rows, sheetKey);
   sheet.append(top, body);
   phone.append(scrim, sheet);

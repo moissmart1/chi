@@ -67,20 +67,20 @@ export function turn(a, b) {
 }
 
 const POINTS = [
-  ["北", "north"],
-  ["北東", "northeast"],
-  ["東", "east"],
-  ["南東", "southeast"],
-  ["南", "south"],
-  ["南西", "southwest"],
-  ["西", "west"],
-  ["北西", "northwest"],
+  ["N", "north"],
+  ["NE", "northeast"],
+  ["E", "east"],
+  ["SE", "southeast"],
+  ["S", "south"],
+  ["SW", "southwest"],
+  ["W", "west"],
+  ["NW", "northwest"],
 ];
 
-// The eight-point name of a direction: { jp: "北東", en: "northeast" }.
+// The eight-point name of a direction: { short: "NE", en: "northeast" }.
 export function pointOf(deg) {
-  const [jp, en] = POINTS[Math.round(norm(deg) / 45) % 8];
-  return { jp, en };
+  const [short, en] = POINTS[Math.round(norm(deg) / 45) % 8];
+  return { short, en };
 }
 
 // "40 m", "350 m", "1.4 km", "12 km".

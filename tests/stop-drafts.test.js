@@ -119,7 +119,7 @@ test("a half-typed Japanese address for a taxi driver comes back from a draft (#
 import { problem } from "../js/views/stopsheet.js";
 
 test("problem: every limit the backend enforces is caught before Save (issue 156)", () => {
-  const ok = { title: "Lunch", detail: "", gettingThere: "", place: "", link: "", signJp: "", nameJp: "", addressJp: "", travelMin: 0 };
+  const ok = { title: "Lunch", detail: "", gettingThere: "", place: "", link: "", travelMin: 0 };
   assert.equal(problem(ok), null);
   const long = (n) => "x".repeat(n);
   const cases = [
@@ -127,9 +127,6 @@ test("problem: every limit the backend enforces is caught before Save (issue 156
     ["detail", 121, "Keep the detail under 120 letters."],
     ["gettingThere", 301, "Keep the directions under 300 letters."],
     ["place", 201, "Keep the place under 200 letters."],
-    ["signJp", 21, "Keep the sign name under 20 letters."],
-    ["nameJp", 81, "Keep the Japanese name under 80 letters."],
-    ["addressJp", 201, "Keep the address under 200 letters."],
     ["tkRef", 61, "Keep each ticket detail under 60 letters."],
   ];
   for (const [field, n, text] of cases) {

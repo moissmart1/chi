@@ -37,13 +37,14 @@ import { countText, dayNumber, departureDay, tripClock, monthDay, tiltOf, weekda
 import { shortDay } from "../check.js";
 import { ownerName } from "../format.js";
 import { tripNow } from "../plan.js";
+import { TRIP_PLACE } from "../trip.js";
 import { calm, wetInk } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 
 const MARKUP = `
-<div class="rcc-top"><span><i id="spopJp" aria-hidden="true"></i><span id="spopTitle"></span></span><button type="button" id="spopLater">Not now</button></div>
+<div class="rcc-top"><span><span id="spopTitle"></span></span><button type="button" id="spopLater">Not now</button></div>
 <div class="rcc-page">
-  <div class="rcc-h"><b>スタンプ帳 Stamp book</b><span id="spopNo"></span></div>
+  <div class="rcc-h"><b>Stamp book</b><span id="spopNo"></span></div>
   <div class="rcc-well" id="spopWell"></div>
   <p class="rcc-cap" id="spopCap"></p>
 </div>
@@ -167,7 +168,7 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
     const box = $("spopToday");
     box.hidden = cur.kind !== "day";
     if (box.hidden) return;
-    $("spopTH").replaceChildren(el("i", "", "今日"), " Today");
+    $("spopTH").replaceChildren("Today");
     $("spopWho").replaceChildren(...whoNodes(store.state, cur.def));
   }
 
@@ -177,8 +178,8 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
     b.type = "button";
     b.id = "spopPress";
     const day = cur.kind === "day";
-    // Stamp zero is the departure stamp whatever the Sheet row calls it (C-1: 出発 / Departure stamp).
-    const big = day ? dayNumber(d.date) : "出発";
+    // Stamp zero is the departure stamp whatever the Sheet row calls it (C-1: Departure stamp).
+    const big = day ? dayNumber(d.date) : "Start";
     const sub = day ? d.place : "Departure stamp";
     b.setAttribute("aria-label", day ? "Press the stamp for " + monthDay(d.date) : "Press the departure stamp");
     const letters = el("b", "", big);
@@ -207,7 +208,7 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
     }
     const days = cur.defs.filter((x) => x.date).length;
     const stamped = shortDay(departureDay(stamp.at));
-    return ["Stamped" + (stamped ? " " + stamped : ""), "The first stamp in your book." + (days ? " " + countWord(days) + " more wait in Japan." : "")];
+    return ["Stamped" + (stamped ? " " + stamped : ""), "The first stamp in your book." + (days ? " " + countWord(days) + " more wait in " + TRIP_PLACE + "." : "")];
   }
 
   function drawCap(stamp) {
@@ -219,7 +220,6 @@ export function mountStampPop(phone, store, { now = () => Date.now(), where = nu
     const day = cur.kind === "day";
     panel.classList.toggle("is-day", day);
     panel.setAttribute("aria-label", day ? "Today’s stamp" : "Check-in");
-    $("spopJp").textContent = day ? "今日" : "点呼";
     $("spopTitle").textContent = day ? "Today’s stamp" : "Check-in";
     $("spopNo").textContent = day
       ? "No. " + cur.no + " · " + weekdayOf(cur.def.date) + " " + monthDay(cur.def.date)

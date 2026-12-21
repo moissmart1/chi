@@ -16,7 +16,7 @@ test("payWords: no address (empty, spaces or missing) gives the sentence", () =>
 });
 
 test("footLine: send first when you have something to pay, else as before", () => {
-  assert.equal(footLine(true), "Send it from your bank, then stamp 済 here. What’s left is always what’s shown here.");
+  assert.equal(footLine(true), "Send it from your bank, then stamp it paid here. What’s left is always what’s shown here.");
   assert.equal(footLine(false), "Stamp it the moment you send. What’s left is always what’s shown here.");
 });
 

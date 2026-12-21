@@ -1,23 +1,21 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The driver's screen (#driver): the little card a ryokan gives you for
-// taxis, full screen. Paper-white, Japanese only, the name and the address as
-// large as fits the width (fitted, never cut; a long address wraps between
-// words) and ここまでお願いします。. No telephone: the Sheet has none. Lifted
-// out of the hotel card (js/views/staycard.js) so a stop can use it too
-// (#95: 行先 on the ticket), mounted once by the app.
+// The driver's screen (#driver): the stay's name and address full screen,
+// to hold up to a taxi or rideshare driver. Paper-white, the name and the
+// address as large as fits the width (fitted, never cut; a long address
+// wraps between words). No telephone. Lifted out of the hotel card
+// (js/views/staycard.js), mounted once by the app.
 //
 // mountDriver(root) -> { open(what, opener), update(what), close(restoreFocus), isOpen(), onChange(fn) }
-// - root is the phone. what = { mark, title, nameJp, addressJp, to?, ask?, foot? }:
-//   mark is the Japanese word in the dark bar (宿泊 for a stay, 行先 for a
-//   stop, 食 for a meal's pick), title the line beside it for the person
-//   holding the phone. to, ask (two lines) and foot are the card's other
-//   words (driverWords: by default 運転手さんへ, ここまで / お願いします。 and
-//   "Hold the phone up to the driver."; a meal's Show staff gives its own).
-//   open() does nothing (false) without a Japanese name or address.
+// - root is the phone. what = { mark, title, name, address, to?, ask?, foot? }:
+//   mark is the word in the dark bar ("Stay"), title the line beside it for
+//   the person holding the phone. to, ask (two lines) and foot are the card's
+//   other words (driverWords: by default "To the driver", "Please take me" /
+//   "to this address." and "Hold the phone up to the driver.").
+//   open() does nothing (false) without an address.
 // - opener: what gets focus back when the screen closes (an element, or a
 //   function giving one, for a key a redraw may have replaced).
-// - update(what): redraws when its words changed; closes when what has
-//   neither a Japanese name nor an address.
+// - update(what): redraws when its words changed; closes when what has no
+//   address.
 // - close(restoreFocus): back to the opener (restoreFocus true, the default).
 //   Every close also empties the screen, so nothing of a trip taken off the
 //   phone stays drawn in it.
@@ -39,11 +37,11 @@ function el(tag, cls, text) {
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 
-// A house number is one word: 9-9-9 (or ９−９−９, or 1ー2) never breaks at its
+// A house number is one word: 9-9-9 (or 12-34) never breaks at its
 // hyphens. Splits text into runs; each such number is nb: true. A run longer
 // than NB_MAX letters is no house number and stays breakable, so it can never
 // run past the ticket (where the type is not fitted).
-const NUMBER_RUN = /[0-9０-９]+(?:[-‐−–ー－][0-9０-９]+)+/g;
+const NUMBER_RUN = /[0-9]+(?:[-‐−–][0-9]+)+/g;
 const NB_MAX = 16;
 export function noBreakRuns(text) {
   const s = typeof text === "string" ? text : "";
@@ -65,19 +63,19 @@ export function putNoBreaks(node, text) {
 }
 
 // The card's words around the name: to whom, the ask (two lines) and the
-// foot. A stay and a stop give none and read as they always have.
+// foot. A stay gives none and reads as it always has.
 export function driverWords(what) {
   const w = what || {};
   const ask = Array.isArray(w.ask) ? w.ask.map(str).filter(Boolean).slice(0, 2) : [];
   return {
-    to: str(w.to) || "運転手さんへ",
-    ask: ask.length ? ask : ["ここまで", "お願いします。"],
+    to: str(w.to) || "To the driver",
+    ask: ask.length ? ask : ["Please take me", "to this address."],
     foot: str(w.foot) || "Hold the phone up to the driver.",
   };
 }
 
 // The screen's contents: the top bar (for the person holding the phone),
-// then the Japanese for the driver.
+// then the name and address for the driver.
 function driverCard(what) {
   const words = driverWords(what);
   const top = el("div", "dc-top");
@@ -89,9 +87,9 @@ function driverCard(what) {
   top.append(label, done);
   const mid = el("div", "dc-mid");
   mid.append(el("div", "dc-to", words.to));
-  const jp = str(what.nameJp);
-  if (jp) mid.append(putNoBreaks(el("div", "dc-name"), jp));
-  const address = str(what.addressJp);
+  const name = str(what.name);
+  if (name) mid.append(putNoBreaks(el("div", "dc-name"), name));
+  const address = str(what.address);
   if (address) mid.append(putNoBreaks(el("div", "dc-ad"), address));
   const ask = el("div", "dc-ask");
   words.ask.forEach((line, i) => (i ? ask.append(el("br"), line) : ask.append(line)));
@@ -129,7 +127,7 @@ function fitType(box) {
   }
 }
 
-const hasJapanese = (what) => !!what && (str(what.nameJp) !== "" || str(what.addressJp) !== "");
+const hasAddress = (what) => !!what && str(what.address) !== "";
 
 export function mountDriver(root) {
   const scrim = el("div", "scrim");
@@ -140,7 +138,6 @@ export function mountDriver(root) {
   driver.setAttribute("role", "dialog");
   driver.setAttribute("aria-modal", "true");
   driver.setAttribute("aria-label", "Show to driver");
-  driver.lang = "ja";
   driver.hidden = true;
   driver.inert = true;
   root.append(scrim, driver);
@@ -203,7 +200,7 @@ export function mountDriver(root) {
 
   function draw(what) {
     const w = driverWords(what);
-    const next = JSON.stringify([str(what.mark), str(what.title), str(what.nameJp), str(what.addressJp), w]);
+    const next = JSON.stringify([str(what.mark), str(what.title), str(what.name), str(what.address), w]);
     if (next === sig) return;
     sig = next;
     footWords = w.foot;
@@ -230,7 +227,7 @@ export function mountDriver(root) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit, () => {});
 
   function open(what, from = null) {
-    if (!hasJapanese(what) || isOpen()) return false;
+    if (!hasAddress(what) || isOpen()) return false;
     sig = "";
     opener = from;
     driver.hidden = false;
@@ -250,7 +247,7 @@ export function mountDriver(root) {
 
   function update(what) {
     if (!isOpen()) return;
-    if (hasJapanese(what)) draw(what);
+    if (hasAddress(what)) draw(what);
     else close(false);
   }
 

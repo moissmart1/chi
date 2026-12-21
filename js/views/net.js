@@ -13,7 +13,7 @@
 // decided(), onFetch(), onOpen(button) }. Until decided() the strip shows nothing. Without it the strip is exactly as before.
 // With it:
 // - no signal and this phone ready (kind ready-off): a green line styled as the Days strip's glass
-//   (is-led), "圏外 No signal · everything is on this phone", on every screen;
+//   (is-led), "No signal · everything is on this phone", on every screen;
 // - no signal with pictures missing (wait): the red ring, "No signal. 3
 //   ticket pictures are not on this phone.";
 // - no signal while this phone holds an older plan than one it saw (nokeep,
@@ -27,7 +27,7 @@
 //   Days has no line of its own (version 50, 2A), so this follows the
 //   model's strip alone.
 // - signal or none, and nothing of its own to say (no message, no amber line), while a flight of this person's
-//   has online check-in open (js/checkin.js, #180 C): the same amber line, "搭乗手続 Check-in is open · Kumo Air
+//   has online check-in open (js/checkin.js, #180 C): the same amber line, "Check-in is open · Kumo Air
 //   204 · airline app", no key; a tap opens that flight's stub. Any no-signal, saving or storage line takes the
 //   strip first; this comes back when it clears.
 // The unsent count and the queue warning are added as before.
@@ -65,10 +65,8 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
   key.className = "net-key";
   key.id = "netKey";
   key.hidden = true;
-  const keyJp = document.createElement("i");
-  keyJp.setAttribute("aria-hidden", "true");
   const keyT = document.createElement("span");
-  key.append(keyJp, keyT);
+  key.append(keyT);
   strip.append(words, go, count, key);
   root.prepend(strip);
   let flightId = null; // the flight the line is saying (check-in open), else null
@@ -87,35 +85,19 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
   const put = (node, text) => {
     if (node.textContent !== text) node.textContent = text;
   };
-  // The words, with a Japanese mark before them (圏外) hidden from a screen reader.
-  function setWords(text, jp) {
-    const sig = jp + "|" + text;
-    if (words.dataset.sig === sig) return;
-    words.dataset.sig = sig;
-    if (!jp) {
-      words.textContent = text;
-      return;
-    }
-    const i = document.createElement("i");
-    i.textContent = jp;
-    i.setAttribute("aria-hidden", "true");
-    words.replaceChildren(i, document.createTextNode(text));
+  // The words.
+  function setWords(text) {
+    if (words.dataset.sig === text) return;
+    words.dataset.sig = text;
+    words.textContent = text;
   }
 
-  // The amber line's words, with its Japanese mark (保存中) before them, hidden from a screen reader.
-  function setGo(jp, text) {
-    const sig = jp + "|" + text;
-    if (goT.dataset.sig === sig) return;
-    goT.dataset.sig = sig;
+  // The amber line's words.
+  function setGo(text) {
+    if (goT.dataset.sig === text) return;
+    goT.dataset.sig = text;
     goT.className = "";
-    if (!jp) {
-      goT.textContent = text;
-      return;
-    }
-    const i = document.createElement("i");
-    i.textContent = jp;
-    i.setAttribute("aria-hidden", "true");
-    goT.replaceChildren(i, document.createTextNode(text));
+    goT.textContent = text;
   }
 
   // The check-in line (#180 C): one line; the flight's title is cut short with an ellipsis, "Check-in is open" and "airline app" stay whole.
@@ -123,13 +105,10 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
     const sig = "flight|" + w.text;
     if (goT.dataset.sig === sig) return;
     goT.dataset.sig = sig;
-    const i = document.createElement("i");
-    i.textContent = w.jp;
-    i.setAttribute("aria-hidden", "true");
     const w1 = document.createElement("span");
     w1.className = "net-fl-w";
     w1.textContent = CHECKIN_OPEN + (w.title ? " · " : " · " + AIRLINE_APP);
-    const parts = [i, w1];
+    const parts = [w1];
     if (w.title) {
       const t = document.createElement("span");
       t.className = "net-fl-t";
@@ -159,11 +138,9 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
     }
     let look = "";
     let message = s.online ? "" : s.loadedAt === null ? NOTHING_YET : SHOWING_LAST;
-    let jp = "";
     if (m && m.strip && offline && m.kind === "ready-off") {
       look = "green";
       message = m.strip.text;
-      jp = m.strip.jp;
     } else if (m && m.strip && offline && m.kind === "wait") {
       message = m.strip.text;
     } else if (m && m.strip && !offline && m.strip.tone === "amber" && !(m.kind === "fetching" && hideSaving())) {
@@ -180,13 +157,11 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
     const amber = look === "amber";
     const led = amber || !!flight;
     // The amber line's words are its button; the plain words then say only the queue's warning, if any.
-    setWords(led ? (s.queueStorageFailed ? KEEP_OPEN : "") : message, led ? "" : jp);
+    setWords(led ? (s.queueStorageFailed ? KEEP_OPEN : "") : message);
     go.hidden = !led;
     key.hidden = !amber || !m.strip.key;
-    // Its mark only while it shows, so the strip's words are only what it says.
-    put(keyJp, key.hidden ? "" : "取込");
     if (amber) {
-      setGo(m.strip.jp || "", m.strip.text + (m.strip.right ? " · " + m.strip.right : ""));
+      setGo(m.strip.text + (m.strip.right ? " · " + m.strip.right : ""));
       go.setAttribute("aria-label", m.aria);
       put(keyT, m.strip.key);
       if (m.strip.key) key.setAttribute("aria-label", m.keyAria);
@@ -197,7 +172,7 @@ export function mountNet(root, store, { ready = null, hideSaving = () => false, 
       put(keyT, "");
     } else {
       // Gone: its words go with it, so the strip's text is only what it says now.
-      setGo("", "");
+      setGo("");
       put(keyT, "");
     }
     strip.classList.toggle("is-led", look !== "" || led);

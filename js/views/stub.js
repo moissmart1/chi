@@ -94,9 +94,9 @@ const NUMBER_WORD = { 2: "TWO", 3: "THREE", 4: "FOUR", 5: "FIVE", 6: "SIX" };
 
 // A ticket still to come, taken out (issue #125, the owner's pick A): where the real one is, by kind.
 const ELSE = {
-  boarding: { kind: ["搭乗券", "Boarding pass"], jp: "航空会社アプリ", head: "Open the airline’s app", say: "Your boarding pass is there once you’ve checked in. Show that at the gate. Nothing to scan here.", ref: "to check in" },
-  pickup: { kind: ["引換", "Ticket to collect"], jp: "窓口", head: "Collect it at the counter", say: "Show the booking ref below. They hand you the ticket. Nothing to scan here.", sayNoRef: "They hand you the ticket there. Nothing to scan here.", ref: "to show there" },
-  later: { kind: ["切符", "Ticket"], jp: "まだ", head: "It hasn’t come yet", say: "It’s added here when it does. Until then the booking ref below is what there is.", sayNoRef: "It’s added here when it does.", ref: "" },
+  boarding: { kind: "Boarding pass", head: "Open the airline’s app", say: "Your boarding pass is there once you’ve checked in. Show that at the gate. Nothing to scan here.", ref: "to check in" },
+  pickup: { kind: "Ticket to collect", head: "Collect it at the counter", say: "Show the booking ref below. They hand you the ticket. Nothing to scan here.", sayNoRef: "They hand you the ticket there. Nothing to scan here.", ref: "to show there" },
+  later: { kind: "Ticket", head: "It hasn’t come yet", say: "It’s added here when it does. Until then the booking ref below is what there is.", sayNoRef: "It’s added here when it does.", ref: "" },
 };
 
 function el(tag, cls, text) {
@@ -108,20 +108,18 @@ function el(tag, cls, text) {
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 
-// The sentence for staff on a booking, in Japanese and English (the booking sheet's).
+// The sentence for staff on a booking (the booking sheet's).
 export function staffLines(stop) {
   const name = str(stop.tkName);
   const time = /^\d{2}:\d{2}$/.test(stop.time || "") ? stop.time : "";
   const people = str(stop.tkPeople);
   if (!name) return null;
-  const jp = name + " の名前で" + (time ? "、" + time + "に" : "") + "予約しています。";
   const en = "We have a booking" + (people ? " for " + people : "") + (time ? " at " + time : "") + " under " + name + ".";
-  return { jp, en };
+  return { en };
 }
 
-// The sentence for the front desk on a stay's booking: in Japanese and
-// English, the name it is under, the nights and from when ("本日から" on the
-// first night, else the date).
+// The sentence for the front desk on a stay's booking: the name it is under,
+// the nights and from when ("today" on the first night, else the date).
 function deskLines(stay, today) {
   const name = str(stay.tkName);
   if (!name) return null;
@@ -129,10 +127,8 @@ function deskLines(stay, today) {
   const total = night.total;
   if (!total) return null;
   const first = stay.firstNight === today;
-  const [, m, d] = stay.firstNight.split("-").map(Number);
   const en = dayHead(stay.firstNight, []).en.split(" ").slice(1).join(" "); // "Dec 10"
   return {
-    jp: [name + " の名前で、", (first ? "本日から" : m + "月" + d + "日から") + total + "泊予約しています。"],
     en: "We have a booking for " + total + (total === 1 ? " night" : " nights") + " from " + (first ? "today" : en) + " under " + name + ".",
   };
 }
@@ -216,8 +212,7 @@ export function appendDetails(box, stop, factsClass = "facts") {
   if (str(stop.tkHow)) {
     const dl = el("dl", factsClass);
     const row = el("div");
-    const dt = el("dt", "", "使い方");
-    dt.append(el("i", "", "How to use"));
+    const dt = el("dt", "", "How to use");
     row.append(dt, el("dd", "", stop.tkHow));
     dl.append(row);
     box.append(dl);
@@ -356,17 +351,16 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
 
   function facts(stop, seat) {
     const rows = [
-      ["予約番号", "Booking ref", str(stop.tkRef)],
-      ["名義", "Name on booking", str(stop.tkName)],
-      ["人数", "People", str(stop.tkPeople)],
-      ["座席", "Seat", str(seat)],
-    ].filter((r) => r[2]);
+      ["Booking ref", str(stop.tkRef)],
+      ["Name on booking", str(stop.tkName)],
+      ["People", str(stop.tkPeople)],
+      ["Seat", str(seat)],
+    ].filter((r) => r[1]);
     if (!rows.length) return null;
     const dl = el("dl", "facts");
-    for (const [jp, en, v] of rows) {
+    for (const [en, v] of rows) {
       const d = el("div");
-      const dt = el("dt", "", jp);
-      dt.append(el("i", "", en));
+      const dt = el("dt", "", en);
       d.append(dt, el("dd", "", v));
       dl.append(d);
     }
@@ -375,9 +369,9 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
 
   function keptLine(kind, all) {
     const k = el("div", "kept");
-    if (!kind) k.append(el("b", "", "文字"), el("span", "", "Text only, always on this phone."));
-    else if (all) k.append(el("b", "", "保存済"), el("span", "", "On this phone. Works with no signal."));
-    else k.append(el("b", "is-dash", "未保存"), el("span", "", "Not on this phone yet. Needs signal once."));
+    if (!kind) k.append(el("span", "", "Text only, always on this phone."));
+    else if (all) k.append(el("span", "", "On this phone. Works with no signal."));
+    else k.append(el("span", "", "Not on this phone yet. Needs signal once."));
     return k;
   }
 
@@ -489,11 +483,8 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
           const hd = el("span", "wh-head");
           const words = el("span");
           const small = el("small", mine ? "" : "is-not");
-          if (mine) {
-            const jp = el("span", "", "あなたの券 ");
-            jp.setAttribute("aria-hidden", "true");
-            small.append(jp, "Your code");
-          } else small.append(who + "’s code, not yours");
+          if (mine) small.append("Your code");
+          else small.append(who + "’s code, not yours");
           words.append(el("b", "", who.toUpperCase()), small);
           hd.append(sealFor(mine ? "me" : "other", { ...person, initials: [...who][0].toUpperCase() }, who, "s46"), words);
           head.append(hd, seat);
@@ -510,7 +501,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
           b.type = "button";
           b.dataset.k = String(i);
           b.setAttribute("aria-label", who ? (sameName(who, me) ? "Your code" : who + "’s code") : "The code for everyone");
-          const seal = el("span", "seal" + (i === 0 ? " is-on" : ""), who ? "" : "全");
+          const seal = el("span", "seal" + (i === 0 ? " is-on" : ""), who ? "" : "All");
           if (who) {
             const person = (store.state.people || []).find((x) => x && sameName(x.name, who));
             fillSeal(seal, { ...person, initials: [...who][0].toUpperCase() }, who);
@@ -525,7 +516,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (k.kind === "one") {
       const n = people.length;
       const head = el("div", "stub-who");
-      head.append(el("b", "", n > 1 ? n + "名 · ALL " + (NUMBER_WORD[n] || n) : "ALL"), el("span", "", str(stop.tkSeat)));
+      head.append(el("b", "", n > 1 ? "ALL " + (NUMBER_WORD[n] || n) : "ALL"), el("span", "", str(stop.tkSeat)));
       p.append(head, slot(k.list[0], { zoom: true }));
       return { node: p, seat: str(stop.tkSeat) };
     }
@@ -579,7 +570,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     forget();
     const now = nowHere();
     const night = nightOf(stay, { today: now.date, minutes: now.minutes });
-    const name = str(stay.name) || str(stay.nameJp);
+    const name = str(stay.name);
     const span = staySpan(stay);
     const short = nightsShort(night);
     const long = nightsLong(night);
@@ -592,13 +583,11 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const back = el("button", "", "Close");
     back.type = "button";
     back.dataset.close = "";
-    top.append(el("span", "", "予約票 Booking" + (now.date ? " · " + dayHead(now.date, []).en : "")), back);
+    top.append(el("span", "", "Booking" + (now.date ? " · " + dayHead(now.date, []).en : "")), back);
 
     const stub = el("div", "tstub is-up is-stay");
     const band = el("div", "stub-band");
-    const bname = el("span", "", "宿泊");
-    bname.append(el("i", "", "Stay"));
-    band.append(bname);
+    band.append(el("span", "", "Stay"));
     const dn = stayDayNums(stay, store.state.days);
     if (dn) {
       const num = el("span", "num");
@@ -607,11 +596,9 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     }
     const sh = el("div", "stub-h");
     const kind = el("div", "stub-k");
-    const kk = el("span", "", "予約票");
-    kk.append(el("i", "", "Booking"));
+    const kk = el("span", "", "Booking");
     kind.append(kk, el("span", "", [long, short].filter(Boolean).join(" · ")));
     sh.append(kind, el("div", "stub-t", name));
-    if (str(stay.name) && str(stay.nameJp)) sh.append(el("div", "stub-w", str(stay.nameJp)));
     stub.append(band, sh);
 
     const p = el("div", "stub-p");
@@ -620,27 +607,22 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (ref || said) {
       const big = el("div", "ref-big");
       if (ref) {
-        big.append(el("small", "", "予約番号 Booking number"), el("b", [...ref].length > 14 ? "is-long" : "", ref));
+        big.append(el("small", "", "Booking number"), el("b", [...ref].length > 14 ? "is-long" : "", ref));
       }
-      if (said) {
-        const jp = el("p");
-        jp.append(said.jp[0], el("br"), said.jp[1]);
-        big.append(jp, el("span", "", said.en));
-      }
+      if (said) big.append(el("p", "", said.en));
       p.append(big);
     }
     const rows = [
-      ["お名前", "Name on booking", str(stay.tkName), ""],
-      ["人数", "In the room", peopleWord(stay.tkPeople), ""],
-      ["部屋", "Room", str(stay.tkRoom), ""],
-      ["泊数", "Nights", short, span],
-    ].filter((r) => r[2]);
+      ["Name on booking", str(stay.tkName), ""],
+      ["In the room", peopleWord(stay.tkPeople), ""],
+      ["Room", str(stay.tkRoom), ""],
+      ["Nights", short, span],
+    ].filter((r) => r[1]);
     if (rows.length) {
       const dl = el("dl", "facts");
-      for (const [jp, en, v, small] of rows) {
+      for (const [en, v, small] of rows) {
         const d = el("div");
-        const dt = el("dt", "", jp);
-        dt.append(el("i", "", en));
+        const dt = el("dt", "", en);
         const dd = el("dd", "", v);
         if (small) dd.append(el("small", "", small));
         d.append(dt, dd);
@@ -652,7 +634,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     // The confirmation's pages, in order of person then page.
     if (pics.length) {
       const f = el("div", "stub-f");
-      const cap = el("div", "pg-cap", "予約確認書 Confirmation, " + (pics.length === 1 ? "1 page" : pics.length + " pages"));
+      const cap = el("div", "pg-cap", "Confirmation, " + (pics.length === 1 ? "1 page" : pics.length + " pages"));
       cap.append(el("span", "", "Tap to enlarge"));
       const pages = el("div", "pages" + (pics.length === 1 ? " is-one" : ""));
       pages.append(...pics.map((t) => slot(t, { zoom: true, page: true })));
@@ -675,23 +657,19 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (!checkin || !checkin.open(stop)) return null;
     const row = el("div", "fl-ci");
     const t = el("span");
-    const jp = el("b", "", WORDS.jp);
-    jp.setAttribute("aria-hidden", "true");
-    t.append(jp, WORDS.open, el("small", "", WORDS.how));
+    t.append(WORDS.open, el("small", "", WORDS.how));
     const done = el("button");
     done.type = "button";
     done.id = "flCheckedIn";
     done.setAttribute("aria-label", "I have checked in for " + (str(stop.title) || "this flight"));
-    const mark = el("i", "", "済");
-    mark.setAttribute("aria-hidden", "true");
-    done.append(mark, "Checked in");
+    done.append("Checked in");
     row.append(t, done);
     return row;
   }
 
   // ---- a flight's cut-off ladder and bags (the Bags tab, look B) ----
 
-  // The ladder's rows for now: the stop's cut-offs from its Bags row, then 出発 Departs; the first not yet
+  // The ladder's rows for now: the stop's cut-offs from its Bags row, then Departs; the first not yet
   // passed is marked (with its time left) on the flight's own day only, the ones before it struck.
   function ladderRows(stop, node) {
     const s = store.state;
@@ -701,15 +679,15 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (!cuts.length) return false;
     const at = ladderNow(stop, Date.now(), s);
     const lad = ladderAt(cuts, at.minutes, at.today);
-    const line = (cls, time, jp, en, left) => {
+    const line = (cls, time, en, left) => {
       const r = el("div", cls);
       const w = el("span");
-      w.append(el("b", "", jp), en);
+      w.append(en);
       r.append(el("time", "", time), w, el("em", "", left));
       node.append(r);
     };
-    cuts.forEach((c, i) => line(lad.rows[i] ? "is-" + lad.rows[i] : "", c.time, c.jp, c.en, lad.left[i]));
-    line("is-dep", str(stop.time), "出発", "Departs", "");
+    cuts.forEach((c, i) => line(lad.rows[i] ? "is-" + lad.rows[i] : "", c.time, c.en, lad.left[i]));
+    line("is-dep", str(stop.time), "Departs", "");
     return true;
   }
 
@@ -738,36 +716,34 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const r = s.viewer === true ? null : bagsFor(s.bags, stop, who);
     if (!r) return [];
     const cells = [];
-    const fig = (jp, en, big, unit, sub, word) => {
+    const fig = (en, big, unit, sub, word) => {
       const x = el("div");
-      const sm = el("small", "", jp);
-      sm.append(el("i", "", en));
+      const sm = el("small", "", en);
       const b = el("b", word ? "is-word" : "", big);
       if (unit) b.append(el("u", "", unit));
       x.append(sm, b);
       if (sub) x.append(el("span", "", sub));
       cells.push(x);
     };
-    const dash = (jp, en, sub) => fig(jp, en, "—", "", sub, true);
-    if (r.cabinKg) fig("機内", "Cabin", r.cabinKg, "kg", [r.cabinPcs, r.cabinSize].filter(Boolean).join(". "));
-    else dash("機内", "Cabin", [r.cabinPcs, r.cabinSize].filter(Boolean).join(". "));
-    if (r.checkedKg === "0") fig("預け", "Checked", "なし None", "", "on this fare", true);
-    else if (r.checkedKg) fig("預け", "Checked", r.checkedKg, "kg", r.checkedPcs);
-    else dash("預け", "Checked", r.checkedPcs);
+    const dash = (en, sub) => fig(en, "—", "", sub, true);
+    if (r.cabinKg) fig("Cabin", r.cabinKg, "kg", [r.cabinPcs, r.cabinSize].filter(Boolean).join(". "));
+    else dash("Cabin", [r.cabinPcs, r.cabinSize].filter(Boolean).join(". "));
+    if (r.checkedKg === "0") fig("Checked", "None", "", "on this fare", true);
+    else if (r.checkedKg) fig("Checked", r.checkedKg, "kg", r.checkedPcs);
+    else dash("Checked", r.checkedPcs);
     // Both blank: the cell is left out (two figures, not a dash).
     if (r.board || r.boardNote) {
-      if (r.board) fig("板", "Snowboard", r.board, "", r.boardNote, true);
-      else dash("板", "Snowboard", r.boardNote);
+      if (r.board) fig("Snowboard", r.board, "", r.boardNote, true);
+      else dash("Snowboard", r.boardNote);
     }
     const noFigure = !r.cabinKg && !r.cabinPcs && !r.cabinSize && !r.checkedKg && !r.checkedPcs && !r.board && !r.boardNote;
-    const notes = (r.where ? [{ mark: "場所", text: r.where, hot: false }] : []).concat(r.notes);
+    const notes = (r.where ? [{ mark: "Where", text: r.where, hot: false }] : []).concat(r.notes);
     const on = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.checkedOn);
     if (noFigure && !notes.length && !on) return [];
     const box = el("div", "bgB");
     box.dataset.bags = "";
     const h = el("div", "bg-h");
-    const hs = el("span", "", "手荷物");
-    hs.append(el("i", "", r.same ? "Bags on this flight" : sameName(who, s.me) ? "Bags on your fare" : "Bags on this fare"));
+    const hs = el("span", "", r.same ? "Bags on this flight" : sameName(who, s.me) ? "Bags on your fare" : "Bags on this fare");
     h.append(hs);
     box.append(h);
     if (!noFigure) {
@@ -785,15 +761,15 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       }
       box.append(ul);
     }
-    if (on) box.append(el("p", "bg-on", "確認 Checked " + MONTHS[Number(on[2]) - 1] + " " + Number(on[3]) + " on the airline’s page."));
+    if (on) box.append(el("p", "bg-on", "Checked " + MONTHS[Number(on[2]) - 1] + " " + Number(on[3]) + " on the airline’s page."));
     return [el("div", "stub-perf"), box];
   }
 
   // The band and head of a stop's stub: the day's line and number, the kind and time, the title and detail.
-  // flight (#140, the owner's pick C): the band says 航空券 E-ticket, not a
+  // flight (#140, the owner's pick C): the band says E-ticket, not a
   // boarding pass, with the sentence under it and "Day N"; the head has no
   // kind line, and the boarding time (or the departure) is its big figure.
-  function stopHead(stop, stub, kindJp, kindEn, { flight = false } = {}) {
+  function stopHead(stop, stub, kindEn, { flight = false } = {}) {
     const s = store.state;
     const days = Array.isArray(s.days) ? s.days : [];
     const i = days.findIndex((d) => d && d.date === stop.date);
@@ -808,8 +784,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const detail = detailShown(stop, whoseOf(stop, picsOf(), s.me, names), tripNow(s, Date.now()).date);
     if (flight) {
       stub.classList.add("fl-c");
-      const name = el("span", "", "航空券");
-      name.append(el("i", "", "E-ticket, not a boarding pass"));
+      const name = el("span", "", "E-ticket, not a boarding pass");
       band.append(name);
       if (i >= 0) band.append(el("span", "num", "Day " + (i + 1)));
       // While online check-in is open the row below says it in place of this sentence.
@@ -832,14 +807,12 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     }
     // The band names the stub's own date (#169 B), never a place; the day's line only colours it.
     const dh = stop.date ? dayHead(stop.date, []) : null;
-    const name = el("span", "", dh ? dh.jp : "切符");
-    if (dh) name.append(el("i", "", dh.en));
+    const name = el("span", "", dh ? dh.en : "Ticket");
     band.append(name);
     if (i >= 0) band.append(el("span", "num", "Day " + (i + 1)));
     const sh = el("div", "stub-h");
     const kind = el("div", "stub-k");
-    const kk = el("span", "", kindJp);
-    kk.append(el("i", "", kindEn));
+    const kk = el("span", "", kindEn);
     kind.append(kk, el("span", "", /^\d{2}:\d{2}$/.test(stop.time || "") ? stop.time : ""));
     sh.append(kind, el("div", "stub-t", str(stop.title)));
     if (detail) sh.append(el("div", "stub-w", detail));
@@ -853,7 +826,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     back.type = "button";
     back.dataset.close = "";
     const used = stubUsed(store.state, stop, Date.now());
-    top.append(el("span", "", used ? "使用済 Used · " + (stop.date ? dayHead(stop.date, []).en : "") : "手元 Out of the case"), back);
+    top.append(el("span", "", used ? "Used · " + (stop.date ? dayHead(stop.date, []).en : "") : "Out of the case"), back);
     return top;
   }
 
@@ -867,24 +840,20 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const ov = el("div", "ov oa");
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
-    ov.setAttribute("aria-label", w.kind[1] + (", not in " + APP_NAME + ": ") + str(stop.title));
+    ov.setAttribute("aria-label", w.kind + (", not in " + APP_NAME + ": ") + str(stop.title));
     const stub = el("div", "tstub is-later" + (again ? " is-up" : ""));
     const p = el("div", "stub-p");
     const box = el("div", "stub-else");
-    const jp = el("i", "", w.jp);
-    jp.setAttribute("aria-hidden", "true");
     const ref = str(stop.tkRef);
     // With no reference, nothing points at one below.
-    box.append(jp, el("b", "", w.head), el("span", "", !ref && w.sayNoRef ? w.sayNoRef : w.say));
+    box.append(el("b", "", w.head), el("span", "", !ref && w.sayNoRef ? w.sayNoRef : w.say));
     p.append(box);
     if (ref) {
       const r = el("div", "stub-ref");
       const l = el("span");
       const name = str(stop.tkName);
       const cap = el("small");
-      const cj = el("span", "", "予約番号 ");
-      cj.setAttribute("aria-hidden", "true");
-      cap.append(cj, "Booking ref" + (w.ref ? ", " + w.ref : "") + (name ? " · name " + name : ""));
+      cap.append("Booking ref" + (w.ref ? ", " + w.ref : "") + (name ? " · name " + name : ""));
       l.append(cap, el("b", "", ref));
       const cp = el("button", "", "Copy");
       cp.type = "button";
@@ -899,8 +868,8 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     add.dataset.add = "";
     p.append(add);
     const foot = el("div", "stub-foot");
-    foot.append(keptLine(null, true), el("span", "", "当日限り有効"));
-    const head = stopHead(stop, stub, w.kind[0], w.kind[1]);
+    foot.append(keptLine(null, true), el("span", "", "Good for this day only"));
+    const head = stopHead(stop, stub, w.kind);
     // A flight marked Boarding pass with no picture yet: the same check-in row, under the band.
     const ci = stop.tkLater === "boarding" ? checkinRow(stop) : null;
     if (ci) head.splice(1, 0, ci);
@@ -941,7 +910,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
   }
 
   // Another person's code in view (#142, the owner's pick A): the stub's top
-  // band turns vermilion and reads ARON’S CODE, 他人の券 Not yours on the
+  // band turns vermilion and reads ARON’S CODE, Not yours on the
   // right (a name over 10 letters alone, with "’s code, not yours" on the
   // right). On this phone's own code, or the code for everyone, the band's
   // own children go back as the stub drew them. A flight's sentence (#140)
@@ -961,9 +930,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     }
     const long = [...who].length > 10;
     const not = el("span", "ot-not");
-    const jp = el("i", "", "他人の券");
-    jp.setAttribute("aria-hidden", "true");
-    not.append(jp, long ? "’s code, not yours" : "Not yours");
+    not.append(long ? "’s code, not yours" : "Not yours");
     band.replaceChildren(el("span", "", who.toUpperCase() + (long ? "" : "’S CODE")), not, ...own.filter((c) => c.classList.contains("fl-say")));
   }
 
@@ -1004,7 +971,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
   }
 
   // A paper for the whole trip, taken out: its pictures by person on an indigo band.
-  const PAPER_KIND = { insurance: ["保険", "Insurance"], esim: ["通信", "eSIM"], pass: ["周遊券", "Rail pass"], passport: ["旅券", "Passport copy"], other: ["書類", "Document"] };
+  const PAPER_KIND = { insurance: "Insurance", esim: "eSIM", pass: "Transit pass", passport: "Passport copy", other: "Document" };
   function paintPaper(again) {
     const paper = paperOf();
     const pics = picsOf();
@@ -1026,27 +993,23 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const back = el("button", "", "Close");
     back.type = "button";
     back.dataset.close = "";
-    top.append(el("span", "", "書類 Document · whole trip"), back);
+    top.append(el("span", "", "Document · whole trip"), back);
     const was = again ? host.querySelector(".tstub") : null;
     const tearing = was && typeof was.getAnimations === "function" ? was.getAnimations().find((a) => a.animationName === "tear" && a.playState === "running") : null;
     const tearAt = tearing ? tearing.currentTime : null;
     const stub = el("div", "tstub is-doc" + (again && tearAt === null ? " is-up" : ""));
     const band = el("div", "stub-band");
-    const name = el("span", "", "旅行中");
-    name.append(el("i", "", "Whole trip"));
-    band.append(name);
+    band.append(el("span", "", "Whole trip"));
     const dates = tripDates();
     if (dates) band.append(el("span", "num", dates));
     const sh = el("div", "stub-h");
     const kk = el("div", "stub-k");
-    const kj = el("span", "", kind[0]);
-    kj.append(el("i", "", kind[1]));
-    kk.append(kj, el("span"));
+    kk.append(el("span", "", kind), el("span"));
     sh.append(kk, el("div", "stub-t", str(paper.title)));
     if (str(paper.note)) sh.append(el("div", "stub-w", str(paper.note)));
     const b = body({ tkSeat: "" }, k, people, s.me);
     const foot = el("div", "stub-foot");
-    foot.append(keptLine(k.kind, k.list.every((t) => keep.have(t.id))), el("span", "", "旅行中有効"));
+    foot.append(keptLine(k.kind, k.list.every((t) => keep.have(t.id))), el("span", "", "Good for the whole trip"));
     const ed = el("div", "stub-ed");
     const edit = el("button", "", "Edit");
     edit.type = "button";
@@ -1143,7 +1106,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const tearing = was && typeof was.getAnimations === "function" ? was.getAnimations().find((a) => a.animationName === "tear" && a.playState === "running") : null;
     const tearAt = tearing ? tearing.currentTime : null;
     const stub = el("div", "tstub" + (again && tearAt === null ? " is-up" : ""));
-    const head = stopHead(stop, stub, "切符", k.kind === "pages" ? "E-ticket, " + k.list.length + " pages" : "Ticket", { flight: isFlightStub(stop, pics) });
+    const head = stopHead(stop, stub, k.kind === "pages" ? "E-ticket, " + k.list.length + " pages" : "Ticket", { flight: isFlightStub(stop, pics) });
 
     const b = body(stop, k, people, s.me);
     const fbox = el("div", "stub-f");
@@ -1152,7 +1115,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (f) fbox.append(f);
     appendDetails(fbox, stop);
     const foot = el("div", "stub-foot");
-    foot.append(keptLine(k.kind, k.list.every((t) => keep.have(t.id))), el("span", "", "当日限り有効"));
+    foot.append(keptLine(k.kind, k.list.every((t) => keep.have(t.id))), el("span", "", "Good for this day only"));
     // A flight with a Bags row: the allowance of the person whose page is in view, redrawn as the page changes.
     const whoAt = (n) => (b.order && b.order[n]) || s.me;
     const bw = hasBags(s.bags, stop) && s.viewer !== true ? el("div", "bg-w") : null; // holds the block, redrawn per page

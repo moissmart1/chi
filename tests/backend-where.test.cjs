@@ -76,24 +76,26 @@ test("locate needs the trip key, geocodes what has no coordinates, and says what
   const asked = geocoder(call, {
     "Shibuya Sky Tokyo": { lat: 35.6585, lng: 139.7023 },
     "Meiji Jingu Tokyo": { lat: 35.6764, lng: 139.6993 },
-    "東京都台東区浅草1-1-1": { lat: 35.7119, lng: 139.7967 },
+    "1 Example Street, Testville": { lat: 35.7119, lng: 139.7967 },
     Tokyo: { lat: 35.6812, lng: 139.7671 },
     "Dinner Tokyo": { lat: 35.68, lng: 139.77 },
   });
+  const sr = call.fake.tables.Stays.find((x) => x.id === "planstay0001");
+  sr.addressEn = sr.address_en = "1 Example Street, Testville";
   assert.equal((await call.fake({ key: "wrong", action: "locate", args: {} })).error, "bad_key");
   const revBefore = (await call("load")).rev;
   const r = await call.fake({ key: KEY, action: "locate", args: {} });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(typeof r.data.found, "number");
   assert.equal(r.data.more, false);
-  for (const a of asked) assert.equal(a.region, "jp");
+  for (const a of asked) assert.equal(a.region, "us");
   const d = (await call("load")).data;
   assert.deepEqual([stopById(d, "planstop1203").lat, stopById(d, "planstop1203").lng], ["35.6585", "139.7023"]);
   assert.equal(stopById(d, "planstop1201").lat, "35.6764");
   // A stop with no place: its title plus the day's city.
   assert.equal(stopById(d, "planstop1204").lat, "35.68");
   const asakusa = d.stays.find((s) => s.id === "planstay0001");
-  assert.deepEqual([asakusa.lat, asakusa.lng], ["35.7119", "139.7967"], "a stay by its Japanese address");
+  assert.deepEqual([asakusa.lat, asakusa.lng], ["35.7119", "139.7967"], "a stay by its address");
   assert.equal(d.days.find((x) => x.date === "2037-12-12").lat, "35.6812", "a day by its city");
   // Nothing found for the rest: "" and counted as missing; asked again next call.
   assert.ok(r.data.missing > 0, JSON.stringify(r.data));
@@ -314,7 +316,7 @@ test("(c) a stay whose address, name or place changes loses its coordinates; oth
   at();
   let r = await call("saveStay", { stay: { ...(await base()), note: "Late check-in" } });
   assert.equal(r.data.stay.lat, "35.7119", "a note keeps them");
-  for (const change of [{ addressJp: "東京都台東区浅草2-2-2" }, { place: "Asakusa Inn Tokyo" }]) {
+  for (const change of [{ addressEn: "2 Example Street, Testville" }, { place: "Asakusa Inn Tokyo" }]) {
     at();
     r = await call("saveStay", { stay: { ...(await base()), ...change } });
     assert.equal(r.ok, true, JSON.stringify(r));
@@ -324,7 +326,7 @@ test("(c) a stay whose address, name or place changes loses its coordinates; oth
   assert.equal(u.data.stay.lat, "35.7119", "undoing the change brings them back");
   // Through the connector (merge) too.
   at();
-  const m = await call.fake.claude("saveStay", { stay: { id: "planstay0001", addressJp: "別の住所" }, merge: true });
+  const m = await call.fake.claude("saveStay", { stay: { id: "planstay0001", addressEn: "9 Other Road" }, merge: true });
   assert.equal(m.data.stay.lat, "");
 });
 
@@ -338,7 +340,7 @@ test("(d) a stay's name-only change keeps its coordinates; an address change cle
   assert.deepEqual([r.data.stay.name, r.data.stay.lat, r.data.stay.lng], ["Asakusa Inn", "35.7119", "139.7967"]);
   const u = await call("undo", { logId: r.data.logId });
   assert.deepEqual([u.data.stay.name, u.data.stay.lat], ["Asakusa hotel", "35.7119"], "undoing a name change keeps them too");
-  r = await call("saveStay", { stay: { ...(await base()), addressJp: "東京都台東区浅草2-2-2" } });
+  r = await call("saveStay", { stay: { ...(await base()), addressEn: "2 Example Street, Testville" } });
   assert.deepEqual([r.data.stay.lat, r.data.stay.lng], ["", ""]);
 });
 
@@ -389,22 +391,24 @@ test("undo: a stop's place changed with no coordinates, located at the new place
 
 test("undo: the same for a stay's address and a stay's place; a stay's name is not a position", async () => {
   const call = client();
-  const asked = geocoder(call, { "別の住所": { lat: 35.1, lng: 139.1 }, "東京都台東区浅草1-1-1": { lat: 35.7119, lng: 139.7967 } });
+  const sr = call.fake.tables.Stays.find((x) => x.id === "planstay0001");
+  sr.addressEn = sr.address_en = "1 Example Street, Testville";
+  const asked = geocoder(call, { "9 Other Road": { lat: 35.1, lng: 139.1 }, "1 Example Street, Testville": { lat: 35.7119, lng: 139.7967 } });
   const stay = async () => (await call("load")).data.stays.find((x) => x.id === "planstay0001");
   const base = async () => { const s = await stay(); const { deleted, lat, lng, ...rest } = s; return rest; };
-  const e = await call("saveStay", { stay: { ...(await base()), addressJp: "別の住所" } });
+  const e = await call("saveStay", { stay: { ...(await base()), addressEn: "9 Other Road" } });
   assert.equal(e.ok, true, JSON.stringify(e));
   await call.fake({ key: KEY, action: "locate", args: {} });
   assert.equal((await stay()).lat, "35.1", asked.map((a) => a.q).join(" | "));
   const u = await call("undo", { logId: e.data.logId });
-  assert.equal(u.data.stay.addressJp, "東京都台東区浅草1-1-1");
+  assert.equal(u.data.stay.addressEn, "1 Example Street, Testville");
   assert.deepEqual([u.data.stay.lat, u.data.stay.lng], ["", ""]);
   await call.fake({ key: KEY, action: "locate", args: {} });
   assert.equal((await stay()).lat, "35.7119");
   // A place (the address is blank, so locate asks for the place).
   const call2 = client();
   const row = call2.fake.tables.Stays.find((x) => x.id === "planstay0001");
-  row.addressJp = ""; row.address_jp = "";
+  row.addressEn = ""; row.address_en = "";
   geocoder(call2, { "Asakusa hotel Other inn": { lat: 35.2, lng: 139.2 }, "Asakusa hotel Asakusa hotel Tokyo": { lat: 35.7, lng: 139.8 } });
   const stay2 = async () => (await call2("load")).data.stays.find((x) => x.id === "planstay0001");
   const b2 = async () => { const s = await stay2(); const { deleted, lat, lng, ...rest } = s; return rest; };

@@ -45,9 +45,9 @@ import { dayHead } from "./format.js";
 import { tripNow, nextLine, hereLine, minutesOf, tidyLine } from "./plan.js";
 
 export const LABELS = {
-  mine: { jp: "あなたの切符", en: "Your next ticket" },
-  all: { jp: "全員", en: "Next ticket · all of us" },
-  none: { jp: "つぎの切符", en: "Next ticket" },
+  mine: { en: "Your next ticket" },
+  all: { en: "Next ticket · all of us" },
+  none: { en: "Next ticket" },
 };
 const ARIA = {
   mine: "Show your ticket: ",
@@ -87,7 +87,7 @@ export function slotModel(s, nowMs, { have = () => false, here = null } = {}) {
   const today = t.date === c.date;
   // A ride (js/ride.js): the board's own words and its line, in place of the title and the seat.
   const r = t.ride;
-  const route = r && (r.from.en || r.from.jp) && (r.to.en || r.to.jp) ? " · " + (r.from.en || r.from.jp) + " → " + (r.to.en || r.to.jp) : "";
+  const route = r && r.from.en && r.to.en ? " · " + r.from.en + " → " + r.to.en : "";
   const title = r ? r.board + route : t.title || "Ticket";
   const seat = kind === "none" ? NONE_YET : whose.seat;
 
@@ -122,7 +122,7 @@ export function slotModel(s, nowMs, { have = () => false, here = null } = {}) {
     id: t.id,
     whose: { ...whose, kind },
     label: { ...LABELS[kind] },
-    tag: c.on && today && t === ahead[0] ? "こんど" : "",
+    tag: c.on && today && t === ahead[0] ? "Next" : "",
     title,
     line: lineWhose ? join([lineWhose, line], " · ") : line,
     lineWhose,

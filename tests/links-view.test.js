@@ -345,7 +345,7 @@ test("M8: a question names its answers; a change on its way and the new link are
   assert.equal(hear(), "Aron has a new link.");
 });
 
-test("issue 103: At home: its head, a row per look-only link (入, 発行済, never 未開封), the add row and its Make link", async (t) => {
+test("issue 103: At home: its head, a row per look-only link (Home, ISSUED, never UNOPENED), the add row and its Make link", async (t) => {
   const w = world(t);
   w.home = ["Gran"];
   await w.open();
@@ -355,9 +355,9 @@ test("issue 103: At home: its head, a row per look-only link (入, 発行済, ne
   const gran = el.querySelectorAll(".lk-row").find((r) => r.dataset.home === "Gran");
   assert.ok(gran, "Gran's row");
   assert.equal(gran.dataset.name, undefined, "never a person's row");
-  assert.equal(gran.querySelector(".seal").textContent, "入");
+  assert.equal(gran.querySelector(".seal").textContent, "Home");
   assert.match(gran.textContent, /Made Dec 1 · Days only, no money, no tickets/);
-  assert.ok(gran.textContent.includes("発行済") && !gran.textContent.includes("未開封"));
+  assert.ok(gran.textContent.includes("ISSUED") && !gran.textContent.includes("UNOPENED"));
   assert.deepEqual(gran.querySelectorAll("button").map((b) => b.at["aria-label"]), ["New link for Gran", "Revoke Gran’s link"]);
   w.has("Someone else at home");
   w.has("They see Days. They can change nothing.");

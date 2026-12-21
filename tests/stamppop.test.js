@@ -132,9 +132,9 @@ test("groupDay: Toronto's day until the trip's first day has begun there, the tr
 
 test("the departure stamp: the issue stamp of a person who pressed it carries their name and the day, escaped", () => {
   const svg = bookStampSVG(7, ISS, DEFS, { name: "Aron", day: "2030-01-02" });
-  assert.match(svg, /ARON ・ 01\.02 ・ ALL ABOARD/);
-  assert.match(svg, /JAPAN 2030 ★ MAT/);
-  assert.match(svg, /出発/);
+  assert.match(svg, /ARON · 01\.02 · ALL ABOARD/);
+  assert.match(svg, /CHICAGO 2030 ★ WENDY’S/);
+  assert.match(svg, /DEPARTURE/);
   assert.match(svg, /01\.05 → 01\.07/);
   assert.match(svg, /^<svg class="bk-st" viewBox="0 0 200 200"/);
   const odd = bookStampSVG(7, ISS, DEFS, { name: "<img src=x onerror=1>", day: "2030-01-02" });
@@ -148,7 +148,7 @@ test("the departure stamp: the issue stamp of a person who pressed it carries th
   assert.notEqual(svg, bookStampSVG(8, ISS, DEFS, { name: "Aron", day: "2030-01-02" }));
   // No day stamps in the book: no year, no span; no name or no valid day: those parts left out.
   const bare = bookStampSVG(7, ISS, [ISS], { name: "", day: "nope" });
-  assert.match(bare, /JAPAN ★ MAT/);
+  assert.match(bare, /CHICAGO ★ WENDY’S/);
   assert.match(bare, /ALL ABOARD/);
   assert.doesNotMatch(bare, /→/);
 });
