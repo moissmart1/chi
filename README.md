@@ -80,6 +80,16 @@ The backend is also an MCP server, so someone's Claude can read the trip and mak
 - **`as=`** in an older link no longer changes who writes are logged as (always the owner). A name that matches no one on the trip still blocks every write; with no `as=`, nothing changes.
 - **Changing the token:** in the script editor, Project Settings → Script Properties, either edit `CLAUDE_TOKEN` to a new long random value, or delete it and run `migrate` (above) to make a new one. Every Claude link copied before stops working; the owner copies it again from Settings.
 
+## The plan from the planner (Chicago's plan sync, chi#16; switched off)
+
+Ported from the Chicago app's version 9, where it shipped switched off. Until the Script Property `PLAN_FOLLOW` is `on` (with `PLANNER_ID` set) nothing of it runs: `syncPlan` answers `off` and reads nothing, `load` says `planFollow: false`, and every stop is the app's, whatever its cells say. The planner's `Plan` tab (header row with `stop_id`, `date`, `time`, `what`; `booked` and `fixed` read when there) then leads each stop's day, time, name, booked and fixed, and whether it exists; once its `Tickets` tab has `stop_id` (with `ticket_id`, `status`, `confirmation`, `holder`, `traveler`, `seat`), the active rows lead a stop's four ticket details. The app reads the planner and never writes to it. Stops keeps `planner`, `tk_planner` and `moved_from` (the Chicago Sheet already has them; only a pull writes them). `planDiff` is the dry run (the check key, or the owner on their own link; once a minute). `checkPlanner` logs the Plan and Tickets lines. While following, a phone or the connector cannot change a planner stop's five fields, remove it or undo a planner change (`planner_led`), an open phone asks on its own every 3 minutes (`store.autoPlan`), You → Planner's Pull now pulls the plan too, the stop sheet greys out what the planner leads, and Take from the planner (below, which needs the Japan app's desk) is refused and hidden. The rules in full are the Chicago app's README, "The plan".
+
+## Chicago's own measures and owner functions
+
+- Distances from where you are go along the city's grid (north-south plus east-west), in miles, walked at 70 m a minute; leave-by from where you are reaches a mile; the stamp is pressed in the place within a mile of the day's point or one of that day's stops; the stop sheet gives a stop's grid spot (`about 100 S · 100 E`).
+- A line brought in from the planner is locked in Money (no Edit, the note read only; Delete stays). A tick made in the app can be taken back from Before's done list (Not booked after all).
+- `locatePlaces`, run from the script editor, does what `locate` does without a key.
+
 ## Payments from a planner sheet
 
 The app can bring in payments kept in a separate Google Sheet (the "planner"), on request: Settings → Planner payments → Fetch, or Claude's `sync_payments`. Nothing runs on a timer. The backend reads the planner; the only thing it ever writes there is a "Before we go" tick (below).
