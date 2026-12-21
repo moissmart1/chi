@@ -1,7 +1,7 @@
 // Serve the app's Google Fonts request from the locked Fontsource packages.
 // Keep the original origins and CORS so the real CSP and offline cache apply.
 // Needs the two Fontsource packages for the transfer look's fonts as dev dependencies
-// (@fontsource/archivo and @fontsource/archivo-narrow, OFL): npm i -D them.
+// (@fontsource/archivo and @fontsource/archivo-narrow, OFL), in package.json.
 const fs = require("node:fs");
 const path = require("node:path");
 

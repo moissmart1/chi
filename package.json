@@ -15,6 +15,8 @@
     "hooks": "git config core.hooksPath \"$(git rev-parse --show-toplevel)/scripts/hooks\""
   },
   "devDependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/archivo-narrow": "^5.3.1",
     "playwright-core": "^1.48.0"
   }
 }
