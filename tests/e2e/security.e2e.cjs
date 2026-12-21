@@ -3,82 +3,94 @@
 // line after its link was replaced; the release check's read-only key.
 
 const assert = require("node:assert/strict");
-const { SEED, WITH_PLAN, NOON28, ORIGIN, makeBackend, open, until, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, WITH_PLAN, NOON12, ORIGIN, open, refusedAMinuteAgo, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
-const chiKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.")).sort());
+const matKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chi.")).sort());
 const drawsTrip = (page) => page.evaluate(() => document.body.innerText.includes("Niseko lodge") || document.body.innerText.includes("Rail passes"));
 const store = (page, f) => page.evaluate(f);
+// retireSharedLink waits until everyone has opened MAT on their own link
+// (SEEN, issue 96): note these people as having done so.
+const opened = (fake, names) => {
+  const seen = JSON.parse(fake.props.SEEN || "{}");
+  for (const n of names) if (!seen[n]) seen[n] = { o: "2037-12-01" };
+  fake.props.SEEN = JSON.stringify(seen);
+};
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   return backend;
 }
 
 async function openYou(page) {
   await page.dispatchEvent("#youBtn", "click");
-  await until(() => page.evaluate(() => document.getElementById("you").classList.contains("is-open")), "the settings sheet opens");
+  await atRest(page, "#you", { message: "the settings sheet opens" });
 }
 
 module.exports = [
   {
     name: "a refused key takes the saved trip off the phone and shows the no-key screen; a reload shows nothing of the trip",
     async run({ page }) {
-      const backend = await ready(page, { own: "Izzah" });
-      assert.ok((await chiKeys(page)).includes("chi.cache"));
+      const backend = await ready(page, { own: "Aron" });
+      assert.ok((await matKeys(page)).includes("chi.cache"));
       assert.equal(await drawsTrip(page), true);
-      backend.fake.world.cancelLinkForPerson2(); // Izzah is the second person
+      backend.fake.world.cancelLinkForPerson2(); // Aron is the second person
+      await refusedAMinuteAgo(page);
       await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
-      assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask Mo for the current one. The trip was taken off this phone.");
-      assert.deepEqual(await chiKeys(page), [], "the saved trip, the key and every setting are gone");
+      assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask for the current one. The trip was taken off this phone.");
+      assert.deepEqual(await matKeys(page), ["chi.how"], "the saved trip, the key and every setting are gone, but the how-to seen (wave C2, R1-10)");
       await until(async () => !(await drawsTrip(page)), "nothing of the trip is drawn");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rc .rc-row").length), 0);
 
       await page.reload();
       await until(() => visible(page, "#gate"), "the no-key screen after a reload");
-      assert.equal(await text(page, "#gate p"), "This phone needs the trip link. Open it from your email again, or paste it here.");
+      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
       assert.equal(await drawsTrip(page), false);
       assert.equal(await store(page, () => globalThis.__matTest.store.state.expenses.length), 0);
-      assert.deepEqual(await chiKeys(page), []);
+      assert.deepEqual(await matKeys(page), ["chi.how"]);
     },
   },
   {
     name: "the shared link, once retired, is refused the same way",
     async run({ page }) {
       const backend = await ready(page);
-      for (const n of ["Mo", "Izzah"]) backend.fake.personKey(n);
+      for (const n of ["Mika", "Aron", "Tess"]) backend.fake.personKey(n);
+      opened(backend.fake, ["Mika", "Aron", "Tess"]);
       backend.fake.world.retireSharedLink();
+      await refusedAMinuteAgo(page);
       await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
-      assert.deepEqual(await chiKeys(page), []);
+      assert.deepEqual(await matKeys(page), ["chi.how"]);
       assert.equal(await drawsTrip(page), false);
     },
   },
   {
     name: "Forget this phone: the row asks once more in itself, then takes everything off and shows the no-key screen",
     async run({ page }) {
-      await ready(page, { own: "Mo" });
+      await ready(page, { own: "Mika" });
       await openYou(page);
       const ids = await page.evaluate(() => [...document.querySelectorAll("#you .set > *")].map((e) => e.id).filter(Boolean));
       assert.equal(ids.at(-1), "setForget", "the last row");
-      assert.equal(await text(page, "#setForget > span"), "Forget this phoneTakes the trip and your link off this phone");
-      assert.equal(await text(page, "#setForgetV"), "Forget");
+      assert.equal(await text(page, "#setForget > span"), "Sign outTakes the trip and your link off this phone");
+      assert.equal(await text(page, "#setForgetV"), "Sign out");
       await page.dispatchEvent("#setForget", "click");
-      assert.equal(await text(page, "#setForgetV"), "Tap again");
+      assert.equal(await text(page, "#setForgetV"), "Confirm");
       assert.equal(await text(page, "#setForgetS"), "Tap again to take everything off this phone");
-      assert.ok((await chiKeys(page)).includes("chi.key"), "nothing is forgotten on the first tap");
+      assert.ok((await matKeys(page)).includes("chi.key"), "nothing is forgotten on the first tap");
       // Left alone, the row goes back to how it was.
       await page.clock.fastForward(5100);
-      assert.equal(await text(page, "#setForgetV"), "Forget");
-      assert.ok((await chiKeys(page)).includes("chi.cache"));
+      assert.equal(await text(page, "#setForgetV"), "Sign out");
+      assert.ok((await matKeys(page)).includes("chi.cache"));
 
       await page.dispatchEvent("#setForget", "click");
       await page.dispatchEvent("#setForget", "click");
       await until(() => visible(page, "#gate"), "the no-key screen shows");
-      assert.equal(await text(page, "#gate p"), "This phone needs the trip link. Open it from your email again, or paste it here.");
-      assert.deepEqual(await chiKeys(page), []);
-      assert.equal(await page.evaluate(() => document.getElementById("you").classList.contains("is-open")), false, "Settings closed");
+      // The no-key screen (over everything) shows at once; Settings closes once
+      // the pictures, the offline copy and the worker are gone, the end of Forget.
+      await atRest(page, "#you", { open: false, message: "Settings closed" });
+      assert.equal(await text(page, "#gate p"), "Nothing of the trip is on this phone yet. Open your Wendy’s link from your email again, or paste it here.");
+      assert.deepEqual(await matKeys(page), []);
       assert.equal(await drawsTrip(page), false);
       await page.reload();
       await until(() => visible(page, "#gate"), "still no trip after a reload");
@@ -88,29 +100,31 @@ module.exports = [
   {
     name: "an old phone with a queued line whose link is then replaced: the line is kept, and goes out as that person once the new link is pasted",
     async run({ page }) {
-      const backend = await ready(page, { own: "Izzah" });
+      const backend = await ready(page, { own: "Aron" });
       backend.failWith = "network";
       await store(page, () => {
         const s = globalThis.__matTest.store;
-        s.addExpense({ day: "2026-12-28", title: "Queued taxi", amount: 3000, currency: "USD", paidBy: "Izzah", split: ["Mo", "Izzah"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        s.addExpense({ day: "2037-12-12", title: "Queued taxi", amount: 20, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
       assert.equal(await store(page, () => JSON.parse(localStorage.getItem("chi.queue") || "[]").length), 1);
       backend.failWith = null;
       backend.fake.logged.length = 0;
       backend.fake.world.newLinkForPerson2();
-      const fresh = /#k=([0-9a-f]{64})$/.exec(backend.fake.logged.find((l) => l.startsWith("Izzah’s link")))[1];
-      await store(page, () => globalThis.__matTest.store.flush());
+      await refusedAMinuteAgo(page);
+      const fresh = /#k=([0-9a-f]{64})$/.exec(backend.fake.logged.find((l) => l.startsWith("Aron’s link")))[1];
+      // A doubted refusal sends no line (2026-12-10): the phone's check is what is refused.
+      await store(page, () => globalThis.__matTest.store.checkRev());
       await until(() => visible(page, "#gate"), "the no-key screen shows");
-      assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask Mo for the current one. The trip was taken off this phone. Your unsent line is kept: it goes out once you open your new link.");
-      assert.deepEqual(await chiKeys(page), ["chi.queue"]);
+      assert.equal(await text(page, "#gate p"), "That trip link didn’t work. Ask for the current one. The trip was taken off this phone. Your unsent line is kept: it goes out once you open your new link.");
+      assert.deepEqual(await matKeys(page), ["chi.how", "chi.queue"]);
       assert.equal(backend.fake.tables.Expenses.some((e) => e.title === "Queued taxi"), false);
 
-      await page.fill("#keyPaste", "https://example.test/chi/#k=" + fresh);
+      await page.fill("#keyPaste", "https://example.test/mat/#k=" + fresh);
       await page.dispatchEvent("#keyGo", "click");
       await until(() => backend.fake.tables.Expenses.some((e) => e.title === "Queued taxi"), "the kept line is sent");
-      assert.equal(backend.fake.tables.Expenses.find((e) => e.title === "Queued taxi").added_by, "Izzah");
-      await until(() => page.evaluate(() => globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Izzah"), "the phone is Izzah again");
+      assert.equal(backend.fake.tables.Expenses.find((e) => e.title === "Queued taxi").added_by, "Aron");
+      await until(() => page.evaluate(() => globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Aron"), "the phone is Aron again");
       await until(async () => !(await visible(page, "#gate")), "the trip is back");
       assert.equal(await page.evaluate(() => (localStorage.getItem("chi.key") || "").length), 64);
     },
@@ -118,24 +132,24 @@ module.exports = [
   {
     name: "the release check's read-only key: the phone starts, the trip's day count shows, nothing is written",
     async run({ page }) {
-      const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON28, tab: "days", key: "test-check-key", me: null });
-      await expectText(page, "#dayCount", /^Day 3 of 7/);
+      const backend = await open(page, { seed: WITH_PLAN, nowMs: NOON12, tab: "days", key: "test-check-key", me: null });
+      await expectText(page, "#dayCount", /^Day 3 of 11/);
       assert.equal(await store(page, () => globalThis.__matTest.store.state.me), null);
       const writes = backend.requests.filter((r) => !["load", "rev", "history"].includes(r.action));
       assert.deepEqual(writes.map((r) => r.action), [], "the start asks for nothing the check key may not have");
     },
   },
   {
-    name: "C1 (the Japan review, fixed from the start): an old Home Screen icon carrying the shared key, on a phone that holds its own link, opened again and again before and after retirement, stays on its own link",
+    name: "fix round 1, C1: an old Home Screen icon carrying the shared key, on a phone that holds its own link, opened again and again before and after retirement, stays on its own link",
     async run({ page }) {
-      const backend = await ready(page, { own: "Izzah", hash: "#k=test-key" });
-      const own = backend.ownKeys.Izzah;
+      const backend = await ready(page, { own: "Aron", hash: "#k=test-key" });
+      const own = backend.ownKeys.Aron;
       const onOwn = async (why) => {
-        await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Izzah"), why);
+        await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.personal === true && globalThis.__matTest.store.state.me === "Aron"), why);
         assert.equal(await page.evaluate(() => localStorage.getItem("chi.key")), own, why + ": the stored key is unchanged");
         assert.equal(await page.evaluate(() => location.hash), "", why + ": the address key is taken out");
         assert.equal(await visible(page, "#gate"), false, why);
-        assert.ok((await chiKeys(page)).includes("chi.cache"), why + ": nothing wiped");
+        assert.ok((await matKeys(page)).includes("chi.cache"), why + ": nothing wiped");
       };
       await onOwn("first open");
       for (let i = 0; i < 2; i++) {
@@ -143,7 +157,8 @@ module.exports = [
         await page.goto(ORIGIN + "/#k=test-key");
         await onOwn("opened again " + (i + 1));
       }
-      backend.fake.personKey("Mo");
+      for (const n of ["Mika", "Tess"]) backend.fake.personKey(n);
+      opened(backend.fake, ["Mika", "Aron", "Tess"]);
       backend.fake.world.retireSharedLink();
       for (let i = 0; i < 3; i++) {
         await page.goto("about:blank"); // a cold launch: a new page load, not a hash change
@@ -155,13 +170,13 @@ module.exports = [
     },
   },
   {
-    name: "Forget this phone's second line says how many entries not sent yet will be lost",
+    name: "fix round 1: Forget this phone's second line says how many entries not sent yet will be lost",
     async run({ page }) {
-      const backend = await ready(page, { own: "Mo" });
+      const backend = await ready(page, { own: "Mika" });
       backend.failWith = "network";
       await store(page, () => {
         const s = globalThis.__matTest.store;
-        for (const title of ["One", "Two", "Three"]) s.addExpense({ day: "2026-12-28", title, amount: 1000, currency: "USD", paidBy: "Mo", split: ["Mo", "Izzah"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        for (const title of ["One", "Two", "Three"]) s.addExpense({ day: "2037-12-12", title, amount: 7, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" });
         return s.idle();
       });
       await openYou(page);
@@ -170,42 +185,98 @@ module.exports = [
     },
   },
   {
-    // The location workings are here with no screen (ported from the Japan
-    // app): nothing asks the phone where it is, and no request carries a
-    // position, even when the browser already says yes (the Japan app shares
-    // this origin) and the trip's places have coordinates.
-    name: "the phone is never asked until someone says yes, and no request carries its position",
+    name: "wave C2 V-1, V-2: a link pasted while Forget is still finishing (IndexedDB not answering) is kept after it; Forget ends by itself",
     async run({ page }) {
-      await page.addInitScript(() => {
-        globalThis.__geoCalls = 0;
-        const stand = {
-          getCurrentPosition(ok) { globalThis.__geoCalls++; ok({ coords: { latitude: 41.9090286, longitude: -87.6377472, accuracy: 20 }, timestamp: Date.now() }); },
-          watchPosition() { globalThis.__geoCalls++; return 1; },
-          clearWatch() {},
-          standIn: true,
-        };
-        Object.defineProperty(navigator, "geolocation", { get: () => stand, configurable: true });
-        const perms = { query: () => Promise.resolve({ state: "granted", onchange: null }) };
-        Object.defineProperty(navigator, "permissions", { get: () => perms, configurable: true });
+      const backend = await ready(page, { own: "Mika" });
+      // A phone whose IndexedDB never lists its databases.
+      await page.evaluate(() => {
+        indexedDB.databases = () => new Promise(() => {});
       });
-      const backend = makeBackend(WITH_PLAN, { now: NOON28 });
-      for (const r of backend.fake.tables.Stops) { r.lat = "41.9174"; r.lng = "-87.6492"; }
-      for (const r of backend.fake.tables.Stays) { r.lat = "41.9089"; r.lng = "-87.6381"; }
-      for (const r of backend.fake.tables.Days) { r.lat = "41.8954"; r.lng = "-87.6589"; }
-      await open(page, { backend, nowMs: NOON28, tab: "days" });
-      await until(() => page.evaluate(() => (globalThis.__matTest && globalThis.__matTest.store.state.stops || []).some((s) => s.lat === "41.9174")), "the trip loads, coordinates and all");
-      await store(page, () => globalThis.__matTest.store.checkRev());
-      await store(page, () => globalThis.__matTest.store.idle());
-      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await openYou(page);
-      assert.equal(await page.evaluate(() => navigator.geolocation.standIn === true), true, "the stood-in phone is the one the app sees");
-      assert.equal(await page.evaluate(() => globalThis.__geoCalls), 0, "never asked");
-      const keys = await chiKeys(page);
-      assert.equal(keys.includes("chi.where"), false, "no choice stored: nothing asked for one");
-      const bodies = JSON.stringify(backend.requests);
-      for (const digits of ["41.9090", "87.6377"]) assert.equal(bodies.includes(digits), false, digits);
-      const kept = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)) + JSON.stringify(Object.entries(sessionStorage)));
-      for (const digits of ["41.9090", "87.6377"]) assert.equal(kept.includes(digits), false, digits);
+      await page.dispatchEvent("#setForget", "click");
+      await page.dispatchEvent("#setForget", "click");
+      await until(() => visible(page, "#gate"), "the no-key screen shows");
+      assert.equal(await text(page, "#setForgetV"), "Signing out…");
+      const fresh = backend.fake.personKey("Mika");
+      await page.fill("#keyPaste", "https://example.test/mat/#k=" + fresh);
+      await page.dispatchEvent("#keyGo", "click");
+      assert.equal(await store(page, () => localStorage.getItem("chi.key")), null, "not kept while Forget is still clearing");
+      // The listing is given up on after 3 seconds; then the pasted link is kept and opens.
+      // (The page's clock is paused: moved on in steps until Forget's own limit has passed.)
+      let moved = 0;
+      await until(async () => {
+        if ((await text(page, "#setForgetV")) !== "Signing out…") return true;
+        await page.clock.fastForward(500);
+        moved += 500;
+        return false;
+      }, "Forget ends by itself");
+      assert.ok(moved >= 3000, "it waited for the listing up to its limit: " + moved);
+      await atRest(page, "#you", { open: false, message: "Forget ended and Settings closed" });
+      await until(async () => !(await visible(page, "#gate")), "the trip opens on the pasted link");
+      assert.equal(await store(page, () => localStorage.getItem("chi.key")), fresh, "the pasted link stays on the phone");
+      assert.ok((await matKeys(page)).includes("chi.cache"));
+      assert.equal(await text(page, "#setForgetV"), "Sign out");
+    },
+  },
+  {
+    name: "wave C2 V-4: a start with no key deletes ticket pictures left on the phone",
+    async run({ page }) {
+      await ready(page);
+      const has = () => page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === "chi-tickets"));
+      await until(has, "the ticket keep is open");
+      // A picture left behind (a refusal whose deletion never finished), and no key any more.
+      await page.evaluate(() => new Promise((done) => {
+        const r = indexedDB.open("chi-tickets", 1);
+        r.onsuccess = () => {
+          const tx = r.result.transaction("pics", "readwrite");
+          tx.objectStore("pics").put({ type: "image/png", bytes: new ArrayBuffer(4) }, "left0001");
+          tx.oncomplete = () => {
+            r.result.close();
+            done();
+          };
+        };
+      }));
+      await page.evaluate(() => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith("chi.")) localStorage.removeItem(k);
+      });
+      await page.reload();
+      await until(() => visible(page, "#gate"), "the no-key screen");
+      await until(async () => !(await has()), "the ticket keep is deleted");
+    },
+  },
+  {
+    name: "wave C2 fix round 1: another person's link opens at once; Aron's unsent line is held, never written as Tess; the bar and You's Forget row say so; Aron's own link sends it",
+    async run({ page }) {
+      const backend = await ready(page, { own: "Aron" });
+      const aron = backend.ownKeys.Aron;
+      backend.failWith = "network";
+      await store(page, () => {
+        const s = globalThis.__matTest.store;
+        s.addExpense({ day: "2037-12-12", title: "Held taxi", amount: 20, currency: "USD", paidBy: "Aron", split: ["Mika", "Aron", "Tess"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+        return s.idle();
+      });
+      backend.failWith = null;
+      // Not Mika: the owner's phone does not take a friend's link (issue 92, links.e2e.cjs).
+      const tess = backend.fake.personKey("Tess");
+      const adds = () => backend.requests.filter((r) => r.action === "addExpense").length;
+      const addsBefore = adds();
+      await page.goto("about:blank");
+      await page.goto(ORIGIN + "/#k=" + tess);
+      await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.me === "Tess"), "the phone is Tess at once");
+      await expectText(page, "#ubarT", "1 line by Aron is kept on this phone, not sent. Settings → Sign out drops it.");
+      await store(page, () => globalThis.__matTest.store.idle());
+      assert.equal(backend.fake.tables.Expenses.some((e) => e.title === "Held taxi"), false, "never written as Tess");
+      assert.equal(adds(), addsBefore, "never sent under Tess's link");
+      await openYou(page);
+      assert.equal(await text(page, "#setForgetS"), "Takes the trip and your link off this phone. 1 line by Aron is kept on this phone, not sent.");
+      await page.keyboard.press("Escape");
+      // Aron's own link opened on this phone again: it goes out, as Aron.
+      await page.goto("about:blank");
+      await page.goto(ORIGIN + "/#k=" + aron);
+      await until(() => backend.fake.tables.Expenses.some((e) => e.title === "Held taxi"), "the held line is sent under Aron's link");
+      assert.equal(backend.fake.tables.Expenses.find((e) => e.title === "Held taxi").added_by, "Aron");
+      // Sent: the bar no longer says it is kept, not sent (the page's clock stands still, so it did not just time out).
+      await until(async () => !(await visible(page, "#ubar")) || !/not sent/.test(await text(page, "#ubarT")), "the bar takes it back");
     },
   },
 ];

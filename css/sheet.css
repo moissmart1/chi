@@ -3,79 +3,82 @@
    and .ln-btns are ported from the mockup; the note field, the history list
    and the scrim are drawn here in the same materials. */
 
-.scrim{position:absolute;inset:0;z-index:23;background:rgba(19,38,31,.4)}
+.scrim{position:absolute;inset:0;z-index:23;background:rgba(13,11,10,.5)}
 
-/* The line on check paper: its name, its figure, then the check's ruled lines. */
-.ln{background:var(--stock);color:var(--print);padding:15px 14px 8px;border-radius:2px;box-shadow:var(--lift);border-top:3px double var(--print2)}
-.ln-t{font-weight:900;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
-.ln-a{font-weight:900;font-size:35px;line-height:1.15;letter-spacing:-.01em;margin-top:2px;font-variant-numeric:tabular-nums}
+.ln{background:var(--grain), var(--paper);color:var(--print);padding:15px 14px 8px;border-radius:0}
+.ln-t{font-weight:800;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.ln-a{font-weight:800;font-size:35px;line-height:1.15;letter-spacing:-.01em;margin-top:2px;font-variant-numeric:tabular-nums}
 .ln-a i{font-size:14px;font-weight:500;letter-spacing:0;margin-left:8px}
 .ln-paid{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}
-.ln-paid b{font-weight:900}
-.ln-d{margin:11px 0 0;border-top:1.5px dashed rgba(19,38,31,.6)}
-.ln-d>div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid rgba(19,38,31,.1);font-size:15px}
+.ln-paid b{font-weight:800}
+.ln-d{margin:11px 0 0;border-top:1.5px dashed rgba(47,74,30,.6)}
+.ln-d>div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid rgba(47,74,30,.1);font-size:15px}
 .ln-d dt{font-weight:500;opacity:.7}
-.ln-d dd{margin:0;font-weight:900;display:flex;align-items:center;gap:6px;text-align:right}
+.ln-d dd{margin:0;font-weight:800;display:flex;align-items:center;gap:6px;text-align:right}
 .ln .mini{width:26px;height:26px;font-size:9.5px}
-.ln-share{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:48px;padding-top:12px;border-bottom:1px solid rgba(19,38,31,.1);
-  font-size:15px;font-weight:700}
+.ln-share{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:48px;padding-top:12px;border-bottom:1px solid rgba(47,74,30,.1);
+  font-size:15px;font-weight:600}
 .ln-share span{font-weight:500;opacity:.7}
-.ln-share b{font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
+.ln-share b{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
 .ln-share.is-none{justify-content:flex-start}
 .ln-by{min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:500;opacity:.8}
 .ln-note{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px}
-.ln-note input{width:100%;height:46px;padding:0 12px;border:1.5px solid var(--print2);border-radius:4px;background:var(--mat);color:var(--print);
-  font-size:16px;font-weight:700;outline:none}
-.ln-note input::placeholder{color:rgba(19,38,31,.5);font-weight:500}
+.ln-note input{width:100%;height:46px;padding:0 12px;border:1.5px solid rgba(47,74,30,.35);border-radius:0;background:none;color:var(--print);
+  font-size:16px;font-weight:600;outline:none}
+.ln-note input::placeholder{color:rgba(47,74,30,.5);font-weight:500}
 .ln-note input:focus{border-color:var(--print)}
-.ln-note button{height:46px;padding:0 16px;border:0;border-radius:6px;background:var(--print);color:var(--stock);font-weight:900;font-size:15px;
+.ln-note button{height:46px;padding:0 16px;border:0;border-radius:0;background:var(--print);color:var(--paper);font-weight:800;font-size:15px;
   transition:transform .12s ease-out}
 .ln-note button:active{transform:scale(.97)}
 .ln-note button:disabled{opacity:.3;transform:none}
-.ln-h{font-weight:900;font-size:13px;margin-top:14px;padding-top:10px;border-top:1.5px dashed rgba(19,38,31,.6)}
+.ln-h{font-weight:800;font-size:13px;margin-top:14px;padding-top:10px;border-top:1.5px dashed rgba(47,74,30,.6)}
 .ln-log{padding-bottom:4px}
-.ln-ev{display:grid;row-gap:1px;padding:7px 0;border-bottom:1px solid rgba(19,38,31,.1);font-size:14px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.ln-ev{display:grid;row-gap:1px;padding:7px 0;border-bottom:1px solid rgba(47,74,30,.1);font-size:14px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
 .ln-ev:last-child{border-bottom:0}
 .ln-ev time{font-size:12px;opacity:.6}
-.ln-ev span{font-weight:700}
+.ln-ev span{font-weight:600}
 .ln-ev.is-undone span{opacity:.5;text-decoration:line-through}
+.ln-pl{margin:10px 2px 0;font-size:14px;line-height:1.35}
 .ln-btns{display:flex;gap:8px;margin-top:10px}
-.ln-btns button{flex:1;height:52px;border:0;border-radius:8px;background:var(--key);font-weight:900;font-size:16px;box-shadow:var(--key-edge);transition:transform .1s,box-shadow .1s}
+.ln-btns button{flex:1;height:52px;border:0;border-radius:0;background:var(--key);font-weight:800;font-size:16px;box-shadow:var(--key-edge);transition:transform .1s,box-shadow .1s}
 .ln-btns button:active{transform:translateY(1.5px);background:var(--key-hi);box-shadow:var(--key-down)}
-.ln-btns .danger{color:var(--red)}
-#lnRetry{background:var(--red);color:#fff;box-shadow:var(--paper-edge)}
-#lnRetry:active{background:var(--red);box-shadow:var(--paper-down)}
+.ln-btns .danger{color:#FF8F73}
+#lnRetry{background:var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
+#lnRetry:active{background:var(--paper);box-shadow:var(--paper-down)}
 
 /* While the sheet is open the undo bar sits at the top, clear of its buttons. */
 .phone.line-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 
-/* ---------- Settings (#you): cream keys on the mint counter ---------- */
+/* ---------- Settings (#you), ported from the mockup's .set rules ---------- */
 .set{display:grid;gap:6px}
-.set-h{color:var(--print2);font-family:var(--slab);font-size:14px;font-weight:600}
-/* As .who-pick: a third of the row each, two centred. */
-.set-who{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:4px}
-.set-who>button{flex:0 0 calc((100% - 12px) / 3);min-width:0}
-.set-who button{height:82px;border:0;border-radius:8px;background:var(--key);display:grid;justify-items:center;align-content:center;gap:6px;font-weight:900;font-size:14.5px;
+.set-h{color:var(--dim);font-size:13px;font-weight:600}
+.set-who{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:4px}
+.set-who button{height:82px;border:0;border-radius:0;background:var(--key);display:grid;justify-items:center;align-content:center;gap:6px;font-weight:800;font-size:14.5px;
   box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
 .set-who button:active{transform:translateY(1.5px);box-shadow:var(--key-down)}
-.set-who button.is-on{background:var(--key-hi);color:var(--print);box-shadow:var(--key-edge), 0 0 0 2px var(--red)}
-.set-who button.is-on:active{box-shadow:var(--key-down), 0 0 0 2px var(--red)}
+.set-who button.is-on{background:var(--paper);color:var(--print);box-shadow:var(--paper-edge)}
+.set-who button.is-on:active{box-shadow:var(--paper-down)}
 .set-who .seal{display:grid;place-items:center;pointer-events:none}
-.set-who .seal.is-on{background:var(--red);border-color:var(--red);color:#fff}
-.set-r{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 14px;border:0;border-radius:8px;background:var(--key);
-  color:var(--text);text-align:left;text-decoration:none;font-weight:700;font-size:15.5px;transition:transform .15s ease-out,background .12s,box-shadow .15s}
+.set-who .seal.is-on{background:var(--go);border-color:var(--go);color:var(--go-ink)}
+.set-r{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 14px;border:0;border-radius:0;background:var(--key);
+  color:var(--text);text-align:left;text-decoration:none;font-weight:600;font-size:15.5px;transition:transform .15s ease-out,background .12s,box-shadow .15s}
 /* The rows that press (buttons and the link) are keys; the plain rows are not. */
 button.set-r,a.set-r{box-shadow:var(--key-edge)}
 .set-r>span,.set-col>label{min-width:0}
 button.set-r:active,a.set-r:active{background:var(--key-hi);transform:translateY(1.5px);box-shadow:var(--key-down)}
-.set-r small{display:block;color:var(--key-ink);font-size:12.5px;font-weight:500}
-.set-r b{font-weight:900;color:var(--print2);white-space:nowrap;font-size:14.5px;font-variant-numeric:tabular-nums}
+.set-r small{display:block;color:var(--dim);font-size:12.5px;font-weight:500}
+.set-r b{font-weight:800;color:var(--dim);white-space:nowrap;font-size:14.5px;font-variant-numeric:tabular-nums}
 /* A word that answers a tap (Copy, Copied ✓, Not copied...) keeps the room
    of the widest it can say (data-w), so the row never changes height under
    the finger. */
 .set-r b[data-w]{display:block;text-align:right}
 .set-r b[data-w]::after{content:attr(data-w);display:block;height:0;overflow:hidden;visibility:hidden}
 .set-col{flex-direction:column;align-items:stretch;gap:8px}
+/* 現在地 Location: the box before the word; On in the light ink, Phone said no in the warning ink. */
+.set-where-l{white-space:nowrap}
+.set-where .here{margin-right:7px;vertical-align:2px}
+.set-r b.on{color:var(--text)}
+.set-r b.no{color:var(--warn-lt)}
 /* Your picture: a tap on the row opens the phone's picker. With none, Add
    on the right like the other rows; with one, its seal on the right and
    Change / Remove on a line of their own under it, so the words keep the
@@ -88,73 +91,91 @@ button.set-r:active,a.set-r:active{background:var(--key-hi);transform:translateY
 .set-pic .seal{grid-area:1/2;display:grid;place-items:center}
 .set-pic-b{grid-area:1/2;display:flex;justify-content:flex-end;gap:2px;margin-right:-6px}
 .set-pic.has-pic .set-pic-b{grid-area:2/1/3/3;margin-top:2px}
-.set-pic-b button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font-weight:900;font-size:14.5px;white-space:nowrap;
+.set-pic-b button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font-weight:800;font-size:14.5px;white-space:nowrap;
   transition:transform .12s ease-out}
 .set-pic-b button:active{transform:scale(.97)}
 .set-pic-b #setPicDel{color:var(--dim)}
 .set-pic-b button:disabled{opacity:.35;transform:none}
 .set-mail{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.set-mail input{width:100%;height:46px;padding:0 12px;border:1.5px solid var(--print2);border-radius:4px;background:var(--mat);color:var(--text);font-size:16px;font-weight:700;outline:none}
+.set-mail input{width:100%;height:46px;padding:0 12px;border:1.5px solid var(--key-hi);border-radius:0;background:var(--ground);color:var(--text);font-size:16px;font-weight:600;outline:none}
 .set-mail input::placeholder{color:var(--dim);font-weight:500}
 .set-mail input:focus{border-color:var(--text)}
 .set-mail input:disabled{opacity:.4}
-.set-mail button{height:46px;padding:0 16px;border:0;border-radius:6px;background:var(--print);color:var(--stock);font-weight:900;font-size:15px;box-shadow:var(--paper-edge);transition:transform .12s ease-out,box-shadow .12s}
+.set-mail button{height:46px;padding:0 16px;border:0;border-radius:0;background:var(--paper);color:var(--print);font-weight:800;font-size:15px;box-shadow:var(--paper-edge);transition:transform .12s ease-out,box-shadow .12s}
 .set-mail button:active{transform:translateY(1.5px);box-shadow:var(--paper-down)}
 .set-mail button:disabled{opacity:.3;transform:none;box-shadow:var(--paper-edge)}
+/* The payments the last pull could not bring in: plain text on a key, wrapping, never sideways. */
+.set-pp{display:grid;gap:8px;padding:9px 14px;border-radius:0;background:var(--key);color:var(--text);min-width:0;overflow-wrap:anywhere}
+.set-pp[hidden]{display:none}
+.set-pp-h{font-weight:600;font-size:15.5px}
+.set-pp-h small{display:block;color:var(--dim);font-size:12.5px;font-weight:500}
+.set-pp-i{display:grid;gap:1px;min-width:0}
+.set-pp-w{font-size:12.5px;font-weight:600}
+.set-pp-m,.set-pp-more{color:var(--dim);font-size:12.5px;font-weight:500;line-height:1.35}
 .set .how{margin:0}
+/* Said to a screen reader only (Last updated's status line). */
+.set-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
 /* While Settings is open the undo bar sits at the top, clear of the sheet. */
 .phone.you-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 
 /* Add to Home Screen: the two steps show in the row once it is tapped. */
 .set-steps{display:grid;gap:4px;margin-top:8px}
-.set-steps span{display:block;color:var(--text);font-size:14.5px;font-weight:700;line-height:1.35}
+.set-steps span{display:block;color:var(--text);font-size:14.5px;font-weight:600;line-height:1.35}
 
 /* An open Days sheet (the hotel card, the all-days list) sits a layer above
    every other sheet, so the shadow a closed sheet casts up from below the
-   phone never shades its check paper. */
-#stay.is-open,#allDays.is-open,#stop.is-open{z-index:26}
+   phone never shades its ticket stock. */
+#stay.is-open,#allDays.is-open,#stop.is-open,#staySheet.is-open{z-index:26}
 /* While a Days sheet is open the undo bar sits at the top. */
-.phone.stay-open .ubar,.phone.days-open .ubar,.phone.stop-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
+.phone.stay-open .ubar,.phone.days-open .ubar,.phone.stop-open .ubar,.phone.staysheet-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 
 /* ---------- the stop sheet (#stop) ----------
-   A form on check paper: each field is a blank on the check, ruled in
-   green, filled in ink. It sits on top of the phone's keyboard (--kb, set
+   A form cut from the ticket stock: each field is a blank on the ticket,
+   filled in black print. It sits on top of the phone's keyboard (--kb, set
    by js/views/stopsheet.js while the keyboard is up). */
-.sheet.stop{background:var(--stock);color:var(--print);border-top:3px double var(--print2);padding-top:14px;
+.sheet.stop{background:var(--grain), var(--stock);border-radius:0;color:var(--print);border-top:0;padding-top:14px;
   bottom:var(--kb, 0px);max-height:calc(min(90%, 100% - 76px - var(--inset-t)) - var(--kb, 0px))}
-.stop .sheet-top button{height:44px}
+.stop .sheet-top button{color:var(--print);height:44px}
 .st{display:grid;gap:10px;padding-bottom:4px}
-.st-day{display:flex;align-items:baseline;gap:8px;padding-bottom:9px;border-bottom:2px solid var(--print2);font-size:15px}
-.st-day b{font-weight:900}
+.st-day{display:flex;align-items:baseline;gap:8px;padding-bottom:9px;border-bottom:2px dashed rgba(47,74,30,.38);font-size:15px}
+.st-day b{font-weight:800}
 .st-day i{font-size:13px;font-weight:500}
-.st-f{display:grid;gap:4px;font-size:12.5px;font-weight:700}
-/* Each blank's label in the check's slab, green, as the boxes' labels. */
-.st-f>span{color:var(--print2);font-family:var(--slab);font-weight:600;font-size:13px}
-.st-f input,.st-f textarea{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--print2);border-radius:4px;background:var(--mat);
-  color:var(--print);font:inherit;font-size:16px;font-weight:700;line-height:1.3;outline:none;-webkit-appearance:none;appearance:none}
+.st-f{display:grid;gap:4px;font-size:12.5px;font-weight:600}
+.st-f input,.st-f textarea{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid rgba(47,74,30,.4);border-radius:0;background:var(--paper);
+  color:var(--print);font:inherit;font-size:16px;font-weight:600;line-height:1.3;outline:none;-webkit-appearance:none;appearance:none}
 .st-f textarea{resize:none;display:block}
 .st-f input:focus,.st-f textarea:focus{border-color:var(--print);box-shadow:0 0 0 1px var(--print)}
-.st-f #stWhat{font-size:18px;font-weight:900}
+.st-f #stWhat{font-size:18px;font-weight:800}
 .st-time{max-width:12em}
 .st-time input{font-variant-numeric:tabular-nums}
-/* The time can't slip: a switch, its word boxed in green as on the check. */
-.st-sw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-size:15px;font-weight:900}
-.st-sw i{border:1.5px solid var(--print2);color:var(--print2);border-radius:2px;padding:0 4px 1px;margin-left:8px;font-size:12.5px;font-weight:900}
-.st-sw input{flex:none;position:relative;width:50px;height:30px;margin:0;border:1.5px solid var(--print);border-radius:15px;background:var(--mat);
+/* The time can't slip: a switch, 指定 boxed as on the ticket. */
+/* On the map / Not on the map, and the field to paste a Maps link into. */
+.st-at-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.st-at-h b{font-size:15px;font-weight:800}
+.st-at-h i{font-size:12.5px;font-weight:500;overflow-wrap:anywhere}
+.st-sw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-size:15px;font-weight:800}
+.st-sw i{border:1.5px solid var(--print);border-radius:0;padding:0 4px 1px;margin-left:8px;font-size:12.5px;font-weight:800}
+.st-sw input{flex:none;position:relative;width:50px;height:30px;margin:0;border:1.5px solid var(--print);border-radius:15px;background:var(--paper);
   -webkit-appearance:none;appearance:none;cursor:pointer;transition:background .15s}
 .st-sw input::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:var(--print);transition:transform .15s ease-out}
-.st-sw input:checked{background:var(--print2);border-color:var(--print2)}
+.st-sw input:checked{background:var(--print)}
 .st-sw input:checked::after{background:var(--stock);transform:translateX(20px)}
-.st-msg{margin:0;font-size:14.5px;font-weight:900}
+.st-msg{margin:0;font-size:14.5px;font-weight:800}
 .st-msg:empty{display:none}
-.st-msg::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;border:1.7px solid var(--red)}
+.st-msg::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;border:1.7px solid var(--warn)}
 .st-btns{display:flex;gap:8px;margin-top:2px}
-.st-btns button{height:52px;border-radius:6px;font-weight:900;font-size:16px;transition:transform .12s ease-out}
+.st-btns button{height:52px;border-radius:0;font-weight:800;font-size:16px;transition:transform .12s ease-out}
 .st-btns button:active{transform:scale(.97)}
 .st-btns button:disabled{opacity:.3;transform:none}
-#stSave{flex:1;border:0;background:var(--red);color:#fff;box-shadow:var(--paper-edge)}
-#stDel{flex:none;padding:0 18px;border:1.5px solid var(--red);background:none;color:var(--red)}
+#stSave{flex:1;border:0;background:var(--print);color:var(--stock)}
+#stDel{flex:none;padding:0 18px;border:1.5px solid var(--warn);background:none;color:var(--warn)}
+/* Discard draft: the sheet's secondary button, as Remove, on its own line
+   above Save. It shows only when the sheet opened with typing brought back. */
+#stDiscard{justify-self:start;height:52px;padding:0 18px;border:1.5px solid var(--warn);border-radius:0;background:none;color:var(--warn);
+  font-weight:800;font-size:16px;transition:transform .12s ease-out}
+#stDiscard:active{transform:scale(.97)}
+#stDiscard:disabled{opacity:.3;transform:none}
 /* Saving (R36): the fields cannot be changed but stay in black print, and
    Saving… on the button stays readable. */
 .st-f input:disabled,.st-f textarea:disabled{opacity:1;color:var(--print);-webkit-text-fill-color:var(--print);border-style:dashed}
@@ -162,28 +183,13 @@ button.set-r:active,a.set-r:active{background:var(--key-hi);transform:translateY
 .stop.is-saving #stSave:disabled{opacity:.6}
 .stop .sheet-top button:disabled{opacity:.3}
 
-/* The plan from the planner (chi#16, look A "Printed and pencilled"): a
-   planner stop's day, time, name, booked and fixed printed in a box; below
-   it, what is ours, filled in in pencil's words. A new stop is pencilled in. */
-.st-pr{border:1.5px solid var(--print);background:var(--mat);padding:10px 12px 11px;border-radius:0;box-shadow:none}
-.st-pr-k{font-family:var(--slab);font-weight:600;font-size:11.5px;letter-spacing:1.2px;color:var(--print2);line-height:1.2}
-.st-pr-h{display:flex;gap:10px;align-items:baseline;margin-top:5px}
-.st-pr-h b{font-weight:900;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.st-pr-h span{font-weight:900;font-size:19px;line-height:1.2;overflow-wrap:anywhere;min-width:0}
-.st-pr-d{font-size:13.5px;font-weight:700;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.st-pr-d i{font-style:normal;border:1.5px solid var(--print2);color:var(--print2);border-radius:2px;padding:0 5px 1px;font-size:11.5px;font-weight:900;letter-spacing:.4px;white-space:nowrap}
-.st-pr-w{margin:9px -12px 0;padding:8px 12px 0;border-top:1.5px dashed var(--rule);font-size:13px;font-weight:600;line-height:1.4;color:var(--print)}
-.st-ours{font-family:var(--pen);font-weight:700;font-size:21px;line-height:1;color:var(--pencil);margin:2px 0 -4px}
-/* Pencilling in a stop: .st-pr-w's type, without its rule. */
-.st-penw{margin:0;font-size:13px;font-weight:600;line-height:1.4;color:var(--print)}
-
 /* Try another day: the trip's days as a grid of buttons, "Sat 12". */
 .set-days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.set-days button{height:52px;border:0;border-radius:8px;background:var(--key);color:var(--text);font-weight:900;font-size:15px;font-variant-numeric:tabular-nums;
+.set-days button{height:52px;border:0;border-radius:0;background:var(--key);color:var(--text);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;
   box-shadow:var(--key-edge);transition:transform .15s ease-out,background .12s,box-shadow .15s}
 .set-days button:active{background:var(--key-hi);transform:translateY(1.5px);box-shadow:var(--key-down)}
 
 /* Held sideways: the stop sheet's Done bar lines up with its 14 px top (base.css). */
 @media (orientation:landscape) and (max-height:520px){
-  .sheet.stop .sheet-top{top:-14px;margin-top:-14px;padding-top:14px}
+  .sheet.stop .sheet-top,.sheet.ck .sheet-top{top:-14px;margin-top:-14px;padding-top:14px}
 }

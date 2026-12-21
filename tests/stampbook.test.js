@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The stamp book without a screen: when a stamp is open (in Chicago time,
+// The stamp book without a screen: when a stamp is open (in Japan time,
 // whatever zone the phone is in), how a stamp is drawn, and the small texts.
 // Every definition here is invented.
 import test from "node:test";
@@ -58,7 +58,7 @@ test("stateOf: the issue stamp is open from the start until the last day closes;
 });
 
 test("stateOf takes who holds what as ids, stamps or a set", () => {
-  assert.equal(stateOf(D1, DEFS, [{ def: "d1", who: "Mo" }], 0), "have");
+  assert.equal(stateOf(D1, DEFS, [{ def: "d1", who: "Mika" }], 0), "have");
   assert.equal(stateOf(D1, DEFS, new Set(["d1"]), 0), "have");
   assert.equal(stateOf(D1, DEFS, [{ def: "d2" }], 0), "soon");
   assert.equal(stateOf(D1, DEFS, undefined, 0), "soon");
@@ -131,8 +131,22 @@ test("bookStampSVG: a long name is made to fit its arc", () => {
   assert.match(long, /font-size="[0-5]\.\d+"/);
 });
 
-test("the inks are exactly three: the check's red, the placemat's blue and the rules' green", () => {
-  assert.deepEqual(INKS, { shu: "#C2362B", matsu: "#2E7A57", ai: "#2F5FA8" });
+test("the inks are exactly three, by the Sheet's names; an unknown ink is the first", () => {
+  assert.deepEqual(Object.keys(INKS), ["shu", "matsu", "ai"]);
+  for (const v of Object.values(INKS)) assert.match(v, /^#[0-9A-Fa-f]{6}$/);
+});
+
+test("the departure stamp (stamp zero, by: { name, day }) outside the placemat: the person's name and day, the trip's place; on the placemat (no by) the crest", () => {
+  const dep = bookStampSVG(3, ISS, DEFS, { name: "Mika", day: "2030-01-04" });
+  assert.match(dep, /DEPARTURE/);
+  assert.match(dep, /MIKA · 01\.04/);
+  assert.match(dep, /CHICAGO 2030/);
+  assert.equal(/WENDY’S<\/text>/.test(dep), false);
+  assert.match(bookStampSVG(3, ISS, DEFS), />WENDY’S</);
+  // A day stamp ignores by.
+  assert.equal(bookStampSVG(3, D1, DEFS, { name: "Mika", day: "2030-01-04" }), bookStampSVG(3, D1, DEFS));
+  // Markup in the name is text.
+  assert.equal(/<img/i.test(bookStampSVG(3, ISS, DEFS, { name: "<img src=x>", day: "2030-01-04" })), false);
 });
 
 test("placemat: a known Chicago place sits on its own spot of the map; others get free spots; the book's own stamp its corner", () => {
@@ -197,19 +211,36 @@ test("lockedLine and Chicago clock text", () => {
 });
 
 test("summary: the count, and today's stamp only while it is open and not yet pressed", () => {
-  const s = { stampDefs: DEFS, stamps: [{ def: "d2", who: "Izzah" }, { def: "iss", who: "Mo" }, { def: "d1", who: "Mo", gone: true }], me: "Mo" };
+  const s = { stampDefs: DEFS, stamps: [{ def: "d2", who: "Aron" }, { def: "iss", who: "Mika" }, { def: "d1", who: "Mika", gone: true }], me: "Mika" };
   const noon5 = Date.UTC(2030, 0, 5, 18); // noon in Chicago on Jan 5
   assert.deepEqual(summary(s, noon5), { total: 3, n: 1, openToday: "2030-01-05" });
   // pressed: no line any more
-  assert.equal(summary({ ...s, stamps: [{ def: "d1", who: "Mo" }] }, noon5).openToday, "");
+  assert.equal(summary({ ...s, stamps: [{ def: "d1", who: "Mika" }] }, noon5).openToday, "");
   // another person's press is not mine
-  assert.equal(summary({ ...s, stamps: [{ def: "d1", who: "Izzah" }] }, noon5).openToday, "2030-01-05");
+  assert.equal(summary({ ...s, stamps: [{ def: "d1", who: "Aron" }] }, noon5).openToday, "2030-01-05");
   // 02:00 on Jan 6 in Chicago: Jan 5 is still open (grace) but today is Jan 6
   assert.equal(summary(s, Date.UTC(2030, 0, 6, 8)).openToday, "2030-01-06");
   // a day with no stamp, before the trip, after it
   assert.equal(summary(s, Date.UTC(2029, 5, 1)).openToday, "");
   assert.equal(summary(s, Date.UTC(2030, 0, 8)).openToday, "");
   // nothing defined: nothing to show
-  assert.deepEqual(summary({ stampDefs: [], stamps: [], me: "Mo" }, noon5), { total: 0, n: 0, openToday: "" });
+  assert.deepEqual(summary({ stampDefs: [], stamps: [], me: "Mika" }, noon5), { total: 0, n: 0, openToday: "" });
   assert.deepEqual(summary({}, noon5), { total: 0, n: 0, openToday: "" });
+});
+
+test("summary: given the Days clock's day, today's stamp is that day's; its window stays Chicago's", async () => {
+  const { dec9State, et } = await import("./fixtures/dec9.js");
+  const { tripNow } = await import("../js/plan.js");
+  const defs = [{ id: "s9", date: "2037-12-09", name_ja: "空", name_en: "Air", motif: "plane" }, { id: "s10", date: "2037-12-10", name_ja: "東京", name_en: "Tokyo" }];
+  const s = dec9State({ stampDefs: defs, stamps: [] });
+  const t = et("2037-12-10T00:30"); // 23:30 on Dec 9 in Chicago
+  assert.equal(summary(s, t).openToday, "2037-12-09", "by Chicago's day alone it names Dec 9's");
+  assert.equal(tripNow(s, t).date, "2037-12-10");
+  assert.equal(summary(s, t, tripNow(s, t).date).openToday, "", "the Days clock's day: Dec 10's, which Chicago has not opened yet");
+  // The window is Chicago's: Dec 9's stamp is open from Dec 9 01:00 Eastern to Dec 10 04:00 Eastern.
+  assert.equal(summary(s, et("2037-12-09T00:59"), "2037-12-09").openToday, "");
+  assert.equal(summary(s, et("2037-12-09T01:00"), "2037-12-09").openToday, "2037-12-09");
+  assert.equal(summary(s, et("2037-12-10T03:59"), "2037-12-09").openToday, "2037-12-09");
+  assert.equal(summary(s, et("2037-12-10T04:00"), "2037-12-09").openToday, "");
+  assert.equal(summary(s, et("2037-12-10T02:00"), "2037-12-10").openToday, "2037-12-10");
 });

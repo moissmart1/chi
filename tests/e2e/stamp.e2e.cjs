@@ -5,13 +5,14 @@
 
 const assert = require("node:assert/strict");
 const P = require("../../backend/Pure.js");
-// Three people (Mo, Izzah, Sam): the slip here has more than one debt.
-const { THREE: SEED, NOON28, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
-const NAMES = ["Mo", "Izzah", "Sam"];
-const TODAY = "Mon Dec 28"; // NOON28, on Chicago time
+const NAMES = ["Mika", "Aron", "Tess"];
+const TODAY = "Sat Dec 12"; // NOON12, on Chicago time
+// 23:20 on Fri Dec 11 in Chicago: already Sat Dec 12 on a phone in Toronto.
+const LATE11 = Date.parse("2037-12-11T23:20:00-06:00");
 const money = () => import("../../js/money.js");
 const fmt = () => import("../../js/format.js");
 
@@ -29,19 +30,19 @@ const idle = (page) => page.evaluate(() => globalThis.__matTest.store.idle());
 const spot = (key) => '#slip button.spot[data-key="' + key + '"]';
 const armed = (page) => page.$$eval("#slip .spot.is-armed", (els) => els.map((e) => e.dataset.key));
 const ubar = (page) => text(page, "#ubarT");
-// The PAID print as the page draws it for this seed and stamping time (the
-// day and time it prints are on the phone's own clock, so it is drawn in the page,
-// and serialised as the browser does: innerHTML writes <stop></stop>, not <stop/>).
-const asDrawn = (page, seed, at) => page.evaluate(async ([seed, at]) => {
-  const { paidStampSVG } = await import("/js/stamp.js");
-  const d = document.createElement("div");
-  d.innerHTML = paidStampSVG(seed, Date.parse(at));
-  return d.innerHTML;
-}, [seed, at || ""]);
+// paidStampSVG(seed) as the browser serialises it (innerHTML writes <stop></stop>, not <stop/>).
+const asDrawn = async (page, seed) => {
+  const { paidStampSVG } = await import("../../js/stamp.js");
+  return page.evaluate((svg) => {
+    const d = document.createElement("div");
+    d.innerHTML = svg;
+    return d.innerHTML;
+  }, paidStampSVG(seed));
+};
 const otherPhone = (backend, actor, action, args) => backend.handle({ key: "test-key", actor, via: "app", action, args });
 
 async function ready(page, opts = {}) {
-  const backend = await open(page, { seed: SEED, nowMs: NOON28, ...opts });
+  const backend = await open(page, { seed: SEED, nowMs: NOON12, ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length > 0), "the receipt draws");
   return backend;
 }
@@ -51,19 +52,39 @@ async function arm(page, key) {
   await until(async () => (await armed(page)).includes(key), key + " is armed");
 }
 
-// The seed's open transfers with Simplify on: Sam → Mo $1,124.29, Izzah → Mo $224.72.
-const pay = (o) => ({ id: "seedpay" + o.n + "aaaa", from: o.from || "Izzah", to: o.to || "Mo", cad: o.cad, seed: o.seed || 100 + o.n, rot: o.rot === undefined ? 2 : o.rot, stampedBy: o.by, stampedAt: o.at, removed: false });
+// The seed's open transfers with Simplify on: Tess → Mika $1,124.29, Aron → Mika $224.72.
+const pay = (o) => ({ id: "seedpay" + o.n + "aaaa", from: o.from || "Aron", to: o.to || "Mika", cad: o.cad, seed: o.seed || 100 + o.n, rot: o.rot === undefined ? 2 : o.rot, stampedBy: o.by, stampedAt: o.at, removed: false });
+
+// #177 fix round 1: the seeded $224.72 stamp, removed, then Aron pays it again on his own phone.
+const SEEDED_PAY = { id: "seedpay1aaaa", from: "Aron", to: "Mika", cad: 224.72, seed: 777, rot: 4, removed: false };
+const paidIdsOf = (page) => page.$$eval("#slip .s-row.is-paid", (rows) => rows.map((r) => r.dataset.pid));
+async function readyPaid(page) {
+  const backend = await ready(page, { seed: { ...SEED, payments: [SEEDED_PAY] } });
+  await until(async () => (await paidIdsOf(page)).length === 1, "the seeded stamp");
+  return backend;
+}
+async function removeSeeded(page) {
+  const row = '#slip .s-row.is-paid[data-pid="seedpay1aaaa"]';
+  await page.click(row);
+  await page.click(row + " [data-rm]");
+  await until(async () => (await paidIdsOf(page)).length === 0, "the stamp is removed");
+}
+const aronPaysAnother = async (backend) => {
+  const r = await otherPhone(backend, "Aron", "addPayment", { payment: { id: "otherpay0001", from: "Aron", to: "Mika", cad: 224.72, seed: 5, rot: 1 } });
+  assert.equal(r.ok, true, JSON.stringify(r));
+};
+const otherAt = (backend) => new Date(saved(backend).find((p) => p.id === "otherpay0001").stampedAt).toLocaleTimeString("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 module.exports = [
   {
     name: "the slip is titled Trip settlement and lists one row per open transfer, each with a spot",
     async run({ page }) {
-      await ready(page);
+      await ready(page, { own: "Mika" }); // the switch is on the owner's own link (#165)
       const { owedList } = await money();
       const { dollars } = await fmt();
       const list = owedList(NAMES, SEED.expenses, [], true);
       assert.equal(list.length, 2);
-      await expectText(page, "#slip .slip-t b", "Trip settlement");
+      await expectText(page, "#slip .slip-t span", "Trip settlement · MAT");
       await waitOpen(page, list.length);
       const rows = await openRows(page);
       assert.deepEqual(
@@ -74,7 +95,7 @@ module.exports = [
       await expectText(page, "#slip .slip-f", "Stamp it the moment you send. What’s left is always what’s shown here.");
       await expectText(page, "#simp .simp-l", "Simplify: fewest payments");
       assert.equal(await page.getAttribute("#simp", "aria-checked"), "true");
-      // Legible: the slip's figures are the body face, never the dot face.
+      // Legible: the slip's figures are Archivo, never a dot face.
       const font = await page.evaluate(() => getComputedStyle(document.querySelector("#slip .s-amt")).fontFamily);
       assert.ok(!font.includes("DotGothic16"), font);
       assert.equal(await page.evaluate(() => document.getElementById("slip").scrollWidth <= document.getElementById("slip").clientWidth), true, "no sideways scroll");
@@ -85,34 +106,34 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
+      await arm(page, "Aron>Mika");
       assert.equal(await page.inputValue("#stampAmt"), "224.72");
       assert.equal(await page.getAttribute("#stampAmt", "inputmode"), "decimal");
       const size = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("stampAmt")).fontSize));
       assert.ok(size >= 16, "no zoom on focus: " + size);
-      await expectText(page, '#slip .s-row[data-key="Izzah>Mo"] .s-sub', "Did it land? Tap again to stamp.");
-      assert.equal(await page.locator("#sendTo").count(), 0, "Mo has no e-Transfer address");
-      assert.deepEqual(await armed(page), ["Izzah>Mo"], "only one row armed");
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-sub', "Did it land? Tap again to mark paid.");
+      assert.equal(await page.locator("#sendTo").count(), 0, "Mika has no e-Transfer address");
+      assert.deepEqual(await armed(page), ["Aron>Mika"], "only one row armed");
       await idle(page);
       assert.equal(backend.fake.tables.Settlements.length, 0, "nothing saved yet");
       assert.equal(backend.requests.filter((r) => r.action === "addPayment").length, 0);
 
       // Arming another row disarms the first.
-      await arm(page, "Sam>Mo");
-      assert.deepEqual(await armed(page), ["Sam>Mo"]);
+      await arm(page, "Tess>Mika");
+      assert.deepEqual(await armed(page), ["Tess>Mika"]);
       assert.equal(await page.inputValue("#stampAmt"), "1124.29");
     },
   },
   {
     name: "with the recipient's e-Transfer address set, the armed row shows it and Copy puts it on the clipboard",
     async run({ page }) {
-      await ready(page, { seed: { ...SEED, people: { Mo: { etransfer: "mo@example.com" } } } });
+      await ready(page, { seed: { ...SEED, people: { Mika: { etransfer: "mika@example.com" } } } });
       await waitOpen(page, 2);
       assert.equal(await page.locator("#sendTo").count(), 0, "not until a row is armed");
-      await arm(page, "Izzah>Mo");
-      await expectText(page, '#slip .s-row[data-key="Izzah>Mo"] #sendTo', "mo@example.com");
+      await arm(page, "Aron>Mika");
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] #sendTo', "mika@example.com");
       await page.click("#copyTo");
-      await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) === "mo@example.com", "the address is on the clipboard");
+      await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) === "mika@example.com", "the address is on the clipboard");
       await expectText(page, "#ubarT", "Address copied.");
     },
   },
@@ -122,8 +143,8 @@ module.exports = [
       const backend = await ready(page);
       await waitOpen(page, 2);
       await expectText(page, "#say", "You’re owed $1,349.01.");
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       // Drawn at once, with the hit, before the backend answers.
       await until(async () => (await paidRows(page)).length === 1, "a stamped row");
       assert.equal(await page.locator("#slip .s-row.is-paid .stamp.hit").count(), 1, "the stamp lands with the hit");
@@ -131,12 +152,12 @@ module.exports = [
       await idle(page);
       const rows = saved(backend);
       assert.equal(rows.length, 1);
-      assert.deepEqual({ from: rows[0].from, to: rows[0].to, cad: rows[0].cad, stampedBy: rows[0].stampedBy }, { from: "Izzah", to: "Mo", cad: 224.72, stampedBy: "Mo" });
+      assert.deepEqual({ from: rows[0].from, to: rows[0].to, cad: rows[0].cad, stampedBy: rows[0].stampedBy }, { from: "Aron", to: "Mika", cad: 224.72, stampedBy: "Mika" });
       const [paid] = await paidRows(page);
-      assert.deepEqual(paid, { id: rows[0].id, who: "Izzah → you", amt: "$224.72", sub: "Paid " + TODAY + ". Nothing more to send." });
-      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Sam>Mo"], "open transfers first, the transfer is gone");
-      await expectText(page, "#say", "Sam owes you $1,124.29.");
-      await expectText(page, "#ubarT", "Stamped $224.72 to Mo.");
+      assert.deepEqual(paid, { id: rows[0].id, who: "Aron → you", amt: "$224.72", sub: "Paid " + TODAY + ". Nothing more to send." });
+      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Tess>Mika"], "open transfers first, the transfer is gone");
+      await expectText(page, "#say", "Tess owes you $1,124.29.");
+      await expectText(page, "#ubarT", "Stamped $224.72 to Mika.");
       assert.ok(await visible(page, "#ubarU"));
 
       await page.click("#ubarU");
@@ -152,22 +173,22 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo"); // arm one, then another
-      await arm(page, "Sam>Mo");
+      await arm(page, "Aron>Mika"); // arm one, then another
+      await arm(page, "Tess>Mika");
       await page.fill("#stampAmt", "100");
-      await page.click(spot("Sam>Mo"));
+      await page.click(spot("Tess>Mika"));
       await idle(page);
       const rows = saved(backend);
       assert.equal(rows.length, 1);
-      assert.deepEqual({ from: rows[0].from, to: rows[0].to, cad: rows[0].cad }, { from: "Sam", to: "Mo", cad: 100 });
+      assert.deepEqual({ from: rows[0].from, to: rows[0].to, cad: rows[0].cad }, { from: "Tess", to: "Mika", cad: 100 });
       const open = await openRows(page);
       assert.deepEqual(open, [
-        { key: "Sam>Mo", who: "Sam → you", amt: "$1,024.29" },
-        { key: "Izzah>Mo", who: "Izzah → you", amt: "$224.72" },
+        { key: "Tess>Mika", who: "Tess → you", amt: "$1,024.29" },
+        { key: "Aron>Mika", who: "Aron → you", amt: "$224.72" },
       ]);
       const paid = await paidRows(page);
       assert.equal(paid.length, 1);
-      assert.deepEqual({ who: paid[0].who, amt: paid[0].amt, sub: paid[0].sub }, { who: "Sam → you", amt: "$100.00", sub: "Paid " + TODAY + "." }, "still more to send: no 'Nothing more to send.'");
+      assert.deepEqual({ who: paid[0].who, amt: paid[0].amt, sub: paid[0].sub }, { who: "Tess → you", amt: "$100.00", sub: "Paid " + TODAY + "." }, "still more to send: no 'Nothing more to send.'");
       // The stamped row comes after every open row.
       const order = await page.$$eval("#slip .s-row", (els) => els.map((e) => (e.classList.contains("is-paid") ? "paid" : "open")));
       assert.deepEqual(order, ["open", "open", "paid"]);
@@ -178,22 +199,22 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
+      await arm(page, "Aron>Mika");
       for (const bad of ["0", "", "-5", "12.345", "abc", "100001"]) {
         await page.fill("#stampAmt", bad);
-        await page.click(spot("Izzah>Mo"));
-        await expectText(page, '#slip .s-row[data-key="Izzah>Mo"] .s-sub', "Enter what was sent.");
-        assert.deepEqual(await armed(page), ["Izzah>Mo"], "still armed after " + JSON.stringify(bad));
+        await page.click(spot("Aron>Mika"));
+        await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-sub', "Enter what was sent.");
+        assert.deepEqual(await armed(page), ["Aron>Mika"], "still armed after " + JSON.stringify(bad));
         assert.equal(await page.locator("#slip .stamp").count(), 0);
       }
       await idle(page);
       assert.equal(backend.fake.tables.Settlements.length, 0, "nothing saved");
       assert.equal(backend.requests.filter((r) => r.action === "addPayment").length, 0);
-      // A good amount then goes through.
-      await page.fill("#stampAmt", "250.3");
-      await page.click(spot("Izzah>Mo"));
-      await idle(page);
-      assert.equal(saved(backend)[0].cad, 250.3);
+      // A good amount then goes through (within what Aron owes, $224.72: #164).
+      await page.fill("#stampAmt", "200.3");
+      await page.click(spot("Aron>Mika"));
+      await until(() => saved(backend).length === 1, "stamped");
+      assert.equal(saved(backend)[0].cad, 200.3);
     },
   },
   {
@@ -201,23 +222,23 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
+      await arm(page, "Aron>Mika");
       assert.equal(await page.inputValue("#stampAmt"), "224.72");
-      // Another phone: Mo paid $30 that Izzah and Mo share, so Izzah owes $15 more.
-      const lunch = { id: "otherexp001", day: "2026-12-28", title: "Lunch", amount: 30, currency: "CAD", paidBy: "Mo", split: ["Mo", "Izzah"], splitMode: "equal", splitVals: [], note: "", kind: "" };
-      await otherPhone(backend, "Sam", "addExpense", { expense: lunch });
+      // Another phone: Mika paid $30 that Aron and Mika share, so Aron owes $15 more.
+      const lunch = { id: "otherexp001", day: "2037-12-12", title: "Lunch", amount: 30, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" };
+      await otherPhone(backend, "Tess", "addExpense", { expense: lunch });
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await until(async () => (await page.inputValue("#stampAmt")) === "239.72", "the field follows the new amount");
-      assert.deepEqual(await armed(page), ["Izzah>Mo"], "still armed");
+      assert.deepEqual(await armed(page), ["Aron>Mika"], "still armed");
 
       // Typed by hand: a sync leaves it alone.
       await page.fill("#stampAmt", "200");
-      await otherPhone(backend, "Sam", "addExpense", { expense: { ...lunch, id: "otherexp002" } });
+      await otherPhone(backend, "Tess", "addExpense", { expense: { ...lunch, id: "otherexp002" } });
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       // The seed's 8 lines plus the two lunches.
       await until(() => page.evaluate(() => document.querySelectorAll("#rc .rc-row").length === 10), "the second sync lands");
       assert.equal(await page.inputValue("#stampAmt"), "200");
-      await page.click(spot("Izzah>Mo"));
+      await page.click(spot("Aron>Mika"));
       await idle(page);
       assert.equal(saved(backend)[0].cad, 200);
     },
@@ -227,13 +248,89 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
+      await arm(page, "Aron>Mika");
       await advance(page, backend, 7900);
-      assert.deepEqual(await armed(page), ["Izzah>Mo"], "still armed at 7.9 s");
+      assert.deepEqual(await armed(page), ["Aron>Mika"], "still armed at 7.9 s");
       await advance(page, backend, 200);
       await until(async () => (await armed(page)).length === 0, "disarmed after 8 s");
       assert.equal(await page.locator("#stampAmt").count(), 0);
-      await expectText(page, '#slip .s-row[data-key="Izzah>Mo"] .s-amt', "$224.72");
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-amt', "$224.72");
+    },
+  },
+  // iPhone audit, Dec 12: the amount field went 8 s after the last keystroke
+  // while the person was still in it (checking the bank app, or thinking):
+  // the typed amount was lost and the keyboard dropped.
+  {
+    name: "audit 1212: the amount being typed stays armed past 8 s, keeps its figure and focus, and Enter stamps that figure",
+    async run({ page }) {
+      const backend = await ready(page);
+      await waitOpen(page, 2);
+      await arm(page, "Aron>Mika");
+      await page.focus("#stampAmt");
+      await advance(page, backend, 9000);
+      assert.deepEqual(await armed(page), ["Aron>Mika"], "in the field, untouched: still armed at 9 s");
+      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stampAmt", "the field keeps focus");
+      await page.fill("#stampAmt", "200");
+      await advance(page, backend, 9000);
+      assert.deepEqual(await armed(page), ["Aron>Mika"], "typed, still in it: still armed 9 s after the last keystroke");
+      assert.equal(await page.inputValue("#stampAmt"), "200", "the typed figure is kept");
+      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stampAmt");
+      // Left (the field loses focus, the page in sight): the row disarms as before (review, Dec 12),
+      // and arming it again offers the typed figure while the owed amount is unchanged.
+      await page.evaluate(() => document.activeElement.blur());
+      await advance(page, backend, 9000);
+      await until(async () => (await armed(page)).length === 0, "disarmed once the field is left");
+      assert.equal(saved(backend).length, 0);
+      await arm(page, "Aron>Mika");
+      assert.equal(await page.inputValue("#stampAmt"), "200", "the typed figure is offered again");
+      await page.focus("#stampAmt");
+      await page.keyboard.press("Enter");
+      await until(() => saved(backend).length === 1, "the stamp is saved");
+      await idle(page);
+      assert.equal(saved(backend)[0].cad, 200);
+    },
+  },
+  // Review, Dec 12: a typed figure must not hold the row armed. A friend types 50 and leaves Money; a
+  // new expense raises what they owe; days later one stray tap on the stamp must not save $50.
+  {
+    name: "audit 1212: typed, left and synced: the row disarms after 8 s, the first tap only arms it again, at the new owed amount",
+    async run({ page }) {
+      const backend = await ready(page);
+      await waitOpen(page, 2);
+      await arm(page, "Aron>Mika");
+      await page.fill("#stampAmt", "50");
+      await page.evaluate(() => document.activeElement.blur());
+      await advance(page, backend, 8100);
+      await until(async () => (await armed(page)).length === 0, "disarmed 8 s after the field was left");
+      assert.equal(await page.locator("#stampAmt").count(), 0);
+      // Another phone: Mika paid $30 that Aron and Mika share, so Aron owes $15 more.
+      const lunch = { id: "otherexp101", day: "2037-12-12", title: "Lunch", amount: 30, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" };
+      await otherPhone(backend, "Tess", "addExpense", { expense: lunch });
+      await page.evaluate(() => globalThis.__matTest.store.checkRev());
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-amt', "$239.72");
+      await advance(page, backend, 60000);
+      // One stray tap: it only arms, at what is owed now; nothing is sent.
+      await page.click(spot("Aron>Mika"));
+      await until(async () => (await armed(page)).includes("Aron>Mika"), "the first tap arms it");
+      await idle(page);
+      assert.equal(saved(backend).length, 0, "nothing stamped");
+      assert.equal(backend.requests.filter((r) => r.action === "addPayment").length, 0, "nothing sent");
+      assert.equal(await page.inputValue("#stampAmt"), "239.72", "the new owed amount, not the old typed 50");
+    },
+  },
+  {
+    name: "audit 1212: an untouched amount, left by tapping away from it, disarms 8 s later as before",
+    async run({ page }) {
+      const backend = await ready(page);
+      await waitOpen(page, 2);
+      await arm(page, "Aron>Mika");
+      await page.focus("#stampAmt");
+      await advance(page, backend, 9000);
+      assert.deepEqual(await armed(page), ["Aron>Mika"]);
+      await page.evaluate(() => document.activeElement.blur());
+      await advance(page, backend, 8100);
+      await until(async () => (await armed(page)).length === 0, "disarmed once left alone");
+      await expectText(page, '#slip .s-row[data-key="Aron>Mika"] .s-amt', "$224.72");
     },
   },
   {
@@ -241,8 +338,8 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await idle(page);
       const look = () => page.evaluate(() => {
         const s = document.querySelector("#slip .s-row.is-paid .stamp");
@@ -251,7 +348,7 @@ module.exports = [
       const before = await look();
       const row = saved(backend)[0];
       assert.equal(before.rot, row.rot + "deg", "drawn from the stored rot");
-      assert.equal(before.svg, await asDrawn(page, row.seed, row.stampedAt), "drawn from the stored seed and time");
+      assert.equal(before.svg, await asDrawn(page, row.seed), "drawn from the stored seed");
       await page.reload();
       const after = await until(look, "the stamp after the reload");
       assert.deepEqual(after, before);
@@ -270,7 +367,7 @@ module.exports = [
 
       // Keep it: nothing changes.
       await page.click(row + " .s-amt");
-      await expectText(page, row + " [data-rm]", "Remove this stamp");
+      await expectText(page, row + " [data-rm]", "Undo");
       await page.click(row + " [data-keep]");
       assert.equal(await page.locator(row + " [data-rm]").count(), 0);
 
@@ -288,14 +385,90 @@ module.exports = [
       const back = saved(backend)[0];
       assert.equal(back.removed, false);
       assert.equal(back.seed, 777);
-      assert.equal(await page.evaluate(() => document.querySelector("#slip .stamp").innerHTML), await asDrawn(page, 777, back.stampedAt));
+      assert.equal(await page.evaluate(() => document.querySelector("#slip .stamp").innerHTML), await asDrawn(page, 777));
       assert.equal(await page.evaluate(() => document.querySelector("#slip .stamp").style.getPropertyValue("--rot")), "4deg");
+    },
+  },
+  {
+    name: "#177 a removed stamp put back from History after the debt was paid another way: refused in the new stamp's words, and it stays removed",
+    async run({ page }) {
+      const seed = { ...SEED, payments: [pay({ n: 1, cad: 224.72, seed: 777, rot: 4 })] };
+      const backend = await ready(page, { seed });
+      await until(async () => (await paidRows(page)).length === 1, "the seeded stamp");
+      const pid = (await paidRows(page))[0].id;
+      const row = '#slip .s-row.is-paid[data-pid="' + pid + '"]';
+      await page.click(row);
+      await page.click(row + " [data-rm]");
+      await until(async () => (await paidRows(page)).length === 0, "the stamp is removed");
+      await idle(page);
+      assert.equal(saved(backend).find((p) => p.id === pid).removed, true);
+      // Paid another way: Aron stamps the whole $224.72 on his own phone.
+      const other = await otherPhone(backend, "Aron", "addPayment", { payment: { id: "otherpay0001", from: "Aron", to: "Mika", cad: 224.72, seed: 5, rot: 1 } });
+      assert.equal(other.ok, true, JSON.stringify(other));
+      const at = saved(backend).find((p) => p.id === "otherpay0001").stampedAt;
+      const hhmm = new Date(at).toLocaleTimeString("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      await page.click("#histBtn");
+      await atRest(page, "#hist", { message: "the history sheet opens" });
+      const undo = await until(() => page.evaluate(() => {
+        const r = [...document.querySelectorAll("#tape .tp-row")].find((x) => /removed the stamp/.test(x.querySelector(".tp-s").textContent) && x.querySelector("button.tp-undo"));
+        return r ? r.dataset.id : null;
+      }), "the removal is on the tape with its Undo");
+      await page.click('#tape .tp-row[data-id="' + undo + '"] button.tp-undo');
+      await expectText(page, "#ubarT", "Aron already stamped this at " + hhmm);
+      await idle(page);
+      assert.equal(saved(backend).find((p) => p.id === pid).removed, true, "it stays removed");
+      assert.equal(backend.requests.filter((r) => r.action === "undo").length, 1);
+    },
+  },
+  {
+    name: "#177 fix round 1: the undo bar's Undo of a removal refused after Aron paid another way: the words, still removed, and Aron's stamp shows at once",
+    async run({ page }) {
+      const backend = await readyPaid(page);
+      await removeSeeded(page);
+      await expectText(page, "#ubarT", "Stamp removed.");
+      await idle(page);
+      await aronPaysAnother(backend);
+      const loads = backend.requests.filter((r) => r.action === "load").length;
+      await page.click("#ubarU");
+      await expectText(page, "#ubarT", "Aron already stamped this at " + otherAt(backend));
+      await until(async () => JSON.stringify(await paidIdsOf(page)) === JSON.stringify(["otherpay0001"]), "Aron's stamp shows without waiting for the 20-second check");
+      await idle(page);
+      assert.equal(backend.requests.filter((r) => r.action === "load").length, loads + 1, "the plan is fetched once");
+      assert.equal(saved(backend).find((p) => p.id === "seedpay1aaaa").removed, true);
+    },
+  },
+  {
+    name: "#177 fix round 1: the unsure path: a removal whose reply was lost, then Undo after Aron paid another way: the words, still removed",
+    async run({ page }) {
+      const backend = await readyPaid(page);
+      const handle = backend.handle;
+      backend.handle = async (body) => {
+        const env = await handle.call(backend, body);
+        if (body.action === "removePayment") throw new Error("reply lost"); // it reached the Sheet
+        return env;
+      };
+      const row = '#slip .s-row.is-paid[data-pid="seedpay1aaaa"]';
+      await page.click(row);
+      await page.click(row + " [data-rm]");
+      await idle(page);
+      backend.handle = handle;
+      assert.equal(saved(backend).find((p) => p.id === "seedpay1aaaa").removed, true, "the removal landed");
+      await aronPaysAnother(backend);
+      // With no reply the bar says it is checking and offers no Undo; the store's undo of that change
+      // (the bar's token) is the unsure path: it asks the backend what there is to undo.
+      const token = await page.evaluate(() => { const c = globalThis.__matTest.store.state.lastChange; return c && c.token; });
+      await page.evaluate((t) => globalThis.__matTest.store.undo(t), token);
+      await expectText(page, "#ubarT", "Aron already stamped this at " + otherAt(backend));
+      await idle(page);
+      assert.ok(backend.requests.some((r) => r.action === "history"), "the unsure path asked the backend what there is to undo");
+      assert.equal(saved(backend).find((p) => p.id === "seedpay1aaaa").removed, true);
+      await until(async () => JSON.stringify(await paidIdsOf(page)) === JSON.stringify(["otherpay0001"]), "Aron's stamp shows");
     },
   },
   {
     name: "four stamps fold to the newest two under '2 earlier payments'",
     async run({ page }) {
-      const at = (min) => new Date(NOON28 - min * 60 * 1000).toISOString();
+      const at = (min) => new Date(NOON12 - min * 60 * 1000).toISOString();
       const payments = [10, 20, 30, 40].map((cad, i) => pay({ n: i + 1, cad, at: at(240 - i * 60) }));
       await ready(page, { seed: { ...SEED, payments } });
       await until(async () => (await paidRows(page)).length === 2, "two stamped rows show");
@@ -313,8 +486,8 @@ module.exports = [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await until(async () => (await page.locator("#slip .stamp").count()) === 1, "the stamp");
       assert.equal(await page.locator("#slip .stamp.hit").count(), 0);
     },
@@ -322,25 +495,25 @@ module.exports = [
   {
     name: "a stamp made by someone else since you looked counts in #histN; your own does not",
     async run({ page }) {
-      const half = new Date(NOON28 - 30 * 60 * 1000).toISOString();
-      const payments = [pay({ n: 1, cad: 10, by: "Izzah", at: half }), pay({ n: 2, cad: 5, from: "Sam", by: "Mo", at: half })];
-      await ready(page, { seed: { ...SEED, payments }, storage: { "chi.seen": String(NOON28 - 60 * 60 * 1000) } });
+      const half = new Date(NOON12 - 30 * 60 * 1000).toISOString();
+      const payments = [pay({ n: 1, cad: 10, by: "Aron", at: half }), pay({ n: 2, cad: 5, from: "Tess", by: "Mika", at: half })];
+      await ready(page, { seed: { ...SEED, payments }, storage: { "chi.seen": String(NOON12 - 60 * 60 * 1000) } });
       await expectText(page, "#histN", "1");
       assert.ok(await visible(page, "#histN"));
     },
   },
   {
-    name: "any of the three can stamp any row: Izzah stamps Sam → Mo",
+    name: "any of the three can stamp any row: Aron stamps Tess → Mika",
     async run({ page }) {
-      const backend = await ready(page, { me: "Izzah" });
+      const backend = await ready(page, { me: "Aron" });
       await waitOpen(page, 2);
-      assert.deepEqual((await openRows(page)).map((r) => r.who), ["Sam → Mo", "You → Mo"]);
-      await arm(page, "Sam>Mo");
-      await expectText(page, '#slip .s-row[data-key="Sam>Mo"] .s-sub', "Did Mo get it? Tap again to stamp.");
-      await page.click(spot("Sam>Mo"));
+      assert.deepEqual((await openRows(page)).map((r) => r.who), ["Tess → Mika", "You → Mika"]);
+      await arm(page, "Tess>Mika");
+      await expectText(page, '#slip .s-row[data-key="Tess>Mika"] .s-sub', "Did Mika get it? Tap again to mark paid.");
+      await page.click(spot("Tess>Mika"));
       await idle(page);
       const [row] = saved(backend);
-      assert.deepEqual({ from: row.from, to: row.to, cad: row.cad, stampedBy: row.stampedBy }, { from: "Sam", to: "Mo", cad: 1124.29, stampedBy: "Izzah" });
+      assert.deepEqual({ from: row.from, to: row.to, cad: row.cad, stampedBy: row.stampedBy }, { from: "Tess", to: "Mika", cad: 1124.29, stampedBy: "Aron" });
     },
   },
   {
@@ -349,12 +522,12 @@ module.exports = [
       const backend = await ready(page);
       await waitOpen(page, 2);
       backend.failWith = "network";
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await idle(page);
       assert.notEqual(await ubar(page), "No signal. That wasn’t saved.");
       assert.equal(await page.locator("#slip .s-row.is-paid").count(), 1, "the stamp stays on the slip");
-      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Sam>Mo"], "the transfer is not offered again");
+      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Tess>Mika"], "the transfer is not offered again");
       assert.deepEqual(await armed(page), [], "no row is left armed");
       assert.equal(await page.locator("#stampAmt").count(), 0, "the amount field is gone");
       assert.equal(backend.fake.tables.Settlements.length, 0);
@@ -376,8 +549,8 @@ module.exports = [
         if (body.action === "addPayment") throw new Error("reply lost"); // it reached the Sheet
         return env;
       };
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await idle(page);
       assert.equal(backend.fake.tables.Settlements.length, 1);
       assert.equal(await page.locator("#slip .s-row.is-paid.is-pending").count(), 1, "still shown, as pending");
@@ -385,7 +558,7 @@ module.exports = [
       const faded = await page.evaluate(() => Number(getComputedStyle(document.querySelector("#slip .s-row.is-pending .s-l")).opacity));
       assert.ok(faded < 1, "faded like a pending line: " + faded);
       await expectText(page, "#net", /1 to send\.$/);
-      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Sam>Mo"]);
+      assert.deepEqual((await openRows(page)).map((r) => r.key), ["Tess>Mika"]);
       backend.handle = handle;
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await idle(page);
@@ -410,8 +583,8 @@ module.exports = [
         if (body.action === "addPayment") throw new Error("reply lost");
         return env;
       };
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await idle(page);
       await page.waitForSelector("#slip .s-row.is-pending .stamp");
       const settled = () =>
@@ -435,38 +608,38 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
+      await arm(page, "Aron>Mika");
       // A part payment: the row stays open under the finger, so only the
       // disarm before saving stops the second tap from stamping again.
       await page.fill("#stampAmt", "100");
-      const box = await page.locator(spot("Izzah>Mo")).boundingBox();
+      const box = await page.locator(spot("Aron>Mika")).boundingBox();
       await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
       await until(async () => (await paidRows(page)).length >= 1, "a stamped row");
       await idle(page);
       assert.equal(backend.fake.tables.Settlements.length, 1, "one row in Settlements");
       assert.equal(backend.requests.filter((r) => r.action === "addPayment").length, 1, "one addPayment request");
       assert.equal(saved(backend)[0].cad, 100);
-      assert.ok((await openRows(page)).some((r) => r.key === "Izzah>Mo"), "the remainder is still open");
+      assert.ok((await openRows(page)).some((r) => r.key === "Aron>Mika"), "the remainder is still open");
       // A payment another phone adds meanwhile shows on the next load.
-      await otherPhone(backend, "Sam", "addPayment", { payment: { id: "otherpay001", from: "Sam", to: "Mo", cad: 1, seed: 5, rot: 1 } });
+      await otherPhone(backend, "Tess", "addPayment", { payment: { id: "otherpay001", from: "Tess", to: "Mika", cad: 1, seed: 5, rot: 1 } });
       await page.evaluate(() => globalThis.__matTest.store.refresh());
       await until(async () => (await paidRows(page)).length === 2, "the other phone's stamp shows");
     },
   },
   {
-    name: "on a phone in Tokyo a stamp made at 13:20 on Mon Dec 28 in Chicago reads 'Paid Tue Dec 29.' (the phone's own day)",
-    timezoneId: "Asia/Tokyo",
+    name: "on a phone in Toronto a stamp made at 23:20 on Fri Dec 11 in Chicago reads 'Paid Sat Dec 12.' (the phone's own day)",
+    timezoneId: "America/Toronto",
     async run({ page }) {
-      const backend = await ready(page);
+      const backend = await ready(page, { nowMs: LATE11 });
       await waitOpen(page, 2);
-      await arm(page, "Izzah>Mo");
-      await page.click(spot("Izzah>Mo"));
+      await arm(page, "Aron>Mika");
+      await page.click(spot("Aron>Mika"));
       await until(async () => (await paidRows(page)).length === 1, "a stamped row");
       await idle(page);
-      // 13:20 Mon Dec 28 in Chicago is 04:20 Tue Dec 29 in Tokyo.
+      // 23:20 Fri Dec 11 in Chicago is 00:20 Sat Dec 12 in Toronto.
       const [paid] = await paidRows(page);
-      assert.equal(paid.sub, "Paid Tue Dec 29. Nothing more to send.");
-      assert.equal(new Date(saved(backend)[0].stampedAt).getTime(), NOON28);
+      assert.equal(paid.sub, "Paid Sat Dec 12. Nothing more to send.");
+      assert.equal(new Date(saved(backend)[0].stampedAt).getTime(), LATE11);
     },
   },
 ];

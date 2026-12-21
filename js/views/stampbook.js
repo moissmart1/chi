@@ -30,19 +30,22 @@
 // - Every name, place and person's name goes in with textContent; the
 //   drawings come from bookStampSVG and the map from numbers and escaped
 //   names only.
+// - Chicago version 11 (Mo, 2026-12-21): kept exactly as chi main drew it, in
+//   its own look (css/placemat.css, its own tokens on #book), not the
+//   transfer look. The stamp pop-up (js/views/stamppop.js) borrows RULE,
+//   chop, whoNodes, stampSVG and pressDef from here.
 // - Redrawn only where something changed: a spot is replaced when its own
 //   state or stamp did, so a press landing keeps its landing and a person
 //   holding a stamp up is left alone.
 
-import { bookStampSVG, countText, lockedLine, monthDay, placemat, stateOf, tiltOf, tripClock, tripDate, usableDefs, weekdayOf, esc, MAP_W, MAP_H } from "../stampbook.js";
+import { bookStampSVG, countText, departureDay, lockedLine, monthDay, placemat, stateOf, tiltOf, tripClock, tripDate, usableDefs, weekdayOf, esc, MAP_W, MAP_H } from "../stampbook.js";
 import { tripSpan } from "../format.js";
 import { calm, wetInk } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { fillSeal } from "../picture.js";
-import { inPlace } from "../plan.js";
-import { plainBlade } from "./sign.js";
+import { inPlace, tripNow } from "../plan.js";
 
-const RULE = "One stamp a day, pressed on the day, where you are. New Year’s Eve gets the fireworks.";
+export const RULE = "One stamp a day, pressed on the day, where you are. New Year’s Eve gets the fireworks.";
 const STAMPED = "Stamped.";
 const LOOK_BACK = "Tap to put it back";
 // How often an open book asks again which stamps are open (the clock moves on).
@@ -115,6 +118,53 @@ function el(tag, cls, text) {
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isoMs = (iso) => Date.parse(iso);
+
+// The small green street sign a stamp pressed in the place carries (chi main's
+// plainBlade, js/views/sign.js there): the words only, styled by css/placemat.css.
+function plainBlade(text, { cls = "" } = {}) {
+  const s = el("span", "g-bl pl" + (cls ? " " + cls : ""), text);
+  s.setAttribute("aria-hidden", "true");
+  return s;
+}
+
+// HERE: the second, small square chop pressed over a stamp's corner.
+export function chop() {
+  const c = el("span", "chop");
+  c.setAttribute("aria-hidden", "true");
+  c.append(el("span", "", "HERE"));
+  return c;
+}
+
+// Who has pressed a stamp, as the book's Today row draws it: one item per person
+// (seal, "You" or the name, the Chicago clock time of their press or "not yet").
+export function whoNodes(s, d) {
+  return list(s.people).map((p) => {
+    const x = list(s.stamps).find((st) => st && st.def === d.id && st.who === p.name && !st.gone);
+    const item = el("div", "bk-p" + (x ? " is-in" : ""));
+    const seal = el("i", "bk-seal");
+    fillSeal(seal, p, p.name);
+    const text = el("span");
+    text.append(el("b", "", p.name === s.me ? "You" : p.name), el("i", "", x && isFinite(isoMs(x.at)) ? tripClock(isoMs(x.at)) : "not yet"));
+    item.append(seal, text);
+    return item;
+  });
+}
+
+// The drawing of a person's stamp: the issue stamp is the departure stamp with their
+// name and the day they pressed it (js/stampbook.js bookStampSVG).
+export function stampSVG(s, d, defs, stamp) {
+  const by = d && !d.date && stamp ? { name: stamp.who, day: departureDay(stamp.at) } : undefined;
+  return bookStampSVG(stamp.seed, d, defs, by);
+}
+
+// The one press, for the book and for the pop-up: shown at once, kept on the phone
+// until the backend has it (store.pressStamp). In the place? Only a yes goes with
+// the press, never where. -> the press's token, or null (nothing to press).
+export function pressDef(store, where, d) {
+  const day = d.date ? (store.state.days || []).find((x) => x && x.date === d.date) : null;
+  const here = !!(where && day && inPlace(day, where.current(), store.state.stops));
+  return store.pressStamp(d.id, { here });
+}
 
 export function mountStampBook(root, store, { now = () => Date.now(), where = null } = {}) {
   const scrim = el("div", "scrim");
@@ -264,7 +314,8 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
 
   function drawToday(m) {
     const issue = m.defs.find((d) => !d.date) || null;
-    const today = tripDate(m.t);
+    // The Days clock's day (plan.js tripNow: on a day in its own zone, that place's), as MAT v98 fixed it.
+    const today = tripNow(m.s, m.t).date;
     const day = m.defs.find((d) => d.date === today) || null;
     const d = day || issue;
     const row = $("bookToday");
@@ -316,10 +367,8 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
   function press(d) {
     primeSound();
     hitId = d.id;
-    // In the place? Only a yes goes with the press, never where.
-    const day = d.date ? (store.state.days || []).find((x) => x && x.date === d.date) : null;
-    const here = !!(where && day && inPlace(day, store.state.stops || [], where.current()));
-    const token = store.pressStamp(d.id, { here });
+    // In the place? Only a yes goes with the press, never where (pressDef).
+    const token = pressDef(store, where, d);
     if (!token) {
       hitId = null;
       return;
@@ -351,7 +400,7 @@ export function mountStampBook(root, store, { now = () => Date.now(), where = nu
     t.append(d.name_en || d.place || (d.date ? "Stamp" : "Wendy’s"));
     if (d.place) t.append(el("i", "", d.place));
     const at = isoMs(stamp.at);
-    const day = d.date || (isFinite(at) ? tripDate(at) : "");
+    const day = d.date || (isFinite(at) ? tripDate(at) : ""); // own day
     const when = (day ? weekdayOf(day) + " " + monthDay(day) : "") + (isFinite(at) ? (day ? " · " : "") + "stamped " + tripClock(at) : "");
     if (when) t.append(el("i", "", when));
     if (stamp.here === true && d.date) {

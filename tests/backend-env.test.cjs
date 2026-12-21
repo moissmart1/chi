@@ -18,6 +18,8 @@ function world({ props = {}, fetch } = {}) {
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => { calls.push("prop:" + k); return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null; },
       setProperty: (k, v) => { props[k] = String(v); },
+      deleteProperty: (k) => { delete props[k]; },
+      getProperties: () => { calls.push("props"); return { ...props }; },
     }) },
     CacheService: { getScriptCache: () => ({
       get: (k) => (cache.has(k) ? cache.get(k) : null),
@@ -26,7 +28,7 @@ function world({ props = {}, fetch } = {}) {
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => calls.push("release") }) },
     SpreadsheetApp: { flush: () => calls.push("flush") },
-    Utilities: { formatDate: () => "2026-12-26" },
+    Utilities: { formatDate: () => "2037-12-10" },
     UrlFetchApp: { fetch: (url, opts) => { calls.push("fetch:" + url); return fetch(); } },
   });
   for (const f of ["Pure.js", "Env.js", "Rate.js"]) vm.runInContext(src(f), ctx, { filename: f });
@@ -66,25 +68,53 @@ test("getRateInfo_ says live for a fetched rate, last for an earlier day's, fall
   assert.deepEqual(JSON.parse(JSON.stringify(none.getRateInfo_())), { rate: 0.72, source: "fallback" });
 });
 
+// The Chicago app's own Script Properties, as its earlier versions kept them:
+// RATE_<day> and RATE_LAST hold US dollars per Canadian dollar.
+test("today's rate is fetched once and kept for the day under RATE_<day>; a kept one is never fetched again", () => {
+  const w = world({ fetch: reply(200, { rates: { USD: 0.7312 } }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 0.7312, source: "live" });
+  assert.equal(w.props["RATE_2037-12-10"], "0.7312");
+  assert.equal(w.props.RATE_LAST, "0.7312");
+  w.getRateInfo_();
+  assert.equal(w.calls.filter((c) => c.startsWith("fetch:")).length, 1, "kept for the day: no second fetch");
+  const kept = world({ props: { "RATE_2037-12-10": "0.73" }, fetch: () => { throw new Error("not called"); } });
+  assert.deepEqual(JSON.parse(JSON.stringify(kept.getRateInfo_())), { rate: 0.73, source: "live" });
+  // A failure waits an hour before the rate is asked again.
+  const down = world({ props: { RATE_LAST: "0.72" }, fetch: reply(500, {}) });
+  down.getRateInfo_();
+  assert.ok(down.props.RATE_FAIL_AT);
+  down.getRateInfo_();
+  assert.equal(down.calls.filter((c) => c.startsWith("fetch:")).length, 1);
+});
+
 test("the rate is kept to four decimals, and only between 0.5 and 1.0 US dollars a Canadian dollar", () => {
   const long = world({ fetch: reply(200, { rates: { USD: 0.723456 } }) });
   assert.equal(long.getRate_(), 0.7235);
-  assert.equal(long.props["RATE_2026-12-26"], "0.7235");
+  assert.equal(long.props["RATE_2037-12-10"], "0.7235");
   assert.equal(long.props.RATE_LAST, "0.7235");
   for (const bad of [0.5, 1.0, 1.38, 0.2, 111, "x"]) {
     const w = world({ fetch: reply(200, { rates: { USD: bad } }) });
     assert.deepEqual(JSON.parse(JSON.stringify(w.getRateInfo_())), { rate: 0.72, source: "fallback" }, String(bad));
-    assert.equal(w.props["RATE_2026-12-26"], undefined, String(bad));
+    assert.equal(w.props["RATE_2037-12-10"], undefined, String(bad));
   }
   // a feed that answers yen only has no US dollar rate
   const yenOnly = world({ fetch: reply(200, { rates: { JPY: 108.4 } }) });
   assert.equal(yenOnly.getRate_(), 0.72);
 });
 
+test("a successful rate fetch deletes the last-failure mark: the property is absent, not empty", () => {
+  const w = world({ props: { RATE_FAIL_AT: "2037-12-10T00:00:00.000Z" }, fetch: reply(200, { rates: { USD: 0.7234 } }) });
+  w.requireLiveRate_();
+  assert.equal(Object.prototype.hasOwnProperty.call(w.props, "RATE_FAIL_AT"), false);
+  assert.equal(w.props["RATE_2037-12-10"], "0.7234");
+  // Missing reads as no failure: the next call fetches without waiting an hour.
+  assert.equal(w.shouldFetchRate(undefined, w.getProp_("RATE_FAIL_AT"), "2037-12-10T00:00:01.000Z"), true);
+});
+
 test("requireLiveRate_ (run by setup) fetches once and fails loudly with the reason (F7)", () => {
   const ok = world({ fetch: reply(200, { rates: { USD: 0.7234 } }) });
   ok.requireLiveRate_();
-  assert.equal(ok.props["RATE_2026-12-26"], "0.7234");
+  assert.equal(ok.props["RATE_2037-12-10"], "0.7234");
 
   const blocked = world({ props: { RATE_FAIL_AT: new Date().toISOString() }, fetch: reply(403, {}) });
   assert.throws(() => blocked.requireLiveRate_(), (e) => e.message === "Couldn’t fetch today’s US dollar rate from open.er-api.com: HTTP 403. The app would fall back to 0.72.");
@@ -96,7 +126,7 @@ test("requireLiveRate_ (run by setup) fetches once and fails loudly with the rea
   const odd = world({ fetch: reply(200, { rates: { USD: 5 } }) });
   assert.throws(() => odd.requireLiveRate_(), /: an unexpected rate \(5\)\./);
 
-  const stored = world({ props: { "RATE_2026-12-26": "0.72" }, fetch: () => { throw new Error("not called"); } });
+  const stored = world({ props: { "RATE_2037-12-10": "0.72" }, fetch: () => { throw new Error("not called"); } });
   stored.requireLiveRate_();
 });
 
@@ -106,7 +136,7 @@ test("setup() checks the rate after building the tabs", () => {
   assert.match(body, /requireLiveRate_\(\);\s*\}\s*$/);
 });
 
-// ---------- the planner sheet (ported from the Japan app, R39) ----------
+// ---------- the planner sheet (Task 12, R39) ----------
 // Made-up id and rows. Setup.js and Env.js over stand-ins for Sheets and Logger.
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
 const PHEAD = ["payment_id", "date_paid", "payer", "description", "category", "vendor", "booking_ref", "amount", "currency", "amount_cad", "cad_is_exact", "split_between", "split_type", "status", "include_in_split", "source", "added_by", "notes"];
@@ -118,7 +148,7 @@ function plannerWorld({ props = {}, get, tabs = ["Payments"], noAccess = false, 
   const asked = [];
   const ctx = vm.createContext({
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
-    Utilities: { formatDate: (d, tz, fmt) => { asked.push(["formatDate", tz, fmt]); return "2026-12-06 10:00"; } },
+    Utilities: { formatDate: (d, tz, fmt) => { asked.push(["formatDate", tz, fmt]); return "2037-11-20 10:00"; } },
     Sheets: { Spreadsheets: {
       Values: {
         get: (...a) => { asked.push(a); return get(...a); },
@@ -158,13 +188,9 @@ test("plannerRows_ asks the Sheets service for the whole Payments tab, unformatt
   assert.throws(() => shut.ctx.plannerRows_());
 });
 
-// Book Now and Change Log as Chicago's planner lays them out (values made
-// up): a title, a description, the header on row 3 from column B (Days left
-// a formula's number, Status in column F); the Change Log the same way.
-const BHEAD = ["", "#", "Item", "Book by", "Days left", "Status", "Notes", "Booking link", "PASS CHECK before buying"];
-const BOOK = [["", "Made-up title"], ["", "Made-up description"], BHEAD, ["", 1, "Secret Tour", "2026-12-05", 16, "To book", "", "", "Made-up check"], ["", 2, "Hidden Inn", "", "", "Booked", "", "", ""], [], ["", "* footnote"]];
-const CHEAD = ["", "#", "Date / time", "Agent / session", "Tab", "Cell(s)", "Item", "Old value", "New value", "Why", "Proof / source", "Verified?"];
-const CLOG = [["", "Made-up log title"], ["", "Made-up rules"], CHEAD, ["", 1, "2026-11-01 09:00 ET", "Made-up agent", "Book Now", "F4", "Secret Tour", "Private old", "Private new", "", "", ""]];
+// Book Now and Change Log as the planner holds them (made up), for checkPlanner.
+const BOOK = [["Before we go"], ["#", "Item", "Book by", "Status"], [1, "Secret Tour", "Dec 5", ""], [2, "Hidden Inn", "", "Booked"], ["* footnote"]];
+const CLOG = [["#", "Tab", "Old value", "New value"], [1, "Book Now", "Private old", "Private new"]];
 // The tab a range names ('Book Now'!A1:Z, Payments!A1:R or the whole tab, 'Book Now').
 const tabOf = (range) => range.replace(/!.*$/, "").replace(/^'(.*)'$/, "$1").replace(/''/g, "'");
 const byRange = (payments, book = BOOK, log = CLOG) => (id, range) => {
@@ -178,7 +204,7 @@ const byRange = (payments, book = BOOK, log = CLOG) => (id, range) => {
 const NO_PLAN = ["Plan: The planner has no Plan tab to read.", "Tickets: no stop_id column yet (tickets are not followed)", "Plan: not following (PLAN_FOLLOW is not on)"];
 
 test("checkPlanner logs the row count or the problem, never a value or the id", () => {
-  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mo", description: "Secret Inn", amount: 247.5, currency: "USD", split_between: "Mo", split_type: "equal", include_in_split: "yes" })[h] || "");
+  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Secret Inn", amount: 247.5, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
   const tabs = ["Payments", "Book Now", "Change Log"];
   const good = plannerWorld({ props: { PLANNER_ID }, tabs, get: byRange([PHEAD, row, [], row.map((c, i) => (i === 0 ? "X8" : c))]) });
   good.ctx.checkPlanner();
@@ -202,7 +228,7 @@ test("checkPlanner logs the row count or the problem, never a value or the id", 
 
   const all = [good, missing, fails, noTab, none].flatMap((w) => w.logged).join("\n");
   assert.equal(all.includes(PLANNER_ID), false);
-  assert.equal(/Secret Inn|247\.5|X7|Secret Tour|Hidden Inn|Private|Made-up/.test(all), false);
+  assert.equal(/Secret Inn|247\.5|X7|Secret Tour|Hidden Inn|Private/.test(all), false);
 });
 
 test("checkPlanner's plan lines: rows read, rows that need a look, the Tickets stop_id column, and whether the app follows; never a value or the id", () => {
@@ -255,8 +281,8 @@ test("plannerTab_ reads a whole tab, from A1, by its quoted name; null when the 
   // Wave A item 8: the whole tab, so a column after Z is read (was: 'Book Now'!A1:Z).
   assert.deepEqual(JSON.parse(JSON.stringify(w.asked)), [[PLANNER_ID, "'Book Now'", { valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "FORMATTED_STRING" }]]);
   const odd = plannerWorld({ props: { PLANNER_ID }, get: () => ({}) });
-  assert.deepEqual(JSON.parse(JSON.stringify(odd.ctx.plannerTab_("Mo's tab"))), []);
-  assert.equal(odd.asked[0][1], "'Mo''s tab'");
+  assert.deepEqual(JSON.parse(JSON.stringify(odd.ctx.plannerTab_("Mika's tab"))), []);
+  assert.equal(odd.asked[0][1], "'Mika''s tab'");
   const none = plannerWorld({ props: { PLANNER_ID }, tabs: ["Payments"], get: () => { throw new Error("Unable to parse range"); } });
   assert.equal(none.ctx.plannerTab_("Change Log"), null);
   const shut = plannerWorld({ props: { PLANNER_ID }, tabs: ["Change Log"], get: () => { throw new Error("denied"); } });
@@ -267,7 +293,7 @@ test("the two planner writers: one cell, RAW; one row appended under the table, 
   const w = plannerWorld({ props: { PLANNER_ID }, get: () => ({}) });
   w.ctx.plannerSetCell_("Book Now", "E4", "Booked");
   w.ctx.plannerAppendRow_("Change Log", 2, 1, [8, "x", "", "y"]);
-  assert.equal(w.ctx.torontoNow_(), "2026-12-06 10:00 ET");
+  assert.equal(w.ctx.torontoNow_(), "2037-11-20 10:00 ET");
   assert.deepEqual(JSON.parse(JSON.stringify(w.asked)), [
     ["update", { values: [["Booked"]] }, PLANNER_ID, "'Book Now'!E4", { valueInputOption: "RAW" }],
     ["append", { values: [[8, "x", "", "y"]] }, PLANNER_ID, "'Change Log'!B2:E2", { valueInputOption: "RAW", insertDataOption: "INSERT_ROWS" }],
@@ -336,13 +362,12 @@ test("checkPlanner counts the Status cells that are formulas or spilled, with no
   const none = mk({});
   none.ctx.checkPlanner();
   assert.ok(none.logged.includes("Book Now: 0 Status cells are formulas (the app leaves those alone)."), none.logged.join("|"));
-  // Status is column F; the two items are rows 4 and 5.
-  const two = mk({ F4: oneCell({ userEnteredValue: { formulaValue: "=1+1" }, effectiveValue: { numberValue: 2 } }), F5: oneCell({ effectiveValue: { stringValue: "Secret spill" } }) });
+  const two = mk({ D3: oneCell({ userEnteredValue: { formulaValue: "=1+1" }, effectiveValue: { numberValue: 2 } }), D4: oneCell({ effectiveValue: { stringValue: "Secret spill" } }) });
   two.ctx.checkPlanner();
   assert.ok(two.logged.includes("Book Now: 2 Status cells are formulas (the app leaves those alone)."), two.logged.join("|"));
   assert.equal(two.logged.join("\n").includes("=1+1"), false);
   assert.equal(two.logged.join("\n").includes("Secret spill"), false);
-  const unknown = mk({ F5: { sheets: [] } });
+  const unknown = mk({ D4: { sheets: [] } });
   unknown.ctx.checkPlanner();
   assert.ok(unknown.logged.includes("Book Now: couldn’t check its Status cells for formulas."), unknown.logged.join("|"));
   assert.equal(unknown.logged.some((l) => l.includes("Status cells are formulas (")), false);
@@ -363,7 +388,7 @@ test("wave A 8: a Book Now column placed after Z is read, and every planner read
   const head = ["#", "Item", "Book by", ...pad(24), "Status"];
   const book = [head, [1, "Made-up item", "", ...pad(24).map(() => ""), "Not booked"]];
   const w = plannerWorld({ props: { PLANNER_ID }, tabs: ["Book Now"], get: gridGet(book) });
-  const read = w.ctx.todosFromRows(w.ctx.plannerTab_("Book Now"), 2026);
+  const read = w.ctx.todosFromRows(w.ctx.plannerTab_("Book Now"), 2037);
   assert.equal(read.missing, null);
   assert.deepEqual([read.items[0].status, read.items[0].statusCol], ["Not booked", 27]);
   // Payments: a needed column after R.
@@ -378,9 +403,22 @@ test("wave A 8: a Book Now column placed after Z is read, and every planner read
 });
 
 test("fix C2: checkPlanner counts payment rows within the header's columns only", () => {
-  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mo", description: "Made-up inn", amount: 100, currency: "USD", split_between: "Mo", split_type: "equal", include_in_split: "yes" })[h] || "");
+  const row = PHEAD.map((h) => ({ payment_id: "X7", payer: "Mika", description: "Made-up inn", amount: 1, currency: "USD", split_between: "Mika", split_type: "equal", include_in_split: "yes" })[h] || "");
   const boxes = [PHEAD.concat([""]), row.concat([true]), ...Array.from({ length: 5 }, () => PHEAD.map(() => "").concat([false]))];
   const w = plannerWorld({ props: { PLANNER_ID }, tabs: ["Payments", "Book Now", "Change Log"], get: byRange(boxes) });
   w.ctx.checkPlanner();
   assert.equal(w.logged[0], "Planner: 1 payment rows, columns ok");
+});
+
+// The desk answers a wrong key with 200 { ok: false }, never 401/403: any other
+// status is the desk not reached, for the planner check as for tickets (#157 minor 4).
+test("plannercheck treats every non-200 as no answer, like the ticket actions", () => {
+  const props = { TICKET_DESK_URL: "https://script.google.com/example", TICKET_DESK_KEY: "fixture" };
+  for (const code of [401, 403, 500]) {
+    const w = world({ props, fetch: reply(code, { ok: false }) });
+    assert.equal(w.deskPost_({ action: "plannercheck" }), null);
+    assert.equal(w.deskPost_({ action: "tickets" }), null);
+  }
+  const refused = world({ props, fetch: reply(200, { ok: false }) });
+  assert.deepEqual({ ...refused.deskPost_({ action: "plannercheck" }) }, { ok: false });
 });
