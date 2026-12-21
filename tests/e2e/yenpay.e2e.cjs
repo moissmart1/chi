@@ -1,16 +1,17 @@
-// #100: stamp a payment handed over in yen. The armed amount has the
-// register's $ → ¥ key; in yen the line under the box says what it stamps,
-// at which rate and what stays to pay, before the second tap. The payment is
-// saved with its dollars (what counts), its yen and the rate.
+// #100: stamp a payment handed over in US dollars. The armed amount has the
+// register's $ → US$ key; in US dollars the line under the box says what it
+// stamps, at which rate and what stays to pay, before the second tap. The
+// payment is saved with its Canadian dollars (what counts), its US dollars and
+// the rate (US$ per C$; the fake backend's is 0.72).
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { NOON12, open, until, text, expectText, visible } = require("./helpers.cjs");
 
-// Mika paid C$443.46 for Mika and Aron: Aron owes Mika C$221.73, the only open row.
+// Mika paid $443.46 for Mika and Aron: Aron owes Mika $221.73, the only open row.
 const SEED = {
-  expenses: [{ id: "yenpayexp01", day: "2037-12-11", title: "Lodge deposit", amount: 443.46, currency: "CAD", rate: 111, paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "", deleted: false }],
+  expenses: [{ id: "yenpayexp01", day: "2037-12-11", title: "Lodge deposit", amount: 443.46, currency: "CAD", rate: 0.72, paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "", deleted: false }],
   payments: [],
 };
 const ROW = '#slip .s-row[data-key="Aron>Mika"]';
@@ -52,65 +53,66 @@ const armed = (page) => page.evaluate((r) => {
 
 module.exports = [
   {
-    name: "#100: the key turns the armed amount into yen and back; typed yen says what it stamps before the second tap; the stamp keeps its yen",
+    name: "#100: the key turns the armed amount into US dollars and back; typed US dollars say what they stamp before the second tap; the stamp keeps its US dollars",
     async run({ page }) {
       const backend = await ready(page);
       await page.click(ROW + " .spot");
       assert.deepEqual(await armed(page), {
-        cur: "C$", value: "221.73", label: "Amount sent, in dollars", mode: "decimal",
-        key: "C$ → ¥", keyLabel: "Enter it in yen", conv: null, sub: "Did Mika get it? Tap again to mark paid.",
+        cur: "$", value: "221.73", label: "Amount sent, in Canadian dollars", mode: "decimal",
+        key: "$ → US$", keyLabel: "Enter it in US dollars", conv: null, sub: "Did Mika get it? Tap again to mark paid.",
       });
       await shot(page, "100-dollars");
 
-      // Untouched: the amount owed in yen, exactly (221.73 × 111 = 24,612.03).
+      // Untouched: the amount owed in US dollars, to the cent (221.73 × 0.72 =
+      // 159.6456, so US$159.65), and the line says what that stamps at the rate.
       await page.click(ROW + " .s-curk");
       assert.deepEqual(await armed(page), {
-        cur: "¥", value: "24,612", label: "Amount handed over, in yen", mode: "numeric",
-        key: "¥ → C$", keyLabel: "Enter it in dollars",
-        conv: "Stamps C$221.73¥24,612 at ¥111.00 to the dollar, today’s rate.",
+        cur: "US$", value: "159.65", label: "Amount handed over, in US dollars", mode: "decimal",
+        key: "US$ → $", keyLabel: "Enter it in Canadian dollars",
+        conv: "Stamps $221.74US$159.65 at US$0.7200 to the Canadian dollar, today’s rate.",
         sub: "Did Mika get it? Tap again to mark paid.",
       });
       // Back and forth keeps the figure.
       await page.click(ROW + " .s-curk");
       assert.equal((await armed(page)).value, "221.73");
       await page.click(ROW + " .s-curk");
-      assert.equal((await armed(page)).value, "24,612");
+      assert.equal((await armed(page)).value, "159.65");
 
-      // Typed as on a phone: digits only, thousands commas shown.
+      // Typed as on a phone.
       await page.fill("#stampAmt", "");
-      await page.locator("#stampAmt").pressSequentially("24a000");
+      await page.locator("#stampAmt").pressSequentially("150");
       let a = await armed(page);
-      assert.equal(a.value, "24,000");
-      assert.equal(a.conv, "Stamps C$216.22¥24,000 at ¥111.00 to the dollar, today’s rate. C$5.51 stays to pay.");
+      assert.equal(a.value, "150");
+      assert.equal(a.conv, "Stamps $208.33US$150.00 at US$0.7200 to the Canadian dollar, today’s rate. $13.40 stays to pay.");
       assert.equal(backend.fake.tables.Settlements.length, 0, "nothing stamped before the second tap");
-      await shot(page, "100-yen");
-      // A typed figure turned to dollars and back is the same yen.
+      await shot(page, "100-usd");
+      // A typed figure turned to Canadian dollars and back is the same US dollars.
       await page.click(ROW + " .s-curk");
-      assert.equal((await armed(page)).value, "216.22");
+      assert.equal((await armed(page)).value, "208.33");
       await page.click(ROW + " .s-curk");
       a = await armed(page);
-      assert.equal(a.value, "24,000");
+      assert.equal(a.value, "150");
 
       await page.click(ROW + " .spot");
       await idle(page);
       const pays = backend.fake.tables.Settlements;
       assert.equal(pays.length, 1);
-      assert.deepEqual([Number(pays[0].cad), Number(pays[0].jpy), Number(pays[0].rate)], [216.22, 24000, 111]);
-      // What stays to pay, and the stamped row with its yen.
-      await expectText(page, ROW + " .s-amt", "C$5.51");
+      assert.deepEqual([Number(pays[0].cad), Number(pays[0].usd), Number(pays[0].rate)], [208.33, 150, 0.72]);
+      // What stays to pay, and the stamped row with its US dollars.
+      await expectText(page, ROW + " .s-amt", "$13.40");
       const paid = '#slip .s-row.is-paid[data-pid="' + pays[0].id + '"]';
-      await expectText(page, paid + " .s-amt", "C$216.22");
-      await expectText(page, paid + " .s-trip", "¥24,000 at ¥111.00");
-      await expectText(page, "#say", "You owe Mika C$5.51.");
+      await expectText(page, paid + " .s-amt", "$208.33");
+      await expectText(page, paid + " .s-trip", "US$150.00 at US$0.7200");
+      await expectText(page, "#say", "You owe Mika $13.40.");
       await shot(page, "100-stamped");
 
-      // History says the yen.
+      // History says the US dollars.
       await page.click("#histBtn");
-      await until(async () => /Aron stamped Aron → Mika C\$216\.22 \(¥24,000 at ¥111\.00\)/.test((await text(page, "#hist")) || ""), "History says the yen");
+      await until(async () => /Aron stamped Aron → Mika \$208\.33 \(US\$150\.00 at US\$0\.7200\)/.test((await text(page, "#hist")) || ""), "History says the US dollars");
     },
   },
   {
-    name: "#100: no yen typed is refused as today; ¥1 stamps a cent",
+    name: "#100: no US dollars typed is refused as today; US$0.01 stamps a cent",
     async run({ page }) {
       const backend = await ready(page);
       await page.click(ROW + " .spot");
@@ -120,12 +122,12 @@ module.exports = [
       await page.click(ROW + " .spot");
       await expectText(page, ROW + " .s-sub", "Enter what was sent.");
       assert.equal(backend.fake.tables.Settlements.length, 0);
-      await page.locator("#stampAmt").pressSequentially("1");
-      assert.equal((await armed(page)).conv, "Stamps C$0.01¥1 at ¥111.00 to the dollar, today’s rate. C$221.72 stays to pay.");
+      await page.locator("#stampAmt").pressSequentially("0.01");
+      assert.equal((await armed(page)).conv, "Stamps $0.01US$0.01 at US$0.7200 to the Canadian dollar, today’s rate. $221.72 stays to pay.");
       await page.click(ROW + " .spot");
       await idle(page);
-      assert.deepEqual(backend.fake.tables.Settlements.map((r) => [Number(r.cad), Number(r.jpy)]), [[0.01, 1]]);
-      await expectText(page, ROW + " .s-amt", "C$221.72");
+      assert.deepEqual(backend.fake.tables.Settlements.map((r) => [Number(r.cad), Number(r.usd)]), [[0.01, 0.01]]);
+      await expectText(page, ROW + " .s-amt", "$221.72");
     },
   },
   {
@@ -138,7 +140,7 @@ module.exports = [
       await page.click(ROW + " .spot");
       const a = await armed(page);
       assert.equal(a.key, null);
-      assert.equal(a.cur, "C$");
+      assert.equal(a.cur, "$");
       assert.equal(a.value, "221.73");
     },
   },
@@ -147,38 +149,38 @@ module.exports = [
     async run({ page }) {
       const { makeBackend } = require("./helpers.cjs");
       const backend = makeBackend(SEED, { now: NOON12 });
-      backend.fake.setRate(111, "fallback");
+      backend.fake.setRate(0.72, "fallback");
       await ready(page, { backend });
       await page.click(ROW + " .spot");
       await page.click(ROW + " .s-curk");
       await page.fill("#stampAmt", "");
-      // Pasted with its decimals: read as ¥24,000.
-      await page.fill("#stampAmt", "24,000.00");
+      // Pasted with its cents.
+      await page.fill("#stampAmt", "150.00");
       const a = await armed(page);
-      assert.equal(a.value, "24,000");
-      assert.equal(a.conv, "Stamps C$216.22¥24,000 at ¥111.00 to the dollar, the stand-in rate. C$5.51 stays to pay.");
+      assert.equal(a.value, "150.00");
+      assert.equal(a.conv, "Stamps $208.33US$150.00 at US$0.7200 to the Canadian dollar, the stand-in rate. $13.40 stays to pay.");
     },
   },
   {
-    name: "#100: with no signal the yen stamp queues with its yen and is sent once when signal returns",
+    name: "#100: with no signal the US dollar stamp queues with its US dollars and is sent once when signal returns",
     async run({ page }) {
       const backend = await ready(page);
       await page.click(ROW + " .spot");
       await page.click(ROW + " .s-curk");
       await page.fill("#stampAmt", "");
-      await page.locator("#stampAmt").pressSequentially("24000");
+      await page.locator("#stampAmt").pressSequentially("150");
       backend.failWith = "network";
       await page.click(ROW + " .spot");
-      await until(async () => (await page.locator("#slip .s-row.is-paid .s-trip").count()) === 1, "the stamp is drawn with its yen");
-      await expectText(page, "#slip .s-row.is-paid .s-trip", "¥24,000 at ¥111.00");
+      await until(async () => (await page.locator("#slip .s-row.is-paid .s-trip").count()) === 1, "the stamp is drawn with its US dollars");
+      await expectText(page, "#slip .s-row.is-paid .s-trip", "US$150.00 at US$0.7200");
       const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("chi.queue") || "[]"));
-      assert.deepEqual(queued.map((q) => q.payment && [q.payment.cad, q.payment.jpy, q.payment.rate]), [[216.22, 24000, 111]]);
+      assert.deepEqual(queued.map((q) => q.payment && [q.payment.cad, q.payment.usd, q.payment.rate]), [[208.33, 150, 0.72]]);
       assert.equal(backend.fake.tables.Settlements.length, 0);
       backend.failWith = null;
       await page.evaluate(() => globalThis.__matTest.store.checkRev());
       await idle(page);
       await until(() => backend.fake.tables.Settlements.length === 1, "sent when signal returns");
-      assert.deepEqual([Number(backend.fake.tables.Settlements[0].jpy), Number(backend.fake.tables.Settlements[0].rate)], [24000, 111]);
+      assert.deepEqual([Number(backend.fake.tables.Settlements[0].usd), Number(backend.fake.tables.Settlements[0].rate)], [150, 0.72]);
       await idle(page);
       assert.equal(backend.fake.tables.Settlements.length, 1, "once");
     },
@@ -191,7 +193,7 @@ module.exports = [
       await page.click(ROW + " .spot");
       await page.click(ROW + " .s-curk");
       await page.fill("#stampAmt", "");
-      await page.locator("#stampAmt").pressSequentially("24000");
+      await page.locator("#stampAmt").pressSequentially("150");
       const box = await page.evaluate((r) => {
         const row = document.querySelector(r);
         const b = (el) => el.getBoundingClientRect();
