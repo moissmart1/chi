@@ -435,3 +435,18 @@ test("undo: the same for a day's city", async () => {
   await call.fake({ key: KEY, action: "locate", args: {} });
   assert.equal((await day()).lat, "35.68");
 });
+
+test("locatePlaces (run from the script editor, the Chicago app's owner function) does what locate does and logs only counts", async () => {
+  const table = { "Shibuya Sky": { lat: 35.6585, lng: 139.7023 }, Tokyo: { lat: 35.6812, lng: 139.7671 } };
+  const call = client();
+  geocoder(call, table);
+  const viaAction = await call.fake({ key: KEY, action: "locate", args: {} });
+  const other = client();
+  geocoder(other, table);
+  other.fake.world.locatePlaces();
+  const said = JSON.parse(other.fake.logged.at(-1));
+  assert.equal(said.ok, true, JSON.stringify(said));
+  assert.deepEqual(said.data, viaAction.data, "the same counts as the action");
+  assert.deepEqual(Object.keys(said.data).sort(), ["found", "missing", "more"]);
+  assert.equal(/35\.6|139\.7|Shibuya|Tokyo/.test(other.fake.logged.join("\n")), false, "counts only");
+});

@@ -638,6 +638,10 @@ function expenseFromRow(o) {
     addedBy: cellText_(o.added_by),
     addedAt: cellStamp_(o.added_at),
     deleted: cellSet_(o.deleted_at),
+    // Brought in from the planner (tied to a payment there): the phone shows
+    // it locked (the Chicago app's rule, its version 6). Only whether it is
+    // tied; the payment's id never leaves. Never written, never in the Log.
+    fromPlanner: cellText_(o.planner_id) !== "",
   };
 }
 
@@ -2940,9 +2944,9 @@ function photoProbeRows() {
 }
 
 // What the Log keeps of an item: the item, minus what is read from the row
-// each time and never written back (a stop's fromPlanner, tkFromPlanner and
-// movedFrom, chi#16).
-var LOG_DROPS_ = { stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
+// each time and never written back (an expense's fromPlanner; a stop's
+// fromPlanner, tkFromPlanner and movedFrom, chi#16).
+var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
 function logSnap_(kind, x) {
   var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
   if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;

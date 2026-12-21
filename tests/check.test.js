@@ -523,7 +523,7 @@ const pinAt = (id, date, lat, more = {}) => stop(id, { date, time: "", title: "S
 
 test("(#160) a pin 6.7 km from the night's stops: the line, opening the hotel card", () => {
   const lines = pinLines([pinAt("p1", "2037-12-15", 42.86), pinAt("p2", "2037-12-16", 42.9)]);
-  assert.deepEqual(lines, [{ id: "pin:sB", kind: "pin", date: "2037-12-15", time: "", label: "Stay", title: "Pine Lodge, 5 nights", why: "The saved pin is 6.7 km from this night’s stops. Right place?", open: { type: "stay", id: "sB" } }]);
+  assert.deepEqual(lines, [{ id: "pin:sB", kind: "pin", date: "2037-12-15", time: "", label: "Stay", title: "Pine Lodge, 5 nights", why: "The saved pin is 4.1 mi from this night’s stops. Right place?", open: { type: "stay", id: "sB" } }]);
 });
 
 test("(#160) no line at 900 m, with no pin, or with no stops that have a position", () => {

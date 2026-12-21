@@ -220,7 +220,7 @@ test("R37: other days' tickets are unchanged", () => {
 });
 
 // ---- where you are (location build, items 5 to 8) ----
-import { hereLine, nearStops, stayDistance, inPlace, NEAR_M, PLACE_M } from "../js/plan.js";
+import { hereLine, nearStops, stayDistance, inPlace, NEAR_M, LEAVE_M, PLACE_M } from "../js/plan.js";
 import { metres, walkMinutes } from "../js/geo.js";
 
 const SKYAT = { lat: 35.6584421, lng: 139.7022205 };
@@ -229,19 +229,19 @@ const north = (p, m) => ({ lat: p.lat + m / 111195, lng: p.lng });
 const skyStop = (over = {}) => stop("Shibuya Sky", "14:00", { lat: String(SKYAT.lat), lng: String(SKYAT.lng), travelMin: 30, ...over });
 
 test("leave-by from where you are: on time, close, late", () => {
-  const here = north(SKYAT, 1200);
+  const here = north(SKYAT, 1350);
   const m = metres(here, SKYAT);
   const walk = walkMinutes(m);
-  assert.equal(walk, 20); // 1200 m * 1.3 / 80 = 19.5, up
+  assert.equal(walk, 20); // 1350 m along the grid at a winter 70 m a minute = 19.3, up
   // 13:20; leave at 13:40 -> in 20 min.
-  assert.deepEqual(hereLine(skyStop(), 800, here), { dist: "1.2 km · 20 min on foot", lead: "Leave by 13:40, in 20 min.", late: false });
+  assert.deepEqual(hereLine(skyStop(), 800, here), { dist: "0.8 mi · 20 min walk", lead: "Leave by 13:40, in 20 min.", late: false });
   // 13:35: 5 min to spare.
-  assert.deepEqual(hereLine(skyStop(), 815, here), { dist: "1.2 km · 20 min on foot", lead: "Leave now. 5 min to spare.", late: false });
+  assert.deepEqual(hereLine(skyStop(), 815, here), { dist: "0.8 mi · 20 min walk", lead: "Leave now. 5 min to spare.", late: false });
   assert.equal(hereLine(skyStop(), 819, here).lead, "Leave now. 1 min to spare.");
   assert.equal(hereLine(skyStop(), 814, here).lead, "Leave by 13:40, in 6 min.");
   assert.equal(hereLine(skyStop(), 820, here).lead, "Leave now.");
   // 13:46: six minutes late, in vermilion.
-  assert.deepEqual(hereLine(skyStop(), 826, here), { dist: "1.2 km · 20 min on foot", lead: "About 6 min late. Leave now.", late: true });
+  assert.deepEqual(hereLine(skyStop(), 826, here), { dist: "0.8 mi · 20 min walk", lead: "About 6 min late. Leave now.", late: true });
   // Well ahead: hours.
   assert.equal(hereLine(skyStop(), 600, here).lead, "Leave by 13:40, in 3 h 40 min.");
 });
@@ -253,8 +253,8 @@ test("leave-by falls back to today's line", () => {
   assert.equal(hereLine(skyStop({ time: "" }), 800, near), null, "no time");
   assert.equal(hereLine(skyStop(), 840, near), null, "started: Now. stands");
   assert.equal(hereLine(skyStop(), 850, near), null);
-  assert.equal(hereLine(skyStop(), 800, north(SKYAT, NEAR_M + 10)), null, "over 3 km: a train, not a walk");
-  assert.ok(hereLine(skyStop(), 800, north(SKYAT, NEAR_M - 10)));
+  assert.equal(hereLine(skyStop(), 800, north(SKYAT, LEAVE_M + 10)), null, "over a mile along the grid: not a walk");
+  assert.ok(hereLine(skyStop(), 800, north(SKYAT, LEAVE_M - 10)));
   // A stop the geocoder put in another city: far, so it falls back.
   assert.equal(hereLine(skyStop({ lat: "34.6937", lng: "135.5023" }), 800, near), null);
 });
@@ -271,18 +271,18 @@ test("nearest stop: distances on open stops to come, the nearest tagged, the ord
   ];
   const out = nearStops(stops, here);
   assert.deepEqual(Object.keys(out).sort(), ["bam", "ten"]);
-  assert.deepEqual(out.ten, { dist: "650 m · 11 min on foot", near: true });
-  assert.deepEqual(out.bam, { dist: "900 m · 15 min on foot", near: false });
+  assert.deepEqual(out.ten, { dist: "0.4 mi · 10 min walk", near: true });
+  assert.deepEqual(out.bam, { dist: "0.6 mi · 13 min walk", near: false });
   // One alone is not "nearest".
-  assert.deepEqual(nearStops([stops[1]], here), { bam: { dist: "900 m · 15 min on foot", near: false } });
+  assert.deepEqual(nearStops([stops[1]], here), { bam: { dist: "0.6 mi · 13 min walk", near: false } });
   assert.deepEqual(nearStops(stops, null), {});
   assert.deepEqual(nearStops(stops.map((s) => ({ ...s, deleted: true })), here), {});
 });
 
 test("lodging distance", () => {
   const here = SKYAT;
-  assert.equal(stayDistance({ lat: String(north(here, 2400).lat), lng: String(here.lng) }, here), "2.4 km from here");
-  assert.equal(stayDistance({ lat: String(north(here, 33360).lat), lng: String(here.lng) }, here), "33 km from here");
+  assert.equal(stayDistance({ lat: String(north(here, 2400).lat), lng: String(here.lng) }, here), "1.5 mi from here");
+  assert.equal(stayDistance({ lat: String(north(here, 33360).lat), lng: String(here.lng) }, here), "21 mi from here");
   assert.equal(stayDistance({ lat: "", lng: "" }, here), "");
   assert.equal(stayDistance({ lat: "35", lng: "139" }, null), "");
   assert.equal(stayDistance(null, here), "");
@@ -298,8 +298,8 @@ test("the stamp in the place: within 15 km of the day's coordinates", () => {
 });
 
 test("(b) lodging distance: nothing beyond 50 km", () => {
-  assert.equal(stayDistance({ lat: String(north(SKYAT, 49000).lat), lng: String(SKYAT.lng) }, SKYAT), "49 km from here");
-  assert.equal(stayDistance({ lat: String(north(SKYAT, 49900).lat), lng: String(SKYAT.lng) }, SKYAT), "50 km from here");
+  assert.equal(stayDistance({ lat: String(north(SKYAT, 49000).lat), lng: String(SKYAT.lng) }, SKYAT), "30 mi from here");
+  assert.equal(stayDistance({ lat: String(north(SKYAT, 49900).lat), lng: String(SKYAT.lng) }, SKYAT), "31 mi from here");
   assert.equal(stayDistance({ lat: String(north(SKYAT, 51000).lat), lng: String(SKYAT.lng) }, SKYAT), "");
 });
 
@@ -813,4 +813,15 @@ test("stubUsed and stopInstant: an Eastern stop is used two hours after its own 
   assert.equal(stubUsed(s, conn, etAt("18:45")), true);
   assert.equal(stubUsed(s, conn, at("2037-12-20T18:45:00+09:00")), false, "18:45 in Japan, 04:45 Eastern: long before");
   assert.equal(ticketStays(s, "h4", etAt("16:30")), true);
+});
+
+test("in the place (the Chicago app's rule): within a mile of the day's point, or of one of that day's live stops", () => {
+  const here = SKYAT;
+  const day = { date: "2037-12-12", lat: "", lng: "" };
+  const near = { id: "a", date: "2037-12-12", lat: String(north(here, PLACE_M - 50).lat), lng: String(here.lng) };
+  assert.equal(inPlace(day, here, [near]), true);
+  assert.equal(inPlace(day, here, [{ ...near, deleted: true }]), false, "a removed stop does not count");
+  assert.equal(inPlace(day, here, [{ ...near, date: "2037-12-13" }]), false, "another day's stop does not count");
+  assert.equal(inPlace(day, here, [{ ...near, lat: String(north(here, PLACE_M + 50).lat) }]), false);
+  assert.equal(inPlace(day, here), false, "no stops given: the day's point alone");
 });

@@ -361,6 +361,13 @@ function retireSharedLink() {
   Logger.log("The shared link is retired: it stops working now. Personal links, the check key and the Claude link still work.");
 }
 
+// Fills in where stops, stays and days are (Actions.js locate_), from the
+// script editor, so the owner needs no key in a terminal (the Chicago app's
+// owner function). Run again while the log says more is true.
+function locatePlaces() {
+  Logger.log(JSON.stringify(withLock_(locate_)));
+}
+
 // The planner sheet (R39, R46): run once from the script editor after
 // setting PLANNER_ID, and again whenever the script asks for a new permission.
 // Running it is how the owner grants the Sheets permission the pull and the

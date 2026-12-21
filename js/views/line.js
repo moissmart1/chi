@@ -19,6 +19,7 @@ const HISTORY_FAILED = "Couldn’t load the history.";
 const MARKUP = `
 <div class="sheet-top"><span>This line</span><button type="button" id="lnDone">Done</button></div>
 <div class="ln" id="lineBody"></div>
+<p class="ln-pl" id="lnPl" hidden>From the planner. Change it there and it comes in here. Deleted here, it stays out.</p>
 <div class="ln-btns"><button type="button" id="lnRetry" hidden>Retry</button><button type="button" id="lnEdit">Edit</button><button type="button" id="lnDel" class="danger">Delete</button></div>`;
 
 function el(tag, cls, text) {
@@ -61,6 +62,9 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
   const body = sheet.querySelector("#lineBody");
   const editBtn = sheet.querySelector("#lnEdit");
+  // A line brought in from the planner (fromPlanner) is locked: no Edit, its
+  // note shown but not typed into, words saying to change it there; Delete stays.
+  const plWords = sheet.querySelector("#lnPl");
   const delBtn = sheet.querySelector("#lnDel");
   const retryBtn = sheet.querySelector("#lnRetry");
 
@@ -154,8 +158,13 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
     // An unsaved line cannot be edited or noted: it can be sent again or dropped.
     const unsaved = store.unsaved(e.id);
-    noteBox.hidden = unsaved;
-    editBtn.hidden = unsaved;
+    // A planner line is changed in the planner (its next pull brings it in).
+    const locked = e.fromPlanner === true;
+    noteBox.hidden = unsaved || (locked && !e.note);
+    note.readOnly = locked;
+    noteSave.hidden = locked;
+    editBtn.hidden = unsaved || locked;
+    plWords.hidden = !locked;
     retryBtn.hidden = !e.failed;
     if (sentNote !== null && !e.pending && e.note === sentNote) sentNote = null; // saved: the field follows the line again
     const holdsSent = sentNote !== null && note.value === sentNote;
@@ -258,7 +267,7 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
   const saveNote = () => {
     const e = current();
-    if (!e || store.unsaved(e.id)) return;
+    if (!e || store.unsaved(e.id) || e.fromPlanner === true) return;
     const text = note.value.trim();
     if (text === (e.note || "")) return;
     sentNote = text;
@@ -278,7 +287,8 @@ export function mountLine(root, store, { onEdit = () => {} } = {}) {
 
   editBtn.addEventListener("click", () => {
     const id = lineId;
-    if (!id) return;
+    const e = current();
+    if (!id || !e || e.fromPlanner === true) return;
     close(false);
     onEdit(id);
   });

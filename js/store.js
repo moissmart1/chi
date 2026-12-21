@@ -1969,6 +1969,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       op.status = "done";
       removeOp(op);
       confirm(op.kind, item);
+      // What it left, so untickTodo knows its own tick (the Chicago app's Not booked after all).
+      if (op.kind === "todo") op.saved = copy(item);
       // A resent add is answered with the backend's current rev, which may
       // hold other phones' changes: never take it as this write's own step.
       if (op.lost) track(checkRev());
@@ -3077,7 +3079,13 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   }
 
   function undoEntry(logId) {
-    const entry = state.history.entries.find((e) => e.id === logId);
+    return undoLogged(logId, state.history.entries.find((e) => e.id === logId), true);
+  }
+
+  // An undo of one History entry (`entry` as History gave it, when known).
+  // fromTape: asked from History itself, whose tape is then marked and loaded
+  // again; otherwise (untickTodo) only when History has been loaded.
+  function undoLogged(logId, entry, fromTape) {
     // A picture change belongs to its person: it waits behind their other changes.
     const key = entry ? chainKey(entry.kind === "picture" ? "person" : entry.kind, entry.ref) : "log:" + logId;
     return enqueue(key, async () => {
@@ -3107,6 +3115,10 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       // An undone tick that left something in the planner says so.
       const left = kind === "todo" ? untickOutcome(shownBefore, r.data) : null;
       if (left) state.lastChange.planner = left;
+      if (!fromTape && !historyLoaded) {
+        changed();
+        return true;
+      }
       const top = r.data.entry;
       const rest = state.history.entries.map((e) => {
         if (e.id === logId) return { ...e, undoneBy: r.data.logId, canUndo: false };
@@ -3118,6 +3130,70 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       await loadHistory(); // the tape starts again from its first page, with whatever others did meanwhile
       return true;
     });
+  }
+
+  // ---- taking a tick back ("Not booked after all", the Chicago app's v6) ----
+
+  const unticking = new Set(); // items whose untick is on its way
+
+  // This phone's own write of the tick an item shows, while it holds it: on
+  // its way, unsure (the undo then settles it against the backend), or saved
+  // and still what the item shows. A refused tick, or one taken back and made
+  // again elsewhere since, is not.
+  function ownTick(cur) {
+    let own = null;
+    for (const op of writes.values()) {
+      if (op.kind === "todo" && op.id === cur.id && op.action === "tick" && !op.undone) own = op;
+    }
+    if (!own) return null;
+    if (ops.includes(own) || unsure(own)) return own;
+    const s = own.saved;
+    return s && s.tickedBy === cur.tickedBy && s.tickedAt === cur.tickedAt ? own : null;
+  }
+
+  // Takes back a tick made in the app, from any visit. This phone's own write
+  // is undone as Undo does; otherwise the item's newest tick in History (not
+  // undone) goes through the same path as an undo from History (the same
+  // queue, the same refusals, the same planner line on the undo bar). Nothing
+  // changes on screen until the backend has it. No such entry, or no signal:
+  // a notice, and nothing changes. A Booked typed in the planner (no tickedBy)
+  // is never taken back here. Resolves true once the tick is taken back.
+  async function untickTodo(id) {
+    if (state.viewer) return false; // issue 103
+    const cur = find("todo", id);
+    if (!cur || String(cur.tickedBy || "").trim() === "" || unticking.has(id)) return false;
+    unticking.add(id);
+    try {
+      const own = ownTick(cur);
+      if (own) {
+        await undo(own.token);
+        const now = find("todo", id);
+        return !!now && String(now.tickedBy || "").trim() === "";
+      }
+      let entries;
+      try {
+        entries = await call("history", { ref: id });
+      } catch (err) {
+        state.notice = codeOf(err) === "network" ? NO_SIGNAL : UNDO_FAILED;
+        changed();
+        return false;
+      }
+      const ticks = (Array.isArray(entries.data && entries.data.entries) ? entries.data.entries : []).filter((e) => e && e.kind === "todo" && e.ref === id && e.action === "tick");
+      const newest = ticks.reduce((a, e) => (!a || Number(e.id) > Number(a.id) ? e : a), null);
+      const again = find("todo", id);
+      if (!again || String(again.tickedBy || "").trim() === "") {
+        changed();
+        return false; // taken back meanwhile
+      }
+      if (!newest || (newest.undoneBy !== null && newest.undoneBy !== undefined && newest.undoneBy !== "")) {
+        state.notice = UNDO_FAILED;
+        changed();
+        return false;
+      }
+      return await undoLogged(newest.id, newest, false);
+    } finally {
+      unticking.delete(id);
+    }
   }
 
   // ---- small settings ----
@@ -3182,7 +3258,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     },
     boot, refresh, checkRev, flush, idle, queueChanged, storageEvent, readyTick,
     setMe, setPerson, markSeen, pageHidden, pageShown, forgot, unsentCount, notify, clearNotice, claudeToken, linksList, setLink, cancelLink, setViewer, cancelViewer, syncPayments, autoPayments, autoPlan, syncPlan,
-    syncTodos, tickTodo, claimTodo,
+    syncTodos, tickTodo, claimTodo, untickTodo,
     pressStamp,
     addTicket, ticketOutcome, fetchTicket, listTickets, listTicketFile,
     planDiffs: async (force = false) => (await call("planDiffs", { force })).data,

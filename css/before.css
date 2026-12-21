@@ -40,6 +40,7 @@ div.bw-b{min-height:0}
 .bw-d .rv-stub{grid-row:auto}
 .bw-d .bw-seal{width:28px;height:28px;margin-left:0}
 .bw-dm{padding:8px 12px 8px 10px}
+.bw-untick{justify-self:start;margin-top:6px}
 .bw-foot{border-top:1px solid rgba(40,64,143,.4)}
 .bw-pp{border-top-color:rgba(40,64,143,.4)}
 /* Who each booking waits on (#91, look A): printed in the form's blue = the planner's name;

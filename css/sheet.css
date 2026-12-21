@@ -38,6 +38,7 @@
 .ln-ev time{font-size:12px;opacity:.6}
 .ln-ev span{font-weight:700}
 .ln-ev.is-undone span{opacity:.5;text-decoration:line-through}
+.ln-pl{margin:10px 2px 0;font-size:14px;line-height:1.35}
 .ln-btns{display:flex;gap:8px;margin-top:10px}
 .ln-btns button{flex:1;height:52px;border:0;border-radius:8px;background:var(--key);font-weight:900;font-size:16px;box-shadow:var(--key-edge);transition:transform .1s,box-shadow .1s}
 .ln-btns button:active{transform:translateY(1.5px);background:var(--key-hi);box-shadow:var(--key-down)}

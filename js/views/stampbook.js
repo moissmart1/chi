@@ -104,7 +104,7 @@ export function stampSVG(s, d, defs, stamp) {
 // the press, never where. -> the press's token, or null (nothing to press).
 export function pressDef(store, where, d) {
   const day = d.date ? (store.state.days || []).find((x) => x && x.date === d.date) : null;
-  const here = !!(where && day && inPlace(day, where.current()));
+  const here = !!(where && day && inPlace(day, where.current(), store.state.stops));
   return store.pressStamp(d.id, { here });
 }
 

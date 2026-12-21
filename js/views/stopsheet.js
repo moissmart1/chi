@@ -46,7 +46,7 @@
 import { STORAGE_PREFIX } from "../config.js";
 import { dayHead } from "../format.js";
 import { newId } from "../time.js";
-import { pointFromLink, linkProblem } from "../geo.js";
+import { pointFromLink, linkProblem, gridSpot } from "../geo.js";
 import { manageUrl } from "../tickets.js";
 import { mountTicketPart } from "./ticketpart.js";
 
@@ -362,7 +362,9 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     const typed = pin.value.trim() !== "";
     const p = pointFromLink(pin.value);
     const w = where(f.place.value.trim());
-    atWord.textContent = w.lat !== "" ? "On the map" : "Not on the map";
+    // Where it is on the city's grid, as the Chicago app's sign said it ("about 100 S · 100 E").
+    const spot = w.lat !== "" ? gridSpot(w) : "";
+    atWord.textContent = w.lat !== "" ? "On the map" + (spot ? " · about " + spot : "") : "Not on the map";
     const bad = linkProblem(pin.value);
     atSay.textContent = bad ? bad : p ? "From the pasted link." : typed ? "No position in that link. Copy the long link from Google Maps’ address bar." : w.lat !== "" ? "Paste a Google Maps link to move it." : "Paste a Google Maps link to put it there.";
   }

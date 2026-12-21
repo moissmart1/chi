@@ -344,10 +344,20 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const main = el("div", "bw-dm");
     main.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
     if (plannerPending(t)) main.append(el("p", "bw-pl", PENDING));
+    // Any tick made in the app, by either person, on any visit, can be taken
+    // back (store.untickTodo, the Chicago app's Not booked after all); one the
+    // planner itself says is booked is changed there.
+    const backable = !!t.tickedBy && !t.pending && !store.state.viewer;
+    if (backable) {
+      const back = button("r-edit bw-untick", "Not booked after all");
+      back.dataset.act = "untick";
+      back.setAttribute("aria-label", "Not booked after all: " + t.item);
+      main.append(back);
+    }
     const mark = t.tickedBy ? seal(t.tickedBy) : el("span", "bw-seal is-booked", "Done");
     mark.setAttribute("aria-hidden", "true");
     r.append(stub(t.id, position, mark), main);
-    drawn.set(r, JSON.stringify(["d", t.id, slipNo(t.id, position), t.item, tickedLine(t), plannerPending(t), picKey(t.tickedBy)]));
+    drawn.set(r, JSON.stringify(["d", t.id, slipNo(t.id, position), t.item, tickedLine(t), plannerPending(t), picKey(t.tickedBy), backable]));
     return r;
   }
 
@@ -617,6 +627,11 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
       return;
     }
     const act = t.closest("[data-act]");
+    if (act && act.dataset.act === "untick" && doneBox.contains(act)) {
+      const d = act.closest(".bw-d[data-id]");
+      if (d) store.untickTodo(d.dataset.id);
+      return;
+    }
     if (!act || !rows.contains(act)) return;
     const r = act.closest(".bw-r[data-id]");
     if (!r) return;

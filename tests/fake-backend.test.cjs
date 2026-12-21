@@ -1219,19 +1219,19 @@ test("a hand-typed stay link survives a name change", async () => {
 
 // ---------- pinned before the planner pull shared their code (Task 12) ----------
 
-test("pinned: addExpense and updateExpense answer, store and log exactly as before", async () => {
+test("pinned: addExpense and updateExpense answer, store and log exactly as before (the answer also says fromPlanner; the Log never keeps it)", async () => {
   const call = client(undefined, { clock: () => "2037-12-11T02:00:00.000Z" });
   const added = { id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 980.4, currency: "USD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: "hot", kind: "food", addedBy: "Aron", addedAt: "2037-12-11T02:00:00.000Z", deleted: false };
   const a = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: " Udon ", amount: 980.4, currency: "USD", paidBy: "Mika", split: ALL, note: " hot ", kind: "food" } }, { actor: "Aron" });
-  assert.deepEqual(a, { ok: true, rev: 1, data: { expense: added, logId: 1 } });
+  assert.deepEqual(a, { ok: true, rev: 1, data: { expense: { ...added, fromPlanner: false }, logId: 1 } });
   const again = await call("addExpense", { expense: { id: "pinexp0001", day: "2037-12-11", title: "Other", amount: 1, currency: "USD", paidBy: "Mika", split: ALL } }, { actor: "Aron" });
   assert.deepEqual(again, a, "a repeated add answers the first");
   // A hand-typed split cell: the app's own edit writes every editable column, so it is rewritten.
   call.fake.tables.Expenses[0].split = "Mika, Aron, Tess";
   const edited = { ...added, amount: 1200 };
   const u = await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } });
-  assert.deepEqual(u, { ok: true, rev: 2, data: { expense: edited, logId: 2 } });
-  assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } }), { ok: true, rev: 2, data: { expense: edited, logId: null } });
+  assert.deepEqual(u, { ok: true, rev: 2, data: { expense: { ...edited, fromPlanner: false }, logId: 2 } });
+  assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: 1200 } }), { ok: true, rev: 2, data: { expense: { ...edited, fromPlanner: false }, logId: null } });
   assert.deepEqual(await call("updateExpense", { id: "pinexp0001", patch: { amount: -1 } }), { ok: false, error: "bad_input", message: "The amount has to be more than zero.", rev: 2 });
   assert.deepEqual(call.fake.tables.Expenses, [{ id: "pinexp0001", day: "2037-12-11", title: "Udon", amount: 1200, currency: "USD", rate: 0.72, paid_by: "Mika", split: "Mika,Aron,Tess", split_mode: "equal", split_vals: "", note: "hot", kind: "food", receipt: "", added_by: "Aron", added_at: "2037-12-11T02:00:00.000Z", deleted_at: "", planner_id: "" }], "R40 adds the planner_id column; the app's own writes leave it empty");
   assert.deepEqual(call.fake.tables.Log, [
@@ -1278,7 +1278,7 @@ test("a first pull adds each included payment as an expense, as addExpense would
   const exps = (await call("load")).data.expenses;
   const x7 = exps.find((e) => e.note === NOTE_X7);
   assert.match(x7.id, /^[A-Za-z0-9]{20}$/);
-  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2037-12-11", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mika", addedAt: "2037-12-12T03:00:00.000Z", deleted: false }); // credited to who paid
+  assert.deepEqual({ ...x7, id: "" }, { id: "", day: "2037-12-11", title: "Rail pass", amount: 221.52, currency: "CAD", rate: 0.72, paidBy: "Mika", split: ALL, splitMode: "equal", splitVals: [], note: NOTE_X7, kind: "transport", addedBy: "Mika", addedAt: "2037-12-12T03:00:00.000Z", deleted: false, fromPlanner: true }); // credited to who paid
   assert.equal(stored(call, x7.id).planner_id, "X7");
   const q3 = exps.find((e) => e.note === "Q3 · Ramen Ya");
   assert.equal(stored(call, q3.id).planner_id, "Q3");
