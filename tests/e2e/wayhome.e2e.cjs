@@ -1,10 +1,11 @@
-// The way home over the date line (audit 2026-12-07, tickets finding #1): the
-// last day runs on Japan's clock, but its last three stops are in another
-// zone (Stops.tz, typed in the Sheet): a landing, a connection and the last
-// landing, on Eastern time, after Japan's midnight has already passed. From
-// the morning in Japan to seven in the evening at home, for each of
-// the three: the right leg is the next ticket, nothing is used early, Days
-// stays on the last day, and the Eastern stops print their own clock times.
+// The way home past the trip's midnight (audit 2026-12-07, tickets finding #1):
+// the last day runs on Chicago's clock, but its last three stops are in
+// another zone (Stops.tz, typed in the Sheet): a landing, a connection and
+// the last landing, on Hawaii time, the last two after Chicago's midnight has
+// already passed. From the morning in Chicago to just before midnight in
+// Hawaii, for each of the three: the right leg is the next ticket, nothing is
+// used early, Days stays on the last day, and the Hawaii stops print their
+// own clock times.
 // Invented places, flights and codes throughout (tests/fixtures/wayhome.json).
 
 const assert = require("node:assert/strict");
@@ -14,16 +15,17 @@ const { SEED, makeBackend, open, until, text, visible } = require("./helpers.cjs
 const { png } = require("./pictures.cjs");
 
 const WAYHOME = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "wayhome.json"), "utf8"));
-const jst = (iso) => Date.parse(iso + ":00-06:00");
-const et = (iso) => Date.parse(iso + ":00-05:00");
+// Wall-clock times in Chicago (CST) and in Hawaii (HST, no daylight saving).
+const ct = (iso) => Date.parse(iso + ":00-06:00");
+const hst = (iso) => Date.parse(iso + ":00-10:00");
 
 const MUSEUM = "wayhstop1901";
 const LEAVE = "wayhstop2001";
 const CHECKIN = "wayhstop2002";
-const LONG = "wayhstop2003"; // ZZ612, 15:20 Japan
-const LAND1 = "wayhstop2004"; // 14:05 Eastern
-const SHORT = "wayhstop2005"; // ZZ2871, 16:45 Eastern
-const LAND2 = "wayhstop2006"; // 18:30 Eastern
+const LONG = "wayhstop2003"; // ZZ612, 15:20 Chicago
+const LAND1 = "wayhstop2004"; // 19:05 Hawaii (23:05 in Chicago)
+const SHORT = "wayhstop2005"; // ZZ2871, 21:45 Hawaii (01:45 the next day in Chicago)
+const LAND2 = "wayhstop2006"; // 23:30 Hawaii (03:30 the next day in Chicago)
 const LAST = '#rail .pg[data-date="2037-12-20"]';
 const PEOPLE = ["Mika", "Aron", "Tess"];
 
@@ -75,23 +77,22 @@ const rows = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel 
 const pockets = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".pc-slots")].map((p) => [p.dataset.pocket, [...p.querySelectorAll(".pc-pk")].map((b) => b.dataset.id)])));
 
 const ORDER = [LEAVE, CHECKIN, LONG, LAND1, SHORT, LAND2];
-const TIMES = ["12:10", "13:05", "15:20", "14:05", "16:45", "18:30"];
+const TIMES = ["12:10", "13:05", "15:20", "19:05", "21:45", "23:30"];
 
 // moments: [name, nowMs, expect]: next (the slot's title, null: no slot), done (the rows done), nextRow (the row marked next),
 // earlier / used (the pass case's pockets, ids in any order), line (a part of the slot's second line).
 const LONG_T = "ZZ612 HTA → RVT";
 const SHORT_T = "ZZ2871 RVT → LKP";
 const MOMENTS = [
-  ["Dec 20 06:00 Japan", jst("2037-12-20T06:00"), { next: LONG_T, done: [], nextRow: LEAVE, earlier: [], used: [MUSEUM] }],
-  ["Dec 20 15:00 Japan", jst("2037-12-20T15:00"), { next: LONG_T, done: [LEAVE, CHECKIN], nextRow: LONG, earlier: [], used: [MUSEUM], line: "20 min" }],
-  ["Dec 20 23:59 Japan", jst("2037-12-20T23:59"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "6 h 46 min" }],
-  ["Dec 20 10:00 Eastern (Japan's midnight)", et("2037-12-20T10:00"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "6 h 45 min" }],
-  ["Dec 20 13:00 Eastern", et("2037-12-20T13:00"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "3 h 45 min" }],
-  ["Dec 20 14:05 Eastern (landed)", et("2037-12-20T14:05"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "2 h 40 min" }],
-  ["Dec 20 15:00 Eastern", et("2037-12-20T15:00"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM], line: "1 h 45 min" }],
-  ["Dec 20 16:35 Eastern", et("2037-12-20T16:35"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM], line: "10 min" }],
-  ["Dec 20 17:05 Eastern (boarded, still in its grace)", et("2037-12-20T17:05"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM] }],
-  ["Dec 20 18:55 Eastern (landed home)", et("2037-12-20T18:55"), { next: null, done: [LEAVE, CHECKIN, LONG, LAND1, SHORT], nextRow: LAND2, earlier: [SHORT, LONG], used: [MUSEUM] }],
+  ["Dec 20 06:00 Chicago", ct("2037-12-20T06:00"), { next: LONG_T, done: [], nextRow: LEAVE, earlier: [], used: [MUSEUM] }],
+  ["Dec 20 15:00 Chicago", ct("2037-12-20T15:00"), { next: LONG_T, done: [LEAVE, CHECKIN], nextRow: LONG, earlier: [], used: [MUSEUM], line: "20 min" }],
+  ["Dec 20 21:59 Chicago", ct("2037-12-20T21:59"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "3 h 46 min" }],
+  ["Dec 20 18:00 Hawaii", hst("2037-12-20T18:00"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "3 h 45 min" }],
+  ["Dec 20 19:05 Hawaii (landed)", hst("2037-12-20T19:05"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG], nextRow: LAND1, earlier: [LONG], used: [MUSEUM], line: "2 h 40 min" }],
+  ["Dec 20 20:00 Hawaii (Chicago's midnight)", hst("2037-12-20T20:00"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM], line: "1 h 45 min" }],
+  ["Dec 20 21:35 Hawaii", hst("2037-12-20T21:35"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM], line: "10 min" }],
+  ["Dec 20 22:05 Hawaii (boarded, still in its grace)", hst("2037-12-20T22:05"), { next: SHORT_T, done: [LEAVE, CHECKIN, LONG, LAND1], nextRow: SHORT, earlier: [LONG], used: [MUSEUM] }],
+  ["Dec 20 23:55 Hawaii (landed)", hst("2037-12-20T23:55"), { next: null, done: [LEAVE, CHECKIN, LONG, LAND1, SHORT], nextRow: LAND2, earlier: [SHORT, LONG], used: [MUSEUM] }],
 ];
 
 async function check(page, who, [name, nowMs, want]) {

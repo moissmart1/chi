@@ -1,14 +1,15 @@
 // Today on the ticket: used days, the faded and the next stop, leave-by,
 // fixed times, the open stop, and the countdown before the trip.
 // The plan is tests/fixtures/plan.json over the seed; the clock is 13:20 on
-// Dec 12 in Japan (Day 3) unless a case says otherwise.
+// Dec 12 in Chicago (Day 3) unless a case says otherwise.
 
 const assert = require("node:assert/strict");
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { WITH_PLAN, SEED, NOON12, makeBackend, open, advance, until, text, expectText } = require("./helpers.cjs");
 
-const jp = (iso) => Date.parse(iso + "-06:00");
+// A wall-clock time in Chicago (December: CST).
+const ct = (iso) => Date.parse(iso + "-06:00");
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
@@ -58,20 +59,18 @@ const setHidden = (page, hidden) => page.evaluate((h) => {
   document.dispatchEvent(new Event("visibilitychange"));
 }, hidden);
 
-// 指定 beside its English on the Sky row, on one line, as large as the detail line.
+// Fixed time on the Sky row, on one line, as large as the detail line.
 async function fixedMarkOnOneLine(page) {
   const mark = await page.evaluate((sel) => {
     const fx = document.querySelector(sel + " .r-fx");
-    const [b, en] = [fx.querySelector("b"), fx.querySelector("span")];
-    const rb = b.getBoundingClientRect();
+    const en = fx.querySelector("span");
     const range = document.createRange();
     range.selectNodeContents(en);
     const lines = range.getClientRects().length;
-    return { jp: b.textContent, en: en.textContent, dy: Math.abs(rb.top - en.getBoundingClientRect().top), lines, enH: en.getBoundingClientRect().height, size: parseFloat(getComputedStyle(en).fontSize) };
+    return { all: fx.textContent, en: en.textContent, lines, enH: en.getBoundingClientRect().height, size: parseFloat(getComputedStyle(en).fontSize) };
   }, row(SKY));
-  assert.equal(mark.jp, "指定");
+  assert.equal(mark.all, "Fixed time", "the mark is the words alone");
   assert.equal(mark.en, "Fixed time");
-  assert.ok(mark.dy <= 2, "指定 and Fixed time share a line: " + JSON.stringify(mark));
   assert.equal(mark.lines, 1, "Fixed time is on one line");
   assert.ok(mark.size >= 12.5, "at least the detail line's size: " + mark.size);
 }
@@ -100,14 +99,15 @@ module.exports = [
       for (const id of [MEIJI, LUNCH]) assert.equal(await has(page, row(id), "is-done"), true, id + " is done");
       await until(async () => (await has(page, row(SKY), "is-next")) && (await has(page, row(SKY), "is-open")), "Sky is next and open");
       const sky = await text(page, row(SKY));
-      assert.ok(sky.includes("こんど"), sky);
+      assert.ok(sky.includes("Next"), sky);
+      await expectText(page, row(SKY) + " .tag", "Next");
       assert.ok(sky.includes("Leave by 13:30, in 10 min."), sky);
       const dinner = await classes(page, row(DINNER));
       assert.equal(dinner.includes("is-done") || dinner.includes("is-next") || dinner.includes("is-open"), false, dinner.join(" "));
       // An untimed stop is neither past nor next.
       const gloves = await classes(page, row(GLOVES));
       assert.equal(gloves.includes("is-done") || gloves.includes("is-next"), false, gloves.join(" "));
-      assert.equal(await count(page, "#rail .tag"), 1, "one こんど on the rail");
+      assert.equal(await count(page, "#rail .tag"), 1, "one Next tag on the rail");
     },
   },
   {
@@ -115,9 +115,9 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const sky = await text(page, row(SKY));
-      assert.ok(sky.includes("指定") && sky.includes("Fixed time"), sky);
+      assert.ok(sky.includes("Fixed time"), sky);
       const others = await page.evaluate(() => [...document.querySelectorAll("#rail .r[data-id]")].filter((r) => r.dataset.id !== "planstop1203").map((r) => r.textContent));
-      for (const t of others) assert.equal(/指定|Fixed time/.test(t), false, t);
+      for (const t of others) assert.equal(/Fixed time/.test(t), false, t);
       await fixedMarkOnOneLine(page);
     },
   },
@@ -141,7 +141,7 @@ module.exports = [
         text: a.textContent, href: a.getAttribute("href"), target: a.getAttribute("target"), rel: a.getAttribute("rel"),
       })), row(SKY));
       assert.deepEqual(links, [
-        { text: "地図 Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" },
+        { text: "Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" },
         { text: "Ticket or booking ↗", href: "https://example.test/sky-ticket", target: "_blank", rel: "noopener" },
       ]);
       // The open stop's links are on screen and can be reached.
@@ -209,7 +209,7 @@ module.exports = [
     // closes (the browser itself pulls a page back up that got shorter).
     viewport: { width: 390, height: 600 },
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T13:59:00") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T13:59:00") });
       await until(async () => (await has(page, row(SKY), "is-next")) && (await has(page, row(SKY), "is-open")), "Sky is next and open");
       await settled(page, "2037-12-12");
       // Scrolled down a little, as someone reading the ticket would be.
@@ -224,10 +224,10 @@ module.exports = [
       await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now.", "Sky says Now.");
       const sky = await classes(page, row(SKY));
       assert.ok(sky.includes("is-next") && sky.includes("is-open") && !sky.includes("is-done"), sky.join(" "));
-      assert.ok((await text(page, row(SKY) + " .r-n")).includes("こんど"));
+      await expectText(page, row(SKY) + " .r-n .tag", "Next");
       assert.equal(/Leave|min/.test(await text(page, row(SKY) + " .r-s")), false, "no countdown");
       assert.deepEqual(await kept(), [MEIJI, LUNCH, SKY, GLOVES], "no row was made again");
-      assert.equal(await count(page, "#rail .tag"), 1, "one こんど on the rail");
+      assert.equal(await count(page, "#rail .tag"), 1, "one Next tag on the rail");
 
       await advance(page, backend, 29 * 60000); // 14:30, on the ordinary tick
       await until(() => has(page, row(DINNER), "is-next"), "Dinner is next");
@@ -251,7 +251,7 @@ module.exports = [
   {
     name: "a stop opened by hand stays open when a late stop stops being next (R38, R32)",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T14:01:00") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T14:01:00") });
       await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now.", "Sky says Now.");
       await settled(page, "2037-12-12");
       await tap(page, MEIJI);
@@ -267,8 +267,8 @@ module.exports = [
     name: "a late stop on a phone in Toronto (R38)",
     timezoneId: "America/Toronto",
     async run({ page }) {
-      await ready(page, { nowMs: jp("2037-12-12T14:20:00") });
-      assert.notEqual(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "Asia/Tokyo");
+      await ready(page, { nowMs: ct("2037-12-12T14:20:00") });
+      assert.notEqual(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "America/Chicago");
       await until(() => has(page, row(SKY), "is-next"), "Sky is next");
       assert.equal(await text(page, row(SKY) + " .r-lv"), "Now.");
       assert.equal(await has(page, row(SKY), "is-done"), false);
@@ -320,7 +320,7 @@ module.exports = [
         const fr = f.getBoundingClientRect();
         return { text: f.textContent, wrap: kr.height > 24, w: [Math.round(kr.width), Math.round(fr.width)], over: fr.right > kr.right + 0.5 || k.scrollWidth > k.clientWidth };
       }, tk("2037-12-11"));
-      assert.match(m.text, /^支出Spent¥/);
+      assert.match(m.text, /^SpentUS\$/);
       assert.equal(m.over, false, JSON.stringify(m));
     },
   },
@@ -337,7 +337,7 @@ module.exports = [
       const { tripMoney } = await import(pathToFileURL(path.join(__dirname, "..", "..", "js", "format.js")).href);
       const total = SEED.expenses.filter((e) => e.day === "2037-12-11" && !e.deleted).reduce((a, e) => a + tripCents(e), 0);
       assert.ok(total > 0);
-      await expectText(page, d11 + " .fare", "支出Spent" + tripMoney(total));
+      await expectText(page, d11 + " .fare", "Spent" + tripMoney(total));
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await page.click("#pager .sq:nth-child(2)");
       await expectText(page, "#dayCount", /^Day 2 of 11 ?used$/);
@@ -362,7 +362,7 @@ module.exports = [
       const d13 = tk("2037-12-13");
       assert.equal(await count(page, d13 + " .insp"), 0);
       assert.equal(await count(page, d13 + " .is-done"), 0);
-      assert.equal((await text(page, d13)).includes("こんど"), false);
+      assert.equal(await count(page, d13 + " .tag"), 0, "no Next tag on tomorrow");
     },
   },
   {
@@ -373,12 +373,12 @@ module.exports = [
       await ready(other, { backend });
       const insp = (p) => p.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .insp').outerHTML);
       const a = await insp(page);
-      assert.ok(a.includes("渋谷") && a.includes("12.11") && a.includes("MAT"), a.slice(0, 200));
+      assert.ok(a.includes("Shibuya") && a.includes("12.11") && a.includes("MAT"), a.slice(0, 200));
       assert.equal(await insp(other), a);
     },
   },
   {
-    name: "Japan time on a phone in Toronto",
+    name: "Chicago time on a phone in Toronto",
     timezoneId: "America/Toronto",
     async run({ page }) {
       await ready(page);
@@ -390,7 +390,7 @@ module.exports = [
   {
     name: "midnight",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T23:40:00") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T23:40:00") });
       assert.equal(await has(page, row(DINNER), "is-done"), true);
       await expectText(page, "#dayCount", /^Day 3 of 11/);
       assert.equal(await count(page, tk("2037-12-12") + " .insp"), 0);
@@ -406,27 +406,27 @@ module.exports = [
   {
     name: "before the trip",
     async run({ page, newPhone }) {
-      await ready(page, { nowMs: jp("2037-11-15T12:00:00") });
+      await ready(page, { nowMs: ct("2037-11-15T12:00:00") });
       await expectText(page, "#dayCount", /^Day 1 of 11 ?in 25 days$/);
       const d10 = await text(page, tk("2037-12-10") + " .tk-date");
-      assert.ok(d10.includes("あと25日") && d10.includes("Valid in 25 days"), d10);
-      assert.equal(d10.includes("当日限り有効"), false, d10);
+      assert.ok(d10.includes("Valid in 25 days"), d10);
       assert.equal(await count(page, "#rail .insp"), 0);
       assert.equal(await count(page, "#rail .is-done"), 0);
-      assert.equal((await text(page, "#rail")).includes("こんど"), false);
-      assert.ok((await text(page, tk("2037-12-11") + " .tk-date")).includes("当日限り有効"), "later days keep their line");
+      assert.equal(await count(page, "#rail .tag:not(.near)"), 0, "no Next tag before the trip");
+      assert.equal((await text(page, tk("2037-12-11") + " .tk-date")).includes("Valid"), false, "later days have no countdown");
+      assert.ok((await text(page, tk("2037-12-11") + " .tk-foot")).includes("Good for this day only"), "later days keep their good-for-this-day line");
 
       const eve = await newPhone();
-      await ready(eve, { nowMs: jp("2037-12-09T12:00:00") });
+      await ready(eve, { nowMs: ct("2037-12-09T12:00:00") });
       await expectText(eve, "#dayCount", /^Day 1 of 11 ?tomorrow$/);
       const d10eve = await text(eve, tk("2037-12-10") + " .tk-date");
-      assert.ok(d10eve.includes("あと1日"), d10eve);
+      assert.ok(d10eve.includes("Valid tomorrow"), d10eve);
     },
   },
   {
     name: "after the trip",
     async run({ page }) {
-      await ready(page, { nowMs: jp("2037-12-25T12:00:00") });
+      await ready(page, { nowMs: ct("2037-12-25T12:00:00") });
       await expectText(page, "#dayCount", /^Day 11 of 11/);
       assert.equal(await count(page, "#rail .tk .insp"), 11);
     },
@@ -486,7 +486,7 @@ module.exports = [
   {
     name: "the clock rests while Money is showing",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T13:20:50") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T13:20:50") });
       await until(async () => (await text(page, row(SKY) + " .r-s")).includes("in 10 min."), "Sky reads 10 min");
       await page.click('[data-tab="money"]');
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active")), "Money shows");
@@ -547,7 +547,7 @@ module.exports = [
   {
     name: "back after a night away, on today's ticket",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T23:40:00") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T23:40:00") });
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await setHidden(page, true);
       await advance(page, backend, 50 * 60000);
@@ -559,7 +559,7 @@ module.exports = [
   {
     name: "back on Days after a night on Money, on today's ticket",
     async run({ page }) {
-      const backend = await ready(page, { nowMs: jp("2037-12-12T23:40:00") });
+      const backend = await ready(page, { nowMs: ct("2037-12-12T23:40:00") });
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await page.click('[data-tab="money"]');
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active")), "Money shows");
@@ -572,7 +572,7 @@ module.exports = [
   {
     name: "opened on Money, Days first tapped the next day, on today's ticket",
     async run({ page }) {
-      const backend = await open(page, { seed: WITH_PLAN, tab: "money", nowMs: jp("2037-12-12T23:40:00") });
+      const backend = await open(page, { seed: WITH_PLAN, tab: "money", nowMs: ct("2037-12-12T23:40:00") });
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active")), "Money shows");
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
       await advance(page, backend, 50 * 60000);
