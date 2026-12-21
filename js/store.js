@@ -66,7 +66,15 @@ const TODO_PULLS = 4;
 
 // How often an open phone asks for the planner's payments on its own.
 const PAY_AUTO_MS = 10 * 60 * 1000;
-const DATA_KEYS = ["trip", "people", "days", "stops", "stays", "expenses", "payments", "rateToday", "rateSource", "sheetUrl", "plannerLinked", "todos", "todosPulledAt", "paymentsPulledAt", "stampDefs", "stamps", "paymentProblems", "todoProblems", "tickets", "ticketList", "roll", "papers", "links", "meals", "bags"];
+// How often an open phone asks for the planner's plan on its own, and how
+// soon again when the app comes to the front (the backend reads the planner
+// at most once a minute whatever the phones ask). chi#16.
+const PLAN_AUTO_MS = 3 * 60 * 1000;
+const PLAN_FRONT_MS = 30 * 1000;
+// What syncPlan asks at most in a row while the backend says more remain.
+const PLAN_PULLS = 4;
+const NO_PROBLEMS = () => ({ at: "", list: [], more: 0 });
+const DATA_KEYS = ["trip", "people", "days", "stops", "stays", "expenses", "payments", "rateToday", "rateSource", "sheetUrl", "plannerLinked", "todos", "todosPulledAt", "paymentsPulledAt", "stampDefs", "stamps", "paymentProblems", "todoProblems", "tickets", "ticketList", "planFollow", "planPulledAt", "planProblems", "roll", "papers", "links", "meals", "bags"];
 // Every kind of item the store keeps, the field it is found by and the flag
 // that marks it gone. Stays and day headers only ever change here through an
 // undo from History (their writes come in later tasks). A todo is an item
@@ -188,6 +196,18 @@ function unreadable(kind, x, names) {
 }
 
 // What a pull from the planner says it did.
+// What the notice says when a pull of the plan changed something (chi#16):
+// "The plan changed in the planner: 1 stop added, 2 changed." Put back counts
+// as added; a zero part is left out; the first part carries "stop(s)";
+// adoption alone says nothing (null).
+export function planNotice(d) {
+  const n = (k) => (d && Number.isFinite(d[k]) ? d[k] : 0);
+  const parts = [[n("added") + n("restored"), "added"], [n("changed"), "changed"], [n("removed"), "taken off"]].filter(([c]) => c > 0);
+  if (!parts.length) return null;
+  const words = parts.map(([c, w], i) => (i === 0 ? c + (c === 1 ? " stop " : " stops ") + w : c + " " + w));
+  return "The plan changed in the planner: " + words.join(", ") + ".";
+}
+
 function plannerNotice(d) {
   const plural = (n, one, many) => (n === 1 ? one : many);
   let said;
@@ -328,6 +348,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   const state = {
     status: "boot", online: true, rev: null, me: null,
     trip: null, people: [], days: [], eves: [], stops: [], stays: [], expenses: [], payments: [], rateToday: null, rateSource: null, sheetUrl: "", plannerLinked: false, todos: [], todosPulledAt: "", paymentsPulledAt: "", stampDefs: [], stamps: [], paymentProblems: { at: "", list: [], more: 0 }, todoProblems: { at: "", list: [], more: 0 }, tickets: [], ticketsReady: false, ticketList: false,
+    planFollow: false, planPulledAt: "", planProblems: NO_PROBLEMS(),
     // papers: the papers for the whole trip (issue #94); papersReady: the
     // backend sends them (migrate has made the Papers tab).
     papers: [], papersReady: false,
@@ -418,6 +439,11 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     if (!Array.isArray(state.bags)) state.bags = [];
     // A cache or a backend from before the book has neither list.
     if (!Array.isArray(state.stampDefs)) state.stampDefs = [];
+    // A cache or a backend from before the plan followed the planner (chi#16) has none of these.
+    if (state.planFollow !== true) state.planFollow = false;
+    if (typeof state.planPulledAt !== "string") state.planPulledAt = "";
+    const pp = state.planProblems;
+    if (!pp || typeof pp !== "object" || typeof pp.at !== "string" || !Array.isArray(pp.list) || typeof pp.more !== "number") state.planProblems = NO_PROBLEMS();
     // A backend where migrate has not made the ticket tabs sends no tickets at all.
     state.ticketsReady = !!base && Array.isArray(base.tickets);
     // The same for the papers (issue #94): no Papers tab, no papers key.
@@ -1256,6 +1282,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       eves: [],
       rev: null, me: null, personal: false, viewer: false, sheetUrl: "", plannerLinked: false, todosPulledAt: "", paymentsPulledAt: "", roll: null, links: false,
       paymentProblems: { at: "", list: [], more: 0 }, todoProblems: { at: "", list: [], more: 0 },
+      planFollow: false, planPulledAt: "", planProblems: NO_PROBLEMS(),
       loadedAt: null, checkedAt: null, lastChange: null, notice: null, setAside: [], noRate: [],
       history: { entries: [], more: false, loading: false, error: null, firstPageError: null },
       cleared: had ? (pictures ? { kept: mine.length, pictures } : { kept: mine.length }) : null,
@@ -2835,6 +2862,102 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     }
   }
 
+  // ---- the plan, led by the planner's Plan tab (chi#16) ----
+
+  const PLAN_COUNTS = ["added", "changed", "removed", "restored", "adopted", "same"];
+  const planCounts = (d) => {
+    const out = {};
+    for (const k of PLAN_COUNTS) out[k] = Number.isFinite(d[k]) ? d[k] : 0;
+    return out;
+  };
+
+  // The planner's plan, asked for on its own while the app is open and the
+  // trip follows the planner (load says so): at most once every PLAN_AUTO_MS
+  // on this phone, PLAN_FRONT_MS when the app has just come to the front.
+  // One at a time. It reloads when a stop changed or the list of rows that
+  // need a look did; when stops were added, changed, taken off or put back it
+  // says so (planNotice), never over a notice already showing. Resolves with the counts, or
+  // null when it did not ask or it did not go through.
+  let planBusy = false;
+  let planAt = -Infinity;
+  async function autoPlan({ front = false } = {}) {
+    if (state.viewer || planBusy || state.status !== "ready" || state.planFollow !== true) return null;
+    const t = now();
+    if (t - planAt < (front ? PLAN_FRONT_MS : PLAN_AUTO_MS)) return null;
+    planBusy = true;
+    planAt = t;
+    try {
+      let r;
+      try {
+        r = await call("syncPlan", { auto: true });
+      } catch (err) {
+        // Never sent (no signal): ask again on the next look.
+        if (neverSent(err)) planAt = -Infinity;
+        return null;
+      }
+      const d = (r && r.data) || {};
+      if (d.skipped) return null;
+      // Cut short (15 stops at a time): carry on at the next look.
+      if (d.more) planAt = -Infinity;
+      const counts = planCounts(d);
+      const moved = counts.added || counts.changed || counts.removed || counts.restored || counts.adopted;
+      // The rows that need a look, as load shows them, less the moved-stop
+      // lines load adds in front (the pull's answer never has those). An
+      // unchanged tab's answer carries no list: nothing to compare.
+      let stale = false;
+      if (!d.unchanged && Array.isArray(d.problems)) {
+        const movedIds = new Set(state.stops.filter((x) => x && typeof x.movedFrom === "string" && x.movedFrom !== "").map((x) => x.id));
+        const shown = (state.planProblems.list || []).filter((x) => !(x && x.row === null && movedIds.has(x.id)));
+        const key = (l) => l.slice(0, 20).map((x) => x.id + "|" + x.row + "|" + x.message).join("\n");
+        // Compared over what is shown: with moved lines in front, fewer than 20 of the pull's are.
+        stale = d.problems.length !== shown.length + (state.planProblems.more || 0) || key(d.problems.slice(0, shown.length)) !== key(shown);
+      }
+      if (moved || stale) {
+        await refresh();
+        // Never over something already being said (a failed save matters more).
+        if (!state.notice) {
+          const said = planNotice(counts);
+          // Quiet: the bar never puts it over a notice still showing.
+          if (said) state.notice = said;
+        }
+        changed();
+      }
+      return { ...counts, problems: Array.isArray(d.problems) ? d.problems : [], more: !!d.more };
+    } finally {
+      planBusy = false;
+    }
+  }
+
+  // Pull now's plan part (the notice is autoPlan's alone): a plain call, never queued, asked again while the
+  // backend says more remain (at most PLAN_PULLS calls), then a reload.
+  // Says nothing itself. Resolves { ok: true, added, changed, removed,
+  // restored, adopted, same, problems, more } or { ok: false, code, message }.
+  async function syncPlan() {
+    if (state.viewer) return { ok: false, code: "bad_input", message: VIEW_ONLY }; // issue 103
+    const total = planCounts({});
+    let problems = [];
+    let more = false;
+    let any = false;
+    try {
+      for (let n = 0; n < PLAN_PULLS; n++) {
+        const r = await call("syncPlan", {});
+        any = true;
+        const d = (r && r.data) || {};
+        const c = planCounts(d);
+        for (const k of PLAN_COUNTS) total[k] += c[k];
+        if (Array.isArray(d.problems)) problems = d.problems;
+        more = !!d.more;
+        if (!more) break;
+      }
+    } catch (err) {
+      // A later call failed: what the earlier ones wrote still shows.
+      if (any) await refresh();
+      return { ok: false, code: codeOf(err), message: (err && err.message) || "" };
+    }
+    await refresh();
+    return { ok: true, ...total, problems, more };
+  }
+
   // ---- "Before we go": the planner's Book Now list ----
 
   // Brings the list in from the planner: a plain call, never queued. While
@@ -3058,7 +3181,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       return () => subs.delete(fn);
     },
     boot, refresh, checkRev, flush, idle, queueChanged, storageEvent, readyTick,
-    setMe, setPerson, markSeen, pageHidden, pageShown, forgot, unsentCount, notify, clearNotice, claudeToken, linksList, setLink, cancelLink, setViewer, cancelViewer, syncPayments, autoPayments,
+    setMe, setPerson, markSeen, pageHidden, pageShown, forgot, unsentCount, notify, clearNotice, claudeToken, linksList, setLink, cancelLink, setViewer, cancelViewer, syncPayments, autoPayments, autoPlan, syncPlan,
     syncTodos, tickTodo, claimTodo,
     pressStamp,
     addTicket, ticketOutcome, fetchTicket, listTickets, listTicketFile,

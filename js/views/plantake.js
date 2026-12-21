@@ -196,7 +196,7 @@ export function mountPlanTake(entry, panel, store, storage) {
 
   entry.addEventListener("click", () => {
     if (!panel.hidden) return close();
-    if (!owner()) return;
+    if (!owner() || store.state.planFollow === true) return;
     toggle(true);
     try {
       const saved = JSON.parse(storage.getItem(pref));
@@ -207,7 +207,9 @@ export function mountPlanTake(entry, panel, store, storage) {
 
   let lastStops = "";
   return { close, update() {
-    entry.hidden = !owner();
+    // While the trip follows the planner's Plan tab (chi#16) its changes come
+    // in by themselves: no second way to take them.
+    entry.hidden = !owner() || store.state.planFollow === true;
     if (entry.hidden && !panel.hidden) close();
     if (panel.hidden || !report) return;
     const sig = JSON.stringify(store.state.stops.map(s => [s.id, s.date, s.time, s.title, s.deleted, s.pending, s.failed]));

@@ -26,7 +26,7 @@
 // js/config.js CACHE_PREFIX and NEW_VERSION_MESSAGE say the same (a worker
 // cannot import it).
 const PREFIX = "chi-";
-const SW_VERSION = "6ec80f7d42";
+const SW_VERSION = "39cd308127";
 const SHELL_CACHE = PREFIX + "shell-" + SW_VERSION;
 const FONT_CACHE = PREFIX + "fonts";
 const NEW_VERSION = PREFIX + "new-version";

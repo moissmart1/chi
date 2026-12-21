@@ -1909,15 +1909,19 @@ function start() {
   };
   // Each look also asks for the planner's payments, at most every 10 minutes (store.autoPayments).
   // And, on the owner's phone, at the planner's ticket list (auto-add), at most every 10 minutes.
-  const look = () => {
+  // And for the planner's plan, at most every 3 minutes, every 30 seconds when
+  // the app has just come to the front (store.autoPlan; nothing while the
+  // trip does not follow the planner, chi#16).
+  const look = (front = false) => {
     check();
     if (viewer()) return; // a look-only link only asks whether the plan changed (issue 103)
     readyTick();
     store.autoPayments();
+    store.autoPlan({ front });
     bulk.maybeCheckList();
   };
   const startChecking = () => {
-    if (connected && !checking) checking = setInterval(look, CHECK_MS);
+    if (connected && !checking) checking = setInterval(() => look(), CHECK_MS);
   };
   const stopChecking = () => {
     clearInterval(checking);
@@ -1932,7 +1936,7 @@ function start() {
       stopChecking();
     } else {
       store.pageShown();
-      look();
+      look(true);
       startChecking();
       // The Photo Desk: a waiting shot goes now; the index is asked again only
       // while the desk is open (it sends nothing else on its own).
@@ -1989,6 +1993,7 @@ function start() {
     startPhotos();
     todos.wake();
     store.autoPayments();
+    store.autoPlan({ front: true });
     bulk.maybeCheckList();
     // History is fetched quietly, so it opens at once (it then keeps itself up to date).
     if (store.state.status === "ready") store.loadHistory();

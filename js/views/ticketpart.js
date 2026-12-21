@@ -612,5 +612,9 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
     pending: () => picks.filter((p) => p.state !== "saved").length,
     reading: () => reading > 0,
     inputs: () => [...FACTS.map(([k]) => fields[k]), ...(onStay ? [] : [boardsIn])],
+    // The four details the planner's Tickets tab leads (chi#16): shown, not typed into.
+    lockFacts(on) {
+      for (const k of ["tkRef", "tkName", "tkPeople", "tkSeat"]) if (fields[k]) fields[k].readOnly = on === true;
+    },
   };
 }

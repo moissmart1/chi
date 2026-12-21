@@ -399,7 +399,7 @@ test("Sheets.js: appendObjs_ writes one block, columnValues_ and cellsAt_ read i
   const ctx = vm.createContext({ SpreadsheetApp: { getActiveSpreadsheet: () => ss } });
   for (const f of ["Pure.js", "Sheets.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "backend", f), "utf8"), ctx, { filename: f });
   const added = Array.from(ctx.ensureColumns_());
-  assert.deepEqual(added, [...["tk_ref", "tk_name", "tk_people", "tk_seat", "tk_later", "tk_how", "tk_manage"].map((h) => "Stops." + h), ...P.TABS.Tickets.map((h) => "Tickets." + h), ...P.TABS.TicketData.map((h) => "TicketData." + h)]);
+  assert.deepEqual(added, [...["tk_ref", "tk_name", "tk_people", "tk_seat", "tk_later", "tk_how", "tk_manage", "tk_planner"].map((h) => "Stops." + h), ...P.TABS.Tickets.map((h) => "Tickets." + h), ...P.TABS.TicketData.map((h) => "TicketData." + h)]);
   assert.deepEqual(Array.from(ctx.ensureColumns_()), []);
   assert.deepEqual(sheets.get("TicketData").grid[0], ["ticket", "n", "data"]);
 

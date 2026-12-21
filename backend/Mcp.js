@@ -504,7 +504,7 @@ function mcpTools_() {
   return [
     {
       name: "get_trip",
-      description: "Use this first to see the whole trip: its days, stops (each with its ticket details as text in tkRef, tkName, tkPeople and tkSeat, but never the ticket pictures, which only the app can add, read or remove), stays (each with its booking details as text in tkRef, tkName, tkPeople and tkRoom, but never its booking pictures, which only the app can add, read or remove), expenses and payments, who owes whom now, and the bookings still to make before the trip. Amounts owed are in Canadian dollars; simplify says whether the app shows everyone owed (fewest payments) or owed_direct (the trip’s one setting, the organiser’s).",
+      description: "Use this first to see the whole trip: its days, stops (each with its ticket details as text in tkRef, tkName, tkPeople and tkSeat, but never the ticket pictures, which only the app can add, read or remove), stays (each with its booking details as text in tkRef, tkName, tkPeople and tkRoom, but never its booking pictures, which only the app can add, read or remove), expenses and payments, who owes whom now, and the bookings still to make before the trip. A stop with fromPlanner true has its day, time, name, booked and fixed set in the planner (change those there); amounts owed are in Canadian dollars; simplify says whether the app shows everyone owed (fewest payments) or owed_direct (the trip’s one setting, the organiser’s).",
       args: {},
       run: mcpGetTrip_,
     },

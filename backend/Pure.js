@@ -43,7 +43,10 @@ var TABS = {
   // big line of its row in All days (blank: the app picks). All three typed in
   // the Sheet only: no action writes them.
   Days: ["date", "city", "title", "line_jp", "line_en", "line_colour", "from_jp", "from_en", "to_jp", "to_en", "lat", "lng", "tz", "kind", "main"],
-  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride"],
+  // planner, tk_planner, moved_from: the plan led by the planner's Plan tab
+  // (chi#16). The Chicago Sheet has them already (its own order); only a
+  // pull writes them.
+  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from"],
   // address_en, phone (issue 88): the stay as a visitor writes it on a form, and its phone.
   // self_checkin, entry (issue 136): "yes" for a self check-in stay, and how
   // to get in (the door code first). The entry is private: never in History's
@@ -733,6 +736,13 @@ function stopFromRow(o) {
     tz: dayZone_(o.tz),
     // The ride card's line (js/ride.js), as typed; a cell over 400 letters is no line (never one cut short).
     ride: cellText_(o.ride).length > 400 ? "" : cellText_(o.ride),
+    // Led by the planner's Plan tab (its day, time, name, booked and fixed),
+    // and its ticket details by the Tickets tab; the day it was moved from
+    // while its directions wait for a look (chi#16). Read from the cells each
+    // time: never written from a phone or the connector, never kept in the Log.
+    fromPlanner: cellText_(o.planner) === "yes",
+    tkFromPlanner: cellText_(o.tk_planner) === "yes",
+    movedFrom: cellDate_(o.moved_from),
   };
 }
 
@@ -1781,6 +1791,8 @@ function canUndo(entry, allEntries) {
   if (entry.kind === "planner") return false;
   // A link changed from the owner's phone (issue 92): the old key is gone, there is nothing to put back.
   if (entry.kind === "link") return false;
+  // A stop changed by the planner's Plan tab (chi#16): the next read would put it back.
+  if (entry.kind === "stop" && entry.via === "planner") return false;
   if (entry.undoneBy !== null && entry.undoneBy !== undefined && entry.undoneBy !== "") return false;
   for (var i = 0; i < allEntries.length; i++) {
     var o = allEntries[i];
@@ -2927,6 +2939,397 @@ function photoProbeRows() {
   return { data: data, probe: [fill("=0", PHOTO_LIMITS.thumbChars), "0012"] };
 }
 
+// What the Log keeps of an item: the item, minus what is read from the row
+// each time and never written back (a stop's fromPlanner, tkFromPlanner and
+// movedFrom, chi#16).
+var LOG_DROPS_ = { stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
+function logSnap_(kind, x) {
+  var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
+  if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;
+  var out = {};
+  Object.keys(x).forEach(function (k) { if (drop.indexOf(k) === -1) out[k] = x[k]; });
+  return out;
+}
+
+// ---- the plan, led by the planner's Plan tab (chi#16; README, Plan sync) ----
+// The planner's Plan tab holds one row per stop: its id, day, time, name,
+// booked and fixed. Its rows are untrusted text: these read them, and work
+// out (planJobs) what a pull would add, change, put back or take off in the
+// Stops tab. Nothing here talks to the planner or the Sheet.
+
+var PLAN_NEEDS_ = ["stop_id", "date", "time", "what"];
+var PLAN_MAX_ROWS_ = 200;
+// The fields of a stop the planner leads (the API's names; the Sheet's are the same).
+var PLAN_LED_ = ["date", "time", "title", "booked", "fixed"];
+// The planner's Tickets tab is followed once it has these (stop_id is added there by hand).
+var PLAN_TICKET_NEEDS_ = ["ticket_id", "stop_id", "status"];
+var PLAN_TICKET_MAX_ROWS_ = 300;
+// The most stops one read may take off; more (or more than half) and none are.
+var PLAN_MAX_REMOVALS_ = 8;
+// The most new stops one read may bring in, unless the planner leads at least
+// twice as many once this read's adoptions are in; more and none are.
+var PLAN_MAX_ADDS_ = 8;
+
+// A Plan tab day cell as "YYYY-MM-DD", or "". ISO text that is a real day is
+// itself, on the trip or not (validateStop judges that); a number is Sheets'
+// serial day; month-name text with a year is that day; month-name text with
+// no year is read in each of the trip's years, in order, and the first that
+// is a trip day wins (else the first answer).
+function planDay(v, dayDates) {
+  if (typeof v === "number") return bookByDay(v, NaN);
+  if (typeof v !== "string") return "";
+  var once = bookByDay(v, NaN);
+  if (once !== "") return once;
+  var years = [];
+  (dayDates || []).forEach(function (d) {
+    var y = Number(String(d).slice(0, 4));
+    if (isFinite(y) && years.indexOf(y) === -1) years.push(y);
+  });
+  var first = "";
+  for (var i = 0; i < years.length; i++) {
+    var day = bookByDay(v, years[i]);
+    if (day === "") continue;
+    if (dayDates.indexOf(day) !== -1) return day;
+    if (first === "") first = day;
+  }
+  return first;
+}
+
+// A Plan tab time cell -> { ok: true, value: "HH:MM" or "" } | { ok: false }.
+// Blank is no set time. A number is a time cell (a fraction of a day). Text:
+// H:MM or HH:MM, seconds dropped, with am or pm in any case, with or without
+// a space or dots (7:00 PM is 19:00, 12:15 am is 00:15).
+var PLAN_TIME_RE_ = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?(?:\s*([AaPp])\.?\s*[Mm]\.?)?$/;
+function planTime(v) {
+  if (typeof v === "number" || v instanceof Date) {
+    var t = cellTime_(v);
+    return t === "" ? { ok: false } : { ok: true, value: t };
+  }
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return { ok: true, value: "" };
+  if (typeof v !== "string") return { ok: false };
+  var m = PLAN_TIME_RE_.exec(v.trim());
+  if (!m) return { ok: false };
+  var h = Number(m[1]);
+  if (m[3]) {
+    if (h < 1 || h > 12) return { ok: false };
+    var pm = m[3].toLowerCase() === "p";
+    h = h % 12 + (pm ? 12 : 0);
+  } else if (h > 23) {
+    return { ok: false };
+  }
+  return { ok: true, value: pad2_(h) + ":" + m[2] };
+}
+
+// A Plan tab yes/no cell: yes, true, a ticked box, y, x or a tick mark; for
+// booked, also text that starts with the word Booked.
+function planYes(v, booked) {
+  if (plannerYes_(v)) return true;
+  var t = plannerText_(v).toLowerCase();
+  if (t === "y" || t === "x" || t === "✓") return true;
+  return booked === true && isBooked(v);
+}
+
+// rows: the Plan tab as Sheets hands it back from A1 (null or [] when there
+// is no tab); dayDates: the trip's days.
+// -> { stops: [{ id, row, date, time, timeOk, title, booked, fixed }],
+// problems: [{ id, message, row, what }], missing, capped, blind, columns }:
+// row is the sheet's own row number; missing is why the tab can't be read at
+// all (else null); capped: more than 200 rows; blind: a row's id could not be
+// read (or the tab was cut), so no stop may be taken off on this read;
+// columns: { booked, fixed }, whether the header has each (an absent one
+// reads as no here; planJobs leaves the stops' own flags as they are).
+function planFromRows(rows, dayDates) {
+  var list = Array.isArray(rows) ? rows : [];
+  var none = function (message) { return { stops: [], problems: [], missing: message, capped: false, blind: true, columns: { booked: false, fixed: false } }; };
+  if (!list.length) return none("The planner has no Plan tab to read.");
+  var h = headerAt_(list, PLAN_NEEDS_);
+  if (h === -1) return none("The planner’s Plan tab has no row with the columns stop_id, date, time and what.");
+  var head = headOf_(list[h]);
+  var width = headWidth_(head);
+  var cell = function (row, name) {
+    var c = head.indexOf(name);
+    return c === -1 || !Array.isArray(row) ? "" : row[c];
+  };
+  var stops = [];
+  var problems = [];
+  var seen = {};
+  var read = 0;
+  var capped = false;
+  for (var r = h + 1; r < list.length; r++) {
+    var row = list[r];
+    // A blank row never ends the table.
+    if (plannerBlank_(row, width)) continue;
+    if (read === PLAN_MAX_ROWS_) {
+      capped = true;
+      break;
+    }
+    read++;
+    if (headerAt_([row], PLAN_NEEDS_) === 0) continue;
+    var id = plannerText_(cell(row, "stop_id"));
+    var what = plannerWhat_(cell(row, "what"));
+    // A heading line ("Tue Dec 29"): no id and no day.
+    if (id === "" && plannerText_(cell(row, "date")) === "") continue;
+    if (id === "") {
+      problems.push({ id: "", message: "That row has no id, so it wasn’t brought in.", row: r + 1, what: what });
+      continue;
+    }
+    if (!ID_RE_.test(id)) {
+      problems.push({ id: "", message: "That row’s id isn’t usable.", row: r + 1, what: what });
+      continue;
+    }
+    if (seen[id] === true) {
+      problems.push({ id: id, message: "That id is in the Plan tab twice.", row: r + 1, what: what });
+      continue;
+    }
+    seen[id] = true;
+    var time = planTime(cell(row, "time"));
+    stops.push({
+      id: id,
+      row: r + 1,
+      date: planDay(cell(row, "date"), dayDates),
+      time: time.ok ? time.value : "",
+      timeOk: time.ok,
+      title: plannerText_(cell(row, "what")),
+      booked: planYes(cell(row, "booked"), true),
+      fixed: planYes(cell(row, "fixed"), false),
+    });
+  }
+  return { stops: stops, problems: problems, missing: null, capped: capped, blind: problems.length > 0 || capped, columns: { booked: head.indexOf("booked") !== -1, fixed: head.indexOf("fixed") !== -1 } };
+}
+
+
+// The different non-blank values, in order.
+function planUniq_(values) {
+  var out = [];
+  values.forEach(function (v) { if (v !== "" && out.indexOf(v) === -1) out.push(v); });
+  return out;
+}
+
+// The column of the Tickets tab each ticket detail comes from.
+var PLAN_TICKET_SOURCES_ = [["tkRef", "confirmation"], ["tkName", "holder"], ["tkPeople", "traveler"], ["tkSeat", "seat"]];
+
+// rows: the planner's Tickets tab as Sheets hands it back from A1; names: the
+// people on the trip. Until it has a stop_id column (with ticket_id and
+// status) it is not linked, and that is not a problem. While any of the four
+// detail columns (confirmation, holder, traveler, seat) is missing it is not
+// linked either, with one problem: no detail is changed or let go, so a
+// renamed column never blanks or locks one.
+// -> { linked, byStop: { [stopId]: { tkRef, tkName, tkPeople, tkSeat } },
+// problems, found }: from the rows whose status is active, per stop; found:
+// which of the four detail columns the header has. A problem's what is a few
+// words of the row's title, never a ticket value.
+function planTicketsFromRows(rows, names) {
+  var list = Array.isArray(rows) ? rows : [];
+  var off = { linked: false, byStop: {}, problems: [], found: [] };
+  if (!list.length) return off;
+  var h = headerAt_(list, PLAN_TICKET_NEEDS_);
+  if (h === -1) return off;
+  var head = headOf_(list[h]);
+  var found = PLAN_TICKET_SOURCES_.map(function (x) { return x[1]; }).filter(function (c) { return head.indexOf(c) !== -1; });
+  var lacking = PLAN_TICKET_SOURCES_.map(function (x) { return x[1]; }).filter(function (c) { return head.indexOf(c) === -1; });
+  if (lacking.length) {
+    var named = lacking.length === 1 ? lacking[0] : lacking.slice(0, -1).join(", ") + " and " + lacking[lacking.length - 1];
+    return { linked: false, byStop: {}, found: found, problems: [{ id: "", message: "The planner’s Tickets tab has no " + named + " column" + (lacking.length === 1 ? "" : "s") + ", so no ticket details were changed.", row: null, what: "" }] };
+  }
+  var width = headWidth_(head);
+  var cell = function (row, name) {
+    var c = head.indexOf(name);
+    return c === -1 || !Array.isArray(row) ? "" : plannerText_(row[c]);
+  };
+  var rowsOf = {};
+  var order = [];
+  var problems = [];
+  var read = 0;
+  for (var r = h + 1; r < list.length; r++) {
+    var row = list[r];
+    if (plannerBlank_(row, width)) continue;
+    if (read === PLAN_TICKET_MAX_ROWS_) break;
+    read++;
+    if (headerAt_([row], PLAN_TICKET_NEEDS_) === 0) continue;
+    var stop = cell(row, "stop_id");
+    if (stop === "" || cell(row, "status").toLowerCase() !== "active") continue;
+    if (!ID_RE_.test(stop)) {
+      problems.push({ id: "", message: "That ticket row’s stop id isn’t usable.", row: r + 1, what: plannerWhat_(cell(row, "title")) });
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rowsOf, stop)) {
+      rowsOf[stop] = [];
+      order.push(stop);
+    }
+    rowsOf[stop].push({ ref: cell(row, "confirmation"), holder: cell(row, "holder"), traveler: cell(row, "traveler"), seat: cell(row, "seat") });
+  }
+  var everyone = (names || []).join(", ");
+  var byStop = {};
+  order.forEach(function (stop) {
+    var got = rowsOf[stop];
+    var people = got.map(function (x) { return x.traveler.toLowerCase() === "all" ? everyone : x.traveler; });
+    var seated = got.filter(function (x) { return x.seat !== ""; });
+    var seats = planUniq_(seated.map(function (x) { return x.seat; }));
+    var seat = seats.length === 0 ? "" : seats.length === 1 ? seats[0] : seated.map(function (x) { return (x.traveler + " " + x.seat).trim(); }).join(", ");
+    byStop[stop] = {
+      tkRef: cutText_(planUniq_(got.map(function (x) { return x.ref; })).join(" / "), TICKET_LIMITS.fact),
+      tkName: cutText_(planUniq_(got.map(function (x) { return x.holder; })).join(", "), TICKET_LIMITS.fact),
+      tkPeople: cutText_(planUniq_(people).join(", "), TICKET_LIMITS.fact),
+      tkSeat: cutText_(seat, TICKET_LIMITS.fact),
+    };
+  });
+  return { linked: true, byStop: byStop, problems: problems, found: found };
+}
+
+var PLAN_TICKET_COLS_ = [["tkRef", "tk_ref"], ["tkName", "tk_name"], ["tkPeople", "tk_people"], ["tkSeat", "tk_seat"]];
+
+// What is said of the new stops held with the removals (adds: how many).
+function planAddsToo_(adds) {
+  if (!adds) return "";
+  return adds === 1 ? " Its 1 new stop wasn’t brought in either." : " Its " + adds + " new stops weren’t brought in either.";
+}
+
+function planBlind_(n, adds) {
+  return (n === 1 ? "1 stop is" : n + " stops are") + " not in the Plan tab, and a row there has no usable id. Nothing was taken off: fix that row first." + planAddsToo_(adds);
+}
+
+function planTooMany_(n, adds) {
+  return "The Plan tab no longer lists " + n + (n === 1 ? " stop" : " stops") + ". That is too many to take off at once, so none were. If it’s meant, take them off a few at a time." + planAddsToo_(adds);
+}
+
+function planAddsTooMany_(n) {
+  return "The Plan tab has " + n + " stops the app doesn’t have yet. That is too many to bring in at once, so none were. If it’s meant, add them a few at a time.";
+}
+
+// The planner's five fields of a stop.
+function planLed_(s) {
+  return { date: s.date, time: s.time, title: s.title, booked: s.booked, fixed: s.fixed };
+}
+
+// What a pull would do. read: planFromRows; tix: planTicketsFromRows (or the
+// not-linked shape); current: [{ stop, led, tkLed }] for every Stops row with
+// an id (stop as stopFromRow reads it; led its fromPlanner, tkLed its
+// tkFromPlanner); appStops: whether a phone may add stops of its own.
+// -> { adds: [{ id, row, what, value, tk }], edits: [{ id, row, what, cols,
+// action, next }], removals: [{ id, what }], same, onlyInApp: [{ id, date,
+// time, title }], problems, held, heldAdds }: cols are the Sheet columns an edit
+// writes; action "edit", "restore" or "adopt" (only the markers change);
+// value is the new stop (validateStop's), tk its ticket facts or null; held
+// is how many stops were not taken off because of a guard, heldAdds how
+// many new ones were not brought in.
+function planJobs(read, tix, current, dayDates, appStops) {
+  tix = tix || { linked: false, byStop: {}, problems: [] };
+  var byId = {};
+  current.forEach(function (c) { byId[c.stop.id] = c; });
+  var inPlan = {};
+  read.stops.forEach(function (p) { inPlan[p.id] = true; });
+  var out = { adds: [], edits: [], removals: [], same: 0, onlyInApp: [], problems: read.problems.concat(tix.problems), held: 0, heldAdds: 0 };
+  var factsOf = function (id) { return tix.linked && Object.prototype.hasOwnProperty.call(tix.byStop, id) ? tix.byStop[id] : null; };
+  // A booked or fixed column the header lacks (renamed, deleted): each stop
+  // keeps its own flag, and the list says so.
+  var absent = ["booked", "fixed"].filter(function (k) { return read.columns && read.columns[k] === false; });
+  absent.forEach(function (k) {
+    out.problems.push({ id: "", message: "The planner’s Plan tab has no " + k + " column, so every stop’s " + k + " was left as it was.", row: null, what: "" });
+  });
+
+  read.stops.forEach(function (p) {
+    var c = Object.prototype.hasOwnProperty.call(byId, p.id) ? byId[p.id] : null;
+    var what = plannerWhat_(p.title);
+    var kept = c ? " Left as it was." : "";
+    if (!p.timeOk) {
+      out.problems.push({ id: p.id, message: "Use a time like 14:30." + kept, row: p.row, what: what });
+      return;
+    }
+    var want = c ? stopFields_(c.stop) : { id: p.id };
+    PLAN_LED_.forEach(function (k) { want[k] = absent.indexOf(k) === -1 ? p[k] : c ? c.stop[k] : false; });
+    want.id = p.id;
+    var v = validateStop(want, dayDates);
+    if (!v.ok) {
+      out.problems.push({ id: p.id, message: v.message + kept, row: p.row, what: what });
+      return;
+    }
+    var f = factsOf(p.id);
+    if (!c) {
+      out.adds.push({ id: p.id, row: p.row, what: what, value: v.value, tk: f });
+      return;
+    }
+    var was = stopToRow(planLed_(c.stop));
+    var now = stopToRow(planLed_(v.value));
+    var cols = {};
+    Object.keys(now).forEach(function (k) { if (!same_(now[k], was[k])) cols[k] = now[k]; });
+    var edited = Object.keys(cols).length > 0;
+    if (!c.led) cols.planner = "yes";
+    if (c.stop.deleted) cols.deleted_at = "";
+    if (v.value.date !== c.stop.date) {
+      var directions = c.stop.gettingThere !== "" || c.stop.travelMin > 0;
+      if (v.value.date === c.stop.movedFrom) cols.moved_from = "";
+      else if (c.stop.movedFrom === "" && directions) cols.moved_from = c.stop.date;
+    }
+    // The ticket details the Tickets tab leads, once it names stops: when no
+    // active row names this stop any more, the details stay and are the app's again.
+    if (tix.linked) {
+      if (f) {
+        PLAN_TICKET_COLS_.forEach(function (tc) {
+          if (f[tc[0]] !== c.stop[tc[0]]) {
+            cols[tc[1]] = f[tc[0]];
+            edited = true;
+          }
+        });
+        if (!c.tkLed) cols.tk_planner = "yes";
+      } else if (c.tkLed) {
+        cols.tk_planner = "";
+      }
+    }
+    if (Object.keys(cols).length === 0) {
+      out.same++;
+      return;
+    }
+    var action = c.stop.deleted ? "restore" : edited ? "edit" : "adopt";
+    out.edits.push({ id: p.id, row: p.row, what: what, cols: cols, action: action, next: planLed_(v.value) });
+  });
+
+  // Stops going and coming are held together: when removals are held (a
+  // blind read, or too many), so is every add, said in the same line; and
+  // more than PLAN_MAX_ADDS_ new stops, when that is more than half the
+  // stops the planner leads after this read's adoptions, are held on their own.
+  var gone = current.filter(function (c) { return !c.stop.deleted && !inPlan[c.stop.id] && (c.led || !appStops); });
+  var adds = out.adds.length;
+  if (read.blind) {
+    if (gone.length) {
+      out.problems.push({ id: "", message: planBlind_(gone.length, adds), row: null, what: "" });
+      out.held = gone.length;
+    }
+  } else if (gone.length) {
+    var base = current.filter(function (c) { return !c.stop.deleted && (appStops ? c.led : true); }).length;
+    if (gone.length > PLAN_MAX_REMOVALS_ || gone.length * 2 > base) {
+      out.problems.push({ id: "", message: planTooMany_(gone.length, adds), row: null, what: "" });
+      out.held = gone.length;
+    } else {
+      out.removals = gone.map(function (c) { return { id: c.stop.id, what: plannerWhat_(c.stop.title) }; });
+    }
+  }
+  // The stops the planner leads once this read's adoptions are in: the live ones it lists.
+  var ledAfter = current.filter(function (c) { return !c.stop.deleted && inPlan[c.stop.id]; }).length;
+  if (out.held > 0 || (adds > PLAN_MAX_ADDS_ && adds * 2 > ledAfter)) {
+    if (out.held === 0) out.problems.push({ id: "", message: planAddsTooMany_(adds), row: null, what: "" });
+    out.heldAdds = adds;
+    out.adds = [];
+  }
+  if (appStops) {
+    out.onlyInApp = current.filter(function (c) { return !c.stop.deleted && !c.led && !inPlan[c.stop.id]; }).map(function (c) {
+      return { id: c.stop.id, date: c.stop.date, time: c.stop.time, title: c.stop.title };
+    });
+  }
+  return out;
+}
+
+// The fields of a stop a person can change, as a fresh object (Actions.js
+// planFields_ for a stop, which Pure.js cannot reach).
+// Kept in step with planKind_("stop").fields (tests/plan-sync.test.cjs checks it).
+var STOP_FIELDS_ = ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride"];
+function stopFields_(s) {
+  var out = { id: s.id };
+  STOP_FIELDS_.forEach(function (k) { out[k] = s[k]; });
+  return out;
+}
+
+
 if (typeof module !== "undefined") {
-  module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows };
+  module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows,
+    logSnap_, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
 }

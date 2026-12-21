@@ -75,6 +75,17 @@ var MSG_ = {
   simplifyOwnerOnly: "Only {owner} can change this",
   ownLink: "Open your own link to change an e-Transfer address.",
   notYourClaim: "Someone else is on this one. Ask them to hand it back first.",
+  // The plan, led by the planner's Plan tab (chi#16).
+  plannerLed: "The day, time and name of this stop come from the planner. Change them there and they come in here.",
+  plannerOwnsStop: "This stop comes from the planner. Take its row out there and it goes from here.",
+  plannerTookOff: "This stop was taken off in the planner. Put its row back there and it comes back here.",
+  plannerTicket: "This stop’s ticket details come from the planner’s Tickets tab. Change them there.",
+  plannerUndo: "That change came from the planner. Change it there and it comes in here.",
+  planMoved: "Moved from {day} in the planner. Check how to get there.",
+  planAddOff: "New stops go in the planner’s Plan tab. They come in here within a few minutes.",
+  planDiffOwnerOnly: "Only {owner} can run the plan check.",
+  planDiffSoon: "The plan check was run less than a minute ago. Try again in a minute.",
+  planTakeOff: "The planner leads the plan now: its changes come in by themselves.",
   // Tickets from the planner's list (auto-add).
   listOwnerOnly: "Only {owner} can bring in tickets from the list.",
   noDesk: "The list’s ticket files aren’t set up yet. Ask {owner} to set up the ticket shelf.",
@@ -127,6 +138,21 @@ var TODO_PULL_GAP_MS_ = 10 * 60 * 1000;
 var TODO_MAX_WRITES_ = 15;
 var TODO_MAX_RETRIES_ = 2;
 var TODO_FORCE_GAP_MS_ = 30 * 1000;
+// The plan (chi#16): the planner's Plan tab leads each stop's day, time, name,
+// booked and fixed, and whether it exists; its Tickets tab, once it has a
+// stop_id column, a stop's four ticket details. A phone's own ask reads the
+// planner at most once a minute, any ask at most every 15 seconds; a pull
+// writes at most 15 stops. PLAN_APP_STOPS_: a phone may still add stops of
+// its own. PLAN_MAX_REMOVALS_ is in Pure.js. Off until the Script Property
+// PLAN_FOLLOW is "on".
+var PLAN_TAB_ = "Plan";
+var PLAN_TICKETS_TAB_ = "Tickets";
+var PLAN_AUTO_GAP_MS_ = 60000;
+var PLAN_FORCE_GAP_MS_ = 15000;
+var PLAN_MAX_WRITES_ = 15;
+var PLAN_APP_STOPS_ = true;
+// The four ticket details the planner's Tickets tab can lead.
+var PLAN_TICKET_FACTS_ = ["tkRef", "tkName", "tkPeople", "tkSeat"];
 
 // The trip plan: stops, stays and day headers differ only in these. `key` is
 // the column a row is found by (and the Log's ref); `fields` are the API
@@ -274,7 +300,7 @@ function reportError_(where, e, extra) {
 // What the check key and the connector may ask for; a person's key and the
 // shared key may ask for anything. The check key reads only what a phone's
 // start needs, and runs migrate.
-var CHECK_ACTIONS_ = ["load", "rev", "history", "migrate"];
+var CHECK_ACTIONS_ = ["load", "rev", "history", "migrate", "planDiff"];
 // The connector reads and writes through its tools only.
 var CLAUDE_ACTIONS_ = ["load", "history", "syncPayments", "addExpense", "addStop", "updateStop", "deleteStop", "saveStay", "deleteStay", "setDay", "undo",
   // Listed only so they answer their own "do this one in the app" sentence.
@@ -337,8 +363,17 @@ function dispatch_(body, holder, pre) {
   // own key only (the claudeLink rule); never the check key, the shared key
   // or the connector (neither list names them). No lock: nothing is written
   // but the time of the last look.
+  // The plan's dry run (chi#16): what a pull would do, read only. The check
+  // key (from a terminal) and the trip's first person on their own link.
+  if (action === "planDiff") {
+    var diffOwner = peopleNames_()[0];
+    if (holder.kind !== "check" && !(holder.kind === "person" && holder.name === diffOwner)) return err_("bad_input", MSG_.planDiffOwnerOnly.replace("{owner}", diffOwner || "the trip’s organiser"));
+    return planDiff_();
+  }
   if (action === "planDiffs") {
     if (!ownerOnly_(holder)) return err_("bad_input", "Only the organiser on their own link can take changes from the planner.");
+    // While the trip follows the planner's Plan tab (chi#16) its changes come in by themselves.
+    if (planFollow_()) return err_("planner_led", MSG_.planTakeOff);
     return planDiffs_(args);
   }
   if (action === "listTickets" || action === "listTicketFile") {
@@ -388,6 +423,7 @@ function dispatch_(body, holder, pre) {
     case "setTicketRole": write = setTicketRole_; break;
     case "syncPayments": write = null; break;
     case "syncTodos": write = null; break;
+    case "syncPlan": write = null; break;
     default: return err_("bad_input", MSG_.badAction);
   }
   var names = pre && pre.people ? namesOf_(pre.people) : peopleNames_();
@@ -405,6 +441,7 @@ function dispatch_(body, holder, pre) {
   // Reads the planner first, then takes the lock itself.
   if (action === "syncPayments") return syncPayments_(args, ctx);
   if (action === "syncTodos") return syncTodos_(args, ctx);
+  if (action === "syncPlan") return syncPlan_(args, ctx);
   // Fetching the day's rate can take a few seconds; do it before taking the lock.
   // An edit uses it only for a US dollar line saved with no rate (#119); the day's
   // rate is almost always kept already, so this is a property read.
@@ -498,7 +535,7 @@ function appendLog_(ctx, action, kind, ref, summary, before, after, undoes) {
   setProp_("LOGSEQ", String(id));
   var row = {
     id: id, at: nowIso_(), who: ctx.actor, via: ctx.via, action: action, kind: kind, ref: ref, summary: summary,
-    before: before ? JSON.stringify(before) : "", after: after ? JSON.stringify(after) : "",
+    before: before ? JSON.stringify(logSnap_(kind, before)) : "", after: after ? JSON.stringify(logSnap_(kind, after)) : "",
     undoes: undoes === null || undoes === undefined ? "" : undoes, undone_by: "",
   };
   appendObj_("Log", row);
@@ -581,7 +618,7 @@ function tripInfo_() {
 // The Script Properties load reads, in one getProperties() (issue 16).
 // SEEN (issue 96, the owner's roll call) and PERSON_KEYS (only each link's
 // day, for that roll call) come in the same read: no read of their own.
-var LOAD_PROPS_ = ["REV", "PLANNER_ID", "TODOS_PULLED_AT", "PAYMENTS_PULLED_AT", "PAYMENT_PROBLEMS", "TODO_PROBLEMS", "TICKET_DESK_URL", "TICKET_DESK_KEY", "SEEN", "PERSON_KEYS", "LINKS_PHONE", "PHOTO_DESK"];
+var LOAD_PROPS_ = ["REV", "PLANNER_ID", "PLAN_FOLLOW", "PLAN_PULLED_AT", "PLAN_PROBLEMS", "TODOS_PULLED_AT", "PAYMENTS_PULLED_AT", "PAYMENT_PROBLEMS", "TODO_PROBLEMS", "TICKET_DESK_URL", "TICKET_DESK_KEY", "SEEN", "PERSON_KEYS", "LINKS_PHONE", "PHOTO_DESK"];
 
 // Whether a person's phone shows the Photo Desk's key in its bottom bar (look
 // A, 2026-12-11): "on" only on a person's own key with the switch on, else
@@ -613,6 +650,8 @@ function load_(holder, pre, args) {
   if (wrong) return err_("wrong_trip", wrong);
   var rate = getRateInfo_();
   var book = stampBook_();
+  // As planFollow_ reads it (chi#16).
+  var following = plannerLinked && props.PLAN_FOLLOW === "on";
   var data = {
     trip: trip,
     people: (pre && pre.people ? pre.people : peopleRows_()).map(personFromRow).map(function (p) {
@@ -634,7 +673,8 @@ function load_(holder, pre, args) {
         st.tkHow = "";
         st.tkManage = "";
       }
-      return st;
+      // Not following the planner: every stop is the app's, whatever its cells say.
+      return stopShown_(st, following);
     }),
     stays: readTable_("Stays").filter(function (r) { return cellText_(r.id) !== ""; }).map(stayFromRow).map(function (sy) {
       // The same for a stay's booking, and for how to get in (issue 136: a door code).
@@ -679,7 +719,11 @@ function load_(holder, pre, args) {
     stamps: book.stamps,
     paymentProblems: plannerProblemsFrom_(props.PAYMENT_PROBLEMS),
     todoProblems: plannerProblemsFrom_(props.TODO_PROBLEMS),
+    // The plan led by the planner's Plan tab (chi#16): off until PLAN_FOLLOW is on.
+    planFollow: following,
+    planPulledAt: following ? props.PLAN_PULLED_AT || "" : "",
   };
+  data.planProblems = planProblemsShown_(data.stops, following, props.PLAN_PROBLEMS);
   // The ticket pictures (never their data), once migrate has made the tabs;
   // until then the key is left out and the phones show no tickets.
   // Not those on a removed stop (minor 6) or a removed stay: putting it back brings them back.
@@ -1339,8 +1383,18 @@ function editPlanItem_(kind, ref, cur, next, ctx) {
 
 function planReply_(kind, item, logId) {
   var data = { logId: logId };
-  data[kind] = item;
+  data[kind] = kind === "stop" ? stopShown_(item, planFollow_()) : item;
   return data;
+}
+
+// A stop as a reply gives it: while the app does not follow the planner,
+// every stop is the app's, whatever its cells say (chi#16).
+function stopShown_(st, following) {
+  if (following || !st) return st;
+  st.fromPlanner = false;
+  st.tkFromPlanner = false;
+  st.movedFrom = "";
+  return st;
 }
 
 // Coordinates come only from the app (a pasted Maps link) or locate: the
@@ -1350,6 +1404,8 @@ function claudeCoords_(input, ctx) {
 }
 
 function addStop_(args, ctx) {
+  // Every stop is a Plan tab row: none is added here (chi#16, PLAN_APP_STOPS_ false).
+  if (!PLAN_APP_STOPS_ && planFollow_()) return err_("planner_led", MSG_.planAddOff);
   if (claudeCoords_(args.stop, ctx)) return err_("bad_input", MSG_.stopPatchKey);
   var v = validateStop(args.stop, tripDates_());
   if (!v.ok) return err_("bad_input", v.message);
@@ -1409,6 +1465,15 @@ function updateStop_(args, ctx) {
   merged.id = id;
   var v = validateStop(merged, tripDates_());
   if (!v.ok) return err_("bad_input", v.message);
+  // A stop the planner leads (chi#16): its five fields change only there. A
+  // key that restates the value it has passes (an older phone sends the whole stop).
+  var following = planFollow_();
+  if (following && cur.fromPlanner && keys.some(function (k) { return PLAN_LED_.indexOf(k) !== -1 && !same_(v.value[k], cur[k]); })) {
+    return err_("planner_led", MSG_.plannerLed);
+  }
+  if (following && cur.tkFromPlanner && keys.some(function (k) { return PLAN_TICKET_FACTS_.indexOf(k) !== -1 && v.value[k] !== cur[k]; })) {
+    return err_("planner_led", MSG_.plannerTicket);
+  }
   if (factsNeedMigrate_(v.value)) return err_("needs_migrate", MSG_.needsMigrate);
   if (driverNeedsMigrate_(v.value)) return err_("needs_migrate", MSG_.needsMigrate);
   if (laterNeedsMigrate_(v.value)) return err_("needs_migrate", MSG_.needsMigrate);
@@ -1417,7 +1482,14 @@ function updateStop_(args, ctx) {
     v.value.lat = "";
     v.value.lng = "";
   }
-  return editPlanItem_("stop", id, cur, v.value, ctx);
+  var done = editPlanItem_("stop", id, cur, v.value, ctx);
+  // Moved by the planner to another day: once its directions or minutes are
+  // changed they have had their look.
+  if (following && done.ok && cur.movedFrom !== "" && (v.value.gettingThere !== cur.gettingThere || v.value.travelMin !== cur.travelMin)) {
+    updateById_("Stops", id, { moved_from: "" });
+    if (done.data && done.data.stop) done.data.stop.movedFrom = "";
+  }
+  return done;
 }
 
 // ---- where things are: locate ----
@@ -1654,10 +1726,24 @@ function setPlanDeleted_(kind, args, ctx, deleted) {
   if (!row) return err_("not_found", plan.missing);
   var cur = plan.fromRow(row);
   if (cur.deleted === deleted) return ok_(planReply_(kind, cur, null), rev_());
+  // Whether a stop exists is the planner's, for the stops it leads (chi#16).
+  if (kind === "stop" && planFollow_()) {
+    if (deleted && cur.fromPlanner) return err_("planner_led", MSG_.plannerOwnsStop);
+    if (!deleted && plannerTookOff_(id)) return err_("planner_led", MSG_.plannerTookOff);
+  }
   var saved = writePlan_(plan, id, { deleted_at: deleted ? nowIso_() : "" });
   var action = deleted ? "delete" : "restore";
   var log = appendLog_(ctx, action, kind, id, summarize(action, kind, cur, saved), cur, saved);
   return ok_(planReply_(kind, saved, log.id), bumpRev_());
+}
+
+// Whether a stop's last History line is the planner taking it off (chi#16).
+function plannerTookOff_(id) {
+  var last = null;
+  logRows_().forEach(function (r) {
+    if (cellText_(r.kind) === "stop" && cellText_(r.ref) === id && (last === null || Number(r.id) > Number(last.id))) last = r;
+  });
+  return last !== null && cellText_(last.action) === "delete" && cellText_(last.via) === "planner";
 }
 
 function setDay_(args, ctx) {
@@ -3368,6 +3454,258 @@ function undoTicket_(entry, rows, ctx) {
   return ok_({ entry: shown, logId: log.id, ticket: saved }, bumpRev_());
 }
 
+// ---- the plan, led by the planner's Plan tab (chi#16) ----
+// One owner per field, one direction: the planner's Plan tab owns a stop's
+// day, time, name, booked and fixed, and whether it exists; the app owns
+// everything else. The app reads the planner and never writes to it: no
+// write here goes anywhere but the app's own Stops tab and Log. A pull reads
+// the planner with no lock held, then writes the Stops tab under the app's
+// lock (R49), one row per stop, at most PLAN_MAX_WRITES_ a pull. Until the
+// owner sets the Script Property PLAN_FOLLOW to "on" nothing here reads the
+// planner (planDiff, the dry run, excepted) and every stop is the app's.
+// The planner's id is never in a reply or a log. (Its last full pull's print
+// is PLAN_SYNC_PRINT: PLAN_PRINT is the plan look's, issue 155.)
+
+// Whether the app follows the planner's Plan tab.
+function planFollow_() {
+  return plannerId_() !== null && getProp_("PLAN_FOLLOW") === "on";
+}
+
+// A pull's answer when nothing was read or written.
+function planZero_(extra) {
+  var out = { added: 0, changed: 0, removed: 0, restored: 0, adopted: 0, same: 0, problems: [], more: false, pulledAt: getProp_("PLAN_PULLED_AT") || "" };
+  Object.keys(extra).forEach(function (k) { out[k] = extra[k]; });
+  return ok_(out, rev_());
+}
+
+// The planner's Plan tab, read with no lock held. -> { rows } | { error }.
+function planRead_() {
+  try {
+    return { rows: plannerTab_(PLAN_TAB_) };
+  } catch (e) {
+    return { error: err_("planner_unreadable", MSG_.plannerUnreadable) };
+  }
+}
+
+// The planner's Tickets tab as planTicketsFromRows reads it, read with no
+// lock held. A read that fails is not linked this time, with one problem:
+// the stops still come in, and no ticket detail is let go.
+function planTickets_(names) {
+  try {
+    return planTicketsFromRows(plannerTab_(PLAN_TICKETS_TAB_), names);
+  } catch (e) {
+    return { linked: false, byStop: {}, problems: [{ id: "", message: "The planner’s Tickets tab couldn’t be read this time.", row: null, what: "" }] };
+  }
+}
+
+// Every Stops row with an id, as planJobs takes it: { stop, led, tkLed }.
+function planCurrent_() {
+  return readTable_("Stops").filter(function (r) { return cellText_(r.id) !== ""; }).map(function (r) {
+    var stop = stopFromRow(r);
+    return { stop: stop, led: stop.fromPlanner, tkLed: stop.tkFromPlanner };
+  });
+}
+
+// Milliseconds since the later of two stamps (Script Properties); NaN when neither is set.
+function planSince_(keys) {
+  var last = NaN;
+  keys.forEach(function (k) {
+    var t = Date.parse(getProp_(k) || "");
+    if (isFinite(t) && !(t <= last)) last = t;
+  });
+  return Date.parse(nowIso_()) - last;
+}
+
+function syncPlan_(args, ctx) {
+  if (args.auto !== undefined && typeof args.auto !== "boolean") return err_("bad_input", MSG_.badRequest);
+  if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
+  if (!planFollow_()) return planZero_({ off: true, skipped: true });
+  if (!hasColumn_("Stops", "moved_from")) return err_("needs_migrate", MSG_.needsMigrate);
+  // The gaps count from the last pull, or the last read that failed
+  // (PLAN_TRIED_AT), so a broken planner is not read on every ask.
+  var since = planSince_(["PLAN_PULLED_AT", "PLAN_TRIED_AT"]);
+  if (since >= 0 && (since < PLAN_FORCE_GAP_MS_ || (args.auto === true && since < PLAN_AUTO_GAP_MS_))) return planZero_({ skipped: true });
+
+  var started = nowIso_();
+  var got = planRead_();
+  if (got.error) {
+    setProp_("PLAN_TRIED_AT", started);
+    return got.error;
+  }
+  var tix = planTickets_(ctx.names);
+  // When the reads were done: their data is from between started and this.
+  var finished = nowIso_();
+  var dayDates = tripDates_();
+  var read = planFromRows(got.rows, dayDates);
+  if (read.missing) {
+    setProp_("PLAN_TRIED_AT", started);
+    return err_("planner_columns", read.missing);
+  }
+
+  // The same tab as at the last full pull, and no write to the app's Sheet
+  // since (rev): nothing can differ, so no lock and no Stops read.
+  var print = sha256Hex_(JSON.stringify([read.stops, read.problems, read.capped, tix]));
+  if (args.auto === true && getProp_("PLAN_SYNC_PRINT") === print + "|" + rev_()) {
+    setProp_("PLAN_PULLED_AT", started);
+    return planZero_({ unchanged: true, pulledAt: started });
+  }
+  return withLock_(function () {
+    // Another pull landed whose reads ended after this one's began
+    // (PLAN_READ_AT is when a landed pull's reads ended): the two reads
+    // overlapped, and this one's data may be the older, so it must not put
+    // old values back. Dropped; the next ask reads again. A read that began
+    // after the landed one ended is newer and goes through.
+    var landed = Date.parse(getProp_("PLAN_READ_AT") || "");
+    if (isFinite(landed) && landed > Date.parse(started)) return planZero_({ skipped: true });
+    var done = pullPlan_(read, tix, dayDates, ctx);
+    setProp_("PLAN_READ_AT", finished);
+    setProp_("PLAN_PROBLEMS", JSON.stringify(plannerProblemsToStore_(started, done.data.problems)));
+    // A pull cut short (more to write) is not done: the next one carries on at once.
+    if (!done.data.more) {
+      setProp_("PLAN_PULLED_AT", started);
+      setProp_("PLAN_SYNC_PRINT", print + "|" + rev_());
+      done.data.pulledAt = started;
+    } else {
+      delProp_("PLAN_SYNC_PRINT");
+    }
+    return done;
+  });
+}
+
+// The pull's writes to the Stops tab, under the app's lock: edits, then
+// adds, then removals, one row write per stop, at most PLAN_MAX_WRITES_.
+// Each change but an adoption is one History line, via the planner, in the
+// trip's first person's name; an adoption only marks the stop as the planner's.
+function pullPlan_(read, tix, dayDates, ctx) {
+  var who = { actor: ctx.names[0], via: "planner", names: ctx.names };
+  var current = planCurrent_();
+  var byId = {};
+  current.forEach(function (c) { byId[c.stop.id] = c.stop; });
+  var jobs = planJobs(read, tix, current, dayDates, PLAN_APP_STOPS_);
+  var out = { added: 0, changed: 0, removed: 0, restored: 0, adopted: 0, same: jobs.same, problems: jobs.problems, more: false, held: jobs.held, heldAdds: jobs.heldAdds, pulledAt: "" };
+  var writes = 0;
+  var room = function () {
+    if (writes < PLAN_MAX_WRITES_) return true;
+    out.more = true;
+    return false;
+  };
+  var counted = { edit: "changed", restore: "restored", adopt: "adopted" };
+  jobs.edits.forEach(function (job) {
+    if (!room()) return;
+    var before = byId[job.id];
+    var after = stopFromRow(updateWhere_("Stops", "id", job.id, job.cols));
+    writes++;
+    out[counted[job.action]]++;
+    if (job.action !== "adopt") appendLog_(who, job.action, "stop", job.id, summarize(job.action, "stop", before, after), before, after);
+  });
+  jobs.adds.forEach(function (job) {
+    if (!room()) return;
+    var row = stopToRow(job.value);
+    row.deleted_at = "";
+    row.planner = "yes";
+    // Ticket details the Tickets tab already has for it come in with it.
+    if (job.tk) {
+      row.tk_ref = job.tk.tkRef;
+      row.tk_name = job.tk.tkName;
+      row.tk_people = job.tk.tkPeople;
+      row.tk_seat = job.tk.tkSeat;
+      row.tk_planner = "yes";
+    }
+    appendObj_("Stops", row);
+    var saved = stopFromRow(findRow_("Stops", job.id));
+    writes++;
+    out.added++;
+    appendLog_(who, "add", "stop", job.id, summarize("add", "stop", null, saved), null, saved);
+  });
+  jobs.removals.forEach(function (job) {
+    if (!room()) return;
+    var before = byId[job.id];
+    var after = stopFromRow(updateWhere_("Stops", "id", job.id, { deleted_at: nowIso_(), planner: "", tk_planner: "" }));
+    writes++;
+    out.removed++;
+    appendLog_(who, "delete", "stop", job.id, summarize("delete", "stop", before, after), before, after);
+  });
+  return ok_(out, writes ? bumpRev_() : rev_());
+}
+
+// The dry run (planDiff): what a pull would do now, whether or not the app
+// follows the planner. No lock, no write to the Sheet, no History; the one
+// property it keeps is when it last read (PLAN_DIFF_AT), so it reads the
+// planner at most once a minute. It names the stops whose ticket details
+// would change and never a value, and which of the Tickets tab's four
+// detail columns it found.
+// -> { adds, edits: [{ id, row, title, action, changes: { field: [from, to] } }],
+// removals, onlyInApp, same, problems, held, heldAdds, tickets: [{ id, title }],
+// ticketColumns: { found, missing } }.
+function planDiff_() {
+  if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
+  var since = planSince_(["PLAN_DIFF_AT"]);
+  if (since >= 0 && since < PLAN_AUTO_GAP_MS_) return err_("too_soon", MSG_.planDiffSoon);
+  setProp_("PLAN_DIFF_AT", nowIso_());
+  var got = planRead_();
+  if (got.error) return got.error;
+  var tix = planTickets_(peopleNames_());
+  var dayDates = tripDates_();
+  var read = planFromRows(got.rows, dayDates);
+  if (read.missing) return err_("planner_columns", read.missing);
+  var current = planCurrent_();
+  var byId = {};
+  current.forEach(function (c) { byId[c.stop.id] = c.stop; });
+  var jobs = planJobs(read, tix, current, dayDates, PLAN_APP_STOPS_);
+  return ok_({
+    adds: jobs.adds.map(function (j) {
+      return { id: j.id, row: j.row, date: j.value.date, time: j.value.time, title: j.value.title, booked: j.value.booked, fixed: j.value.fixed };
+    }),
+    edits: jobs.edits.map(function (j) {
+      var was = byId[j.id];
+      var changes = {};
+      PLAN_LED_.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(j.cols, k)) changes[k] = [was[k], j.next[k]]; });
+      if (j.action === "restore") changes.deleted = [true, false];
+      return { id: j.id, row: j.row, title: j.next.title, action: j.action, changes: changes };
+    }),
+    removals: jobs.removals.map(function (j) {
+      var was = byId[j.id];
+      return { id: j.id, date: was.date, time: was.time, title: was.title };
+    }),
+    onlyInApp: jobs.onlyInApp,
+    same: jobs.same,
+    problems: jobs.problems,
+    held: jobs.held,
+    heldAdds: jobs.heldAdds,
+    tickets: planDiffTickets_(jobs),
+    ticketColumns: { found: tix.found || [], missing: ["confirmation", "holder", "traveler", "seat"].filter(function (c) { return (tix.found || []).indexOf(c) === -1; }) },
+  }, rev_());
+}
+
+// The stops whose ticket details a pull would change: their id and name, never a value.
+function planDiffTickets_(jobs) {
+  var out = [];
+  var facts = ["tk_ref", "tk_name", "tk_people", "tk_seat"];
+  jobs.edits.forEach(function (j) {
+    if (facts.some(function (k) { return Object.prototype.hasOwnProperty.call(j.cols, k); })) out.push({ id: j.id, title: j.next.title });
+  });
+  jobs.adds.forEach(function (j) {
+    if (j.tk && TICKET_FACTS_.some(function (k) { return j.tk[k] !== ""; })) out.push({ id: j.id, title: j.value.title });
+  });
+  return out;
+}
+
+// What load gives as planProblems: the last pull's list, and in front of it
+// a line for each live stop the planner moved to another day whose
+// directions have not been looked at since; at most 20, more counting the
+// rest. The empty shape while not following.
+function planProblemsShown_(stops, following, raw) {
+  if (!following) return { at: "", list: [], more: 0 };
+  var stored = plannerProblemsFrom_(raw);
+  var moved = stops.filter(function (st) {
+    return !st.deleted && st.movedFrom !== "" && (st.gettingThere !== "" || st.travelMin > 0);
+  }).map(function (st) {
+    return { id: st.id, message: MSG_.planMoved.replace("{day}", dayLabel(st.movedFrom)), row: null, what: plannerWhat_(st.title) };
+  });
+  var all = moved.concat(stored.list);
+  return { at: stored.at, list: all.slice(0, 20), more: stored.more + Math.max(0, all.length - 20) };
+}
+
 // ---- undo ----
 
 // Whether a logged change moved an item's coordinates (both sides known and different).
@@ -3401,6 +3739,9 @@ function undo_(args, ctx) {
   var plan = planKind_(entry.kind);
   if (entry.kind !== "expense" && entry.kind !== "payment" && !plan) return err_("stale", MSG_.cantUndo);
   if (entry.kind === "paper" && args.papers !== true) return err_("bad_input", MSG_.paperUndoOld);
+  // A planner change is undone in the planner (the next read would put it back; chi#16).
+  var following = planFollow_();
+  if (entry.kind === "stop" && entry.via === "planner") return err_("stale", following ? MSG_.plannerUndo : MSG_.cantUndo);
   if (entry.undoneBy !== null) return err_("stale", MSG_.undone);
   if (!canUndo(entry, rows.map(logShape_))) return err_("stale", MSG_.newer);
   if (!entry.before && !entry.after) return err_("stale", MSG_.cantUndo);
@@ -3448,7 +3789,14 @@ function undo_(args, ctx) {
       if (full) return full;
     }
     if (plan.deletable) patch.deleted_at = target.deleted ? (cur.deleted ? undefined : nowIso_()) : "";
+    // An older change of a stop the planner now leads undoes only its own detail (chi#16).
+    if (entry.kind === "stop" && following && (cur.fromPlanner || cur.tkFromPlanner)) {
+      var led = (cur.fromPlanner ? PLAN_LED_.concat(["deleted_at"]) : []).concat(cur.tkFromPlanner ? ["tk_ref", "tk_name", "tk_people", "tk_seat"] : []);
+      led.forEach(function (k) { delete patch[k]; });
+      if (!Object.keys(patch).some(function (k) { return patch[k] !== undefined; })) return err_("stale", MSG_.plannerLed);
+    }
     saved = writePlan_(plan, entry.ref, patch);
+    if (entry.kind === "stop") saved = stopShown_(saved, following);
   } else if (isExpense) {
     cur = expenseFromRow(curRow);
     patch = expenseToRow(editableOf_(target));

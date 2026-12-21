@@ -69,6 +69,7 @@ const MARKUP = `
 <div class="st">
   <p class="st-msg" id="stBack" role="status" hidden></p>
   <div class="st-day" id="stDay"></div>
+  <p class="st-msg" id="stLed" hidden></p>
   <label class="st-f"><span>What</span><input id="stWhat" maxlength="80" autocomplete="off" enterkeyhint="next"></label>
   <label class="st-f st-time"><span>Time</span><input id="stTime" type="time"></label>
   <label class="st-f"><span>A line of detail</span><input id="stDetail" maxlength="120" autocomplete="off" enterkeyhint="next"></label>
@@ -287,6 +288,7 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     fixed: $("stFixed"), place: $("stPlace"), link: $("stLink"),
   };
   const pin = $("stPin");
+  const ledLine = $("stLed");
   const atWord = $("stAtW");
   const atSay = $("stAtS");
   let at = { lat: "", lng: "" }; // the stop's position as the sheet opened
@@ -437,6 +439,31 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     return Object.keys(now).some((k) => now[k] !== was[k]) || (withTix && part.changed());
   }
 
+  // A stop the planner's Plan tab leads, while the trip follows it (chi#16):
+  // its name, time and can't-slip come from there, and so does whether it
+  // exists (no Delete); with the Tickets tab leading, its four ticket details
+  // too. The backend refuses the same (planner_led); this only says so first.
+  // Never while the trip does not follow the planner.
+  const PLAN_LED_LINE = "Its name, time and day come from the planner. Change them there and they come in here.";
+  const PLAN_TK_LINE = "Its ticket details come from the planner’s Tickets tab. Change them there.";
+  function planLed() {
+    const s = mode === "edit" && store.state.planFollow === true ? current() : null;
+    return { stop: !!(s && s.fromPlanner === true), tickets: !!(s && s.tkFromPlanner === true) };
+  }
+  function drawLed() {
+    const led = planLed();
+    if (led.stop) {
+      f.title.disabled = true;
+      f.time.disabled = true;
+      f.fixed.disabled = true;
+      del.hidden = true;
+    }
+    if (part) part.lockFacts(led.tickets && withTix);
+    const words = [led.stop ? PLAN_LED_LINE : "", led.tickets && withTix ? PLAN_TK_LINE : ""].filter(Boolean).join(" ");
+    ledLine.textContent = words;
+    ledLine.hidden = words === "";
+  }
+
   // Save and Remove, and the line above them: saving or checking, no
   // signal, the stop removed on another phone (what was typed stays, but
   // cannot be saved; it comes back if the stop is put back), why the last
@@ -466,6 +493,7 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     save.disabled = off || gone || f.title.value.trim() === "";
     del.disabled = off || gone;
     msg.textContent = off ? (unsaved ? NO_SIGNAL_UNSAVED : NO_SIGNAL) : gone ? GONE : refused || (unsaved ? notSaved(saveWord) : "");
+    drawLed();
   }
 
   const render = update;

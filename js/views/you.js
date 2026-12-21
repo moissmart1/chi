@@ -803,15 +803,20 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
     planner.disabled = true;
     say(plannerV, IMPORTING);
     let r = null;
+    let plan = null;
     try {
       r = await store.syncPayments();
+      // While the trip follows the planner's Plan tab, the plan comes in with them (chi#16).
+      if (store.state.planFollow === true) plan = await store.syncPlan();
     } catch {
-      r = null;
+      r = r || null;
     } finally {
       pulling = false;
       planner.disabled = false;
     }
-    say(plannerV, plannerWord(r), PULLED_MS, () => IMPORT);
+    const word = plannerWord(r);
+    const planMoved = plan && plan.ok && (plan.added || plan.changed || plan.removed || plan.restored);
+    say(plannerV, planMoved && word === "Nothing new" ? "Plan updated" : word, PULLED_MS, () => IMPORT);
   });
 
   // ---- Add to Home Screen ----

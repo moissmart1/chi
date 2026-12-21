@@ -9,7 +9,12 @@
 // plannerId? } (see constraints R6). planner: the planner sheet's Payments tab
 // as rows (row 1 its column names; null: the planner has no Payments tab);
 // plannerId: PLANNER_ID in Script Properties; paymentProblems: { at, list, more }, kept as PAYMENT_PROBLEMS; todoProblems: the same, kept as TODO_PROBLEMS; missingColumns: ["Tab.column", ...]
-// an older Sheet lacks until migrate (ensureColumns_) adds them; extraColumns:
+// an older Sheet lacks until migrate (ensureColumns_) adds them; seedRows:
+// { Trip, People, Days } rows in place of setupSeedRows()'s (a trip of other
+// people and days: the Chicago app's tests); props: more Script Properties,
+// as they are kept ({ PLAN_FOLLOW: "on" }); a seeded stop may carry
+// fromPlanner, tkFromPlanner and movedFrom: the cells a plan pull writes
+// (chi#16); extraColumns:
 // { Tab: ["column", ...] } columns the Sheet has that TABS does not name (a
 // Sheet made by another version of the app, or typed by hand), after the
 // known ones: the backend must keep what is in them; missingTabs:
@@ -154,6 +159,8 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
   if (seed && seed.paymentProblems) props.PAYMENT_PROBLEMS = JSON.stringify(seed.paymentProblems);
   // todoProblems: the last Book Now pull's list as load hands it back ({ at, list, more }).
   if (seed && seed.todoProblems) props.TODO_PROBLEMS = JSON.stringify(seed.todoProblems);
+  // props: any other Script Properties, as they are kept (PLAN_FOLLOW: "on", say).
+  if (seed && seed.props) Object.assign(props, copy(seed.props));
   const planner = {
     rows: seed && seed.planner !== undefined ? copy(seed.planner) : [], fails: false, reads: 0,
     tabs: copy((seed && seed.plannerTabs) || {}), writes: [], cellFails: false, appendFails: false,
@@ -629,7 +636,8 @@ function createFakeBackend(seed, { clock, lockFails, keepsApostrophe = false } =
 // Not routed through handle_ (it must be able to set addedAt and the like),
 // but every row goes through the same converters and sheet helpers.
 function seedWorld(P, prim, tables, props, seed, now) {
-  const rows = P.setupSeedRows();
+  const rows = seed.seedRows ? copy(seed.seedRows) : P.setupSeedRows();
+  const firstName = rows.People[0].name;
   // daysBefore: Days rows (the Sheet's column names) above the seeded Dec 10 row, in order.
   for (const o of seed.daysBefore || []) prim.appendObj_("Days", o);
   for (const tab of ["Trip", "People", "Days"]) for (const o of rows[tab]) prim.appendObj_(tab, o);
@@ -680,10 +688,18 @@ function seedWorld(P, prim, tables, props, seed, now) {
       row.deleted_at = given.deleted ? at : "";
       // A stop's own zone (Stops.tz) is typed in the Sheet only: no action writes it, so the seed puts it in the cell.
       if (kind === "stop" && typeof given.tz === "string") row.tz = given.tz;
+      // A stop led by the planner's Plan tab (fromPlanner), its ticket details
+      // by the Tickets tab (tkFromPlanner), moved there from a day (movedFrom):
+      // the cells a plan pull writes (chi#16).
+      if (kind === "stop") {
+        if (given.fromPlanner) row.planner = "yes";
+        if (given.tkFromPlanner) row.tk_planner = "yes";
+        if (given.movedFrom) row.moved_from = given.movedFrom;
+      }
       prim.appendObj_(tab, row);
-      const saved = fromRow(lastRow(tab));
+      const saved = P.logSnap_(kind, fromRow(lastRow(tab)));
       const live = { ...saved, deleted: false };
-      const base = { at, who: "Mika", kind, ref: saved.id };
+      const base = { at, who: firstName, kind, ref: saved.id };
       events.push({ ...base, action: "add", summary: P.summarize("add", kind, null, live), before: null, after: live });
       if (saved.deleted) events.push({ ...base, action: "delete", summary: P.summarize("delete", kind, live, saved), before: live, after: saved });
     }

@@ -307,6 +307,28 @@ test("issue 135: the check key's load carries no expense title or note and no Be
   assert.ok(h.every((x) => x.summary === "" && typeof x.id === "number"));
 });
 
+test("the plan from the planner (chi#16): syncPlan under the check key or through the connector is refused; the planner's id is in no answer", async () => {
+  const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
+  const plan = [["stop_id", "date", "time", "what"], ["teststop0001", "2037-12-12", "10:00", "Corner museum"]];
+  const w = world(["Mika", "Aron"], { ...SEED, ...PLAN, plannerId: PLANNER_ID, plannerTabs: { Plan: plan }, props: { PLAN_FOLLOW: "on" } });
+  const C = w.fake.CHECK_KEY;
+  for (const args of [{}, { auto: true }]) {
+    const r = await w.as(C, "syncPlan", args, { actor: "Mika" });
+    assert.deepEqual([r.ok, r.error], [false, "bad_input"]);
+  }
+  assert.equal(w.fake.planner.reads, 0);
+  const viaClaude = await w.fake.claude("syncPlan", {});
+  assert.deepEqual([viaClaude.ok, viaClaude.error], [false, "bad_input"]);
+  const answers = [await w.as(w.keys.Mika, "syncPlan", {}), await w.as(C, "load"), await w.as(w.keys.Aron, "load")];
+  w.fake.planner.fails = true;
+  delete w.fake.props.PLAN_PULLED_AT; // as if the last pull were long ago
+  answers.push(await w.as(w.keys.Aron, "syncPlan", {}));
+  assert.equal(answers[0].ok, true, JSON.stringify(answers[0]));
+  assert.equal(answers[3].error, "planner_unreadable");
+  assert.equal(JSON.stringify(answers).includes(PLANNER_ID), false);
+  assert.deepEqual(w.fake.planner.writes, []);
+});
+
 // ---------- the Claude link and the connector ----------
 
 test("the connector keeps working after TRIP_KEY is gone, and writes as the owner", () => {
