@@ -38,7 +38,7 @@
 #tix .stub-band{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:6px 8px 4px 13px;background:var(--line);color:var(--line-ink);font-size:14px;font-weight:800}
 #tix .stub-band>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tix .stub-band i{font-weight:600;font-size:12.5px;margin-left:6px}
-#tix .stub-band .num{margin:0;flex:none}
+#tix .stub-band .num{margin:0;flex:none;padding:1px 7px 2px;background:var(--paper);color:var(--print);font-weight:800}
 #tix .stub-h{padding:10px 14px 4px}
 #tix .stub-k{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
 #tix .stub-k i{font-weight:500;margin-left:4px}
@@ -104,7 +104,7 @@
 #tix .pp::-webkit-scrollbar{display:none}
 #tix .pp>div{flex:0 0 100%;min-width:0;scroll-snap-align:center}
 #tix .who3{display:flex;justify-content:center;gap:14px}
-/* Every seal under the code in full colour (issue #83, A-2): the one in view ringed in vermilion, the others in ink. */
+/* Every seal under the code in full colour (issue #83, A-2): the one in view ringed in green, the others in ink. */
 #tix .who3 .seal.has-pic img{filter:none;opacity:1}
 #tix .who3 .seal.has-pic:not(.is-on){border:1.5px solid rgba(47,74,30,.45)}
 /* A person's page says whose it is: their seal, the name, and yours or not yours. */
@@ -150,7 +150,7 @@
 .tkp .file-for{grid-column:2 / span 2;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;font-weight:600}
 .tkp .file-for button{height:30px;min-width:30px;padding:0 7px;border:1.5px solid rgba(47,74,30,.45);border-radius:15px;background:none;color:var(--print);font-size:12px;font-weight:800}
 .tkp .file-for button.is-on{background:var(--print);border-color:var(--print);color:var(--paper)}
-/* A person's seal inside the choice: fits the pill; on the vermilion one the ring and letter go white. */
+/* A person's seal inside the choice: fits the pill; on the green one the ring and letter go white. */
 .tkp .file-for button .mini{width:22px;height:22px;font-size:10px;border-width:1.5px;color:inherit;border-color:currentColor;pointer-events:none}
 .tkp .file-for button .mini.has-pic{border-color:var(--print)}
 .tkp .file-for button.is-on .mini.has-pic{border-color:var(--paper)}
@@ -202,10 +202,10 @@
 .sy-tkline{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12.5px;font-weight:600}
 .sy-tkline b{border:1.5px solid var(--print);border-radius:2px;padding:0 4px 1px;font-weight:800}
 .sy-tkline b.is-dash{border-style:dashed}
-/* 入室方法 How to get in (issue 136, look C): the vermilion-ruled box a
+/* 入室方法 How to get in (issue 136, look C): the green-ruled box a
    Japanese form uses for the part you must read. The only colour on the card.
    Empty, the rule is dashed and the head is not filled. --shu-deep is the
-   stub's darker vermilion (6:1 under white type), not --shu. */
+   stub's darker green (6:1 under white type), not --shu. */
 .en-box{margin:4px 0 18px;border:2.5px solid var(--shu-deep);background:rgba(255,255,255,.6)}
 .en-box.is-low{margin:14px 0 0}
 .en-box .en-k{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 9px 4px;background:var(--shu-deep);color:var(--paper);font-family:var(--narrow);font-size:12px;font-weight:800;letter-spacing:.08em}
@@ -397,7 +397,7 @@
 #tix .fl-t b{display:block;font-size:29px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 #tix .fl-t span{display:block;margin-top:2px;font-size:12.5px;font-weight:600;white-space:nowrap}
 
-/* #142 A (the owner's pick): another person's code in view, the band turns vermilion and says whose (white on #B83218, 6:1) */
+/* #142 A (the owner's pick): another person's code in view, the band turns green and says whose (white on #B83218, 6:1) */
 #tix .tstub.ot-a .stub-band{min-height:56px;padding:7px 10px 8px 13px;background:var(--shu-deep);color:var(--paper)}
 #tix .tstub.ot-a .stub-band>span:first-child{font-size:25px;line-height:1.05;letter-spacing:.02em}
 #tix .ot-not{flex:none;text-align:right;font-size:13.5px;font-weight:800;line-height:1.2}

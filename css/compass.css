@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 /* Back to the hotel (#compass, js/views/compass.js): the hotel card's ticket
    stock (.sheet.stay, css/days.css) with a compass printed on it. The dial
-   is paper with black print and a vermilion 北; the needle is vermilion,
+   is paper with black print and a green 北; the needle is green,
    the hub is the stay's seal (宿). Distance reads on the register's LCD
    glass (.lcd, css/register.css) in the dot face. */
 

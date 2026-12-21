@@ -27,7 +27,7 @@
 //   Not now. Without it the ticket is exactly as it was.
 // - hereNext: leave-by from where you are (plan.js hereLine) for today's next
 //   stop, or absent: a "From here" line under its name (distance, minutes on
-//   foot) and the leave line from the walking minutes, in vermilion when late.
+//   foot) and the leave line from the walking minutes, in the warning ink when late.
 //   Absent, the next stop reads exactly as it did.
 // - near: { [stopId]: { dist, near } } (plan.js nearStops) on today's
 //   ticket: each open stop gets its distance from here, the nearest the Near tag.

@@ -74,7 +74,7 @@ button.set-r:active,a.set-r:active{background:var(--key-hi);transform:translateY
 .set-r b[data-w]{display:block;text-align:right}
 .set-r b[data-w]::after{content:attr(data-w);display:block;height:0;overflow:hidden;visibility:hidden}
 .set-col{flex-direction:column;align-items:stretch;gap:8px}
-/* 現在地 Location: the box before the word; On in the light ink, Phone said no in vermilion. */
+/* 現在地 Location: the box before the word; On in the light ink, Phone said no in the warning ink. */
 .set-where-l{white-space:nowrap}
 .set-where .here{margin-right:7px;vertical-align:2px}
 .set-r b.on{color:var(--text)}

@@ -60,7 +60,7 @@
 .s-noaddr p{margin:0;line-height:1.35;max-width:30em}
 
 /* Slip parts the mockup does not draw (Task 10), in its own materials:
-   print-black lines and outlines on paper, vermilion only for the stamp's
+   print-black lines and outlines on paper, green only for the stamp's
    world (the armed spot, the switch when on, a refusal). */
 .s-l{min-width:0;padding:10px 0}
 .s-amt{display:block}

@@ -36,7 +36,7 @@
   font-family:var(--narrow);color:rgba(47,74,30,.38);line-height:1.1;transition:transform .15s ease-out,border-color .2s}
 .bk-ghost b{font-family:var(--narrow);font-weight:700;font-size:26px}
 .bk-ghost small{font-size:11px}
-/* Open and not yet pressed: a solid vermilion ring that says PRESS. */
+/* Open and not yet pressed: a solid green ring that says PRESS. */
 .bk-cell.is-open .bk-ghost{border:2px solid var(--shu);color:var(--shu)}
 .bk-cell.is-open .bk-ghost small{font-family:var(--f);font-weight:800;font-size:10.5px;letter-spacing:.08em}
 .bk-cell.is-missed .bk-ghost{opacity:.6}
