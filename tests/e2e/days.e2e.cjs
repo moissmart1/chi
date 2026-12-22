@@ -633,6 +633,36 @@ module.exports = [
     },
   },
   {
+    // The v12 review: a square's glide left its stillness rest waiting, and a
+    // sideways trackpad swipe that took the rail over was pulled onto a day by it.
+    name: "a sideways wheel swipe right after a square's glide takes the rail over: its waiting rest never pulls the strip onto a day",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.style.scrollSnapType = "none";
+          rail.scrollLeft = Math.round(from + 0.7 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      }));
+      await railStill(page);
+      // The trackpad takes the rail over where it stands.
+      await page.$eval("#rail", (r) => r.dispatchEvent(new WheelEvent("wheel", { deltaX: 30, bubbles: true })));
+      await page.clock.runFor(200);
+      await railStill(page);
+      const at = await railAt(page);
+      assert.ok(at.day > 2.6 && at.day < 2.8, "the strip stays where the swipe has it: " + JSON.stringify(at));
+    },
+  },
+  {
     name: "a finger's glide stopped between two days with no scrollend (Safari) still comes to rest on a day",
     async run({ page }) {
       await ready(page, { seed: LONG_SHORT_LONG });

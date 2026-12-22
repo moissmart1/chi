@@ -990,6 +990,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (ev.deltaX || ev.shiftKey) {
       aim = null;
       steering = false;
+      // A rest still waiting from Days' own glide (a square, an arrow) would pull the strip onto a day mid swipe.
+      clearTimeout(restTimer);
     }
   }, { passive: true });
   rail.addEventListener("touchstart", () => {
