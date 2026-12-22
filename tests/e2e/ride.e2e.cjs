@@ -8,7 +8,7 @@
 // Sat Dec 12 in Chicago. Every train, seat and picture here is made up.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, visible } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, visible, openStop, stopPageOf } = require("./helpers.cjs");
 const { pngBytes } = require("./pictures.cjs");
 
 const R1 = "planride0001"; // Dec 12 15:00, named seats, a picture
@@ -47,8 +47,8 @@ async function start(page, { own = "Mika", offline = false } = {}) {
 async function show(page, id = R1) {
   const row = page.locator('#rail .pg[data-date="2037-12-12"] .r[data-id="' + id + '"]');
   await row.waitFor({ state: "attached" });
-  if (!await row.evaluate((r) => r.classList.contains("is-open"))) await row.locator(".r-b").dispatchEvent("click");
-  await row.locator(".r-tk").dispatchEvent("click");
+  await openStop(page, id);
+  await page.locator(stopPageOf(id) + " .r-tk").dispatchEvent("click");
   await page.locator("#tix .rd").waitFor();
 }
 

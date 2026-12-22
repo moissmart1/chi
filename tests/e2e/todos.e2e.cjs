@@ -164,7 +164,7 @@ module.exports = [
       // Days has no list in it.
       assert.equal(await page.$("#vDays #todos, #vDays .bw"), null, "no list inside Days");
       await expectText(page, "#vDays #dayCount", /in 24 days/);
-      await expectText(page, "#bwTitle", "Reservation slips · Before we go");
+      await expectText(page, "#bwTitle", "Before you go");
       await expectText(page, "#bwCard .bw-band .num", "4open");
       assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"]);
       await expectText(page, row(1) + " .bw-due", "was due Sat Nov 14 · 2 days late");
@@ -305,7 +305,7 @@ module.exports = [
       await openRow(page, "1");
       await expectText(page, row(1) + " .bw-note", "Window seats for three, both legs.");
       const link = await page.$eval(row(1) + " a.bw-link", (a) => ({ href: a.href, target: a.target, rel: a.rel, text: a.textContent, name: a.getAttribute("aria-label") }));
-      assert.deepEqual(link, { href: "https://rail.example.test/book?leg=1", target: "_blank", rel: "noopener", text: "Open the booking ↗", name: "Open the booking for Rail pass seat reservations" });
+      assert.deepEqual(link, { href: "https://rail.example.test/book?leg=1", target: "_blank", rel: "noopener", text: "Open the booking ↗\uFE0E", name: "Open the booking for Rail pass seat reservations" });
       const names = await page.$$eval(row(1) + " button", (b) => b.map((x) => x.getAttribute("aria-label") || x.textContent.trim()));
       assert.ok(names.every((n) => n.includes("Rail pass seat reservations")), names.join(" | "));
       await expectText(page, row(1) + " .bw-claim", "Assign to me");
@@ -996,7 +996,9 @@ module.exports.push({
     assert.equal(edge.bg, "linear-gradient(" + tok("--bar-lit") + ", " + tok("--ground") + " 60%)");
     assert.equal(edge.height, 82);
     assert.equal(edge.barLit, c1 ? "#fbf0da" : "#241d19");
-    assert.equal(edge.lampOff, c1 ? "#c4b8a2" : "#4a443a");
+    // Look C1's unlit lamp is its hairline (--lamp-off: var(--hair)); version 13 darkened the hairline to #8F887B
+    // (3.1:1, 2de10cf), so the lamp follows it.
+    assert.equal(edge.lampOff, c1 ? "#8f887b" : "#4a443a");
   },
 });
 

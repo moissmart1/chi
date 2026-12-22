@@ -1,9 +1,15 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
+// The ruling of 2026-12-22 (the plan the owner approved, menu B): Settings lives in the bottom bar. A seal
+// on To-do, Tickets or Money stays only where it is the one way in: a phone held upright with the Photo
+// Desk's key in Settings' place. Held sideways and on a computer the rail has Settings; a look-only link
+// has Settings in its bar (no Photos key); with the desk off Settings is in the bar and no seal shows.
+//
 // The bottom bar with the Photo Desk's key (look A, the owner's pick
 // 2026-12-11): Photos takes Settings' place (the key's id is still youBtn),
 // the add key (＋ Add) stays in the exact middle. Settings is reached from the
-// person's seal at the top right of every screen (look C, 2026-12-11): Days,
-// To-do, Tickets and Money. With the desk off, on a view-only link, held
+// person's seal at the top right of To-do, Tickets and Money (look C,
+// 2026-12-11; version 13: Days has none, its head's top right is the Placemat
+// key, and with the desk off Settings is in the bar). With the desk off, on a view-only link, held
 // sideways and on a computer, the bar is as it was, Settings in it; held
 // sideways and on a computer no seal shows. The frames are made up; the people
 // are the fixtures'.
@@ -121,7 +127,8 @@ module.exports = [
       await phone(off, { be: await backend({ off: true }), deskKey: false });
       assert.equal(await off.evaluate(() => globalThis.__matTest.store.state.trip.photoDesk), "off");
       await centred(off, "trip day, desk switched off", ["days", "tickets", "ring", "money", "youBtn"]);
-      assert.equal(await shows(off, "#sealDays"), true, "the Settings seal shows with the desk off too");
+      assert.equal(await shows(off, "#youBtn"), true, "with the desk off Settings is in the bar");
+      assert.equal(await off.evaluate(() => !!document.getElementById("sealDays")), false, "version 13: no seal on Days");
       const other = await newPhone();
       await phone(other, { be: await backend() });
       await centred(other, "trip day, desk on", ["days", "tickets", "ring", "money", "photosBtn"]);
@@ -196,7 +203,7 @@ module.exports = [
     },
   },
   {
-    name: "the Settings seal on Days, Tickets and Money: Mika's initials, named Settings, opens the Settings sheet; Done and Escape give focus back to the seal tapped",
+    name: "the desk on, held upright, Photos in Settings' place: the seal on Tickets and Money is then the one way into Settings (none on Days since version 13): Mika's initials, named Settings, opens the Settings sheet; Done and Escape give focus back to the seal tapped",
     timeout: 45000,
     async run({ page }) {
       await phone(page, { be: await backend() });
@@ -204,10 +211,11 @@ module.exports = [
         const b = document.getElementById(i);
         return { text: b.textContent, ring: b.querySelector(".seal-r").textContent, word: b.querySelector(".seal-w").textContent, popup: b.getAttribute("aria-haspopup"), hidden: b.querySelector(".seal-r").getAttribute("aria-hidden") };
       }, id);
-      for (const [tab, id] of [["days", "sealDays"], ["tickets", "sealTickets"], ["money", "sealMoney"]]) {
+      assert.equal(await page.evaluate(() => !!document.getElementById("sealDays")), false, "no seal on Days");
+      for (const [tab, id] of [["tickets", "sealTickets"], ["money", "sealMoney"]]) {
         await page.click('#nav [data-tab="' + tab + '"]');
         await until(() => shows(page, "#" + id), "the seal shows on " + tab);
-        for (const other of ["sealDays", "sealTickets", "sealMoney"].filter((o) => o !== id)) assert.equal(await shows(page, "#" + other), false, other + " is put away with its screen");
+        for (const other of ["sealTickets", "sealMoney"].filter((o) => o !== id)) assert.equal(await shows(page, "#" + other), false, other + " is put away with its screen");
         assert.deepEqual(await seal(id), { text: "MISettings", ring: "MI", word: "Settings", popup: "dialog", hidden: "true" }, id);
         await page.click("#" + id);
         await atRest(page, "#you");
@@ -248,8 +256,11 @@ module.exports = [
     timeout: 45000,
     async run({ page }) {
       await phone(page, { be: await backend() });
+      // Version 13: Days has no seal; Tickets' seal opens Settings.
+      await page.click('#nav [data-tab="tickets"]');
+      await until(() => shows(page, "#sealTickets"), "the seal shows on Tickets");
       for (const [row, sheet, done] of [["setPapers", "papers", "papersDone"], ["setPhone", "rdy", "rdyDone"], ["setCheck", "check", "ckDone"], ["setLinks", "links", "lkDone"], ["setBulk", "bulk", null]]) {
-        await page.click("#sealDays");
+        await page.click("#sealTickets");
         await atRest(page, "#you");
         await until(() => shows(page, "#" + row), "Settings shows " + row);
         await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: "center" }), row);
@@ -259,16 +270,15 @@ module.exports = [
         if (done) await page.click("#" + done);
         else await page.keyboard.press("Escape");
         await until(() => sheetOpen(page, sheet).then((o) => !o), row + ": its sheet closes");
-        await until(() => focusId(page).then((f) => f === "sealDays"), row + ": focus back on the seal");
+        await until(() => focusId(page).then((f) => f === "sealTickets"), row + ": focus back on the seal");
       }
     },
   },
   {
-    name: "the desk goes off after the load said on: opened, the panel says so, Photos leaves, Settings is back in the bar, the seals stay, and Close gives focus to Days",
+    name: "the desk goes off after the load said on: opened, the panel says so, Photos leaves, Settings is back in the bar, the seals go, and Close gives focus to Days",
     async run({ page }) {
       const be = await backend();
       await phone(page, { be });
-      assert.equal(await shows(page, "#sealDays"), true);
       be.fake.props.PHOTO_DESK = "off"; // switched off by hand; this phone's last load said on
       await page.click("#photosBtn");
       await atRest(page, "#photoDesk");
@@ -276,13 +286,36 @@ module.exports = [
       await until(() => page.evaluate(() => document.getElementById("photosBtn").hidden), "the Photos key goes");
       assert.equal(await shows(page, "#youBtn"), true, "Settings is back in the bar");
       assert.equal(await page.evaluate(() => document.getElementById("youBtn").textContent), "Settings");
-      assert.equal(await shows(page, "#sealDays"), true, "the seal stays at the head of Days");
       assert.deepEqual((await measure(page)).keys, ["days", "tickets", "ring", "money", "youBtn"]);
       await page.click("#pdDone");
       await atRest(page, "#photoDesk", { open: false });
       assert.equal(await focusId(page), "days", "focus to the Days key");
+      // Settings is in the bar again: the seals go (the ruling of 2026-12-22).
       await page.click('#nav [data-tab="money"]');
-      await until(() => shows(page, "#sealMoney"), "the seal stays on Money");
+      await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active")), "Money shows");
+      await until(async () => !(await shows(page, "#sealMoney")), "no seal on Money");
+      await page.click('#nav [data-tab="tickets"]');
+      await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active")), "Tickets shows");
+      assert.equal(await shows(page, "#sealTickets"), false, "nor on Tickets");
+    },
+  },
+  {
+    name: "the desk off, held upright: Settings is in the bar on every screen and opens Settings; no seal on Days, To-do, Tickets or Money",
+    async run({ page }) {
+      await phone(page, { be: await backend({ desk: false, list: true, nowMs: PRE }), nowMs: PRE, deskKey: false });
+      assert.deepEqual((await measure(page)).keys, ["days", "before", "ring", "money", "youBtn"]);
+      for (const [tab, view] of [["days", "vDays"], ["before", "vBefore"], ["money", "vMoney"]]) {
+        await page.click('#nav [data-tab="' + tab + '"]');
+        await until(() => page.evaluate((v) => document.getElementById(v).classList.contains("is-active"), view), tab + " shows");
+        for (const sel of ["#sealDays", "#sealBefore", "#sealTickets", "#sealMoney"]) assert.equal(await shows(page, sel), false, tab + ": " + sel);
+        assert.equal(await shows(page, "#youBtn"), true, tab + ": Settings in the bar");
+      }
+      await page.click("#youBtn");
+      await atRest(page, "#you");
+      assert.equal(await page.evaluate(() => document.querySelector("#you .sheet-top span").textContent), "Settings");
+      await page.click("#youDone");
+      await atRest(page, "#you", { open: false });
+      assert.equal(await focusId(page), "youBtn", "Done gives focus back to the bar's key");
     },
   },
   {
@@ -298,7 +331,7 @@ module.exports = [
       await phone(page, { be: old, deskKey: false });
       await until(() => page.evaluate(() => !!globalThis.__matTest.photoDesk() && globalThis.__matTest.photoDesk().reachable()), "the desk is there for this phone", 10000);
       assert.deepEqual((await measure(page)).keys, ["days", "tickets", "ring", "money", "youBtn"]);
-      assert.equal(await shows(page, "#sealDays"), true, "the seal does not wait on the desk's word");
+      assert.equal(await shows(page, "#youBtn"), true, "Settings in the bar: it does not wait on the desk's word");
       // A phone whose last load said on opens with no signal: Photos is still in You's place.
       const other = await newPhone();
       const be = await backend();
@@ -307,10 +340,9 @@ module.exports = [
       await other.reload();
       await until(() => other.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the saved trip draws");
       await until(() => measure(other).then((m) => m.keys.join() === "days,tickets,ring,money,photosBtn"), "Photos in Settings' place with no signal");
-      assert.equal(await shows(other, "#sealDays"), true);
-      // The no-signal strip at the top never covers the seal, on Days or on Tickets.
+      // The no-signal strip at the top never covers the seal, on Tickets or on Money.
       await until(() => shows(other, "#net"), "the no-signal strip shows");
-      for (const [tab, id] of [["days", "sealDays"], ["tickets", "sealTickets"], ["money", "sealMoney"]]) {
+      for (const [tab, id] of [["tickets", "sealTickets"], ["money", "sealMoney"]]) {
         await other.click('#nav [data-tab="' + tab + '"]');
         await until(() => shows(other, "#" + id), id);
         await other.evaluate((t) => { const v = document.querySelector(".view.is-active"); if (v) v.scrollTop = 0; }, tab);
@@ -326,7 +358,7 @@ module.exports = [
     },
   },
   {
-    name: "a view-only link never sees Photos or a Settings seal",
+    name: "a view-only link never sees Photos or a Settings seal, and has no Settings at all (issue 103, by design: no bar, only the View-only line; Settings is never opened there)",
     async run({ page }) {
       const be = await backend();
       await open(page, { backend: be, viewer: "Nana", tab: "days" });
@@ -336,6 +368,14 @@ module.exports = [
       for (const sel of ["#photosBtn", "#sealDays", "#sealTickets", "#sealMoney", "#sealBefore"]) assert.equal(await shows(page, sel), false, sel);
       assert.equal(await page.evaluate(() => document.querySelector(".phone").classList.contains("has-seal")), false);
       assert.equal(await page.evaluate(() => document.getElementById("nav").classList.contains("has-photos")), false);
+      // No way into Settings, and none is lost by the ruling of 2026-12-22: the bar gives way to the View-only
+      // line (css/money.css .is-viewer #nav) and openYou refuses on a look-only link (js/app.js, issue 103).
+      assert.equal(await shows(page, "#nav"), false, "no bar");
+      assert.equal(await shows(page, "#vwLine"), true, "the View-only line in its place");
+      assert.equal(await shows(page, "#youBtn"), false, "no Settings key");
+      await page.evaluate(() => document.getElementById("youBtn").click());
+      await page.waitForTimeout(400); // the clock runs (resumed above)
+      assert.equal(await page.evaluate(() => document.getElementById("you").classList.contains("is-open")), false, "Settings does not open");
     },
   },
   ...[
@@ -364,26 +404,33 @@ module.exports = [
     },
   })),
   {
-    name: "the head of Days at 320 px on Day 10 of 11 with the stamp button and the Settings seal: nothing cut, no sideways scroll, a 44 px target clear of the others",
+    name: "the head of Days at 320 px on Day 10 of 11 (version 13: the Placemat key at its top right, no seal): nothing cut, no sideways scroll, a 44 px target clear of the others",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await phone(page, { be: await backend({ nowMs: DEC19, stamps: true }), nowMs: DEC19 });
-      await until(() => shows(page, "#stampBtn"), "the stamp button shows");
+      await until(() => shows(page, "#stampBtn"), "the Placemat key shows");
       await page.evaluate(() => (document.getElementById("vDays").scrollTop = 0));
       const m = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
-        const t = box(document.getElementById("sealDays"));
+        const k = document.getElementById("stampBtn");
+        const t = box(k);
+        // The key's tap target: where a tap above and below its middle still lands on it.
+        const mid = t.left + t.width / 2;
+        let top = t.top;
+        while (top > 0 && k.contains(document.elementFromPoint(mid, top - 1))) top -= 1;
+        let bottom = t.bottom;
+        while (k.contains(document.elementFromPoint(mid, bottom))) bottom += 1;
         const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        const others = ["#dayCount", ".bar-all", "#stampBtn", "#pager"].map((s) => [s, box(document.querySelector(s))]);
+        const others = ["#dayCount", ".bar-1 .plate", "#pager", "#allDaysKey"].map((s) => [s, box(document.querySelector(s))]);
         const days = document.getElementById("vDays");
         const bar = document.querySelector("#vDays .bar");
         return {
+          seal: !!document.getElementById("sealDays"),
           count: document.getElementById("dayCount").textContent,
-          seal: [t.left, t.top, t.right, t.bottom].map(Math.round),
           w: Math.round(t.width),
-          h: Math.round(t.height),
+          h: Math.round(bottom - top),
           over: others.filter(([, r]) => meet(t, r)).map(([s]) => s),
-          sealIn: t.left >= 0 && t.right <= innerWidth,
+          keyIn: t.left >= 0 && t.right <= innerWidth,
           cut: [...bar.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 0.5 && getComputedStyle(e).overflow !== "visible").map((e) => e.id || e.className),
           out: [...bar.querySelectorAll("*")].filter((e) => { const r = box(e); return r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5); }).map((e) => e.id || e.className),
           sideways: document.documentElement.scrollWidth > innerWidth || days.scrollWidth > days.clientWidth,
@@ -391,11 +438,12 @@ module.exports = [
         };
       });
       const say = JSON.stringify(m);
+      assert.equal(m.seal, false, say);
       assert.match(m.count, /^Day 10 of 11/, say);
       assert.equal(m.squares, 11, say);
-      assert.equal(m.sealIn, true, say);
+      assert.equal(m.keyIn, true, say);
       assert.ok(m.w >= 44 && m.h >= 44, "a 44 px target: " + say);
-      assert.deepEqual(m.over, [], "the seal is over nothing else: " + say);
+      assert.deepEqual(m.over, [], "the key is over nothing else: " + say);
       assert.deepEqual(m.cut, [], say);
       assert.deepEqual(m.out, [], say);
       assert.equal(m.sideways, false, say);
@@ -441,7 +489,7 @@ module.exports = [
     },
   })),
   {
-    name: "version 87's one-time tag “You moved up here.” is gone: a phone that kept its mark shows no such tag, and the seal opens Settings",
+    name: "version 87's one-time tag “You moved up here.” is gone: a phone that kept its mark shows no such tag, and Tickets' seal opens Settings",
     async run({ page }) {
       // The Days tags already shown, and the old youMoved mark (not yet done) as version 87 kept it.
       const seen = JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true }, youMoved: { n: 0, done: false } });
@@ -450,11 +498,13 @@ module.exports = [
       await page.waitForTimeout(1500);
       assert.equal(await page.evaluate(() => !!document.querySelector('.tip[data-tip="youMoved"]')), false, "no You moved tag");
       assert.equal(await page.evaluate(() => [...document.querySelectorAll(".tip p")].some((p) => /moved up here/.test(p.textContent))), false);
-      await page.click("#sealDays");
+      await page.click('#nav [data-tab="tickets"]');
+      await until(() => shows(page, "#sealTickets"), "the seal shows on Tickets");
+      await page.click("#sealTickets");
       await atRest(page, "#you");
       await page.keyboard.press("Escape");
       await atRest(page, "#you", { open: false });
-      assert.equal(await focusId(page), "sealDays");
+      assert.equal(await focusId(page), "sealTickets");
     },
   },
 ];

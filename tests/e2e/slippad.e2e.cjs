@@ -10,6 +10,15 @@ const fs = require("fs");
 const { tok, SEED, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("picks");
+// A part 3 token as the To-do view prints it (css/paper-sheets.css; the view carries today's ink in --spot).
+const psInk = (page, name, prop = "color") => page.evaluate(([name, prop]) => {
+  const p = document.createElement("i");
+  p.style[prop] = "var(" + name + ")";
+  document.getElementById("vBefore").append(p);
+  const c = getComputedStyle(p)[prop];
+  p.remove();
+  return c;
+}, [name, prop]);
 const PLANNER_ID = "fakePlannerSheet_0123456789abcdefXYZ";
 const BHEAD = ["#", "Item", "Who", "Book by", "Status", "Notes", "Booking link"];
 const brow = (o) => BHEAD.map((h) => (o[h] === undefined ? "" : o[h]));
@@ -77,6 +86,7 @@ const fits = (page) =>
     for (const st of document.querySelectorAll("#bwOpen .rv-stub")) {
       const s = st.getBoundingClientRect();
       for (const m of st.querySelectorAll(".bw-seal, .rv-who")) {
+        if (!m.getClientRects().length) continue; // not drawn (version 13: no empty ring)
         const r = m.getBoundingClientRect();
         if (r.left < s.left - 0.5 || r.right > s.right - 1.5) bad.push((m.className || "seal") + " leaves its counterfoil");
       }
@@ -182,7 +192,7 @@ const bandCounts = (page) =>
   page.evaluate(() => {
     const [open, mine] = document.querySelectorAll("#bwCard .bw-band .num");
     const b = document.getElementById("beforeBtn");
-    return { open: open.innerText.replace(/\s+/g, " "), mine: mine.hidden ? null : [...mine.childNodes].filter((n) => !(n.classList && n.classList.contains("bw-vh"))).map((n) => n.textContent).join(" "), said: open.textContent + mine.textContent, key: b.getAttribute("aria-label"), pill: document.getElementById("beforeN").textContent };
+    return { open: [...open.childNodes].filter((n) => !(n.classList && n.classList.contains("bw-vh"))).map((n) => n.textContent).join(" "), mine: mine.hidden ? null : [...mine.childNodes].filter((n) => !(n.classList && n.classList.contains("bw-vh"))).map((n) => n.textContent).join(" "), said: open.textContent + mine.textContent, key: b.getAttribute("aria-label"), pill: document.getElementById("beforeN").textContent };
   });
 
 module.exports = [
@@ -198,7 +208,8 @@ module.exports = [
         ["5", "empty", "", ""],
       ]);
       assert.deepEqual(await bandCounts(page), { open: "5 open", mine: "2 yours", said: "5open, 2yours", key: "To-do, 5 open, 2 yours", pill: "5" });
-      // The inks: the planner's seal and a stamp both print in the green (--ai, --shu); All in the seal face; the stamp on top, turned.
+      // The inks: the planner's seal and a stamp both print in the green (--ai, --shu); All in the seal face; the stamp on top
+      // (version 13, the newspaper: no longer turned, css/paper-sheets.css).
       const ink = await page.evaluate(() => {
         const c = (s) => getComputedStyle(document.querySelector(s));
         const two = document.querySelector('#bwOpen .bw-r[data-id="4"] .rv-two');
@@ -219,7 +230,7 @@ module.exports = [
           bold: document.querySelector('#bwOpen .bw-r[data-id="4"] .bw-on b').textContent,
         };
       });
-      assert.deepEqual(ink, { blue: tok("--ai"), red: tok("--shu"), all: true, yours: tok("--shu"), overlap: true, turned: true, order: [true, false], bold: "you" });
+      assert.deepEqual(ink, { blue: tok("--ai"), red: tok("--shu"), all: true, yours: await psInk(page, "--ps-accent"), overlap: true, turned: false, order: [true, false], bold: "you" }); // "Yours" in the sheet's ink (menu-b)
       // Screen readers: the head of each slip says it (the counterfoil is print).
       const heads = await page.$$eval("#bwOpen .bw-r .bw-b", (n) => n.map((b) => b.textContent));
       assert.ok(heads[0].endsWith(", waiting on you"), heads[0]);
@@ -280,17 +291,17 @@ module.exports = [
     },
   })),
   {
-    name: "#91 A at 320 × 568: both counts on the first row, the title one line under them, two seals inside the counterfoil, nothing wraps or leaves the pad",
+    name: "#91 A at 320 × 568: the title on one line, both counts on one row under it (version 13), two seals inside the date column, nothing wraps or leaves the page",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await pictureReady(page, { me: "Aron" });
       assert.deepEqual(await fits(page), []);
-      // MAT set its short Japanese title beside the counts; Chicago's English title is too long for that at 320,
-      // so it takes its own line under them: both counts on one row, side by side, clear of the title (fits checks the title is one line).
+      // Version 13: the title leads on its own line; both counts on one row under it, side by side, clear of it
+      // (css/paper-sheets.css puts them on their own row at 350 px and under; fits checks the title is one line).
       const row1 = await page.evaluate(() => {
         const t = document.querySelector("#bwTitle i").getBoundingClientRect();
         const n = [...document.querySelectorAll("#bwCard .bw-band .num")].map((x) => x.getBoundingClientRect());
-        return [n.length === 2 && Math.abs(n[0].top - n[1].top) < 1 && n[0].right <= n[1].left, n.every((r) => r.bottom <= t.top + 0.5)];
+        return [n.length === 2 && Math.abs(n[0].top - n[1].top) < 1 && n[0].right <= n[1].left, n.every((r) => r.top >= t.bottom - 0.5)];
       });
       assert.deepEqual(row1, [true, true]);
       await until(() => page.evaluate(() => getComputedStyle(document.getElementById("vBefore")).opacity === "1"), "the Before screen has faded in");
@@ -301,65 +312,53 @@ module.exports = [
     },
   },
   {
-    name: "the pad's form: a binding, the title under a double rule in the green, a counterfoil per slip with its number and seal, Booking on each slip, torn-off slips below a dashed tear",
+    name: "the page's form (version 13, menu-b): Before you go on the house's paper over a rule in the ink, each booking a row with its seal or an empty ring, no binding, counterfoil numbers or tear lines; Done below the rows",
     async run({ page }) {
       await ready(page, { claims: { 5: "Aron" } });
       assert.equal(await page.evaluate(() => document.getElementById("bwCard").classList.contains("rv")), true);
-      assert.equal(await page.$$eval("#bwCard > .rv-bind > i", (n) => n.length), 6, "six holes in the binding");
-      await expectText(page, "#bwTitle", "Reservation slips · Before we go");
+      assert.equal(await page.$$eval("#bwCard > .rv-bind", (n) => n.every((x) => !x.getClientRects().length)), true, "no binding");
+      await expectText(page, "#bwTitle", "Before you go");
       const head = await page.evaluate(() => {
         const h = getComputedStyle(document.querySelector("#bwCard .bw-band"));
         const t = getComputedStyle(document.querySelector("#bwTitle i"));
-        const card = getComputedStyle(document.getElementById("bwCard"));
-        return { rule: h.borderBottomStyle + " " + h.borderBottomWidth, ink: t.color, bg: h.backgroundColor, paper: card.backgroundColor };
+        return { rule: h.borderBottomStyle, ruleInk: h.borderBottomColor, ink: t.color, bg: h.backgroundColor };
       });
-      assert.deepEqual(head, { rule: "double 3px", ink: tok("--print"), bg: "rgba(0, 0, 0, 0)", paper: tok("--stock") });
-      // The counterfoil: the planner's number, then who is on it; a dotted tear line between it and the slip.
-      const nos = await page.$$eval("#bwOpen .bw-r .rv-no", (n) => n.map((x) => x.textContent));
-      assert.deepEqual(nos, ["No.04", "No.05", "No.06", "No.07"]);
+      assert.deepEqual(head, { rule: "solid", ruleInk: await psInk(page, "--ps-head-rule"), ink: tok("--ink"), bg: await psInk(page, "--ps-head", "backgroundColor") }); // menu-b: the house's paper, a rule in the ink
+      // The numbers stay in the page for the record but are not printed; the seal sits in the date's column.
+      assert.deepEqual(await page.$$eval("#bwOpen .bw-r .rv-no", (n) => n.map((x) => x.getClientRects().length)), [0, 0, 0, 0]);
       const stub = await page.evaluate(() => {
         const s = document.querySelector('#bwOpen .bw-r[data-id="5"] .rv-stub');
         const cs = getComputedStyle(s);
-        const r = s.getBoundingClientRect();
-        const row = s.closest(".bw-r").getBoundingClientRect();
-        return { w: Math.round(r.width), tear: cs.borderRightStyle + " " + cs.borderRightWidth, full: Math.abs(r.height - row.height) < 1.5, seal: !!s.querySelector(".bw-seal"), sealText: s.querySelector(".bw-seal").textContent.length > 0 };
+        return { tear: cs.borderRightStyle, seal: !!s.querySelector(".bw-seal"), sealText: s.querySelector(".bw-seal").textContent.length > 0 };
       });
-      assert.deepEqual(stub, { w: 62, tear: "dotted 2px", full: true, seal: true, sealText: true });
-      assert.equal(await page.evaluate(() => document.querySelector('#bwOpen .bw-r[data-id="6"] .bw-seal').classList.contains("is-empty")), true, "nobody on it: the empty ring");
+      assert.deepEqual(stub, { tear: "none", seal: true, sealText: true });
+      assert.equal(await page.evaluate(() => { const e = document.querySelector('#bwOpen .bw-r[data-id="6"] .bw-seal'); const b = e.getBoundingClientRect(); return e.classList.contains("is-empty") && Math.round(b.width) === 28 && getComputedStyle(e).borderTopStyle === "solid"; }), true, "nobody on it: the empty 28 px ring (menu-b)");
       await expectText(page, row(6) + " .rv-l", "Booking");
       assert.equal(await page.evaluate((s) => document.querySelector(s).getAttribute("aria-hidden"), row(6) + " .rv-l"), "true", "the label is print, not part of the button's name");
       assert.equal(await page.evaluate((s) => document.querySelector(s).textContent.includes("Booking"), row(6) + " .bw-b"), true);
-      // The done slips: numbered, sealed, below the dashed tear.
+      // The done rows: below the open ones, under the Done key; no tear line.
       await page.dispatchEvent("#bwDoneB", "click");
       await until(() => visible(page, "#bwDone"), "done opens");
-      assert.deepEqual(await page.$$eval("#bwDone .bw-d .rv-no", (n) => n.map((x) => x.textContent)), ["No.01", "No.02", "No.03"]);
-      const tear = await page.evaluate(() => {
-        const p = getComputedStyle(document.querySelector("#bwCard .bw-perf"));
+      const below = await page.evaluate(() => {
+        const perf = document.querySelector("#bwCard .bw-perf");
         const b = document.getElementById("bwDoneB").getBoundingClientRect();
         const rows = document.getElementById("bwOpen").getBoundingClientRect();
-        return { line: p.borderTopStyle + " " + p.borderTopWidth, below: b.top >= rows.bottom - 0.5 };
+        return { perf: !perf || !perf.getClientRects().length, below: b.top >= rows.bottom - 0.5 };
       });
-      assert.deepEqual(tear, { line: "dashed 2px", below: true });
+      assert.deepEqual(below, { perf: true, below: true });
       await expectText(page, "#bwDoneB", "Done (3)");
     },
   },
   {
-    name: "the open slip's counterfoil is tinted, and a counterfoil is as tall as its slip, open or shut",
+    name: "an open row shows its keys; its date column stays plain (version 13: no counterfoil to run the row's height)",
     async run({ page }) {
       await ready(page);
       await openRow(page, "5");
       const tint = await page.evaluate(() => getComputedStyle(document.querySelector('#bwOpen .bw-r[data-id="5"] .rv-stub')).backgroundColor);
-      assert.notEqual(tint, "rgba(0, 0, 0, 0)", "the open stub is tinted");
+      assert.equal(tint, "rgba(0, 0, 0, 0)", "the open row's date column is plain");
+      assert.equal(await visible(page, row(5) + " .bw-claim"), true, "the open row shows its keys");
       const shut = await page.evaluate(() => getComputedStyle(document.querySelector('#bwOpen .bw-r[data-id="6"] .rv-stub')).backgroundColor);
       assert.equal(shut, "rgba(0, 0, 0, 0)");
-      // Open and shut, the stub is as tall as its slip.
-      for (const id of ["5", "6"]) {
-        const same = await page.evaluate((s) => {
-          const r = document.querySelector(s);
-          return Math.abs(r.querySelector(".rv-stub").getBoundingClientRect().height - r.getBoundingClientRect().height) < 1.5;
-        }, row(id));
-        assert.ok(same, "stub of " + id);
-      }
     },
   },
   {

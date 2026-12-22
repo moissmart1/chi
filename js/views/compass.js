@@ -3,6 +3,7 @@ import { APP_NAME, STORAGE_PREFIX } from "../config.js";
 import { tripNow } from "../plan.js";
 import { readChoice, plainOff } from "../where.js";
 import { tonightStay, stayTarget, distanceM, bearing, headingOf, turn, pointOf, distanceText, wayText, isSpot, norm, HERE_M, DOOR_M, goodDoorFix } from "../compass.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 const PIN_KEY = STORAGE_PREFIX + "pin.";
 // How long after Start with no heading before the dial says there is no compass.
@@ -403,6 +404,7 @@ export function mountCompass(root, store, { clock, storage, where } = {}) {
     back = returnFocus;
     opened = true;
     render();
+    paintInk(sheet, todayInk(store.state, clock ? clock.now() : Date.now()));
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;

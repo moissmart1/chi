@@ -565,7 +565,7 @@ module.exports = [
       const be = await withTicket(noon);
       await phone(page, be, { who: "Mika", nowMs: noon });
       await quiet(page);
-      assert.equal(await page.evaluate(() => document.querySelectorAll(".ntk").length > 0 && getComputedStyle(document.querySelector(".ntk")).display !== "none"), true, "the next-ticket slot is showing the ticket");
+      assert.equal(await page.evaluate(() => !!document.querySelector("#rail .tk-nt")), true, "the next-ticket slot is showing the ticket");
       await awayFor(page, be, 31 * MIN);
       await quiet(page);
       const early = await newPhone();
@@ -580,7 +580,7 @@ module.exports = [
       const pass = await withTicket(DEC12, { untimed: true });
       await phone(page, pass, { who: "Mika", nowMs: DEC12 });
       await quiet(page);
-      assert.equal(await page.evaluate(() => document.querySelectorAll(".ntk").length > 0 && getComputedStyle(document.querySelector(".ntk")).display !== "none"), true, "the slot shows the day pass");
+      assert.equal(await page.evaluate(() => !!document.querySelector("#rail .tk-nt")), true, "the slot shows the day pass");
       await awayFor(page, pass, 31 * MIN);
       await quiet(page);
       // 14:20: Shibuya Sky (14:00) is 20 minutes past its time and still the next ticket (a started stop stays next for 30 minutes).
@@ -589,7 +589,7 @@ module.exports = [
       const p2 = await newPhone();
       await phone(p2, be, { who: "Mika", nowMs: late });
       await quiet(p2);
-      assert.equal(await p2.evaluate(() => document.querySelectorAll(".ntk").length > 0 && getComputedStyle(document.querySelector(".ntk")).display !== "none"), true, "the slot still shows the ticket past its time");
+      assert.equal(await p2.evaluate(() => !!document.querySelector("#rail .tk-nt")), true, "the slot still shows the ticket past its time");
     },
   },
   {

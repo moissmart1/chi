@@ -1,4 +1,4 @@
-// The next stop in view (final review I3 b and c): on a long day the open
+// The next stop in view (final review I3 b and c): on a long day the
 // next stop is brought on screen when Days opens and on a jump that names the
 // day (picked from the list), never on a minute tick or a sync. Moving through
 // the days (a swipe, a square) keeps the reader's place (the owner, 2026-11-28): a
@@ -68,11 +68,13 @@ const still = (page) =>
 
 module.exports = [
   {
-    name: "on open, the next stop (the 8th of ten) is on screen and open",
+    name: "on open, the next stop (the 8th of ten) is on screen and marked next",
     async run({ page }) {
       await ready(page);
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
-      await until(() => page.evaluate((i) => document.querySelector('.r[data-id="' + i + '"]').classList.contains("is-open"), NEXT), "the next stop is open");
+      // Version 13: no stop opens by itself; today's next stop prints its lines and keys closed.
+      await until(() => page.evaluate((i) => document.querySelector('.r[data-id="' + i + '"]').classList.contains("is-next"), NEXT), "the next stop is marked");
+      assert.equal(await page.evaluate(() => document.getElementById("stopPage").hidden), true, "no page opens by itself");
       await still(page);
       let got;
       await until(async () => (got = await readable(page, NEXT)) === "ok", "").catch(() => { throw new Error("the next stop is not on screen: " + got); });

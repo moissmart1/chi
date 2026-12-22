@@ -5,7 +5,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText, openStop, stopPageOf } = require("./helpers.cjs");
 const { pngBytes, pdfBytes, SVG } = require("./pictures.cjs");
 
 const SHOTS = require("./shots.cjs")("tickets");
@@ -33,18 +33,9 @@ async function ready(page, opts) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw");
   return backend;
 }
-async function openRow(page, id) {
-  const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id));
-  if (!isOpen) await page.dispatchEvent(row(id) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(id)), "the stop opens");
-}
 async function edit(page, id) {
-  await openRow(page, id);
-  await page.dispatchEvent(row(id) + " .r-edit", "click");
+  await openStop(page, id); // Edit is on the stop's page
+  await page.dispatchEvent(stopPageOf(id) + " .r-edit", "click");
   await atRest(page, "#stop", { message: "the stop sheet opens" });
 }
 const picked = (page) => page.evaluate(() => [...document.querySelectorAll("#stTix .tkp-picked .file")].map((r) => ({
@@ -119,7 +110,7 @@ for (const size of SIZES) {
       assert.deepEqual(rows.map((r) => [r.who, r.seat, r.stop]), [["Mika", "Car 7 · 10A", SKY], ["Aron", "", SKY], ["Tess", "", SKY]]);
       const sky = backend.fake.tables.Stops.find((s) => s.id === SKY);
       assert.deepEqual([sky.tk_ref, sky.tk_name, sky.tk_people], ["TEST-4401", "MIKA", "3 adults"]);
-      await expectText(page, row(SKY) + " .tk-mark", "MIYours · Car 7 · 10A");
+      await expectText(page, row(SKY) + " .tk-mark", "Ticket on this phone · Car 7 · 10A");
       await shot(page, "attach-3-saved-" + size.tag);
       // History has each picture and the facts.
       const h = (await backend.fake({ key: "test-key", action: "history", args: {} })).data.entries.map((e) => e.who + " " + e.summary);
@@ -133,8 +124,8 @@ for (const size of SIZES) {
         const m = document.querySelector(sel + " .tk-mark");
         return !!m && !/needs signal/.test(m.textContent);
       }, row(SKY)), "the other phone keeps the pictures", 10000);
-      await openRow(other, SKY);
-      await other.dispatchEvent(row(SKY) + " .r-tk", "click");
+      await openStop(other, SKY);
+      await other.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
       await until(() => other.evaluate(() => {
         const img = document.querySelector("#tix .stub-code img");
         return !!img && img.naturalWidth > 0;
@@ -177,7 +168,10 @@ cases.push({
     const rows = backend.fake.tables.Tickets;
     assert.equal(rows.length, 3);
     assert.ok(rows.every((r) => r.who === "" && (r.mime === "image/jpeg" || r.mime === "image/png")));
-    await expectText(page, row(LUNCH) + " .tk-mark", "All3 pages for all of us");
+    // Version 13: the row of a stop gone by says Ticket used; the page's ticket box says how many pages.
+    await expectText(page, row(LUNCH) + " .tk-mark", "Ticket used");
+    await openStop(page, LUNCH);
+    await expectText(page, stopPageOf(LUNCH) + " .sp-tk b", "3 pages");
   },
 });
 

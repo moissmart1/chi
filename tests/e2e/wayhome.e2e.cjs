@@ -11,7 +11,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { SEED, makeBackend, open, until, text, visible } = require("./helpers.cjs");
+const { SEED, makeBackend, open, until, text, visible, picturesKept } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const WAYHOME = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "wayhome.json"), "utf8"));
@@ -59,15 +59,16 @@ const inView = (page) =>
     return best && best.off < 2 ? best.date : null;
   });
 
-// What the person sees: the slot's title (null when it is not up), the last day's rows in order with their
-// time and whether each is done or next, and the pass case's pockets.
+// What the person sees: Your next ticket's title (null when the block is not there), the last day's rows in order with their
+// time and whether each is done or next, and the pass case's pockets. Version 13: the next ticket is a block in today's
+// page (.tk-nt), not a slot above the bar.
 const slotTitle = (page) => page.evaluate(() => {
-  const n = document.getElementById("nextTicket");
-  if (!n || n.hidden || getComputedStyle(n).visibility !== "visible" || !n.getBoundingClientRect().height) return null;
-  const t = n.querySelector(".ntk-tt");
+  const n = document.querySelector("#rail .tk-nt");
+  if (!n || !n.getBoundingClientRect().height) return null;
+  const t = n.querySelector(":scope > b");
   return t ? t.textContent.replace(/\s+/g, " ").trim() : null;
 });
-const slotLine = (page) => text(page, "#nextTicket .ntk-ln");
+const slotLine = (page) => text(page, "#rail .tk-nt .tk-blk-s");
 const rows = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id]")].map((r) => ({
   id: r.dataset.id,
   time: r.querySelector(".r-t").textContent.trim(),
@@ -104,7 +105,7 @@ async function check(page, who, [name, nowMs, want]) {
   await until(async () => /^Day 11 of 11 ?today$/.test((await text(page, "#dayCount")) || ""), say + "Day 11 of 11 today (" + (await text(page, "#dayCount")) + ")");
   await until(async () => (await inView(page)) === "2037-12-20", say + "the last day is in view");
   // The pictures reach the phone (the slot shows only a ticket with a picture).
-  await until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), [LONG, SHORT]), say + "the codes reach this phone", 10000);
+  await picturesKept(page, [LONG, SHORT]);
   // The rows: in the order they happen, each at its own clock's time, nothing done early.
   const r = await rows(page);
   assert.deepEqual(r.map((x) => x.id), ORDER, say + "the rows in the order they happen");

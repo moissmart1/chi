@@ -62,6 +62,7 @@ import { rideSay } from "./ridecard.js";
 import { dayHead } from "../format.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 // How often the case looks again while the app is on screen: a ticket's time
 // passing moves it to Earlier today, and midnight on Day 1 brings the key.
@@ -483,6 +484,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
   }
 
   function draw(c) {
+    paintInk(root, todayInk(store.state, clock ? clock.now() : Date.now())); // Tickets prints in today's ink (js/views/sheetink.js)
     const spot = (() => {
       const a = document.activeElement;
       if (!a || !section.contains(a)) return null;

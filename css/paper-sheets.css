@@ -1,0 +1,643 @@
+/* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
+/* THE OTHER SHEETS IN THE NEWSPAPER (version 13, part 3, 2026-12-22). Part of the look layer: loaded
+   right after css/look-sunday.css and drawn with its tokens and text styles (--t-name, --t-key, ...).
+   Take both links out of index.html and the app is the transfer look again (tests/e2e/helpers.cjs
+   open(look: false) answers both empty).
+
+   The same rules as the day's page: black for names, rules and the one filled key; red for kickers,
+   today and stars; plain printed type (Bodoni for titles and figures, Newsreader for words, Libre
+   Franklin for keys and labels); hairlines between rows; square boxes; keys 44 px tall or more,
+   filled (the one thing to do), outlined (the others) or underlined words. No brown, no drawn props:
+   no punch holes, notches, counterfoils, dashed tear lines, day tags, stitching or stamps turned at
+   an angle. A thing that has passed keeps its ink (the owner, 2026-12-22: no faded used days).
+
+   Sheets (the shared sheet rules are scoped to these, never every sheet): All days; the hotel card and its compass; Tickets (the pass case) and a
+   ticket held up; Settings; To-do; Links. Never the placemat (#book, css/placemat.css). */
+
+/* THE SHEETS' COLOURS, in one place (the menu card, take B: menu-b tokens.md). Every surface, rule and ink
+   below takes its colour from these. The house values (--bg the house paper, --ground the table, --ink,
+   --ink2, --muted, --hair) are the look's (css/look-sunday.css, the Days designer's); the day's ink is
+   --spot, set on each sheet by js/views/sheetink.js from js/dayinks.js. Nothing under this block names a
+   look colour or a raw colour (tests/paper-sheets.test.js). Declared again on each sheet that carries --spot, so
+   the tokens made from the ink (cover, tint, keys) are worked out there, not once at the root. */
+:root,#allDays,#allDays .ad-row,#you,.stay,.lk,#vTickets,#vBefore,#tix,#meal{
+  --ps-spot:var(--spot, var(--ink));  /* the day's one ink: today's, or the sheet's own day's */
+  --ps-ground:var(--ground);          /* the table, round the card */
+  --ps-house:var(--bg);               /* the house's standing paper: a sheet's head */
+  --ps-ivory:#FFFEF8;                 /* only the base the cover and tint are mixed from */
+  --ps-sheet:#FDFAF1;                 /* the ivory sheets, overprinted in black */
+  --ps-cover:color-mix(in srgb, var(--ps-spot) 15%, var(--ps-ivory)); /* the card's cover, pre-printed in the ink */
+  --ps-tint:color-mix(in srgb, var(--ps-spot) 26%, var(--ps-ivory));  /* the boxed special: Next, the group labels */
+  --ps-sheet-edge:color-mix(in srgb, var(--ps-spot) 45%, transparent); /* the fine edge of a sheet lying on the cover */
+  --ps-head:var(--ps-house);          /* a sheet's head */
+  --ps-head-rule:var(--ps-spot);      /* the 3px rule under it */
+  --ps-line:var(--ink);               /* key outlines, a box's edge */
+  --ps-rule:var(--hair);              /* hairlines between rows */
+  --ps-block:var(--ps-tint);          /* a pressed row, the tip */
+  --ps-block-bar:var(--ps-spot);      /* the card frame, a day's bar, the door code's rule */
+  --ps-key:var(--ps-spot);            /* the one filled key in a block */
+  --ps-on-ink:var(--ps-sheet);        /* words on the ink: a filled key, the chosen pill */
+  --ps-text:var(--ink);               /* names and times */
+  --ps-text2:var(--ink2);             /* running words */
+  --ps-muted:var(--muted);            /* labels */
+  --ps-done:#6A6156;                  /* a day or a to-do that is done, on a sheet only */
+  --ps-accent:var(--ps-spot);         /* kickers, labels in the ink, stars */
+  --ps-warn:var(--warn);              /* a late to-do, an off setting, a void link */
+  --ps-code:#FFFFFF;                  /* the plain panel a ticket's code is shown on, nothing printed on it */
+  --ps-shade:rgba(21,18,14,.35);      /* an open sheet's shadow */
+  --ps-scrim:rgba(21,18,14,.42);      /* the page behind an open sheet */
+}
+
+/* ---------- every sheet: the head, a label over a black rule, and a readable key ---------- */
+.sheet:where(#allDays,#you,.stay,.lk){background:var(--ps-sheet);border-top:1px solid var(--ps-rule);color:var(--ps-text)}
+.sheet:where(#allDays,#you,.stay,.lk).is-open{box-shadow:0 -10px 30px -12px var(--ps-shade)}
+/* The head (menu-b): the house's paper from edge to edge, a label and its count, the key, and a 3px rule in the ink. */
+:where(#allDays,#you,.stay,.lk) .sheet-top{gap:12px;min-height:56px;margin:-12px calc(-1 * var(--gr)) 14px calc(-1 * var(--gl));padding:12px var(--gr) 10px var(--gl);border-bottom:3px solid var(--ps-head-rule);background:var(--ps-head);
+  font:700 13.5px/1.2 var(--narrow);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-text)}
+:where(#allDays,#you,.stay,.lk) .sheet-top > span{min-width:0}
+.sheet:where(#allDays,#you,.stay,.lk) .sheet-top i{margin-left:6px;font:inherit;letter-spacing:inherit;color:var(--ps-muted);opacity:1}
+.sheet:where(#allDays,#you,.stay,.lk) .sheet-top > span > i:first-child{margin-left:0;color:var(--ps-text)}
+.sheet:where(#allDays,#you,.stay,.lk) .sheet-top button,#vBefore .bs-top button{flex:none;height:44px;min-width:84px;margin:0;padding:0 18px;border:1.5px solid var(--ps-line);border-radius:var(--rad);
+  background:transparent;color:var(--ps-text);font:var(--t-key);letter-spacing:0;text-transform:none;text-decoration:none;opacity:1;box-shadow:none}
+.sheet:where(#allDays,#you,.stay,.lk) .sheet-top button:active,#vBefore .bs-top button:active{opacity:.8;transform:none}
+.sheet:where(#allDays,#you,.stay,.lk) .sheet-top button:disabled{opacity:.35}
+.scrim:where(#allDaysScrim,#youScrim,#stayScrim,#compassScrim,#lkScrim,#beforeScrim){background:var(--ps-scrim)}
+
+/* The keys inside a sheet: the look's pills at the page's key size. */
+.sheet:where(#allDays,#you,.stay,.lk) :is(.r-map,.r-edit,.r-msg){min-height:46px;border:1.5px solid var(--ps-line);font:var(--t-key);box-shadow:none}
+.sheet:where(#allDays,#you,.stay,.lk) .r-map:not(.alt){background:var(--ps-key);color:var(--ps-on-ink)}
+.sheet:where(#allDays,#you,.stay,.lk) :is(.r-map.alt,.r-edit,.r-msg){background:transparent;color:var(--ps-text)}
+
+/* ---------- Settings in one place: the bar's Settings key ---------- */
+/* The seal at the top right of Tickets, To-do and Money goes (the approved drawing; it went from Days in
+   part 1). Only while the bar holds its own Settings key: with the Photo Desk's key in its place (MAT,
+   css/money.css .nav.has-photos) the seals are still the way in. */
+.phone.has-seal:not(.has-photos) :is(#vTickets,#vBefore,#vMoney) .set-seal{display:none}
+.phone.has-seal:not(.has-photos) #vBefore .set-head{display:none}
+.phone.has-seal:not(.has-photos) #vTickets .pc-bar{min-height:0;padding-right:var(--gr)}
+
+/* ---------- All days (menu-b still 8) ---------- */
+/* On today's cover: the field, then one ivory sheet of days. Each day is a row with a 4px bar in its own day's
+   ink (--spot on the row, js/views/alldays.js), a kicker (No. n · its date · used or today), the main thing
+   with a dotted leader to its time, and the city under it. Days that are done print in the done grey. */
+#allDays.sheet{background:var(--ps-cover)}
+#allDays .ad-find{gap:8px;height:50px;margin:16px 0 4px;padding:0 4px 0 14px;border:1px solid var(--ps-line);border-radius:0;background:var(--ps-sheet);box-shadow:none;color:var(--ps-text)}
+#allDays .ad-find input{font:400 17px/1.3 var(--f);color:var(--ps-text)}
+#allDays .ad-find input::placeholder{font-style:italic;font-weight:400;color:var(--ps-muted);opacity:1}
+#allDays .ad-find button{height:44px;min-width:44px;padding:0 8px;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#allDays .ad-find:focus-within{outline:2px solid var(--ps-line);outline-offset:2px}
+#allDays .ad-n{margin:10px 0 4px;font:var(--t-deck);color:var(--ps-text2)}
+#allDays .ad-n:empty{margin:0}
+#allDays .ad{gap:0;margin-top:12px;padding:4px 14px 6px;border:1px solid var(--ps-sheet-edge);background:var(--ps-sheet)}
+#allDays .ad[hidden]{display:none}
+#allDaysList{counter-reset:adday}
+/* The search tip ("Type part of a name or place…") takes its own row under the search box, between it and the list,
+   so it never lies over the first day (iPhone check of version 12, shot 50). The sheet is one column of rows; the
+   tip is put in row 3 and every other part flows round it. Its place is set by js/views/tips.js inline, so the
+   overrides here are !important. */
+#allDays{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+#allDays > .sheet-top{grid-row:1}
+#allDays > .ad-find{grid-row:2}
+#allDays > .tip{grid-row:3;position:relative;top:auto !important;left:auto !important;width:auto !important;margin:12px 0 6px;z-index:auto;
+  border:1px solid var(--ps-line);border-radius:0;background:var(--ps-sheet);box-shadow:none;color:var(--ps-text);transform:none;animation:none}
+#allDays > .tip::before{background:var(--ps-sheet);border-left:1px solid var(--ps-line);border-top:1px solid var(--ps-line);top:-8px}
+#allDays > .tip p{font:var(--t-body);color:var(--ps-text)}
+#allDays > .tip button{border:0;border-left:1px solid var(--ps-rule);color:var(--ps-text);font:var(--t-key);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+/* A day: the bar, the kicker on one line, the main thing and the city under it; a hairline between days. */
+#allDays .ad-row{counter-increment:adday;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:0;width:100%;min-height:0;margin:0;padding:14px 0 14px 16px;
+  position:relative;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:none;box-shadow:none;
+  color:var(--ps-text);font:inherit;text-align:left;opacity:1;filter:none;transform:none;transition:none}
+#allDays .ad-row::before{content:"No. " counter(adday) "\00a0\00b7\00a0";font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-accent)}
+#allDays .ad-row::after{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;background:var(--ps-block-bar)}
+#allDays .ad-row:first-child{border-top:0}
+#allDays .ad-row:active{transform:none;background:var(--ps-block)}
+#allDays .ad-d{display:inline;padding:0;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#allDays .ad-d small,#allDays .ad-d b{font:inherit;letter-spacing:inherit;color:inherit}
+#allDays .ad-st{order:1;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;font-style:normal;color:var(--ps-muted)}
+#allDays .ad-st::before{content:"\00a0\00b7\00a0"}
+#allDays .ad-main2{order:2;flex:1 0 100%;display:block;margin-top:4px}
+/* The main thing, a leader of round dots, its time at the right (the leader is drawn only when there is a time). */
+#allDays .ad-hd{display:block;position:relative;overflow:hidden;padding-right:4.2em;font:600 18.5px/1.28 var(--f);color:var(--ps-text);overflow-wrap:anywhere}
+#allDays .ad-hd:not(:has(small)){padding-right:0}
+#allDays .ad-hd:has(small)::after{content:"";display:inline-block;width:100%;margin-right:-100%;margin-left:.45em;height:4px;vertical-align:baseline;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+#allDays .ad-hd small{position:absolute;right:0;bottom:0;padding-left:.45em;background:var(--ps-sheet);font:inherit;font-variant-numeric:lining-nums tabular-nums;color:var(--ps-text)}
+#allDays .ad-sub{display:block;margin-top:2px;font:400 16px/1.4 var(--f);color:var(--ps-text2);overflow-wrap:anywhere}
+.ad-arr{font-style:normal;color:var(--ps-text2);margin:0 .25em}
+/* Today says so in its kicker; it is not boxed (the card's one box is Next, on the day's own page). */
+#allDays .ad-row.is-today .ad-st{color:var(--ps-text)}
+/* A day that has passed: the done grey, never faded. */
+#allDays .ad-row.is-used,#allDays .ad-row.is-used *{opacity:1}
+#allDays .ad-row.is-used :is(.ad-hd,.ad-hd small,.ad-sub){color:var(--ps-done)}
+/* A stop found: its day and time over its name; the match underlined. */
+#allDays .ad-hit{display:grid;grid-template-columns:auto minmax(0,1fr) 12px;align-items:start;column-gap:12px;min-height:0;margin:0;padding:12px 0;
+  border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:none;box-shadow:none;color:var(--ps-text);filter:none}
+#allDays .ad-hit:first-child{border-top:0}
+#allDays .ad-hit:active{background:var(--ps-block)}
+#allDays .ad-hit .ad-when{display:grid;justify-items:start;gap:1px;line-height:1.2}
+#allDays .ad-hit .ad-when small{font:var(--t-lab);letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted);white-space:nowrap}
+#allDays .ad-hit .ad-when b{font:600 18.5px/1.28 var(--f);font-variant-numeric:lining-nums tabular-nums;color:var(--ps-text)}
+#allDays .ad-hit .ad-what b{display:block;font:600 18.5px/1.28 var(--f);color:var(--ps-text)}
+#allDays .ad-hit .ad-what small{display:block;margin-top:2px;font:var(--t-body);color:var(--ps-text2)}
+#allDays .ad-hit.is-used .ad-what b{color:var(--ps-done)}
+#allDays .ad-hit mark{text-decoration:underline 1.5px;text-underline-offset:3px}
+#allDays .ad-hit > i{font:var(--t-key);font-style:normal;color:var(--ps-muted);padding-top:2px}
+@media (max-width:359px){ #allDays .ad{padding-left:11px;padding-right:11px} #allDays .ad-row{padding-left:14px} }
+
+/* ---------- the hotel card (menu-b still 10) ---------- */
+/* The name large in italic, the address in italic under it, Map the one key filled in tonight's ink, the other keys
+   outlined; Show to driver and Show booking as rows with a dotted leader to their mark; For forms under a rule
+   and a label in the ink, each box ruled in ink. */
+.sheet.stay{background:var(--ps-sheet);border-top:1.5px solid var(--ps-line);color:var(--ps-text);box-shadow:none}
+.sheet.stay.is-open{box-shadow:0 -10px 30px -12px var(--ps-shade)}
+.sy-name{margin-top:4px;font:var(--t-title);font-size:40px;line-height:1.1;letter-spacing:0;text-transform:none;color:var(--ps-text);overflow-wrap:break-word} /* breaks inside a word only when the word alone is wider than the card */
+.sy-en{font:var(--t-deck);color:var(--ps-text2)}
+.sy-ad{margin-top:6px;padding-top:0;border-top:0;font:italic 400 20px/1.4 var(--f);color:var(--ps-text);overflow-wrap:anywhere} /* large enough to read out (stay.e2e: at least 20 px) */
+.sy-ask{border-top:1px solid var(--ps-rule)}
+.sy-ask b{font:var(--t-name)}
+.sy-ask span{font:var(--t-body);color:var(--ps-text2)}
+.sy-note{margin-top:10px;font:var(--t-body);color:var(--ps-text2)}
+.sy .r-btns{margin-top:20px;grid-template-columns:repeat(2,minmax(0,1fr))} /* two even keys that never push the card wider (200% text) */
+.sy .r-btns > *{min-width:0;min-height:46px;overflow-wrap:anywhere;border:1.5px solid var(--ps-line);background:transparent;box-shadow:none;color:var(--ps-text)}
+.sy .r-map,.sy .r-map.alt{font:var(--t-key)}
+.sy .r-btns > .r-map.sy-map{border-color:var(--ps-key);background:var(--ps-key);color:var(--ps-on-ink)}
+.sy .r-btns > *:active{transform:none;opacity:.8}
+.sy .r-map.sy-tel .sy-telno{font-weight:600;border-left-width:1px}
+.sy .r-map.sy-cp{font:var(--t-key)}
+/* Show to driver and Show booking: rows across the card, the name, a dotted leader, its mark (›, or the nights). */
+.stay :is(.drv,.bk-key){display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;width:100%;min-height:56px;margin:18px 0 0;padding:14px 0;
+  border:0;border-top:1px solid var(--ps-rule);border-bottom:1px solid var(--ps-rule);border-radius:0;background:transparent;color:var(--ps-text);font:600 18.5px/1.28 var(--f);text-align:left;-webkit-mask:none;mask:none;box-shadow:none}
+.stay .drv + .bk-key{margin-top:0;border-top:0}
+.stay :is(.drv,.bk-key)::before{content:"";grid-row:1;grid-column:2;align-self:end;height:4px;margin:0 .45em 5px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+.stay :is(.drv,.bk-key):active{transform:none;background:var(--ps-block)}
+.stay .drv span{grid-row:1;grid-column:1;font:inherit;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere} /* at 200% text it wraps, never Show to dr… */
+.stay :is(.drv,.bk-key) i{display:block;grid-row:1;grid-column:3;font:italic 400 17px/1.3 var(--f);color:var(--ps-text2)}
+.stay .bk-key span{grid-row:1;grid-column:1;font:inherit;overflow-wrap:anywhere}
+.stay :is(.drv,.bk-key):focus-visible{outline:2px solid var(--ps-line);outline-offset:2px}
+.sy-tkline{margin-top:8px;font:600 14px/1.35 var(--narrow);color:var(--ps-text2)}
+.sy-tkline b{border:1px solid var(--ps-line);border-radius:var(--rad);padding:1px 8px;font:var(--t-lab);letter-spacing:.04em}
+.sy-tkline b.is-dash{border-style:solid;border-color:var(--ps-muted);color:var(--ps-muted)}
+.sy-dist{margin-top:12px;font:600 14px/1.35 var(--narrow);color:var(--ps-text2)}
+/* The booking: a ruled form, labels over figures, no heavy type. */
+.stay .bk-form{margin-top:14px;border-top:1.5px solid var(--ps-line);border-bottom:1px solid var(--ps-rule)}
+.stay .bk-hd{padding:8px 0 6px;border-bottom:1px solid var(--ps-rule);font:var(--t-lab);letter-spacing:.09em;color:var(--ps-muted)}
+.stay .bk-hd i{font:600 14px/1.2 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none;color:var(--ps-text2)}
+.stay .bk-g > div + div{border-left:1px solid var(--ps-rule)}
+.stay .bk-g small{font:var(--t-lab);letter-spacing:.06em;color:var(--ps-muted)}
+.stay .bk-g small i{font-style:normal}
+.stay .bk-g b{font:600 21px/1.2 var(--head);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;color:var(--ps-text)}
+/* On a narrow phone a 14-digit booking number keeps to one line in the label face, as the transfer look does. */
+@media (max-width:360px){ .stay .bk-g b{font:700 18px/1.2 var(--narrow);letter-spacing:-.01em} }
+/* How to get in: the ticket block's form (tint, a red bar, a red label), the code large in Bodoni. */
+.stay .en-box{border-style:solid;border-width:0 0 0 6px;border-color:var(--ps-block-bar);border-radius:0;background:var(--ps-block);box-shadow:none;color:var(--ps-text)}
+.stay .en-box .en-k{padding:10px 12px 0 12px;background:none;border:0;font:var(--t-lab);letter-spacing:.09em;color:var(--ps-accent)}
+.stay .en-box .en-k i{font:600 14px/1.2 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none;color:var(--ps-text2)}
+.stay .en-box .en-in{padding:4px 12px 10px 12px}
+.stay .en-box .en-code{font:600 40px/1.08 var(--head);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em;color:var(--ps-text)}
+.stay .en-box .en-code.is-long{font-size:25px;letter-spacing:0}
+.stay .en-box .en-how{font:var(--t-body);color:var(--ps-text2)}
+.stay .en-box .en-none,.stay .en-box.is-low.is-none .en-none{font:var(--t-name);color:var(--ps-text)}
+.stay .en-box .en-kept{padding:8px 12px 10px 12px;border-top:1px solid var(--ps-rule);font:600 14px/1.35 var(--narrow);color:var(--ps-text2)}
+.stay .en-box.is-none{border-style:solid;border-width:0 0 0 6px;border-color:var(--ps-block-bar);background:var(--ps-block)}
+.stay .en-box.is-none .en-k{border:0;color:var(--ps-accent)}
+.stay .en-box.is-none button{min-height:44px;padding:0 16px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+/* For forms: a hairline, a label, each box ruled in hairline with its Copy key. */
+.sy-ff{margin-top:26px;padding-top:14px;border-top:1.5px solid var(--ps-block-bar)}
+.sy-ff-h{margin-bottom:10px;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-accent)}
+.sy-ff-h b{font:inherit;letter-spacing:inherit}
+.sy-ff-h small{font:600 13px/1.2 var(--narrow);letter-spacing:0;text-transform:none;color:var(--ps-muted)}
+.sy-box{column-gap:12px;padding:12px 12px 12px 14px;border:1px solid var(--ps-line);background:transparent}
+.sy-box + .sy-box{border-top:0}
+.sy-cap{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+.sy-v{margin-top:2px;font:600 18px/1.35 var(--f);color:var(--ps-text)}
+.sy-box button{height:44px;min-width:76px;padding:0 16px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+.sy-box button.is-done{background:var(--ps-key);color:var(--ps-on-ink)}
+@media (max-width:349px){ .sy-name{font-size:34px} }
+
+/* ---------- back to the hotel (the compass) ---------- */
+.cp-pick button{min-height:44px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key);font-size:14px}
+.cp-pick button.is-on{background:var(--ps-key);color:var(--ps-on-ink);font-weight:600}
+.cp-to{padding-bottom:10px;border-bottom:1px solid var(--ps-rule)}
+.cp-to b{font:var(--t-big);color:var(--ps-text)}
+.cp-to span{font:var(--t-body);color:var(--ps-text2)}
+.cp-face,.cp-needle{filter:none}
+.cp-rim{fill:var(--ps-sheet);stroke:var(--ps-text);stroke-width:1.5}
+.cp-ring{stroke:var(--ps-rule);stroke-width:1;stroke-dasharray:none}
+.cp-t{stroke:var(--ps-text)}
+.cp-face text{font-family:var(--head);font-weight:600}
+.cp-n{fill:var(--ps-text);font-family:var(--head)}
+.cp-l,.cp-ne{fill:var(--ps-text)}
+.cp-tip{fill:var(--ps-text)}
+.cp-tail{fill:var(--ps-muted);opacity:1}
+.cp-hub{border:1.5px solid var(--ps-line);background:var(--ps-sheet);color:var(--ps-text);font:600 19px/1 var(--head);box-shadow:none}
+.compass.is-live .cp-hub{background:var(--ps-key);color:var(--ps-on-ink)}
+.cp-far{font:500 34px/1.1 var(--head);font-variant-numeric:lining-nums tabular-nums}
+.cp-way{font:var(--t-body)}
+.cp-door{border-top:1px solid var(--ps-rule);font:600 14px/1.35 var(--narrow)}
+.cp-door button{font-weight:600;text-decoration-thickness:1px}
+.cp-msg{font:var(--t-body);color:var(--ps-text)}
+.cp-msg::before{width:8px;height:8px;border:0;background:var(--ps-accent);vertical-align:1px}
+.cp-go{height:50px;border:0;border-radius:var(--rad);background:var(--ps-key);color:var(--ps-on-ink);font:var(--t-key);font-size:16px}
+.cp-go:active{transform:none;opacity:.8}
+.cp-pin{border-top:1px solid var(--ps-rule);font:var(--t-body);color:var(--ps-text2)}
+.cp-pin-b button{font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+
+/* ---------- Tickets (menu-b still 5) ---------- */
+/* The head on the house's paper with a 3px rule in today's ink: the title in Bodoni italic, the date as a label,
+   the count in the ink. Under it one card pre-printed in today's ink: a thick-thin frame, the group labels on
+   bands of the cover, the tickets on the ivory sheet between them. The next ticket: its name and time the full
+   width with a dotted leader, the words beside its code, Show ticket the one filled key. The rest are rows: the
+   name, a leader, the time. */
+#vTickets .pc-bar{margin:0 0 22px;padding-bottom:12px;background:var(--ps-head);border-bottom:3px solid var(--ps-head-rule)}
+#vTickets .pc-h{font:var(--t-title);font-size:36px;color:var(--ps-text)}
+#vTickets .pc-h i{display:block;margin-top:6px;font:var(--t-lab);font-style:normal;letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted);white-space:normal}
+#vTickets .pc-come{flex:1 0 100%;font:400 16px/1.3 var(--f);letter-spacing:0;text-transform:none;color:var(--ps-accent)}
+.pc-case,.pc-win{margin:0;padding:0;background:none;box-shadow:none;border:0}
+.pc-case::before,.pc-win::after,.pc-slot::after{display:none}
+.pc-case{margin:0 var(--gr) 0 var(--gl);padding:0 15px 15px;background:var(--ps-sheet);
+  box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar),inset 0 0 0 15px var(--ps-cover)}
+/* The labels over each part (Next ticket, Today · 2 left, Later days, Used): caps on a band of the cover. */
+.pc-foil{margin:0 -10px;padding:16px 10px 12px;background:var(--ps-cover);font:var(--t-lab);letter-spacing:.09em;color:var(--ps-muted);text-shadow:none}
+.pc-case > .pc-foil:first-child{margin-top:5px}
+.pc-foil i,.pc-foil > span:last-child{font:inherit;letter-spacing:inherit}
+.pc-foil > span:first-child i{color:var(--ps-accent)}
+.pc-foil.pc-fold{width:calc(100% + 20px);min-height:44px;margin:0 -10px;border-top:0}
+.pc-case > :not(.pc-foil) + .pc-foil{margin-top:14px}
+/* The ticket in view: on the sheet, no box. */
+.pc-tk{background:transparent;border:0;border-radius:0;box-shadow:none;color:var(--ps-text);font-weight:400}
+.pc-tk:active{transform:none;background:var(--ps-block)}
+.pc-band{min-height:0;padding:14px 0 2px;border-bottom:0;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-accent)}
+.pc-bn::before{display:none}
+.pc-bn i{font:inherit;letter-spacing:inherit;color:inherit}
+.pc-band .num{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted);background:none}
+.pc-tb{padding:6px 0 12px}
+.pc-kind{align-items:baseline;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase}
+.pc-kind > span,.pc-kind > span i{margin:0;font:inherit;font-style:normal;letter-spacing:inherit;color:var(--ps-muted)}
+.pc-kind b{font:400 34px/1.1 var(--head);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;color:var(--ps-text)}
+.pc-title,.pc-th{font:400 30px/1.15 var(--head);color:var(--ps-text)}
+.pc-title{margin-top:2px;letter-spacing:0;overflow-wrap:anywhere}
+/* name · leader · time across the top; the rest under the name, the code at the right of them */
+.pc-tk:not(.is-ride) .pc-tb{grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;column-gap:0;row-gap:0;align-items:baseline}
+.pc-tk:not(.is-ride) :is(.pc-tm,.pc-kind){display:contents}
+.pc-tk:not(.is-ride) .pc-kind > span{grid-row:1;grid-column:1 / -1}
+.pc-tk:not(.is-ride) .pc-kind b{grid-row:2;grid-column:3;justify-self:end}
+.pc-tk:not(.is-ride) .pc-title{grid-row:2;grid-column:1}
+.pc-tk:not(.is-ride) .pc-tb::before{content:"";grid-row:2;grid-column:2;align-self:end;height:4px;margin:0 .45em 8px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+.pc-tk:not(.is-ride) .pc-tb:not(:has(.pc-kind b:not(:empty)))::before{display:none}
+/* The code's picture at the right of the lines under the name (they take the first two columns, so they sit beside it). */
+.pc-tk:not(.is-ride) .pc-tm > :not(.pc-kind,.pc-title){grid-column:1 / 3}
+.pc-tk:not(.is-ride) .pc-side{grid-row:3 / span 4;grid-column:3;justify-self:end;align-self:start;margin:8px 0 0 12px}
+.pc-detail{margin-top:3px;font:var(--t-body);font-size:16.5px;color:var(--ps-text2)}
+.pc-lv{margin-top:8px;font:600 16px/1.3 var(--narrow);color:var(--ps-text)}
+.pc-tag{padding:2px 8px;border:1px solid var(--ps-line);border-radius:var(--rad);background:none;color:var(--ps-text);font:var(--t-lab);letter-spacing:.04em}
+.pc-st{margin-top:6px;font:var(--t-body);color:var(--ps-text2)}
+.pc-kb{border:1px solid var(--ps-line);border-radius:var(--rad);padding:1px 8px;font:var(--t-lab);letter-spacing:.04em}
+.pc-kb.is-dash{border-style:solid;border-color:var(--ps-muted);color:var(--ps-muted)}
+.pc-th{padding:4px;background:var(--ps-code);box-shadow:0 0 0 1px var(--ps-rule)}
+.pc-seat{font:var(--t-lab);letter-spacing:.04em;color:var(--ps-text2)}
+.pc-refno{font:600 16px/1.2 var(--head);letter-spacing:.02em;color:var(--ps-text)}
+.pc-refno small{font:var(--t-lab);letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted)}
+/* The two dashed marks that stay, as the owner picked them (#125 A): the empty window of a ticket still to come and
+   the outline of a ticket not on this phone yet. A state, said in words beside it too; in the look's inks. */
+.pc-tk.is-later .pc-th0{border:1px dashed var(--ps-text2);font:var(--t-lab);letter-spacing:.04em;color:var(--ps-text2)}
+.pc-tk.is-later .pc-th0 b{font:var(--t-key);font-size:14px}
+/* Whose ticket it is, under a hairline. */
+#vTickets .wh-name{margin:0;padding:12px 0 4px;border-top:1px solid var(--ps-rule)}
+#vTickets .wh-name b{font:var(--t-name);letter-spacing:.02em;color:var(--ps-text)}
+#vTickets .wh-name b i{font:600 14px/1.2 var(--narrow);font-style:normal;letter-spacing:0;color:var(--ps-text2)}
+#vTickets .wh-name b.wh-none{font:var(--t-body);color:var(--ps-text2)}
+#vTickets .wh-name-s{font:600 14px/1.2 var(--narrow);color:var(--ps-text2)}
+#vTickets .wh-col i{font:600 12.5px/1.2 var(--narrow);font-style:normal;color:var(--ps-text2)}
+/* Show ticket: the one filled key, in the ink, a pill, no notches. */
+.pc-show{min-height:52px;margin:10px 0 16px;padding:0 22px;border:0;border-radius:var(--rad);background:var(--ps-key);color:var(--ps-on-ink);-webkit-mask:none;mask:none;box-shadow:none}
+.pc-show:active{transform:none;opacity:.8}
+.pc-show span{font:var(--t-key);font-size:16px}
+.pc-show i{font:600 15px/1.2 var(--narrow);font-style:normal;opacity:1}
+.pc-show.is-ref0 > span{font:var(--t-key);font-size:16px}
+.pc-show.is-ref0 > span b{font:600 12.5px/1.2 var(--narrow);opacity:1}
+.pc-show.is-ref0 i{font:var(--t-key);font-size:14px}
+.pc-say{margin:6px 0 24px;font:var(--t-body);color:var(--ps-text2)}
+.pc-add{font:inherit;font-weight:600;border-bottom:1px solid currentColor}
+/* The other tickets: rows on the sheet, the name, a leader, the time; a hairline between them. */
+.pc-slots{gap:0;margin:0}
+.pc-win + .pc-slots{margin-top:16px}
+.pc-slot{padding:0}
+.pc-pk{grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;column-gap:0;row-gap:0;min-height:56px;padding:14px 0;border:0;border-top:1px solid var(--ps-rule);border-radius:0;
+  background:none;box-shadow:none;color:var(--ps-text);font-weight:400}
+.pc-pk::before{content:"";grid-row:1;grid-column:2;align-self:end;height:4px;margin:0 .45em 6px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+/* the name's other lines and whose it is go under the name (the row's first line is the name, the leader, the time) */
+.pc-pk .pc-n{display:contents}
+.pc-pk .pc-nt{grid-row:1;grid-column:1}
+.pc-pk .pc-t{grid-row:1;grid-column:3;justify-self:end;display:grid;justify-items:end}
+.pc-pk .pc-n > :not(.pc-nt),.pc-pk > :is(.pc-refno,.pc-d,.wh-col){grid-column:1 / -1}
+.pc-pk > .wh-col{display:flex;align-items:center;justify-items:start;justify-self:start;gap:8px;min-width:0;margin-top:8px}
+.pc-pk > .wh-col i{font:600 15px/1.2 var(--narrow);font-style:normal;color:var(--ps-text)}
+.pc-pk > .pc-d{display:none}
+.pc-slot:first-child .pc-pk:not(.is-needs){border-top:0} /* a ticket not on this phone keeps its whole dashed outline (#125 A) */
+.pc-pk:active{background:var(--ps-block)}
+.pc-t{font:600 19px/1.28 var(--f);font-variant-numeric:lining-nums tabular-nums;color:var(--ps-text)}
+.pc-t small{font:var(--t-lab);letter-spacing:.04em;color:var(--ps-muted)}
+.pc-nt{min-width:0;font:600 19px/1.28 var(--f);color:var(--ps-text);white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere} /* wraps, never …: the leader runs from its last line */
+.pc-n .pc-st{margin-top:3px;font:var(--t-body);font-size:15px;color:var(--ps-text2)}
+.pc-d{font:var(--t-lab);letter-spacing:.04em;color:var(--ps-text2)}
+.pc-d em{font:var(--t-fig)}
+.pc-pk .pc-ago{font:var(--t-body);font-size:15px;color:var(--ps-text2);opacity:1}
+/* Not on this phone yet: the row in a dashed outline (#125 A). A number only: a plain row. */
+.pc-pk.is-needs{margin:6px 0;padding:12px 10px;border:1px dashed var(--ps-text2);background:none;color:var(--ps-text)}
+.pc-pk.is-ref{border:0;border-top:1px solid var(--ps-rule);background:none;color:var(--ps-text)}
+/* Used and earlier today: the done grey, never faded. */
+.pc-pk.is-used,.pc-pk.is-early{opacity:1}
+.pc-pk:is(.is-used,.is-early) :is(.pc-t,.pc-nt){color:var(--ps-done);text-decoration-thickness:1px}
+/* The empty case. */
+.pc-none{min-height:0;padding:22px 0;border:0;color:var(--ps-text2);text-align:left;justify-items:start}
+.pc-none b{font:var(--t-name);color:var(--ps-text)}
+.pc-none span{font:var(--t-body);color:var(--ps-text2)}
+/* The foot: tonight's stay, still to book, documents; plain rows with an underlined word. */
+.pc-foot{margin:14px 0 0;padding-top:0;border-top:1px solid var(--ps-rule)}
+.pc-foot .pc-slip{min-height:52px;padding:12px 0;border-bottom:1px solid var(--ps-rule)}
+.pc-foot .pc-slip:last-child{border-bottom:0}
+.pc-foot .pc-slip b{font:var(--t-lab);letter-spacing:.09em;color:var(--ps-muted)}
+.pc-foot .pc-slip span{font:var(--t-body);color:var(--ps-text)}
+.pc-foot .pc-slip u{font:var(--t-key);font-size:14px;color:var(--ps-text);border-bottom:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+@media (max-width:349px){
+  .pc-case{margin:0 8px;padding:0 11px 11px;box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar),inset 0 0 0 11px var(--ps-cover)}
+  .pc-foil{margin:0 -6px;padding-left:6px;padding-right:6px}
+  .pc-foil.pc-fold{width:calc(100% + 12px);margin:0 -6px}
+  #vTickets .pc-bar{margin-bottom:14px;padding-bottom:8px}
+  #vTickets .pc-h{font-size:30px}
+  .pc-foil{padding-top:12px;padding-bottom:8px}
+  .pc-band{padding-top:10px}
+  .pc-title,.pc-kind b{font-size:24px}
+}
+
+/* ---------- a ticket held up (menu-b still 11) ---------- */
+/* (A flight's stub and a stay's booking keep their stacked head: a booking's night line is words, not a time.) */
+/* On the cover of the stop's day ink (no dark ground): the head on the house's paper with a 3px rule in the ink,
+   "Your ticket" as a label and Close an outlined pill; the name with a dotted leader to its time; the code on a
+   plain white panel with a 22px quiet zone and nothing printed on it; whose code as pills under it, the one in
+   view filled in the ink; the screen line in plain words. */
+#tix .oa{background:var(--ps-cover);color:var(--ps-text)}
+#tix .oa-top{margin:calc(-14px - var(--inset-t) - var(--net-h, 0px)) calc(-1 * max(12px, var(--inset-r))) 16px calc(-1 * max(12px, var(--inset-l)));
+  padding:calc(10px + var(--inset-t) + var(--net-h, 0px)) max(16px, var(--inset-r)) 10px max(16px, var(--inset-l));
+  border-bottom:3px solid var(--ps-head-rule);background:var(--ps-head);font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-text)}
+#tix .oa-top button{height:44px;min-width:84px;padding:0 18px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key);letter-spacing:0;text-transform:none}
+#tix .oa-top button:active{opacity:.8}
+#tix .oa-top button:focus-visible{outline:2px solid var(--ps-line);outline-offset:2px}
+#tix .tstub{--line:transparent;--line-ink:var(--ps-text);background:none;box-shadow:none;color:var(--ps-text);font-weight:400}
+#tix .stub-band{min-height:0;padding:0 4px 4px;background:none;color:var(--ps-accent)}
+#tix .stub-band .num{padding:0;background:none;color:var(--ps-muted)}
+#tix .stub-h{padding:0 4px 14px}
+#tix .tstub:not(.fl-c,.is-stay) .stub-h{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline}
+#tix .tstub:not(.fl-c,.is-stay) .stub-h > .stub-k{display:contents}
+#tix .tstub:not(.fl-c,.is-stay) .stub-k > span:first-child{grid-row:1;grid-column:1 / -1}
+#tix .tstub:not(.fl-c,.is-stay) .stub-k > span:last-child{grid-row:2;grid-column:3;justify-self:end}
+#tix .tstub:not(.fl-c,.is-stay) .stub-t{grid-row:2;grid-column:1}
+#tix .tstub:not(.fl-c,.is-stay) .stub-h::before{content:"";grid-row:2;grid-column:2;align-self:end;height:4px;margin:0 .45em 8px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+#tix .tstub:not(.fl-c,.is-stay) .stub-h:has(.stub-k > span:last-child:empty)::before{display:none}
+#tix .tstub:not(.fl-c,.is-stay) .stub-w{grid-column:1 / -1}
+#tix .stub-p{padding:0}
+/* The code: plain white, a 22px quiet zone, a hairline round it. */
+#tix .stub-code{width:100%;padding:22px;background:var(--ps-code);border:1px solid var(--ps-rule);border-radius:0;box-shadow:none}
+#tix .stub-code .code{max-width:300px;margin:0 auto}
+#tix .stub-code.is-page{width:100%;box-shadow:none}
+#tix .ref-big{background:var(--ps-code);border:1px solid var(--ps-rule);border-radius:0}
+#tix .stub-perf{margin:14px 0 0;border-top:1px solid var(--ps-rule)}
+#tix .who3{flex-wrap:wrap;gap:12px;margin:16px 0 4px}
+#tix .who3 button{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px 0 6px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+#tix .who3 button:has(.seal.is-on){border-color:var(--ps-key);background:var(--ps-key);color:var(--ps-on-ink)}
+#tix .facts > div,#tix .stub-foot{border-top-color:var(--ps-rule)}
+#tix .facts dt,#tix .facts dd,#tix .kept{color:var(--ps-text)}
+#tix .miss{color:var(--ps-text)}
+/* The ticket held up: a plain printed card, square and level. It still rises into place (the same animation name,
+   so every wait on it holds), but with no punched top edge and no tilt. */
+.tstub{-webkit-mask:none;mask:none}
+.tstub.is-up{transform:none}
+@keyframes tear{0%{transform:translateY(28px);opacity:0}60%{opacity:1}100%{transform:none}}
+/* Whose code it is: the seals and their names as printed labels, no heavier than the labels. */
+#tix .who3 button,#tix .who3 .seal,#tix .stub-who .seal,#tix .stub-who .wh-head small,#tix .stub-who .wh-head small.is-not{font-weight:700}
+#tix .stub-band{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase}
+#tix .stub-band i{font:600 14px/1.2 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none}
+#tix .stub-band .num{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase}
+#tix .stub-k{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#tix .stub-k i{font:600 14px/1.2 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none;color:var(--ps-text2)}
+#tix .stub-k > span:last-child{font:400 34px/1.1 var(--head);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;text-transform:none;color:var(--ps-text)}
+/* A booking's night line is words, not a time: in the running label face, free to wrap. */
+#tix .tstub.is-stay .stub-k > span:last-child{flex:0 1 auto;min-width:0;white-space:normal;text-align:right;font:600 14px/1.25 var(--narrow);text-transform:none;letter-spacing:0;color:var(--ps-text2)}
+#tix .stub-t{margin-top:2px;font:400 30px/1.15 var(--head);color:var(--ps-text);overflow-wrap:break-word}
+#tix .stub-w{margin-top:4px;font:var(--t-body);font-size:16.5px;color:var(--ps-text2)}
+#tix .stub-who b{font:var(--t-name);font-size:20px;letter-spacing:.02em}
+#tix .stub-who span{font:600 15px/1.3 var(--narrow)}
+#tix .stub-perf{border-top:1px solid var(--ps-rule)}
+#tix .stub-foot{border-top:1px solid var(--ps-rule)}
+#tix .stub-foot > span{font:600 13px/1.3 var(--narrow);white-space:normal}
+#tix .oa-x{margin-top:16px;font:400 16px/1.4 var(--f);color:var(--ps-text2)}
+#tix .oa-fr .r-fr{border-top-color:var(--ps-rule);color:var(--ps-text)}
+@media (max-width:349px){ #tix .stub-t,#tix .tstub:not(.fl-c,.is-stay) .stub-k > span:last-child{font-size:26px} }
+#tix .ref-big b{font-family:var(--head);font-weight:600}
+
+/* ---------- Settings (menu-b still 7) ---------- */
+/* On the table, a card pre-printed in today's ink (thick-thin frame); who this phone is on the cover; the rows
+   on an ivory sheet inside it, each a name with a dotted leader to its value, the value an underlined word.
+   The whole row is still the button; the markup is unchanged (the name's span is laid out as grid cells). */
+#you.sheet{background:var(--ps-ground)}
+#you .set{gap:0;margin:0;padding:6px 6px 12px;background:var(--ps-cover);
+  box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar)}
+#you .set-h{margin:12px 13px 8px;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#you .set-who{gap:8px;margin:0 13px 14px}
+#you .set-who button{height:86px;border:1px solid var(--ps-line);border-radius:0;background:var(--ps-sheet);box-shadow:none;color:var(--ps-text);font:var(--t-name);font-size:16px}
+#you .set-who button.is-on{border:1.5px solid var(--ps-key);background:var(--ps-tint);box-shadow:none}
+#you .set-who button:active{transform:none;opacity:.8}
+/* A person's seal: initials as a printed label, no heavier than the labels. */
+#you .seal,.lk .seal{font:700 12px/1 var(--narrow);letter-spacing:.04em}
+#you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;column-gap:0;
+  min-height:58px;margin:0;padding:12px 14px;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:var(--ps-sheet);box-shadow:none;
+  color:var(--ps-text);font:var(--t-name);text-align:left;transform:none}
+#you .set-r:not(.set-col) > span:first-child{display:contents}
+#you .set-col > label{display:block}
+#you .set-r small,#you .set-col small{grid-column:1 / -1;margin-top:2px;font:var(--t-body);color:var(--ps-text2)}
+#you .set-r .set-steps{grid-column:1 / -1}
+/* the leader: round dots on the baseline, the text's colour at half strength (decoration only) */
+#you .set-r::before,#you .set-pic::before{content:"";grid-row:1;grid-column:2;align-self:end;height:4px;margin:0 .45em 5px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+#you .set-r > b{grid-row:1;grid-column:3;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#you .set-r b.on{color:var(--ps-text)}
+#you .set-r b.no{color:var(--ps-warn)}
+#you .set-r b:empty{text-decoration:none}
+#you .set-r:active,#you .set-pic:active{background:var(--ps-block);transform:none;box-shadow:none}
+#you .set-pic{grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto auto}
+#you .set-pic .seal{grid-row:1;grid-column:3;margin-right:8px;align-self:center}
+#you .set-pic .set-pic-b{grid-row:1;grid-column:4}
+#you .set-pic .set-pic-b button{min-height:44px;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#you .set-pic .set-pic-b #setPicDel{color:var(--ps-text2)}
+#you .set-col{display:block}
+#you .set-mail input{border:1px solid var(--ps-line);background:var(--ps-sheet);color:var(--ps-text);font:400 16px/1.3 var(--f)}
+#you .set-mail input::placeholder{font-style:italic;color:var(--ps-muted)}
+#you .set-mail button{border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key);box-shadow:none}
+#you :is(.set-days,.set-pp,.how,#plannerReview,.nt){background:var(--ps-sheet)}
+#you .set-days{gap:8px;padding:4px 14px 12px}
+#you .set-days button{height:48px;border:1px solid var(--ps-line);border-radius:var(--rad);background:transparent;box-shadow:none;color:var(--ps-text);font:var(--t-key);font-size:14px}
+#you .set-days button:active{transform:none;opacity:.8}
+#you .set-pp{border-radius:0;color:var(--ps-text)}
+#you .set-pp-h{font:var(--t-name);font-size:16px}
+#you .set-pp-h small,#you .set-pp-m,#you .set-pp-more{font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+#you .set-steps span{font:var(--t-body);color:var(--ps-text)}
+#you .how{margin:0;padding:0 14px 12px;border-radius:0;color:var(--ps-text)}
+#you .how-l{border-bottom-color:var(--ps-rule);font:var(--t-body);color:var(--ps-text)}
+#you .how-l::before{border:1.5px solid var(--ps-line);color:var(--ps-text);font:600 14px/1 var(--head)}
+#you .nt{border-radius:0}
+@media (max-width:359px){ #you .set{padding:5px 5px 10px} #you .set-r,#you .set-col,#you .set-pic{padding-left:11px;padding-right:11px} }
+
+/* ---------- To-do (menu-b still 9) ---------- */
+/* The head on the house's paper with a 3px rule in today's ink, the count in the ink. The open bookings on one
+   ivory sheet held in a card pre-printed in the ink (thick-thin frame drawn round the sheet). Each booking: a
+   28px ring (the seal of who is on it or waited on, or an empty ring), a kicker "No. n · Booking", the name, and
+   the due line in italic. The binding and the tear lines go. */
+/* The view's side margins are kept by each part, so the head can run to the edges without leaving the view. */
+.bw{--bw-l:var(--gl);--bw-r:var(--gr);margin:0 0 4px}
+.bw-card > :not(.bw-band,.bw-rows){margin-left:var(--bw-l);margin-right:var(--bw-r)}
+.bw-card,.bw-card.rv{background:none;box-shadow:none;color:var(--ps-text);font-weight:400}
+.rv-bind,.rv-no,.bw-perf{display:none}
+.bw-band{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;min-height:0;
+  margin:0 0 22px;padding:14px var(--bw-r) 12px var(--bw-l);
+  border:0;border-bottom:3px solid var(--ps-head-rule);background:var(--ps-head);color:var(--ps-text)}
+.bw-title{flex:0 1 auto;min-width:0;margin:0} /* its own width (a line's worth at most): the counts go to the next line before the title would run under them */
+.bw-title i{display:block;margin:0;font:var(--t-title);font-size:32px;letter-spacing:0;text-transform:none;overflow-wrap:anywhere;color:var(--ps-text)}
+.bw-band .num{display:inline-block;margin:0 0 0 10px;padding:0;border:0;background:none;color:var(--ps-accent);font:400 16px/1.3 var(--f);letter-spacing:0;text-transform:none;white-space:nowrap}
+.bw-band .num small{margin-left:4px;font:inherit}
+.bw-band .num.is-me{color:var(--ps-accent)}
+/* the sheet, and round it the cover's margin and the frame: 1px ink, 2px of cover, 2px ink */
+.bw-rows{counter-reset:bwno;margin:13px calc(var(--bw-r) + 13px) 26px calc(var(--bw-l) + 13px);padding:2px 16px;background:var(--ps-sheet);
+  box-shadow:0 0 0 8px var(--ps-cover),0 0 0 9px var(--ps-block-bar),0 0 0 11px var(--ps-cover),0 0 0 13px var(--ps-block-bar)}
+.bw-rows:empty{display:none}
+.bw-r{counter-increment:bwno;grid-template-columns:minmax(28px,max-content) minmax(0,1fr);column-gap:14px;padding:16px 0;border:0;border-bottom:1px solid var(--ps-rule)}
+.bw-r:last-child{border-bottom:0}
+.rv-stub{grid-row:1 / span 2;display:grid;justify-items:center;align-content:start;gap:4px;padding:2px 2px 0 0;border:0;background:none;color:var(--ps-text)}
+.bw-r.is-open .rv-stub{background:none}
+/* The ring: who it waits on keeps their seal (#91 look A), 28px; nobody on it is the empty ring. */
+.bw-seal,.rv-two .bw-seal{box-shadow:none;transform:none;font-size:12px;font-weight:700}
+.bw-r .bw-seal{width:28px;height:28px}
+.bw-r .rv-two .bw-seal{width:28px;height:28px}
+.bw-seal.is-empty{display:grid;border:1.5px solid var(--ps-line);border-style:solid;background:transparent;color:var(--ps-text)}
+.rv-two .bw-seal{background:var(--ps-sheet)}
+.rv-two .bw-seal + .bw-seal{transform:none}
+.rv-who{font:600 12.5px/1.2 var(--narrow);color:var(--ps-text2);text-align:center}
+.rv-who.is-me{font:700 12.5px/1.2 var(--narrow);color:var(--ps-accent)}
+.rv-l{display:block;margin-bottom:4px;white-space:normal;overflow-wrap:anywhere;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+.bw-r .rv-l::before{content:"No. " counter(bwno) "\00a0\00b7\00a0";color:var(--ps-accent)}
+.bw-b{min-width:0;padding:0;color:var(--ps-text);font-weight:400}
+button.bw-b:active{background:var(--ps-block)}
+.bw-n{display:block;font:600 18.5px/1.28 var(--f);color:var(--ps-text);overflow-wrap:anywhere}
+.bw-due{display:block;margin-top:3px;font:italic 400 16px/1.4 var(--f);color:var(--ps-text2)}
+.bw-due b{font-weight:600;color:var(--ps-text)}
+.bw-due.is-late{font:italic 600 16px/1.4 var(--f);color:var(--ps-warn)}
+.bw-due.is-late b{color:inherit}
+.bw-on{margin-top:2px;font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+.bw-on b{font-weight:600;color:var(--ps-text)}
+.bw-note{padding-top:8px;font:var(--t-body);color:var(--ps-text2)}
+.bw-ctl .r-map,.bw-ctl .r-edit{margin:12px 0 2px;min-height:46px;font:var(--t-key)}
+.bw-tick{font:var(--t-key)}
+.bw-pl{font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+.bw-none{padding:16px 0 14px 0;font:var(--t-body);color:var(--ps-text2)}
+.bw-none b{font:var(--t-name);color:var(--ps-text);margin-right:4px}
+/* The done ones: under a black rule, their ink kept; the key to show them an underlined word. */
+.bw-dn{display:block;width:calc(100% - var(--bw-l) - var(--bw-r));margin:0;padding:12px 0;border-top:1.5px solid var(--ps-line);font:var(--t-key);color:var(--ps-text);text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.bw-done{padding:0}
+.bw-d{grid-template-columns:minmax(62px,max-content) minmax(0,1fr);column-gap:10px;padding:12px 0;border-top:1px solid var(--ps-rule);opacity:1}
+.bw-d .bw-seal{margin-left:0}
+.bw-d .bw-n{font:var(--t-name);font-size:16px;color:var(--ps-done)}
+.bw-d .bw-due{color:var(--ps-done)}
+.bw-seal.is-booked{border-color:var(--ps-muted);color:var(--ps-muted);font:600 12px/1 var(--narrow)}
+.bw-dm .r-edit{justify-self:start;margin-top:8px;min-height:44px;font:var(--t-key)}
+.bw-foot{padding:10px 0;border-top:1px solid var(--ps-rule);font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+.bw-fetch{color:var(--ps-text);font:var(--t-key);border:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.bw-pp{margin:0;padding:10px 0 12px;border-top:1px solid var(--ps-rule)}
+.bw-pp-h{font:var(--t-name);font-size:16px;color:var(--ps-text)}
+.bw-pp-h small,.bw-pp-w,.bw-pp-m,.bw-pp-more{font:var(--t-body);font-size:14px;color:var(--ps-text2);opacity:1}
+/* Opened as a sheet over Tickets: the sheet's own head. */
+#vBefore.as-sheet{background:var(--ps-sheet);border-top:1.5px solid var(--ps-line);box-shadow:0 -10px 30px -12px var(--ps-shade)}
+#vBefore.as-sheet .bs-top{background:var(--ps-head)}
+/* The same width as css/before.css's narrow rule (350 px), which lays the title out as grid parts; here it stays one block. */
+@media (max-width:350px){
+  .bw{--bw-l:12px;--bw-r:12px}
+  .bw-band{display:flex;row-gap:8px} /* the title's tall italic clears the counts under it */
+  .bw-title{display:block}
+  .bw-nums{flex:1 0 100%;align-self:auto} /* the counts always take their own row under the title */
+  .bw-title i{font-size:28px}
+  .bw-rows{padding:2px 12px}
+  .bw-r{column-gap:11px}
+  .bw-d{grid-template-columns:minmax(56px,max-content) minmax(0,1fr)}
+}
+
+/* ---------- Links (the owner's phone) ---------- */
+.sheet.lk{background:var(--ps-sheet);color:var(--ps-text);font-weight:400;border-top:1.5px solid var(--ps-line)}
+.lk .sheet-top{border-bottom:1.5px solid var(--ps-head-rule);color:var(--ps-text)}
+.lk .sheet-top .lk-h{font:inherit;letter-spacing:inherit;color:var(--ps-text)}
+.lk :focus-visible{outline-color:var(--ps-line)}
+.lk-say{font:var(--t-body);color:var(--ps-text)}
+.lk-sec{background:none;border-bottom:1.5px solid var(--ps-line);font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+.lk-sec,.lk-row{border-bottom-color:var(--ps-rule)}
+/* The narrow column's head: no capitals or spacing, so "Link" fits its 66 px column even at 200% text. */
+.lk-sec > span + span{letter-spacing:0;text-transform:none}
+.lk-w b{font:var(--t-name)}
+.lk-w small{font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+.lk .seal{border-color:var(--ps-line);color:var(--ps-text)}
+.lk .seal.is-on{background:var(--ps-key);color:var(--ps-on-ink)}
+.lk .seal.is-add{border-style:solid;border-color:var(--ps-rule)}
+.lk-q{font:var(--t-name);font-size:16px}
+.lk-b{border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+.lk-b.is-go{border-color:var(--ps-line);background:var(--ps-key);color:var(--ps-on-ink)}
+.lk-in{border:1px solid var(--ps-line);background:transparent;color:var(--ps-text);font:400 16px/1.3 var(--f)}
+.lk-st{border-left:1px solid var(--ps-rule)}
+.lk-mk{border:1.5px solid var(--ps-line);color:var(--ps-text);font:var(--t-lab);letter-spacing:.04em;transform:none;box-shadow:none}
+.lk-mk small{font:600 12px/1.1 var(--narrow)}
+.lk-mk.is-wait{border-color:var(--ps-muted);border-style:solid;color:var(--ps-muted);opacity:1}
+.lk-mk.is-void{border-color:var(--ps-warn);color:var(--ps-warn);font:var(--t-lab);transform:none;box-shadow:none}
+.lk-foot{font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+.lk-foot b{font-weight:600;color:var(--ps-text)}
+.lk-lead{font:var(--t-name)}
+.lk-tk{margin:0;border:1.5px solid var(--ps-line);background:transparent;box-shadow:none;color:var(--ps-text)}
+.lk-k,.lk-end{font:var(--t-lab);letter-spacing:.06em;color:var(--ps-muted)}
+.lk-tk h2{font:var(--t-big);color:var(--ps-text)}
+.lk-d{font:600 14px/1.3 var(--narrow);color:var(--ps-text2)}
+.lk-re{border:1.5px solid var(--ps-block-bar);color:var(--ps-accent);font:var(--t-lab);transform:none;box-shadow:none}
+.lk-perf{border-top:1px solid var(--ps-rule)}
+.lk-go button{min-height:52px;border:0;border-radius:var(--rad);background:var(--ps-key);color:var(--ps-on-ink);font:var(--t-key);font-size:16px}
+.lk-go .is-copy{border:1.5px solid var(--ps-line);background:transparent;color:var(--ps-text);font:var(--t-key)}
+
+/* ---------- a meal's picks (menu-b still 12) ---------- */
+/* On the cover of the meal's day ink: the head on the house's paper edge to edge with a 3px rule (the meal, its day
+   and the count, Close an outlined pill); each pick on its own ivory sheet: a kicker, the name with a dotted
+   leader to its score, the Why / Order / Walk / Know lines, and Map, filled in the ink on the first pick. The
+   words stay in their own case (meals.e2e reads them). */
+#meal.sheet{background:var(--ps-cover);border-top:1px solid var(--ps-rule);color:var(--ps-text);font-weight:400}
+#meal .mls-h{margin:-14px calc(-1 * var(--gr)) 16px calc(-1 * var(--gl));padding:12px var(--gr) 10px var(--gl);border-bottom:3px solid var(--ps-head-rule);background:var(--ps-head);color:var(--ps-text)}
+#meal .mls-h > span{font:700 14px/1.2 var(--narrow);letter-spacing:.04em;color:var(--ps-text)}
+#meal .mls-h strong{font:600 14px/1.2 var(--narrow);letter-spacing:.02em;color:var(--ps-muted)}
+#meal .mls-h button{height:44px;min-width:84px;padding:0 18px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+#meal .mls-h button:active{opacity:.8}
+#meal .mls-b{display:grid;gap:14px}
+#meal .mls-pk{padding:14px 16px 16px;border:1px solid var(--ps-sheet-edge);background:var(--ps-sheet)}
+#meal .mls-pk-h{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#meal .mls-pk-h i{font:italic 400 16px/1.3 var(--f);letter-spacing:0;text-transform:none;color:var(--ps-text2)}
+/* No photo: the kicker over the name, a leader from the name to the score. */
+#meal .mls-pk:not(:has(.mls-ph)){display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline}
+#meal .mls-pk:not(:has(.mls-ph)) > .mls-pk-h{display:contents}
+#meal .mls-pk:not(:has(.mls-ph)) > .mls-pk-h > span{grid-row:1;grid-column:1 / -1}
+#meal .mls-pk:not(:has(.mls-ph)) > .mls-pk-h > i{grid-row:2;grid-column:3;justify-self:end}
+#meal .mls-pk:not(:has(.mls-ph)) > .mls-top{grid-row:2;grid-column:1}
+#meal .mls-pk:not(:has(.mls-ph)):has(.mls-pk-h > i)::before{content:"";grid-row:2;grid-column:2;align-self:end;height:4px;margin:0 .45em 6px;opacity:.5;
+  background:radial-gradient(circle,currentColor .8px,transparent 1.05px) 0 100% / 6px 4px repeat-x}
+#meal .mls-pk:not(:has(.mls-ph)) > :not(.mls-pk-h,.mls-top){grid-column:1 / -1}
+#meal .mls-pk strong{margin-top:2px;font:600 19px/1.28 var(--f);color:var(--ps-text)}
+#meal .mls-ph{box-shadow:0 0 0 1px var(--ps-rule)}
+#meal .mls-pk p{grid-template-columns:4.6em minmax(0,1fr);margin:8px 0 0;font:var(--t-body);font-size:16px;color:var(--ps-text)}
+#meal .mls-pk p b{padding-top:3px;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#meal .mls-keys{gap:12px;margin-top:14px}
+#meal .mls-keys .r-map{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+#meal .mls-pk:first-child .mls-keys .r-map{border-color:var(--ps-key);background:var(--ps-key);color:var(--ps-on-ink)}
+#meal .mls-cr{margin-top:10px;font:600 12.5px/1.3 var(--narrow);color:var(--ps-muted);opacity:1}
+#meal .mls-f{margin:16px 0 0;font:italic 400 15px/1.4 var(--f);color:var(--ps-text2)}

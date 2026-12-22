@@ -4,7 +4,7 @@
 // a lantern workshop on Dec 14 and a second stop of the same name on Dec 15.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText, NOON12 } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText, NOON12, closeStop } = require("./helpers.cjs");
 
 const SEED = {
   ...WITH_PLAN,
@@ -55,19 +55,23 @@ module.exports = [
       await page.click('#allDaysHits .ad-hit[data-id="findstop1501"]');
       await atRest(page, "#allDays", { open: false, message: "the list closes" });
       await expectText(page, "#dayCount", /^Day 6 of 11/);
+      // Version 13: the stop opens as its page over Days, on the day it is in.
       await until(() => page.evaluate(() => {
-        const r = document.querySelector('#rail .pg[data-date="2037-12-15"] .r[data-id="findstop1501"]');
+        const p = document.getElementById("stopPage");
         const rail = document.getElementById("rail").getBoundingClientRect();
         const pg = document.querySelector('#rail .pg[data-date="2037-12-15"]').getBoundingClientRect();
-        return r && r.classList.contains("is-open") && Math.abs(pg.left + pg.width / 2 - (rail.left + rail.width / 2)) < 2;
-      }), "Dec 15 is in view with the stop open");
+        return !p.hidden && !!p.querySelector('.sp-in[data-id="findstop1501"]') && Math.abs(pg.left + pg.width / 2 - (rail.left + rail.width / 2)) < 2;
+      }), "Dec 15 is in view with the stop's page open");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .r.is-open").length), 1, "one stop open on the rail");
+      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("sp-x")), true, "focus is on the page's Close");
+      await closeStop(page);
+      // Put away: the stop's row is in sight and has the focus.
       await until(() => page.evaluate(() => {
         const r = document.querySelector('.r[data-id="findstop1501"]').getBoundingClientRect();
         const view = document.getElementById("vDays").getBoundingClientRect();
         return r.top >= view.top && r.bottom <= view.bottom;
       }), "the stop is in sight");
-      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.closest(".r") && document.activeElement.closest(".r").dataset.id), "findstop1501", "focus is on the opened stop");
+      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.closest(".r") && document.activeElement.closest(".r").dataset.id), "findstop1501", "focus is on the stop");
     },
   },
   {

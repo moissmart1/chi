@@ -57,12 +57,14 @@ const words = (node, drop = "") => {
 // Yesterday's facts and today's first stop, from the two pages.
 export function factsOf(prev, now) {
   const stops = prev ? prev.querySelectorAll(".rows > .r:not(.is-pack)").length : 0;
-  const spent = prev ? words(prev.querySelector(".tk-kind .fare"), "small") : "";
+  // The day's spending, on its facts line (version 13: "US$12.00 spent"; none while Money is hidden).
+  const spentAt = prev ? [...prev.querySelectorAll(".tk-facts > span")].map((n) => words(n)).find((t) => / spent$/.test(t)) : "";
+  const spent = spentAt ? spentAt.replace(/ spent$/, "") : "";
   const y = [stops === 1 ? "1 stop" : stops + " stops"];
   if (spent) y.push(spent + " spent");
   const first = now ? now.querySelector(".rows > .r:not(.is-pack)") : null;
   const time = first ? words(first.querySelector(".r-t"), "small") : "";
-  const name = first ? words(first.querySelector(".r-n"), ".tag, .here, .vh") : "";
+  const name = first ? words(first.querySelector(".r-n"), ".tag, .here, .vh, .r-tm") : "";
   return { yesterday: y.join(" · "), first: first ? (time ? time + " " : "") + name : "Nothing planned yet." };
 }
 
@@ -99,7 +101,8 @@ export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => 
     const prev = ticketAt(i - 1);
     const phone = root.closest(".phone") || root.parentElement;
     if (!now || !prev || !root.isConnected || !phone) return false;
-    const dateOf = (tk) => (tk.parentElement ? tk.parentElement.dataset.date : "");
+    // The day's page holds its card, which holds the article (lane D: .pg > .d-card > .tk).
+    const dateOf = (tk) => { const pg = tk.closest(".pg"); return pg ? pg.dataset.date || "" : ""; };
     if (dateOf(now) !== today || dateOf(prev) !== yesterday) return false;
 
     const lay = el("div", "ed-lay c1-mo");

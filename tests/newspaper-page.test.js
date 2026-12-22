@@ -1,0 +1,288 @@
+// Version 13, the newspaper (the owner's pick C1 in black and red, 2026-12-22): a day is a page, not a
+// transfer slip. Drawn into the stand-in page; how it looks on screen is css/look-sunday.css and
+// tests/e2e/newspaper.e2e.cjs. Made-up days, stops, people and codes.
+import test from "node:test";
+import assert from "node:assert/strict";
+import "./stand-in-dom.mjs";
+import { ticketEl } from "../js/views/ticket.js";
+
+const stop = (id, time, title, more = {}) => ({ id, date: "2037-12-28", time, title, ...more });
+const model = (over = {}) => ({
+  day: { date: "2037-12-28", city: "Old Town", title: "A walk + a museum + a show" },
+  number: 3,
+  count: 7,
+  state: "today",
+  header: { line: null, city: "Old Town", route: null, title: "A walk + a museum + a show" },
+  stops: [
+    stop("s1", "09:00", "Morning walk"),
+    stop("s2", "13:00", "Daley Plaza", { gettingThere: "Blue Line, the sign says Forest Park.", detail: "Meet by the fountain." }),
+    stop("s3", "20:00", "Late show", { fixed: true }),
+  ],
+  stays: [],
+  total: 0,
+  stay: null,
+  nextId: "s2",
+  minutes: 12 * 60 + 40,
+  tripName: "Test trip",
+  sunset: "16:27",
+  rate: "$1 USD = C$1.39",
+  night: "Night 3 of 6",
+  ...over,
+});
+const text = (n) => (n ? n.textContent : null);
+const kids = (n) => n.children.map((c) => c.className.split(" ")[0]);
+// A ticket mark's words, without its seal's letters.
+const words = (m) => (m ? text(m.querySelector(".wh-w") || m) : null);
+// What the page prints, section by section (lane D): each section's parts in order.
+const parts = (tk) => tk.children.flatMap((sec) => kids(sec));
+
+test("the page's head: a red kicker and No. 3 of 7, the title, the dateline and the day's sentence, the facts and the quiet line", () => {
+  const tk = ticketEl(model(), { home: "Toronto 13:40" });
+  assert.equal(tk.children[0].children[0].className, "tk-band");
+  assert.equal(text(tk.querySelector(".tk-kick")), "Today · Monday");
+  assert.equal(text(tk.querySelector(".num")), "No. 3 of 7");
+  assert.equal(text(tk.querySelector(".tk-route")), "Old Town");
+  assert.equal(text(tk.querySelector(".dl")), "Chicago, Dec. 28");
+  assert.equal(text(tk.querySelector(".tk-title")), "Chicago, Dec. 28 A walk, a museum and a show. Late show at 20:00.");
+  assert.deepEqual(tk.querySelector(".tk-facts").children.map(text), ["3 stops", "Night 3 of 6"]);
+  assert.deepEqual(tk.querySelector(".tk-quiet").children.map(text), ["Sunset 16:27", "Toronto 13:40", "$1 USD = C$1.39"]);
+});
+
+test("a journey's title has its two places and a red arrow", () => {
+  // The Sheet's city in the title's slot, its own title in the sentence (the approved drawing, n-1-pre and n-2-day-1310).
+  const tk = ticketEl(model({ number: 1, day: { date: "2037-12-28", city: "Home → Chicago (Test Area)", title: "Arrive + a first walk" }, header: { line: null, city: "Home → Chicago (Test Area)", route: null, title: "Arrive + a first walk" } }));
+  assert.equal(text(tk.querySelector(".tk-route")), "Home → Chicago (Test Area)");
+  assert.match(text(tk.querySelector(".tk-title")), / Arrive and a first walk\. /);
+  assert.equal(tk.querySelector(".tk-arr").at["aria-label"], "to");
+  assert.equal(text(tk.querySelector(".tk-kick")), "Arrival day · Monday");
+});
+
+test("the slip is gone: no vertical date, no perforation, no fare box, no foot, no punch, no meal strip", () => {
+  const tk = ticketEl(model({ meals: [{ meal: "lunch", status: "", time: "", name: "A diner", picks: [{ name: "A diner", order: "", walk: "" }] }], mealNow: { next: "lunch", past: [] } }));
+  for (const c of ["tk-vd", "tk-perf", "tk-kind", "tk-foot", "tk-date", "tk-stampline", "r-hole", "ms", "insp"]) assert.equal(tk.querySelectorAll("." + c).length, 0, c);
+  assert.deepEqual(parts(tk), ["tk-band", "tk-head", "d-part", "d-part", "d-part", "tk-add"]);
+});
+
+test("today's next stop: Next printed once, the leave-by time, the way there, its history line and two keys", () => {
+  const tk = ticketEl(model());
+  const next = tk.querySelectorAll(".is-next");
+  assert.equal(next.length, 1);
+  const r = next[0];
+  assert.equal(r.dataset.id, "s2");
+  assert.equal(text(r.querySelector(".r-nw")), "Next");
+  assert.equal(text(r.querySelector(".r-lv")), "");
+  // "Next, in 20 min." has no leave-by part: the red part is empty and the time left follows.
+  assert.equal(text(r.querySelector(".r-in")), "in 20 min");
+  assert.equal(tk.querySelectorAll(".tag").length, 0, "no Next tag on the name");
+  assert.equal(text(r.querySelector(".r-way")), "Blue Line, the sign says Forest Park.");
+  assert.match(text(r.querySelector(".nug")), /Picasso/);
+  const keys = r.querySelector(".r-keys");
+  assert.deepEqual(keys.children.map(text), ["Directions", "Open the stop"]);
+  assert.equal(keys.parent, r, "the keys stand outside the row's role=button");
+  // No other row prints its way there or its keys.
+  assert.equal(tk.querySelectorAll(".r-way").length, 1);
+  assert.equal(tk.querySelectorAll(".r-keys").length, 1);
+});
+
+test("with its ticket on the phone the next stop's first key is Show ticket", () => {
+  const tix = { s2: { kind: "pics", label: "Ticket", saved: true, whose: { kind: "mine", seat: "", count: 1 } } };
+  const r = ticketEl(model({ tix })).querySelector(".is-next");
+  assert.deepEqual(r.querySelector(".r-keys").children.map(text), ["Show ticket", "Directions"]);
+});
+
+test("the next stop leaves its history line off when the stop before it printed the same one", () => {
+  const stops = [stop("a", "12:00", "Cloud Gate"), stop("b", "16:30", "Skating by Cloud Gate")];
+  const tk = ticketEl(model({ stops, nextId: "b", minutes: 15 * 60 }));
+  assert.equal(tk.querySelector(".is-next").querySelectorAll(".nug").length, 0);
+});
+
+test("the ticket marks under a stop's name are plain words", () => {
+  const tix = {
+    s1: { kind: "pics", label: "Ticket", saved: true, whose: { kind: "mine", seat: "", count: 1 } },
+    s3: { kind: "bk", bk: { n: 0, saved: true, ref: "TEST12", name: "" } },
+  };
+  const tk = ticketEl(model({ tix }));
+  const marks = tk.querySelectorAll(".tk-mark").map(words);
+  assert.deepEqual(marks, ["Ticket used", "Booked · TEST12"]);
+  const ahead = ticketEl(model({ tix, state: "ahead", nextId: null, minutes: null })).querySelectorAll(".tk-mark").map(words);
+  assert.deepEqual(ahead, ["Yours · on this phone", "Booked · TEST12"]);
+});
+
+test("meals are rows among the stops, in time order, with their first pick", () => {
+  const meals = [
+    { meal: "breakfast", status: "included", time: "07:00", name: "", picks: [] },
+    { meal: "lunch", status: "", time: "", name: "Corner Griddle", picks: [{ name: "Corner Griddle", order: "The house special", walk: "8 min" }] },
+    { meal: "dinner", status: "", time: "", name: "Noodle Bar", picks: [{ name: "Noodle Bar", order: "", walk: "" }] },
+  ];
+  const tk = ticketEl(model({ meals, mealNow: { next: "lunch", past: ["breakfast"] } }));
+  // In their sheets (lane D): breakfast and the walk in the morning, lunch and the plaza after noon, dinner and the show at night.
+  const all = tk.querySelectorAll(".rows").flatMap((r) => r.children);
+  const order = all.map((n) => n.dataset.id || n.dataset.meal);
+  assert.deepEqual(order, ["breakfast", "s1", "lunch", "s2", "dinner", "s3"]);
+  const lunch = all[2];
+  assert.equal(lunch.tag, "button");
+  assert.equal(text(lunch.querySelector(".r-ml-l")), "Lunch");
+  assert.equal(text(lunch.querySelector(".r-ml-n")), "Corner Griddle");
+  assert.equal(text(lunch.querySelector(".r-ml-s")), "The house special. 8 min.");
+  const breakfast = all[0];
+  assert.equal(breakfast.tag, "div", "a meal with nothing to pick opens nothing");
+  assert.ok(breakfast.className.split(" ").includes("is-done"));
+});
+
+test("your next ticket and Before you go are blocks in the page, before the rows", () => {
+  const tk = ticketEl(model({ nt: { id: "s3", label: "Your next ticket", title: "Late show", line: "20:00 · Seat 4", aria: "Show your ticket: Late show" } }));
+  const nt = tk.querySelector(".tk-nt");
+  assert.equal(nt.dataset.stop, "s3");
+  assert.equal(text(nt), "Your next ticketLate show20:00 · Seat 4Show");
+  assert.deepEqual(parts(tk).slice(0, 4), ["tk-band", "tk-head", "tk-nt", "d-part"]);
+  const pre = ticketEl(model({ state: "ahead", nextId: null, number: 1, before: { open: 3, due: "Sat Dec 5", late: false } })).querySelector(".tk-pre");
+  assert.equal(text(pre), "Before you go3 bookings still openThe first one is due Sat Dec 5.Open the to-do list");
+  // A look-only link: neither.
+  const v = ticketEl(model({ viewer: true, nt: { id: "s3", label: "x", title: "y", line: "" }, before: { open: 1, due: "" } }));
+  assert.equal(v.querySelectorAll(".tk-nt").length + v.querySelectorAll(".tk-pre").length, 0);
+});
+
+test("Tonight: the stay's name, its night, and what the card holds", () => {
+  const tk = ticketEl(model({ stay: { id: "st1", name: "The Test Inn" } }));
+  const st = tk.querySelector(".tk-stay");
+  assert.equal(st.dataset.stay, "st1");
+  assert.equal(text(st.querySelector(".tk-stay-l")), "Tonight");
+  assert.equal(text(st.querySelector(".tk-stay-w")), "The Test Inn. Night 3 of 6. Address, map and compass.");
+  const v = ticketEl(model({ viewer: true, stay: { id: "st1", name: "The Test Inn" } })).querySelector(".tk-stay");
+  assert.equal(v.tag, "div");
+  assert.equal(text(v.querySelector(".tk-stay-w")), "The Test Inn. Night 3 of 6.");
+});
+
+test("the next stop says how its ticket or booking stands, as every other stop does (review I1)", () => {
+  const mark = (t) => words(ticketEl(model({ tix: { s2: t } })).querySelector(".is-next .tk-mark"));
+  assert.equal(mark({ kind: "pics", label: "Ticket", saved: true, whose: { kind: "mine", seat: "14C", count: 1 } }), "Yours · 14C");
+  assert.equal(mark({ kind: "pics", label: "Ticket", saved: false, whose: { kind: "mine", seat: "", count: 1 } }), "Yours · needs signal once");
+  assert.equal(mark({ kind: "pics", label: "Ticket", saved: false }), "Ticket · needs signal once");
+  assert.equal(mark({ kind: "pics", label: "Ticket", saved: true, whose: { kind: "none", seat: "", count: 0 } }), "None for you yet");
+  assert.equal(mark({ kind: "bk", bk: { n: 0, saved: true, ref: "TEST34", name: "" } }), "Booked · TEST34");
+  assert.equal(mark({ kind: "bk", later: "boarding", bk: { n: 0, saved: true, ref: "", name: "" } }), "Boarding pass comes at check-in");
+});
+
+test("the page's sections are real elements, always there, in order: head, next, later, tonight; the foot is the page's (lane D)", () => {
+  const secs = (tk) => tk.children.map((c) => String(c.tagName || c.tag).toLowerCase() + "." + c.className);
+  const want = ["section.d-sec d-head", "section.d-sec d-next", "section.d-sec d-later", "section.d-sec d-tonight"];
+  const stay = { id: "st1", name: "The Test Inn" };
+  // A normal day, with your next ticket and tonight's stay.
+  const day = ticketEl(model({ stay, nt: { id: "s3", label: "Your next ticket", title: "Late show", line: "20:00", aria: "" } }));
+  assert.deepEqual(secs(day), want);
+  assert.deepEqual(kids(day.querySelector(".d-head")), ["tk-band", "tk-head"]);
+  assert.deepEqual(kids(day.querySelector(".d-next")), ["tk-nt"]);
+  assert.deepEqual(kids(day.querySelector(".d-later")), ["d-part", "d-part", "d-part", "tk-add"]);
+  assert.deepEqual(kids(day.querySelector(".d-tonight")), ["tk-stay"]);
+  assert.ok(day.querySelector(".d-later").querySelector(".is-next"), "the next stop is among the day's rows");
+  // An empty day: every section still there, the empty ones with nothing in them.
+  const empty = ticketEl(model({ stops: [], nextId: null }));
+  assert.deepEqual(secs(empty), want);
+  assert.equal(empty.querySelector(".d-next").children.length + empty.querySelector(".d-tonight").children.length, 0);
+  assert.equal(text(empty.querySelector(".d-later").querySelector(".r-none")), "Nothing planned yet.");
+  // The evening before: its strip is in the next section, before the day's rows.
+  const eve = ticketEl(model({ eve: { date: "2037-12-27", stops: [stop("e1", "21:00", "Late arrival", { date: "2037-12-27" })] } }));
+  assert.deepEqual(secs(eve), want);
+  assert.ok(kids(eve.querySelector(".d-next")).includes("eve"), "the eve strip is in the next section");
+  // New Year's Day.
+  const ny = ticketEl(model({ day: { date: "2038-01-01", city: "Old Town", title: "" }, stops: [stop("n1", "11:00", "Brunch", { date: "2038-01-01" })], nextId: "n1", minutes: 9 * 60 }));
+  assert.deepEqual(secs(ny), want);
+});
+
+test("a closed stop's row says whose its ticket is, as version 12 did: a seal (your picture when there is one) and Yours, All of us or None for you yet, and a page count", () => {
+  const at = (t, over = {}) => ticketEl(model({ state: "ahead", nextId: null, minutes: null, tix: { s1: t }, ...over })).querySelectorAll(".r").find((r) => r.dataset.id === "s1").querySelector(".tk-mark");
+  const pic = { kind: "pics", label: "Ticket", saved: true };
+  // Yours: your seal, with your picture from its blob: address.
+  const mine = at({ ...pic, whose: { kind: "mine", seat: "", count: 1 }, seal: { name: "Test Person", url: "blob:test/1" } });
+  assert.equal(words(mine), "Yours · on this phone");
+  assert.ok(mine.querySelector(".is-me"), "your seal");
+  assert.equal(mine.querySelector(".has-pic").querySelector("img").src, "blob:test/1", "your picture in the seal");
+  assert.equal(words(at({ ...pic, whose: { kind: "mine", seat: "Row 4", count: 1 } })), "Yours · Row 4");
+  // For everyone: one code, a code beside codes of their own, and pages.
+  const all = at({ ...pic, whose: { kind: "all", seat: "", count: 0 } });
+  assert.equal(words(all), "One code for all of us");
+  assert.ok(all.querySelector(".is-all"), "the all-of-us seal");
+  assert.equal(words(at({ ...pic, whose: { kind: "all", seat: "", count: 2 } })), "A code for all of us");
+  assert.equal(words(at({ ...pic, kind: "pages", label: "2 pages", whose: { kind: "all", seat: "", count: 0 } })), "2 pages for all of us");
+  // Only others have codes: a dashed seal.
+  const none = at({ ...pic, whose: { kind: "none", seat: "", count: 0 } });
+  assert.equal(words(none), "None for you yet");
+  assert.ok(none.querySelector(".is-none"));
+  // A ticket with no one's name on it keeps its plain words.
+  assert.equal(words(at({ ...pic })), "Ticket on this phone");
+});
+
+test("a stop gone by whose ticket is not on this phone says it needs signal, as version 12 did, never Ticket used", () => {
+  const at = (t) => words(ticketEl(model({ tix: { s1: t } })).querySelectorAll(".r").find((r) => r.dataset.id === "s1").querySelector(".tk-mark"));
+  assert.equal(at({ kind: "pics", label: "Ticket", saved: false, whose: { kind: "mine", seat: "", count: 1 } }), "Yours · needs signal once");
+  assert.equal(at({ kind: "pics", label: "Ticket", saved: false, whose: { kind: "all", seat: "", count: 0 } }), "All of us · needs signal once");
+  assert.equal(at({ kind: "pics", label: "Ticket", saved: false }), "Ticket · needs signal once");
+  // On the phone, it is used.
+  assert.equal(at({ kind: "pics", label: "Ticket", saved: true, whose: { kind: "mine", seat: "", count: 1 } }), "Ticket used");
+});
+
+test("Tonight says where the booking is, as version 12 did: on this phone, needing signal once, or a reference only", () => {
+  const stay = { id: "st1", name: "The Test Inn" };
+  const words = (tag) => text(ticketEl(model({ stay, stayTag: tag })).querySelector(".tk-stay-w"));
+  const night = { state: "on", n: 3, total: 6 };
+  assert.equal(words({ kind: "pics", saved: true, ...night }), "The Test Inn. Night 3 of 6. Booking on this phone. Address, map and compass.");
+  assert.equal(words({ kind: "pics", saved: false, ...night }), "The Test Inn. Night 3 of 6. Booking needs signal once. Address, map and compass.");
+  assert.equal(words({ kind: "bk", ...night }), "The Test Inn. Night 3 of 6. Reference only. Address, map and compass.");
+  // A look-only link: none of it.
+  assert.equal(text(ticketEl(model({ viewer: true, stay, stayTag: { kind: "pics", saved: true, ...night }, night: "Night 3 of 6" })).querySelector(".tk-stay-w")), "The Test Inn. Night 3 of 6.");
+});
+
+// Lane D, the menu's structure (the owner's pick, 2026-12-22: menu B).
+test("the day's rows are in sheets with their own heads, Morning, Afternoon, Evening, only those with rows; Add a stop after them", () => {
+  const tk = ticketEl(model());
+  const later = tk.querySelector(".d-later");
+  assert.deepEqual(kids(later), ["d-part", "d-part", "d-part", "tk-add"]);
+  const parts = later.querySelectorAll(".d-part");
+  assert.deepEqual(parts.map((p) => [p.dataset.part, text(p.querySelector(".d-part-h")), p.querySelector(".rows").children.map((r) => r.dataset.id)]), [
+    ["morning", "Morning", ["s1"]],
+    ["afternoon", "Afternoon", ["s2"]],
+    ["evening", "Evening", ["s3"]],
+  ]);
+  assert.equal(parts[0].querySelector(".d-part-h").tag, "h3");
+  // The next stop stays in its own sheet, in its place.
+  assert.ok(parts[1].querySelector(".is-next"));
+  // A day with only an evening: one sheet.
+  const one = ticketEl(model({ stops: [stop("e1", "19:00", "Dinner show")], nextId: "e1" })).querySelector(".d-later");
+  assert.deepEqual(one.querySelectorAll(".d-part").map((p) => p.dataset.part), ["evening"]);
+  // An empty day: no sheet, its one line.
+  const empty = ticketEl(model({ stops: [], nextId: null })).querySelector(".d-later");
+  assert.equal(empty.querySelectorAll(".d-part").length, 0);
+  assert.equal(text(empty.querySelector(".r-none")), "Nothing planned yet.");
+});
+
+test("a row's head line: the time at its right as well (.r-tm, read once, from .r-t), then the name, last; the dotted leader is the look's (.r-n::after)", () => {
+  const r = ticketEl(model()).querySelectorAll(".r").find((x) => x.dataset.id === "s1");
+  const n = r.querySelector(".r-n");
+  assert.deepEqual(n.children.map((c) => c.className), ["r-tm"]);
+  assert.equal(text(n.querySelector(".r-tm")), "09:00");
+  assert.equal(n.querySelector(".r-tm").at["aria-hidden"], "true");
+  assert.equal(typeof n.lastChild === "string" ? n.lastChild : n.lastChild.textContent, "Morning walk", "the name is the line's last text, as before");
+  assert.equal(text(r.querySelector(".r-t")), "09:00");
+  // No time: nothing at the right.
+  const u = ticketEl(model({ stops: [stop("u1", "", "Free time")], nextId: null, state: "ahead", minutes: null })).querySelectorAll(".r").find((x) => x.dataset.id === "u1");
+  assert.equal(u.querySelector(".r-n").querySelectorAll(".r-tm").length, 0);
+});
+
+test("a ticket line says whose and how it stands as data too, for the look: data-whose mine/all/none, data-state here/signal/used", () => {
+  const at = (t, over = {}) => ticketEl(model({ tix: { s1: t }, ...over })).querySelectorAll(".r").find((r) => r.dataset.id === "s1").querySelector(".tk-mark");
+  const pic = { kind: "pics", label: "Ticket", saved: true };
+  const ahead = { state: "ahead", nextId: null, minutes: null };
+  const d = (m) => [m.dataset.whose || "", m.dataset.state || ""];
+  assert.deepEqual(d(at({ ...pic, whose: { kind: "mine", seat: "", count: 1 } }, ahead)), ["mine", "here"]);
+  assert.deepEqual(d(at({ ...pic, saved: false, whose: { kind: "all", seat: "", count: 0 } }, ahead)), ["all", "signal"]);
+  assert.deepEqual(d(at({ ...pic, whose: { kind: "none", seat: "", count: 0 } }, ahead)), ["none", "here"]);
+  assert.deepEqual(d(at({ ...pic, whose: { kind: "mine", seat: "", count: 1 } })), ["mine", "used"], "s1 has gone by today");
+  assert.deepEqual(d(at({ ...pic, saved: false, whose: { kind: "mine", seat: "", count: 1 } })), ["mine", "signal"], "gone by, not on the phone: not used");
+  assert.deepEqual(d(at({ ...pic }, ahead)), ["", "here"]);
+});
+
+test("the head prints the first day's welcome under its title", () => {
+  const first = ticketEl(model({ number: 1 }));
+  assert.equal(text(first.querySelector(".d-welcome")), "Your table is ready.");
+  assert.equal(ticketEl(model()).querySelectorAll(".d-welcome").length, 0);
+});

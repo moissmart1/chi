@@ -11,7 +11,7 @@
 // (tests/e2e/pictures.cjs); names and data are made up.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, makeBackend, ownKey, open, advance, until, atRest, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, ownKey, open, advance, until, atRest, expectText, openStop, stopPageOf } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -48,19 +48,10 @@ async function ready(page, nowMs, backend, tab = "days") {
 }
 
 const row = (date, id) => '#rail .pg[data-date="' + date + '"] .r[data-id="' + id + '"]';
-async function openRow(page, id) {
-  const sel = row(D12, id);
-  if (!(await page.evaluate((s) => document.querySelector(s).classList.contains("is-open"), sel))) await page.dispatchEvent(sel + " .r-b", "click");
-  await until(() => page.evaluate((s) => {
-    const r = document.querySelector(s);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, sel), "the stop opens");
-}
 const stubUp = (page) => page.evaluate(() => !document.getElementById("tix").hidden && document.getElementById("phone").classList.contains("stub-open"));
 async function showSky(page) {
-  await openRow(page, SKY);
-  await page.dispatchEvent(row(D12, SKY) + " .r-tk", "click");
+  await openStop(page, SKY);
+  await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
   await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub")) , "the stub is up");
 }
 
@@ -180,8 +171,8 @@ module.exports = [
       const be = await ticketed(at);
       await ready(page, at, be);
       // The booking sheet, and one of its pages enlarged over it.
-      await openRow(page, LUNCH);
-      await page.click(row(D12, LUNCH) + " .r-bk");
+      await openStop(page, LUNCH);
+      await page.click(stopPageOf(LUNCH) + " .r-bk");
       await atRest(page, "#bks", { message: "the booking sheet opens" });
       await until(() => page.evaluate(() => [...document.querySelectorAll("#bks .bks-pages img")].some((i) => i.complete && i.naturalWidth > 0)), "its page draws", 10000);
       await page.click("#bks .bks-pages .can-zoom >> nth=0");

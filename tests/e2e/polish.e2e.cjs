@@ -7,7 +7,7 @@
 // here is made up.
 
 const assert = require("node:assert/strict");
-const { SEED, WITH_PLAN, NOON12, open, advance, until, atRest, visible } = require("./helpers.cjs");
+const { SEED, WITH_PLAN, NOON12, open, advance, until, atRest, visible, openStop, stopPageOf } = require("./helpers.cjs");
 
 const PORTRAIT = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
@@ -122,13 +122,8 @@ for (const [name, size] of [["upright", PORTRAIT], ["sideways", SIDEWAYS]]) {
         // strip to the next day; the row is then never reached (seen about one run in two, on the
         // first case of a run only).
         const tap = (sel) => page.dispatchEvent(sel, "click");
-        await tap(row + " .r-b");
-        await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row), "the stop opens");
-        await until(() => page.evaluate((sel) => {
-          const e = document.querySelector(sel + " .r-edit");
-          return !!e && e.getBoundingClientRect().height > 0;
-        }, row), "Edit shows");
-        await tap(row + " .r-edit");
+        await openStop(page, DINNER);
+        await tap(stopPageOf(DINNER) + " .r-edit"); // Edit is on the stop's page
         await waitOpen(page, "stop");
         await raiseNotice(page);
         await expectReach(page, "#stDone");
@@ -721,13 +716,11 @@ const walk = {
   async days(page) { await days(page); },
   async "days-stop-open"(page) {
     await days(page);
-    const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"]';
-    await page.evaluate((sel) => document.querySelector(sel + " .r-b").click(), row);
-    await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row), "the stop opens");
+    await openStop(page, DINNER);
   },
   async "stop-sheet"(page) {
     await walk["days-stop-open"](page);
-    const edit = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"] .r-edit';
+    const edit = stopPageOf(DINNER) + " .r-edit";
     await until(() => page.evaluate((sel) => { const e = document.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; }, edit), "Edit shows");
     await page.evaluate((sel) => document.querySelector(sel).click(), edit);
     await waitOpen(page, "stop");

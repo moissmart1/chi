@@ -39,7 +39,19 @@ module.exports = [
       const phone = await box(page, "#phone");
       const btn = await box(page, "#stampBtn");
       const days = await box(page, "#vDays");
-      assert.ok(btn.w >= 44 && btn.h >= 44, "the stamp button is a full target: " + JSON.stringify(btn));
+      // The tap target, not the drawn key: version 13's look draws a 36 px key whose hit area reaches 5 px
+      // above and below it (::before), as bar.e2e's head case measures it.
+      const hitH = await page.evaluate(() => {
+        const k = document.getElementById("stampBtn");
+        const t = k.getBoundingClientRect();
+        const mid = t.left + t.width / 2;
+        let top = t.top;
+        while (top > 0 && k.contains(document.elementFromPoint(mid, top - 1))) top -= 1;
+        let bottom = t.bottom;
+        while (k.contains(document.elementFromPoint(mid, bottom))) bottom += 1;
+        return Math.round(bottom - top);
+      });
+      assert.ok(btn.w >= 44 && hitH >= 44, "the stamp button is a full target: " + JSON.stringify({ ...btn, hitH }));
       assert.ok(btn.x >= days.x && btn.r <= days.r + 1, "the stamp button is inside the Days pane");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll");
       fs.mkdirSync(SHOTS, { recursive: true });

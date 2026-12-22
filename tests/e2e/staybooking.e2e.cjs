@@ -364,7 +364,7 @@ cases.push({
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, 3 nights");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
-    await expectText(page, tk(D10) + " .tk-stay .tk-stay-nt", "1 / 3 nights");
+    await expectText(page, tk(D10) + " .tk-stay .tk-stay-w", /Night 1 of 3\./); // version 13: the night is in the stay line's words
   },
 });
 

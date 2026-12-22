@@ -8,6 +8,9 @@
    drawn here in the ticket's own print. */
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px var(--gr) 6px var(--gl)}
+/* Version 13: the head is drawn in two lines for the newspaper (css/look-sunday.css); this look reads them as one row. */
+.bar-1,.bar-2,.bar-clk{display:contents}
+.bar-stamp-w{display:none}
 .bar-t{font-family:var(--narrow);font-weight:700;font-size:24px;line-height:1.05;letter-spacing:.01em}
 .bar-t i{font-family:var(--f);color:var(--dim);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
 /* The counter is a button (it lists the days); it still reads as the heading. */
@@ -57,6 +60,10 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .rail{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
   padding:8px 22px 30px;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
+/* Lane D, the menu's structure (menu B, the owner's pick, 2026-12-22): the sheets' heads, the time at a row's
+   right, the first day's welcome, the house line and the card's date at its foot. The looks so far keep their own
+   time column and show none of them; the menu's face shows them. */
+.d-part-h,.r-n > .r-tm,.d-welcome,.d-close,.d-dated{display:none}
 .pg{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
 @media (any-pointer:fine){.pg.is-neighbor .tk{cursor:pointer}}
 /* The fan below swings a tall ticket's edges sideways by over 100 px; a later neighbour would paint over the current ticket's right edge. The current ticket stays above its neighbours. */
@@ -203,16 +210,21 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .r-fx .here{margin-right:1px}
 /* Whose the ticket is (issue #83, C-3): a seal and the words. */
 .tk-mark .wh-l{display:inline-flex;align-items:center;gap:5px;min-width:0}
+/* The seal on a row's ticket line: its initials at the Days floor of 12 px (version 13), in a ring a little wider. */
+.tk-mark .wh-s.s20{width:22px;height:22px;font-size:12px}
 .tk-mark u{text-decoration:none;font-weight:800}
 .r-fx.at{margin-top:5px;margin-bottom:5px;align-items:flex-start}
 /* One line, as drawn (it may run on under the sign's column); on a narrow phone it breaks after the dot only. */
 @media (max-width:350px){ .r-fx.at .dist{min-width:0;white-space:normal;line-height:1.3;padding-top:1px} }
 .r-lv.is-late{color:var(--warn)}
 /* The open stop: a 200 ms height change, nothing else moves. */
-.r-more{grid-column:2 / -1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease-out}
-.r.is-open .r-more{grid-template-rows:1fr}
-.r-more>div{overflow:hidden;min-height:0}
-@media (prefers-reduced-motion: reduce){ .r-more{transition:none} }
+/* Version 13: the next stop's keys, the meals as rows, the blocks in the page (their look is css/look-sunday.css). */
+.r-keys{grid-column:2 / -1;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.r-k{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--print);border-radius:2px;color:var(--print);background:none;font:inherit;font-size:14px;text-decoration:none}
+.r-ml{display:grid;grid-template-columns:3.7em minmax(0,1fr) auto;column-gap:8px;width:100%;padding:9px 0;border:0;border-bottom:1px dotted rgba(47,74,30,.45);background:none;color:var(--print);font:inherit;text-align:left}
+.r-ml-l,.r-ml-n,.r-ml-s,.r-nx,.r-way{display:block}
+.tk-blk{display:grid;width:calc(100% - 24px);margin:10px 12px 0;padding:10px 12px;border:1.5px solid var(--print);background:none;color:var(--print);font:inherit;text-align:left}
+.tk-facts,.tk-quiet{display:flex;flex-wrap:wrap;gap:2px 12px}
 .r-go{font-size:13.5px;font-weight:500;padding-top:8px;overflow-wrap:anywhere}
 .r-map{display:inline-block;max-width:100%;margin:9px 0 2px;background:var(--print);color:var(--stock);font-size:13px;font-weight:600;padding:8px 13px;border-radius:0;text-decoration:none;text-wrap:balance}
 .r-map:active{transform:scale(.97)}
@@ -367,7 +379,7 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
    in the Days screen's flow above the bar, and kept at the top while Days is
    scrolled (z-index 5: under the nav, the no-signal strip, every sheet, the
    undo bar, the veil and the gate). */
-.demo{position:sticky;top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px var(--gr) 0 var(--gl);padding:4px 4px 4px 13px;border-radius:0;
+.demo{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px var(--gr) 0 var(--gl);padding:4px 4px 4px 13px;border-radius:0;
   background:var(--key);border-bottom:1.5px dashed var(--key-hi);font-weight:600;font-size:14px;line-height:1.3}
 .demo-t{min-width:0;font-variant-numeric:tabular-nums}
 .demo-time{font-family:var(--narrow);font-weight:700;font-size:15px;white-space:nowrap}
@@ -613,3 +625,19 @@ button.bw-b:active{background:rgba(47,74,30,.06)}
    A photo's halftone frame is a plain box here. */
 .plate,.fol,.bar-all-k,.sq>small,.sq>span,.nug,.ht-no,.sq-all{display:none}
 .ht-w,.ht{display:contents}
+
+/* ---------- a stop's own page (version 13, part 2: js/views/days.js #stopPage) ---------- */
+/* A view of its own over Days: shown only while Days is the screen. Its look is css/look-sunday.css. */
+#stopPage{z-index:2;background:var(--ground)}
+/* The page covers the Days head too (its top line with Close is the top): the head's own layer (css/look-sunday.css,
+   sticky, z-index 5) goes under it while a stop's page is up. */
+.phone.stop-open #vDays > .bar{z-index:1}
+#stopPage[hidden],#vDays:not(.is-active) ~ #stopPage{display:none}
+@media (min-width:1000px) and (min-height:521px){ #stopPage{right:50%} }
+.sp-top{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px var(--gr) 8px var(--gl);background:var(--ground)}
+.sp-in{padding:12px var(--gr) 24px var(--gl)}
+.sp-time{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.sp-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;margin:12px 0 0}
+.sp-facts dd{margin:0}
+.sp-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.sp-lost{display:block;width:100%;text-align:left;font:inherit}

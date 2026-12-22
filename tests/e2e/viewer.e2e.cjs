@@ -8,7 +8,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN, ORIGIN, NOON12, makeBackend, ownKey, viewerKey, open, advance, until, atRest, text, expectText, visible, clocksShown } = require("./helpers.cjs");
+const { WITH_PLAN, ORIGIN, NOON12, makeBackend, ownKey, viewerKey, open, advance, until, atRest, text, expectText, visible, clocksShown, openStop, closeStop, stopPageOf } = require("./helpers.cjs");
 
 const SHOTS = process.env.MAT_VIEWER_SHOTS || "";
 async function shot(page, name) {
@@ -91,18 +91,17 @@ cases.push({
   name: "tapping: a stop opens with Map ↗ to a map search; the stay row is print; the day counter opens All days and Find",
   async run({ page }) {
     await viewer(page);
-    const isOpen = (id) => page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"]').classList.contains("is-open"), id);
-    // The next stop stands open by itself; a tap on another opens that one, a tap on the next brings it back.
-    await page.click('#rail .r[data-id="planstop1201"] .r-b');
-    await until(() => isOpen("planstop1201"), "a stop opens on a tap");
-    assert.match(await page.getAttribute('#rail .r[data-id="planstop1201"] .r-map', "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Meiji%20Jingu$/);
-    await page.click('#rail .r[data-id="planstop1203"] .r-b');
-    await until(() => isOpen("planstop1203"), "the stop opens");
-    await until(() => visible(page, '#rail .r[data-id="planstop1203"] .r-map'), "its map key");
-    assert.equal(await text(page, '#rail .r[data-id="planstop1203"] .r-map'), "Map ↗");
-    assert.match(await page.getAttribute('#rail .r[data-id="planstop1203"] .r-map', "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Shibuya%20Sky$/);
+    // A tap on a stop opens its page; Close puts it away, and another stop's page can be opened.
+    await openStop(page, "planstop1201");
+    assert.match(await page.getAttribute(stopPageOf("planstop1201") + " .r-map", "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Meiji%20Jingu$/);
+    await openStop(page, "planstop1203");
+    const sky = stopPageOf("planstop1203");
+    await until(() => visible(page, sky + " .r-map"), "its map key");
+    assert.equal(await text(page, sky + " .r-map"), "Map ↗\uFE0E");
+    assert.match(await page.getAttribute(sky + " .r-map", "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Shibuya%20Sky$/);
     assert.match(await text(page, '#rail .r[data-id="planstop1203"]'), /Booked for 14:00/);
     await nothingOf(page, "a stop open");
+    await closeStop(page);
     const stay = await page.evaluate(() => [...document.querySelectorAll("#rail .tk-stay")].map((n) => [n.tagName, n.dataset.stay || "", n.tabIndex]));
     assert.ok(stay.length > 0);
     for (const s of stay) assert.deepEqual(s, ["DIV", "", -1]);
@@ -259,8 +258,7 @@ cases.push({
     await page.locator(row).waitFor({ state: "attached" });
     assert.match(await text(page, row), /Train to Northport/);
     assert.equal(await page.locator('#rail .r[data-id="planride0003"]').count(), 1, "the Dec 13 ride is on its day");
-    await page.click(row + " .r-b");
-    await until(() => page.evaluate((r) => document.querySelector(r).classList.contains("is-open"), row), "the ride stop opens");
+    await openStop(page, "planride0001");
     await page.clock.runFor(800);
     await nothingOf(page, "a ride stop open");
     assert.equal(await page.locator(".rd, [data-ride-open], [data-ride-email], .pc-tk.is-ride").count(), 0, "no ride card");
@@ -297,8 +295,8 @@ cases.push({
     for (const sel of ["#nav", "#ring", "#youBtn", '#nav [data-tab="money"]', '#nav [data-tab="days"]']) assert.equal(await visible(page, sel), true, sel);
     assert.equal(await visible(page, "#vwLine"), false);
     assert.ok(await page.evaluate(() => document.querySelectorAll("#rail .tk-add").length > 0), "Add a stop");
-    await page.click('#rail .r[data-id="planstop1203"] .r-b');
-    await until(() => visible(page, '#rail .r[data-id="planstop1203"] .r-edit'), "Edit");
+    await openStop(page, "planstop1203");
+    await until(() => visible(page, stopPageOf("planstop1203") + " .r-edit"), "Edit");
   },
 });
 
