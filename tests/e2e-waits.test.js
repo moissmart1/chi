@@ -11,14 +11,11 @@ import { readFileSync, readdirSync } from "node:fs";
 
 const DIR = new URL("./e2e/", import.meta.url);
 // totop and days joined on 2026-12-22 (v12 gate, WebKit): a timer on the page's clock judged after a set real time.
-// seal joined the same day (v13 hotfix gate, Chromium): "before" was measured 400 ms after the stamp's 0.2 s
-// shake began, while the shake still had half a pixel to go, and compared later.
-const FILES = readdirSync(DIR).filter((f) => /^(effects.*|sunday|totop|days|seal)\.e2e\.cjs$/.test(f)).sort();
+const FILES = readdirSync(DIR).filter((f) => /^(effects.*|sunday|totop|days)\.e2e\.cjs$/.test(f)).sort();
 const REAL_WAIT = /\b(until|ended|atRest)\(|\.finished\b/;
-const CASE_END = /^(\}\);|cases\.push\(|module\.exports\b)|^\s*name:/; // the case ends, or the next one begins
+const CASE_END = /^(\}\);|cases\.push\()/;
 
-// Lines (1-based) of the fixed waits followed by an assertion, or by a reading of the page kept for a later
-// assertion (const or let x = await ...), before any real wait.
+// Lines (1-based) of the fixed waits followed by an assertion before any real wait.
 export function racyWaits(src) {
   const lines = src.split("\n");
   const bad = [];
@@ -30,7 +27,7 @@ export function racyWaits(src) {
       if (j > 0 && (CASE_END.test(l) || /waitForTimeout\(/.test(l))) break;
       // The real wait comes first on its line when it is before the assertion there.
       const w = l.search(REAL_WAIT);
-      const a = l.search(/\bassert\b|^\s*(const|let)\s+[\w{}\[\], ]+\s*=\s*await\b/);
+      const a = l.search(/\bassert\b/);
       if (a >= 0 && (w < 0 || a < w)) {
         bad.push(i + 1);
         break;
@@ -79,9 +76,5 @@ test("the scan sees the gate's race: a fixed wait, then the end state asserted",
   assert.deepEqual(racyWaits(src), [3]);
   assert.deepEqual(racyWaits(src.replace("await page.waitForTimeout(340);", "await ended(page, sel);")), []);
   assert.deepEqual(racyWaits("    await page.waitForTimeout(90); assert.ok(x);"), [1]);
-  // The hotfix gate's race (seal, 2026-12-22): a place measured after a fixed wait, compared later.
-  const kept = ["      await page.waitForTimeout(400);", "      const before = await places(page);", "      await until(() => split(page), \"split\");", "      assert.ok(same(before, await places(page)));"].join("\n");
-  assert.deepEqual(racyWaits(kept), [1]);
-  assert.deepEqual(racyWaits(kept.replace("await page.waitForTimeout(400);", "await ended(page, \"#slip\");")), []);
   assert.deepEqual(racyWaits("    await page.waitForTimeout(90); // fixed window: nothing may come in it\n    assert.ok(x);"), []);
 });

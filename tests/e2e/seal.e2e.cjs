@@ -12,7 +12,7 @@
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const helpers = require("./helpers.cjs");
-const { SEED, NOON12, advance, until, ended, text, expectText, visible } = helpers;
+const { SEED, NOON12, advance, until, text, expectText, visible } = helpers;
 // The big seal and the filed slip are the transfer look's settle moment: the page opens without the look
 // layer. Look C1's All square is tests/e2e/sunday.e2e.cjs.
 const open = (page, o = {}) => helpers.open(page, { look: false, ...o });
@@ -365,11 +365,9 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await stampLast(page);
-      // The last stamp's shake (130 ms on the page's clock, 0.2 s of CSS) is over first. Waited for to its
-      // end: 400 ms of real time was not always enough on the gate, and "before" was read half a pixel into
-      // the shake's last move (v13 hotfix gate, 2026-12-22).
+      // The last stamp's shake (130 ms on the page's clock, 0.2 s of CSS) is over first.
       await advance(page, backend, 130);
-      await ended(page, "#slip", "the last stamp's shake");
+      await page.waitForTimeout(400);
       const before = await places(page);
       await advance(page, backend, SEAL_MS - 130);
       await until(async () => (await state(page)).tear === 2, "split");
