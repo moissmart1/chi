@@ -196,7 +196,7 @@ cases.push({
     await goTickets(page);
     await expectText(page, "#pcTitle", "Tickets Sat Dec 12 · today");
     await expectText(page, ".pc-come", "3 to come");
-    await expectText(page, ".pc-case > .pc-foil", "NextToday · 2 left");
+    await expectText(page, ".pc-case > .pc-foil", "Next ticketToday · 2 left");
     await expectText(page, "#pcWin .pc-tk .pc-title", "Shibuya Sky");
     await expectText(page, "#pcWin .pc-kind", "Ticket14:00");
     await expectText(page, "#pcWin .pc-lv", "NextLeave by 13:30 · in 10 min");
@@ -238,7 +238,7 @@ cases.push({
     // A number alone (dinner, Senso-ji) is a booking, not a ticket (version 50): in no pocket, not counted.
     assert.deepEqual(pockets, { today: ["planstop1206"], earlier: ["planstop1202", "planstop1201"], later: ["planstop1301"] }, "no Used pocket on the first day");
     const foils = await page.evaluate(() => [...document.querySelectorAll(".pc-case > .pc-foil")].map((f) => f.textContent));
-    assert.deepEqual(foils, ["NextToday · 2 left", "Earlier today · still here to show2", "Later days1 in this pocket"]);
+    assert.deepEqual(foils, ["Next ticketToday · 2 left", "Earlier today · still here to show2", "Later days1 in this pocket"]);
     await expectText(page, "#ticketsN", "2");
     // Pictures this phone cannot fetch: the dashed outline, needs signal once.
     const slot = (id) => '.pc-pk[data-id="' + id + '"]';
@@ -323,7 +323,7 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
       await ready(page, { nowMs: Date.parse("2037-12-12T22:00:00-06:00") });
       await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
       await goTickets(page);
-      await expectText(page, ".pc-case > .pc-foil", "NextNothing left today");
+      await expectText(page, ".pc-case > .pc-foil", "Next ticketNothing left today");
       await expectText(page, "#pcWin .pc-title", "Limited express to Nara");
       // The next day is Tomorrow (fix round 1, M5).
       await expectText(page, "#pcWin .pc-kind", "TicketTomorrow · 10:08");

@@ -180,19 +180,27 @@ cases.push({
 
 for (const [hm, id, slot] of [["09:20", ID.coffee, false], ["13:10", ID.garden, false], ["18:40", ID.show, true]]) {
   cases.push({
-    name: "at " + hm + " Next is printed on one stop, the day's next stop; the slot and Tickets call nothing else Next",
+    name: "at " + hm + " Next is printed on one stop, the day's next stop; the slot and Tickets call nothing else Next, and the Tickets heading says Next ticket",
     async run({ page }) {
       await ready(page, "2026-12-28T" + hm + ":00");
       const isNext = await page.evaluate((id) => !!document.querySelector('#rail .r.is-next[data-id="' + id + '"]'), id);
       assert.ok(isNext, "the stop Days marks next");
       const title = await page.evaluate((id) => document.querySelector('.r[data-id="' + id + '"] .r-n').lastChild.textContent, id);
+      // The slot is drawn (it carries the 16:30 ticket at 09:20 and 13:10) and has finished moving in.
+      await until(() => page.evaluate(() => { const n = document.getElementById("nextTicket"); return !!n && !n.hidden && n.getClientRects().length > 0; }), "the slot shows");
+      await ended(page, "#nextTicket", "the slot");
       const marks = await nextMarks(page);
       // The stop's own tag, once; the slot's only when its ticket is that stop's.
       assert.deepEqual(marks, slot ? [id, "slot:" + title] : [id]);
       await page.click('#nav [data-tab="tickets"]');
       await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active") && !!document.querySelector("#pcWin")), "Tickets shows");
-      const tix = await page.evaluate(() => [...document.querySelectorAll("#vTickets .pc-tag")].filter((n) => n.getClientRects().length).map((n) => n.closest(".pc-tk, .pc-win, button, li, div").querySelector(".pc-title").textContent));
-      assert.deepEqual(tix, slot ? [title] : []);
+      // Every word "Next" that can be seen on Tickets: only the tag on the next stop's ticket. The section heading
+      // over the window says "Next ticket" (version 11 printed "Next" there over a ticket that was not the next stop).
+      const tix = await page.evaluate(() => [...document.querySelectorAll("#vTickets *")]
+        .filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && /^next$/i.test(c.textContent.trim())) && n.getClientRects().length && !n.closest("[hidden]"))
+        .map((n) => (n.classList.contains("pc-tag") ? "tag:" + n.closest(".pc-tk, .pc-win, button, li, div").querySelector(".pc-title").textContent : "other:" + (n.className || n.tagName) + " in " + n.parentElement.parentElement.className)));
+      assert.deepEqual(tix, slot ? ["tag:" + title] : []);
+      assert.equal(await page.evaluate(() => document.querySelector("#vTickets .pc-case > .pc-foil i").textContent), "Next ticket");
     },
   });
 }

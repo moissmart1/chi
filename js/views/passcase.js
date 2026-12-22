@@ -501,7 +501,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     nodes.push(bar);
 
     const box = el("div", "pc-case");
-    const top = foil("Next", "");
+    const top = foil("Next ticket", "");
     // With nothing left today, never "Today · 0 left" over a later day's ticket (#168).
     top.lastChild.append(!c.tickets ? "Today" : c.todayLeft ? "Today · " + c.todayLeft + " left" : "Nothing left today");
     box.append(top);
