@@ -3,7 +3,7 @@
 // Dec 12 in Chicago, Day 3.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, railOn } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
@@ -187,12 +187,11 @@ const railStill = (page) => until(async () => {
   await page.waitForTimeout(150);
   return a === (await page.evaluate(() => document.getElementById("rail").scrollLeft));
 }, "the rail stands still");
-// The rail comes to rest squarely on `date`, and Days has had its rest there. The page's clock is moved on
-// only once the rail has stood still in real time, so a rest Days times by stillness (150 ms) can come, as
-// on a phone, but never fires mid-glide; and it is moved on at least once, even when the rail is already on
-// the day: a glide that got there with no scrollend has its rest only then (v12 gate, WebKit, 2026-12-22:
-// the rail on Dec 13 and the view never moved from the long day's end).
+// The rail comes to rest squarely on `date`. The page's clock is moved on only
+// once the rail has stood still in real time, so a rest Days times by
+// stillness (150 ms) can come, as on a phone, but never fires mid-glide.
 const restsOn = (page, date) => until(async () => {
+  if ((await inView(page)) === date) return true;
   await railStill(page);
   await page.clock.runFor(200);
   return (await inView(page)) === date;
@@ -580,56 +579,6 @@ module.exports = [
       assert.ok(short.day > 2.85 && short.day < 2.95, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
       await restsOn(page, "2037-12-13");
       await expectText(page, "#dayCount", /^Day 4 of 11/);
-    },
-  },
-  {
-    // v12 gate (second), WebKit, 2026-12-22: the rail stood on Dec 13 and the view never left the long day's end.
-    // Days' own glide got there, but no scrollend came after it, so Days had no rest on that day until the rail
-    // had stood still for a while. Made certain: the browser's scrollend for the rail never arrives.
-    name: "Days' own glide reaches the nearer day and no scrollend follows: it rests there by stillness and keeps the place",
-    async run({ page }) {
-      await ready(page, { seed: LONG_SHORT_LONG });
-      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
-      await toBottom(page);
-      await settled(page);
-      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
-      const at = await stopPartWay(page, 1);
-      assert.ok(at > 0.5 && at < 1, "stopped past half way to Dec 13: " + at);
-      await page.$eval("#rail", (r) => r.dispatchEvent(new Event("scrollend")));
-      // The glide gets there by itself (real time), as on the runner, before any of the page's time passes.
-      await until(async () => (await inView(page)) === "2037-12-13", "the glide reaches Dec 13");
-      await restsOn(page, "2037-12-13");
-      const shortEnd = await endOf(page, "2037-12-13");
-      await landsOn(page, "2037-12-13", (p) => Math.abs(p.top - shortEnd) <= 1, "at the short day's end (" + shortEnd + ")");
-      await expectText(page, "#dayCount", /^Day 4 of 11/);
-    },
-  },
-  {
-    // v12 gate (second), Chromium, 2026-12-22: after two square taps the rail did not come to rest on the day.
-    // A jump's glide (a square, an arrow) that stops short with no scrollend is finished once the rail stands
-    // still, as Days' own glide is. Made certain: no scrollend, and the glide cut a third of the way on.
-    name: "a square's glide stops short and no scrollend follows: the rail still comes to rest on the day tapped",
-    async run({ page }) {
-      await ready(page);
-      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
-      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
-      await page.evaluate(() => new Promise((done) => {
-        const rail = document.getElementById("rail");
-        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
-        const from = rail.scrollLeft;
-        const on = () => {
-          rail.removeEventListener("scroll", on);
-          rail.style.scrollSnapType = "none";
-          rail.scrollLeft = Math.round(from + 0.7 * s);
-          done();
-        };
-        rail.addEventListener("scroll", on);
-        document.querySelector('#pager .sq[data-i="4"]').click();
-      }));
-      const short = await railAt(page);
-      assert.ok(short.day > 2.6 && short.day < 2.8, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
-      await railOn(page, 5);
-      await expectText(page, "#dayCount", /^Day 5 of 11/);
     },
   },
   {

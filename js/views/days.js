@@ -673,15 +673,6 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // A jump to a day: named (the default) for one that names it, false for a
   // move through the days.
   let aim = null; // the day a smooth jump is gliding to, until the strip comes to rest
-  // The rail gliding by itself (a jump, or onto a day: toDay) is also at rest once it stands still: a glide
-  // cut short may send no scrollend (WebKit, v12 gates, 2026-12-22). Its rest waits for the rail's stillness.
-  let steering = false;
-  let restTimer = null;
-  function armRest() {
-    steering = true;
-    clearTimeout(restTimer);
-    restTimer = setTimeout(stillRail, 150);
-  }
   function jump(index, smooth = false, named = true) {
     if (!dates.length) return;
     const was = cur;
@@ -871,9 +862,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (!dates.length) return;
     setCur(clamp(index));
     showDay();
-    const glide = smooth && !calm();
-    rail.scrollTo({ left: cur * step(), behavior: glide ? "smooth" : "auto" });
-    if (glide) armRest();
+    rail.scrollTo({ left: cur * step(), behavior: smooth && !calm() ? "smooth" : "auto" });
   }
 
   // The day in view is kept when the strip changes width (crossing into or
@@ -933,6 +922,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // there stood still short of the day with no rest told of (WebKit, v12 gate,
   // 2026-12-22: the rail stayed 20 px short and nothing aimed it again), so
   // it goes the rest of the way at once.
+  let steering = false; // the rail is gliding onto a day by itself
   function toDay(stalled = false) {
     const by = offDay();
     if (!by) {
@@ -941,15 +931,19 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     }
     const smooth = !calm() && !stalled;
     rail.scrollTo({ left: rail.scrollLeft + by, behavior: smooth ? "smooth" : "auto" });
+    steering = smooth;
     // Its rest is also timed by stillness, even should the glide never move at all.
-    if (smooth) armRest();
-    else steering = false;
+    if (smooth) {
+      clearTimeout(restTimer);
+      restTimer = setTimeout(stillRail, 150);
+    }
     return smooth;
   }
 
   // A swipe has come to rest on another day. Never with a finger on the rail
   // (when it lifts), and never between two days: the rail is put on one
   // first, so the view keeps the reader's place on a day that is in view.
+  let restTimer = null;
   const atRest = (stalled = false) => {
     clearTimeout(restTimer);
     if (touching) {

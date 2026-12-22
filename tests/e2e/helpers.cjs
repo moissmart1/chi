@@ -303,31 +303,15 @@ async function ended(page, selector, message, timeout = 5000) {
 // 2026-11-28, run 46118348947). A test that means to race the glide does so
 // on purpose, in one page.evaluate (stay.e2e's "a click on the day a square
 // is gliding to").
-// A glide that stops short with no scrollend is finished by Days once the rail has stood still for 150 ms
-// on the page's clock (js/views/days.js armRest): so once the rail has stood still off the day for 300 ms of
-// real time, the page's clock is moved on 200 ms, as time passes on a phone (v12 gate, 2026-12-22).
 async function railOn(page, day, timeout = 5000) {
-  const on = () => page.evaluate((d) => {
+  await until(() => page.evaluate((d) => {
     const rail = document.getElementById("rail");
     const count = document.getElementById("dayCount");
     const pages = rail ? rail.querySelectorAll(".pg") : [];
     if (!pages[d - 1] || pages.length < 2 || !count || !count.textContent.startsWith("Day " + d + " ")) return false;
     const step = pages[1].offsetLeft - pages[0].offsetLeft;
     return step > 0 && Math.abs(rail.scrollLeft - (d - 1) * step) <= 1;
-  }, day);
-  const at = () => page.evaluate(() => { const r = document.getElementById("rail"); return r ? r.scrollLeft : null; });
-  let was = null;
-  let since = 0;
-  await until(async () => {
-    if (await on()) return true;
-    const now = await at();
-    if (now !== was) [was, since] = [now, Date.now()];
-    else if (Date.now() - since >= 300) {
-      await page.clock.runFor(200).catch(() => {});
-      since = Date.now();
-    }
-    return on();
-  }, "the strip comes to rest on day " + day, timeout);
+  }, day), "the strip comes to rest on day " + day, timeout);
 }
 
 // The trimmed textContent of the first match, or null when there is none.
