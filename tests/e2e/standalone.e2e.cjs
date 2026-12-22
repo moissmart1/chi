@@ -1,4 +1,6 @@
-// A Home Screen app on an iPhone takes the whole screen's height (css/base.css).
+// A Home Screen app on an iPhone takes the window's height (css/base.css): this app's status bar is
+// "default" (solid), so the whole screen (lvh) overshot by the status bar and cut the bottom bar off
+// (iPhone 17 Pro simulator, 2026-12-22); tests/standalone-height.test.js ties the rule to the style.
 
 const assert = require("node:assert/strict");
 const { SEED, NOON12, open, until } = require("./helpers.cjs");
@@ -10,8 +12,8 @@ const drawn = (page) => until(() => page.evaluate(() => document.querySelectorAl
 module.exports = [
   {
     // This browser cannot be put in Home Screen mode, so the rule is read from the stylesheet;
-    // that it works on an iPhone was seen on the owner's (2026-11-17).
-    name: "the stylesheet gives a Home Screen app the large viewport height, and a browser tab is unchanged",
+    // the dvh rule was seen to fit on an iPhone 17 Pro simulator (2026-12-22).
+    name: "the stylesheet gives a Home Screen app the window's own height (dvh), and a browser tab is unchanged",
     viewport: SHORT,
     screen: SCREEN,
     async run({ page }) {
@@ -22,7 +24,7 @@ module.exports = [
         const at = css.indexOf("@media (display-mode: standalone)");
         return { rule: at < 0 ? "" : css.slice(at, css.indexOf("}", css.indexOf("}", at) + 1) + 1).replace(/\s+/g, " "), html: getComputedStyle(document.documentElement).height, nav: Math.round(document.querySelector(".nav").getBoundingClientRect().bottom) };
       });
-      assert.equal(seen.rule, "@media (display-mode: standalone){ html{height:100%;height:max(100%, 100lvh)} }");
+      assert.equal(seen.rule, "@media (display-mode: standalone){ html{height:100%;height:max(100%, 100dvh)} }");
       assert.equal(seen.html, "878px");
       assert.equal(seen.nav, 878);
     },
