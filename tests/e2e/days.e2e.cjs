@@ -182,6 +182,17 @@ const railStill = (page) => until(async () => {
   await page.waitForTimeout(150);
   return a === (await page.evaluate(() => document.getElementById("rail").scrollLeft));
 }, "the rail stands still");
+// The rail comes to rest squarely on `date`. The page's clock is moved on only
+// once the rail has stood still in real time, so a rest Days times by
+// stillness (150 ms) can come, as on a phone, but never fires mid-glide.
+const restsOn = (page, date) => until(async () => {
+  if ((await inView(page)) === date) return true;
+  await railStill(page);
+  await page.clock.runFor(200);
+  return (await inView(page)) === date;
+}, date + " is squarely in view").catch(async (e) => {
+  throw new Error(e.message + ": " + JSON.stringify(await railAt(page)));
+});
 // After a move through the days: the rail on that day and the view come to
 // rest where they should. The view's glide starts with a frame of its own,
 // which a slow machine draws well after the rail's scrollend (CI 2026-11-28:
@@ -525,9 +536,43 @@ module.exports = [
       // The phone then says the rail is at rest (in the recording the view
       // then glided to the top, the rail still between Dec 10 and Dec 11).
       await page.$eval("#rail", (r) => r.dispatchEvent(new Event("scrollend")));
-      // The nearer day, squarely, and the reader at the end of it.
+      // The nearer day, squarely, and the reader at the end of it. Time passes on the page once the rail
+      // stands still: should Days' own glide onto the day stop short with no scrollend, its rest by
+      // stillness puts it there (v12 gate, WebKit, 2026-12-22: the rail stayed 20 px short).
+      await restsOn(page, "2037-12-13");
       const shortEnd = await endOf(page, "2037-12-13");
       await landsOn(page, "2037-12-13", (p) => Math.abs(p.top - shortEnd) <= 1, "at the short day's end (" + shortEnd + ")");
+      await expectText(page, "#dayCount", /^Day 4 of 11/);
+    },
+  },
+  {
+    // v12 gate, WebKit, 2026-12-22: Days' own glide onto the nearer day ended 20 px short and no scrollend
+    // came after it, so nothing aimed it again and the rail stayed between two days. Made certain here: the
+    // browser's own scrollend never arrives, and the glide is cut short at nine tenths on its first frame.
+    name: "Days' own glide onto the nearer day stops short and no scrollend follows: the rail still comes to rest on that day",
+    async run({ page }) {
+      await ready(page, { seed: LONG_SHORT_LONG });
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      // The browser's scrollend never reaches the page; the one sent below stands for the first rest.
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.stopPropagation(), true));
+      const at = await stopPartWay(page, 1);
+      assert.ok(at > 0.5 && at < 1, "stopped past half way to Dec 13: " + at);
+      // Days' glide from there to Dec 13 is cut short on its first frame, at nine tenths of the way.
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.scrollLeft = Math.round(from + 0.15 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        rail.dispatchEvent(new Event("scrollend"));
+      }));
+      const short = await railAt(page);
+      assert.ok(short.day > 2.85 && short.day < 2.95, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
+      await restsOn(page, "2037-12-13");
       await expectText(page, "#dayCount", /^Day 4 of 11/);
     },
   },

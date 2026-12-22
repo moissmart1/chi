@@ -896,9 +896,10 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   rail.addEventListener("scroll", () => {
     if (!dates.length || resizing()) return;
     follow();
-    // Swiped by a finger, the rail is also at rest once it has stood still
-    // (below): a glide stopped part way may never send scrollend.
-    if (!("onscrollend" in rail) || touched) {
+    // Swiped by a finger, or gliding onto a day by itself (toDay), the rail is
+    // also at rest once it has stood still (below): a glide stopped part way
+    // may never send scrollend.
+    if (!("onscrollend" in rail) || touched || steering) {
       clearTimeout(restTimer);
       restTimer = setTimeout(stillRail, 150);
     }
@@ -917,19 +918,34 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     return Math.abs(by) > 2 ? by : 0;
   }
   // Left between two days: on to the nearer one. True while it glides there
-  // (its own rest follows); a calm one moves at once.
-  function toDay() {
+  // (its own rest follows); a calm one moves at once. stalled: its own glide
+  // there stood still short of the day with no rest told of (WebKit, v12 gate,
+  // 2026-12-22: the rail stayed 20 px short and nothing aimed it again), so
+  // it goes the rest of the way at once.
+  let steering = false; // the rail is gliding onto a day by itself
+  function toDay(stalled = false) {
     const by = offDay();
-    if (!by) return false;
-    rail.scrollTo({ left: rail.scrollLeft + by, behavior: calm() ? "auto" : "smooth" });
-    return !calm();
+    if (!by) {
+      steering = false;
+      return false;
+    }
+    const smooth = !calm() && !stalled;
+    rail.scrollTo({ left: rail.scrollLeft + by, behavior: smooth ? "smooth" : "auto" });
+    steering = smooth;
+    // Its rest is also timed by stillness, even should the glide never move at all.
+    if (smooth) {
+      clearTimeout(restTimer);
+      restTimer = setTimeout(stillRail, 150);
+    }
+    return smooth;
   }
 
   // A swipe has come to rest on another day. Never with a finger on the rail
   // (when it lifts), and never between two days: the rail is put on one
   // first, so the view keeps the reader's place on a day that is in view.
   let restTimer = null;
-  const atRest = () => {
+  const atRest = (stalled = false) => {
+    clearTimeout(restTimer);
     if (touching) {
       restLate = true;
       return;
@@ -942,7 +958,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // stillness can come before the scroll event of the rail's last move
     // (a busy phone), and the day that event names is the nearer one.
     if (!resizing()) follow();
-    if (toDay()) return;
+    if (toDay(stalled)) return;
     aim = null;
     syncKey();
     if (cur !== settledOn) settle(false, true);
@@ -951,7 +967,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // tick opening the next stop) never move the view.
     recheck = false;
   };
-  rail.addEventListener("scrollend", atRest);
+  rail.addEventListener("scrollend", () => atRest());
   // Without scrollend (older iPhone Safari), or after a finger, the rail is at
   // rest once it has not moved for 150 ms and no finger is on it: a finger
   // held still mid-drag is a peek at the next day, not a move to it.
@@ -960,14 +976,20 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   let restLate = false;
   function stillRail() {
     if (touching) restLate = true;
-    else atRest();
+    else atRest(steering);
   }
   // A deliberate swipe or horizontal wheel gesture takes control of the rail.
   rail.addEventListener("touchmove", () => { aim = null; }, { passive: true });
   rail.addEventListener("wheel", ev => {
-    if (ev.deltaX || ev.shiftKey) aim = null;
+    if (ev.deltaX || ev.shiftKey) {
+      aim = null;
+      steering = false;
+    }
   }, { passive: true });
-  rail.addEventListener("touchstart", () => (touching = touched = true), { passive: true });
+  rail.addEventListener("touchstart", () => {
+    touching = touched = true;
+    steering = false; // a finger takes the rail over
+  }, { passive: true });
   const lift = (ev) => {
     if (ev && ev.touches && ev.touches.length) return; // another finger is still on it
     touching = false;
