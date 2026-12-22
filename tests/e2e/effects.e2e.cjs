@@ -331,36 +331,8 @@ module.exports = [
       assert.equal(await p2.locator(".stamp.wet").count(), 0);
     },
   },
-  {
-    name: "every tear line meets the paper's right edge in a notch: a half-moon 14 px across, in the table's colour, shaded on its upper inside; on the left it starts at the date column's rule",
-    async run({ page }) {
-      await daysReady(page);
-      const perfs = await page.$$eval("#rail .tk-perf", (els) => els.map((e) => ["::before", "::after"].map((p) => { const c = getComputedStyle(e, p); return [c.content, c.width, c.height, c.backgroundColor, c.boxShadow, c.position]; })));
-      assert.ok(perfs.length >= 3, "tear lines on the tickets");
-      for (const [a, b] of perfs) for (const n of [a, b]) {
-        assert.equal(n[0], '""');
-        assert.deepEqual([n[1], n[2], n[5]], ["14px", "14px", "absolute"]);
-        assert.equal(n[3], tok("--ground"), "the table's colour");
-        assert.match(n[4], /inset/);
-      }
-      // The right notch is centred on the paper's right edge; on the left the line starts at the date column's rule, no notch.
-      const geo = await page.evaluate(() => {
-        const perf = document.querySelector("#rail .tk-perf");
-        const tk = perf.closest(".tk");
-        const r = tk.getBoundingClientRect();
-        const pr = perf.getBoundingClientRect();
-        const col = tk.querySelector(".tk-vd").getBoundingClientRect();
-        // The circle is 14 px wide, its right edge 16 px outside the line's.
-        return { right: r.right - (pr.right + 16 - 7), leftAtRule: pr.left - col.right, leftNotch: getComputedStyle(perf, "::before").display };
-      });
-      assert.ok(Math.abs(geo.right) < 0.6 && Math.abs(geo.leftAtRule) < 0.6 && geo.leftNotch === "none", "the right notch on the edge, the line from the rule: " + JSON.stringify(geo));
-      await page.click('#nav button[data-tab="before"]');
-      await until(() => visible(page, "#bwCard"), "the Before paper shows");
-      assert.ok(await visible(page, ".bw-perf"), "a tear line in the Before paper");
-      const bw = await page.$$eval(".bw-perf", (els) => els.map((e) => ["::before", "::after"].map((p) => { const c = getComputedStyle(e, p); return [c.content, c.width, c.backgroundColor]; })));
-      for (const pair of bw) for (const n of pair) assert.deepEqual(n, ['""', "14px", tok("--ground")]);
-    },
-  },
+  // Version 13: a day's page has no tear line (no .tk-perf in either look; tests/newspaper-page.test.js "the slip is
+  // gone"), so the tear line's notch case was taken out.
   {
     name: "the Before count rolls in when it changes (on the key and in the list), and not on load",
     async run({ page }) {

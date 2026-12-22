@@ -56,7 +56,7 @@ module.exports = [
           last: (document.styleSheets[document.styleSheets.length - 1].href || "").replace(/^.*\/css\//, ""),
         };
       });
-      assert.deepEqual(got, { font: ["'self'"], style: ["'self'"], hosts: false, links: 0, look: 1, last: "look-sunday.css" });
+      assert.deepEqual(got, { font: ["'self'"], style: ["'self'"], hosts: false, links: 0, look: 1, last: "paper-sheets.css" });
     },
   },
 ];

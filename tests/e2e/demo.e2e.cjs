@@ -79,8 +79,54 @@ module.exports = [
       await expectText(page, "#dayCount", /^Day 3 of 11 today/);
       await until(async () => (await inView(page)) === "2037-12-12", "Dec 12 is in view");
       assert.ok((await klass(page, row(MEIJI))).includes("is-next"), "Meiji Shrine is next");
-      await expectText(page, row(MEIJI) + " .r-s", /^Next, in 2 h\./);
+      // Version 13: the next stop's own line, "Next" then its countdown (js/views/ticket.js .r-nx).
+      await expectText(page, row(MEIJI) + " .r-nx", "Nextin 2 h");
       assert.equal(await visible(page, "#demo"), true);
+    },
+  },
+  {
+    // The iPhone check of version 12: a second and third day picked while a demo runs left the rail on the
+    // first day though the banner named the new one.
+    name: "another day picked while a demo runs: the rail goes to it each time, as the banner says",
+    async run({ page }) {
+      await ready(page);
+      for (const [label, date] of [["Sat 12", "2037-12-12"], ["Mon 14", "2037-12-14"], ["Thu 10", "2037-12-10"], ["Sun 20", "2037-12-20"]]) {
+        // The reader has been looking at another day (the sixth) before picking.
+        await page.click("#pager .sq:nth-child(6)");
+        await until(async () => (await inView(page)) === "2037-12-15", "Dec 15 is in view");
+        await tryDay(page, label);
+        await atRest(page, "#you", { open: false, message: "Settings closes" });
+        await expectText(page, "#demo", new RegExp("^Pretending it’s " + label.slice(0, 3) + " Dec " + label.slice(4)));
+        await until(async () => (await inView(page)) === date, label + " is in view");
+        await expectText(page, "#dayCount", /today/);
+      }
+    },
+  },
+  {
+    // What the iPhone did (4 of 4, not seen in Chrome or Playwright's WebKit): after the pick the rail
+    // snapped back onto the day it had stood on. Done here by hand: the jump's first scroll is answered
+    // with a scroll back. The demo's day is still where the rail comes to rest.
+    name: "another day picked: a snap back onto the day the rail stood on is undone, the rail rests on the picked day",
+    async run({ page }) {
+      await ready(page);
+      for (const [label, date] of [["Sat 12", "2037-12-12"], ["Mon 14", "2037-12-14"]]) {
+        await page.click("#pager .sq:nth-child(6)");
+        await until(async () => (await inView(page)) === "2037-12-15", "Dec 15 is in view");
+        await page.click("#youBtn");
+        await waitYou(page);
+        await page.click("#setDemo");
+        await until(() => visible(page, "#setDemoDays button"), "the days show");
+        await page.evaluate(() => {
+          const r = document.getElementById("rail");
+          const was = r.scrollLeft;
+          // A microtask: the page's clock (and its frames) stand still in these tests.
+          r.addEventListener("scroll", () => queueMicrotask(() => { r.scrollLeft = was; }), { once: true });
+        });
+        await page.click('#setDemoDays button[data-date="' + date + '"]');
+        await atRest(page, "#you", { open: false, message: "Settings closes" });
+        await until(async () => (await inView(page)) === date, label + " is in view after the snap back");
+        await expectText(page, "#dayCount", /today/);
+      }
     },
   },
   {
@@ -90,7 +136,7 @@ module.exports = [
       await tryDay(page, "Sat 12");
       await advance(page, backend, 60000);
       await expectText(page, "#demo", /09:00/);
-      await expectText(page, row(MEIJI) + " .r-s", /^Now\./);
+      await expectText(page, row(MEIJI) + " .r-nx", "NextNow");
       await advance(page, backend, 180000);
       await expectText(page, "#demo", /15:00/);
       await until(async () => (await klass(page, row(SKY))).includes("is-done"), "Shibuya Sky is done");
@@ -242,6 +288,36 @@ module.exports = [
       assert.equal(at.hit, "demoStop", "Stop can be tapped");
       await page.click("#demoStop");
       await until(async () => !(await visible(page, "#demo")), "Stop works from down the ticket");
+    },
+  },
+  {
+    // The top line (no signal, a picture not downloaded: #net) moves the screens down by padding them (--net-h, css/base.css
+    // .view); a sticky head in the view already starts below that padding, so adding --net-h to its top as well left a gap
+    // of the line's height (49 px) over the head, with the rows scrolling visibly in it (2026-12-22, beaa7d2).
+    name: "the top line shows: scrolled, Days' head stands right under it, and with the demo banner the banner does, the head under the banner",
+    async run({ page }) {
+      const backend = await ready(page, { seed: LONG });
+      backend.failWith = "network";
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the saved trip draws");
+      await until(() => visible(page, "#net"), "the top line shows", 10000);
+      const geo = () => page.evaluate(() => {
+        const v = document.getElementById("vDays");
+        v.scrollTop = 600;
+        const net = document.getElementById("net").getBoundingClientRect();
+        const bar = document.querySelector("#vDays > .bar").getBoundingClientRect();
+        const demo = document.getElementById("demo");
+        const d = demo && demo.getClientRects().length ? demo.getBoundingClientRect() : null;
+        return { scrolled: v.scrollTop, net: Math.round(net.bottom), bar: Math.round(bar.top), demoTop: d && Math.round(d.top), demoBottom: d && Math.round(d.bottom) };
+      });
+      const g = await geo();
+      assert.ok(g.scrolled > 100, "Days scrolled: " + JSON.stringify(g));
+      assert.ok(Math.abs(g.bar - g.net) <= 1, "the head stands right under the top line: " + JSON.stringify(g));
+      await tryDay(page, "Sat 12");
+      await until(() => visible(page, "#demo"), "the demo banner shows");
+      const h = await geo();
+      assert.ok(Math.abs(h.demoTop - h.net) <= 1, "the banner stands right under the top line: " + JSON.stringify(h));
+      assert.ok(Math.abs(h.bar - h.demoBottom) <= 1, "the head stands right under the banner: " + JSON.stringify(h));
     },
   },
   {

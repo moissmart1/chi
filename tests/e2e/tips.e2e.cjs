@@ -90,14 +90,14 @@ module.exports = [
     },
   },
   {
-    name: "the squares tag waits while the squares are scrolled out of view (Days opens on today's next stop), and comes when they are in view",
+    // Version 13: the Days head with its squares stays on screen above the rows, so Days can no longer
+    // scroll them out of view; the old "the tag waits until they are in view" has no case left on Days.
+    name: "the squares stay on screen with Days scrolled, and the squares tag comes without scrolling back",
     async run({ page }) {
       const backend = await days(page);
-      await wait(page, backend, 3000);
-      assert.equal(await page.evaluate(() => document.getElementById("pager").getBoundingClientRect().bottom < 0 || document.getElementById("vDays").scrollTop > 0), true, "the squares are scrolled away");
-      assert.deepEqual(await tipsOf(page), []);
-      assert.equal(await page.evaluate(() => localStorage.getItem("chi.tips")), null, "not counted");
-      await tag(page, backend, SQUARES);
+      await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });
+      assert.equal(await page.evaluate(() => { const r = document.getElementById("pager").getBoundingClientRect(); return document.getElementById("vDays").scrollTop > 0 && r.top >= 0 && r.bottom <= innerHeight; }), true, "scrolled, and the squares are still on screen");
+      await soon(page, backend, SQUARES);
     },
   },
   {

@@ -5,12 +5,11 @@
 // Chicago. Every picture is drawn by the test (tests/e2e/pictures.cjs).
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, openStop, stopPageOf } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const KEY = "test-key";
 const SKY = "planstop1203"; // 14:00, the next stop
-const row = '#rail .pg[data-date="2037-12-12"] .r[data-id="' + SKY + '"]';
 
 module.exports = [
   {
@@ -33,10 +32,9 @@ module.exports = [
       await open(page, { tab: "days", backend, storage: { "chi.tixFetch": "open" } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the tickets draw");
       await advance(page, backend, 21000);
-      const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row);
-      if (!isOpen) await page.dispatchEvent(row + " .r-b", "click");
-      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .r-tk"), row), "Show ticket shows");
-      await page.dispatchEvent(row + " .r-tk", "click");
+      await openStop(page, SKY); // Show ticket is on the stop's page
+      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .r-tk"), stopPageOf(SKY)), "Show ticket shows");
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
       await until(() => page.evaluate(() => !!document.querySelector("#tix:not([hidden]) .tstub")), "the stub is up");
       // Hold the tear a fifth of the way through, slowed so it is still going
       // whenever the pictures land, however slow this computer is.

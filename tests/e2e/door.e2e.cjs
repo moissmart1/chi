@@ -81,7 +81,7 @@ module.exports = [
       assert.equal(m.address, "1-1 Lodge Road, Testville");
       assert.equal(m.drv, "Show to driver");
       assert.equal(m.drvLabel, null, "named by its own words");
-      assert.equal(m.map, "Map ↗");
+      assert.equal(m.map, "Map ↗\uFE0E");
       assert.match(m.href, /^https:\/\/www\.google\.com\/maps\/search\//);
       assert.equal(m.card, "Phone, booking: Hotel card");
       assert.equal(m.inKey, "Done");

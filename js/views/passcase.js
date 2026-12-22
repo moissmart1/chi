@@ -62,6 +62,7 @@ import { rideSay } from "./ridecard.js";
 import { dayHead } from "../format.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 // How often the case looks again while the app is on screen: a ticket's time
 // passing moves it to Earlier today, and midnight on Day 1 brings the key.
@@ -296,7 +297,12 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const kk = el("span");
     if (t.later) kk.append(el("i", "", laterWords(t.later).en));
     else kk.append(el("i", "", t.status.kind === "ref" ? "Reservation" : "Ticket"));
-    kind.append(kk, el("b", "", when));
+    // The day and the time in their own parts (review of fca2e60): the day prints on a small line of its own,
+    // only the time large, so the name keeps its room. The words read the same ("Tomorrow · 08:10").
+    const tb = el("b");
+    if (day) tb.append(el("small", "pc-day", day), deco("span", "pc-sep", t.time ? " · " : ""));
+    if (t.time) tb.append(el("span", "pc-when", t.time));
+    kind.append(kk, tb);
     main.append(kind, el("span", "pc-title", t.title || "Ticket"));
     if (t.detail) main.append(el("span", "pc-detail", t.detail));
     if (t.lead) {
@@ -483,6 +489,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
   }
 
   function draw(c) {
+    paintInk(root, todayInk(store.state, clock ? clock.now() : Date.now())); // Tickets prints in today's ink (js/views/sheetink.js)
     const spot = (() => {
       const a = document.activeElement;
       if (!a || !section.contains(a)) return null;

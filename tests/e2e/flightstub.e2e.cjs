@@ -10,7 +10,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { tok, WITH_PLAN, makeBackend, open, until, atRest, expectText, text, advance } = require("./helpers.cjs");
+const { tok, WITH_PLAN, makeBackend, open, until, atRest, expectText, text, advance, openStop, stopPageOf, picturesKept } = require("./helpers.cjs");
 const { png, pngBytes } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -69,17 +69,9 @@ async function ready(page, opts) {
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), row(SKY)), "the stop draws");
   return backend;
 }
-async function openRow(page) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(SKY)))) await page.dispatchEvent(row(SKY) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(SKY)), "the stop opens");
-}
 async function showTicket(page) {
-  await openRow(page);
-  await page.dispatchEvent(row(SKY) + " .r-tk", "click");
+  await openStop(page, SKY);
+  await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
   await until(() => page.evaluate(() => {
     const t = document.getElementById("tix");
     return !!t && !t.hidden && !!t.querySelector(".tstub");
@@ -179,8 +171,8 @@ module.exports = [
     async run({ page }) {
       const be = await comingFlight();
       await ready(page, { backend: be, me: "Mika" });
-      await openRow(page);
-      await page.dispatchEvent(row(SKY) + " .r-edit", "click");
+      await openStop(page, SKY);
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-edit", "click");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       await pickPicture(page);
       assert.equal(await pressed(page, "boarding"), "true", "kept as chosen");
@@ -366,8 +358,11 @@ module.exports = [
       // Boards 12:50, departs 13:40, now 13:20: check-in closed at 13:10.
       const be = await ticketed({ boards: "12:50", time: "13:40" });
       await ready(page, { backend: be, me: "Mika" });
-      await page.waitForTimeout(400);
-      assert.equal(await page.evaluate(() => document.getElementById("net").hidden), true, "at boarding: nothing");
+      // During the trip the strip also says the pictures being saved (js/ready.js), so the look waits until they
+      // are all kept and the phone is ready; a strip still up then is said in the failure.
+      await picturesKept(page, [SKY]);
+      await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved");
+      assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, "at boarding: nothing");
       await showTicket(page);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .fl-ci").length), 0);
       assert.equal((await band(page)).parts.length, 3, "the stub as before");
@@ -430,8 +425,8 @@ module.exports = [
     async run({ page }) {
       const be = await ticketed({ boards: "" });
       await ready(page, { backend: be, me: "Mika" });
-      await openRow(page);
-      await page.dispatchEvent(row(SKY) + " .r-edit", "click");
+      await openStop(page, SKY);
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-edit", "click");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       assert.equal(await page.getAttribute("#stTix [data-later='boarding']", "aria-pressed"), "true");
       assert.equal(await page.isVisible("#stBoards"), true, "Boards shows with Boarding pass");

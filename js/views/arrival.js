@@ -7,7 +7,7 @@
 // strip. About 6 s. What it says comes from js/board.js arrivalFor; whether it
 // plays, and its once-only mark, are js/app.js's.
 //
-// mountArrival(daysRoot, { stripEl }) -> { play(words, done), cancel(), isPlaying() }
+// mountArrival(daysRoot, { stripEl, overEl }) -> { play(words, done), cancel(), isPlaying() }
 // - play(words): false (nothing drawn) when the strip is not on screen; else
 //   true, and done() is called once when the board is gone, however it ended.
 // - The layer is laid over Days (absolute, pointer-events none, aria-hidden,
@@ -50,7 +50,7 @@ const LAMP_MS = 1100;
 const BLINK_MS = 1150;
 const HOLD_MS = 1600;
 
-export function mountArrival(root, { stripEl } = {}) {
+export function mountArrival(root, { stripEl, overEl = null } = {}) {
   let layer = null;
   let timers = [];
   let finish = null;
@@ -62,11 +62,12 @@ export function mountArrival(root, { stripEl } = {}) {
     return t;
   };
 
-  // The visible strip inside the wrapper: where the glass opens from.
+  // The visible strip inside the wrapper: where the glass opens from. With no strip on screen (version 13:
+  // the newspaper shows the strip only when the trip is over), overEl, the head's line of the week.
   const stripBox = () => {
-    if (!stripEl || stripEl.hidden) return null;
-    const s = [...stripEl.children].find((n) => !n.hidden && n.getClientRects().length) || null;
-    return s ? s.getBoundingClientRect() : null;
+    const s = stripEl && !stripEl.hidden ? [...stripEl.children].find((n) => !n.hidden && n.getClientRects().length) || null : null;
+    if (s) return s.getBoundingClientRect();
+    return overEl && overEl.getClientRects().length ? overEl.getBoundingClientRect() : null;
   };
 
   function end() {

@@ -1,0 +1,145 @@
+// Version 13, part 2: a stop opens as a page of its own (js/views/ticket.js stopPageEl), not a row that
+// grows. Drawn into the stand-in page; how it looks is css/look-sunday.css and tests/e2e/stoppage.e2e.cjs.
+// Made-up stops, times, people and codes; real public Chicago places only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import "./stand-in-dom.mjs";
+import { ticketEl, stopPageEl } from "../js/views/ticket.js";
+
+const stop = (id, time, title, more = {}) => ({ id, date: "2037-12-28", time, title, ...more });
+const NEXT = stop("s2", "14:00", "Picasso sculpture", {
+  place: "Daley Plaza",
+  gettingThere: "Blue Line, the sign says Forest Park.",
+  detail: "Meet by the fountain.",
+  note: "Bring the small bag.",
+  photo: "https://upload.wikimedia.org/test/plaza.jpg",
+});
+const stops = [stop("s1", "09:00", "Morning walk"), NEXT, stop("s3", "20:00", "Late show", { fixed: true })];
+const model = (over = {}) => ({
+  day: { date: "2037-12-28", city: "Loop", title: "A walk + a show" },
+  number: 3,
+  count: 7,
+  state: "today",
+  header: { line: null, city: "Loop", route: null, title: "A walk + a show" },
+  stops,
+  stays: [],
+  total: 0,
+  stay: null,
+  nextId: "s2",
+  minutes: 13 * 60 + 10,
+  today: "2037-12-28",
+  tripName: "Test trip",
+  ...over,
+});
+const mine = { kind: "one", label: "1 code", saved: true, bk: null, later: "", whose: { kind: "mine", seat: "", count: 1 } };
+const text = (n) => (n ? n.textContent : null);
+const kids = (n) => n.children.map((c) => c.className.split(" ")[0]);
+const keys = (p) => { const b = p.querySelector(".sp-btns"); return b ? b.children.map(text) : []; };
+
+test("the next stop's page: its time with Next and the leave-by line, its name, its place, the photo and its history line", () => {
+  const p = stopPageEl(NEXT, model());
+  assert.equal(p.className, "sp-in");
+  assert.equal(p.dataset.id, "s2");
+  assert.equal(text(p.querySelector(".sp-time b")), "14:00");
+  assert.match(text(p.querySelector(".sp-nx")), /^Next/);
+  assert.equal(text(p.querySelector(".sp-name")), "Picasso sculpture");
+  assert.equal(p.querySelector(".sp-name").tag, "h2");
+  assert.equal(text(p.querySelector(".sp-where")), "Daley Plaza");
+  assert.equal(text(p.querySelector(".sp-ph figcaption")), "Photo: Wikimedia Commons");
+  assert.ok(p.querySelector(".nug"), "the history line, read from the place");
+  assert.deepEqual(kids(p).slice(0, 5), ["sp-time", "sp-name", "sp-where", "sp-ph", "nug"]);
+});
+
+test("what the Sheet says is a list of facts, and the four keys stand after it", () => {
+  const p = stopPageEl(NEXT, model());
+  assert.deepEqual(p.querySelectorAll(".sp-facts dt").map(text), ["The plan", "Getting there", "Note"]);
+  assert.deepEqual(p.querySelectorAll(".sp-facts dd").map(text), ["Meet by the fountain.", "Blue Line, the sign says Forest Park.", "Bring the small bag."]);
+  assert.deepEqual(keys(p), ["Directions", "Map", "Copy meeting details", "Edit"]);
+  assert.ok(p.querySelector(".r-map").className.includes("is-fill"), "with no ticket, Directions is the filled key");
+  assert.equal(p.querySelector(".sp-tk"), null);
+});
+
+test("a ticket on this phone: a box that says so, with Show ticket filled and Directions plain", () => {
+  const p = stopPageEl(NEXT, model({ tix: { s2: mine } }));
+  const t = p.querySelector(".sp-tk");
+  assert.ok(t);
+  assert.equal(text(t.querySelector(".tk-lab")), "Ticket");
+  assert.equal(text(t.querySelector(".sp-tk-s")), "Yours is on this phone. It works with no signal.");
+  assert.equal(text(t.querySelector(".r-tk")), "Show ticket");
+  assert.ok(t.querySelector(".r-tk").className.includes("is-fill"));
+  assert.ok(!p.querySelector(".r-map").className.includes("is-fill"));
+  const notYet = stopPageEl(NEXT, model({ tix: { s2: { ...mine, saved: false } } }));
+  assert.match(text(notYet.querySelector(".sp-tk-s")), /needs signal once/);
+});
+
+test("a stop gone by says Done, a fixed one still to come says Fixed time; neither says Next", () => {
+  const gone = stopPageEl(stops[0], model());
+  assert.equal(text(gone.querySelector(".sp-time .tk-lab")), "Done");
+  const fixed = stopPageEl(stops[2], model());
+  assert.equal(text(fixed.querySelector(".sp-time .tk-lab")), "Fixed time");
+  for (const p of [gone, fixed]) assert.equal(p.querySelector(".sp-nx"), null);
+});
+
+test("Lost? stands at the foot when the group is out for this stop, with its meeting spot", () => {
+  const p = stopPageEl(NEXT, model({ out: "s2", outSpot: "the fountain" }));
+  const lost = p.querySelector(".sp-lost");
+  assert.ok(lost);
+  assert.equal(text(lost), "Lost? Meet at the fountain. Send this to the chat");
+  assert.equal(kids(p).at(-1), "r-lost");
+  assert.equal(stopPageEl(NEXT, model()).querySelector(".sp-lost"), null);
+});
+
+test("a look-only link: the name, the place, the photo, the history line and Map, nothing that changes or copies", () => {
+  const p = stopPageEl(NEXT, model({ viewer: true, tix: { s2: mine } }));
+  assert.deepEqual(keys(p), ["Map ↗\uFE0E"]);
+  for (const c of ["sp-tk", "sp-facts", "r-msg", "r-edit", "sp-lost"]) assert.equal(p.querySelectorAll("." + c).length, 0, c);
+});
+
+test("a place that is a link is not printed as words, and a map link is one key, not two", () => {
+  const p = stopPageEl(stop("s9", "10:00", "Cloud Gate", { place: "https://maps.example.test/x" }), model({ nextId: null }));
+  assert.equal(p.querySelector(".sp-where"), null);
+  assert.deepEqual(keys(p), ["Directions", "Copy meeting details", "Edit"]);
+});
+
+test("a row on the day's page never grows: no open part inside it, and a tap on it opens a page", () => {
+  const tk = ticketEl(model({ tix: { s2: mine } }), {});
+  assert.equal(tk.querySelectorAll(".r-more").length, 0);
+  for (const r of tk.querySelectorAll(".r")) {
+    const b = r.querySelector(".r-b");
+    if (b) assert.equal(b.at["aria-haspopup"], "dialog");
+    for (const c of ["r-btns", "r-edit", "r-msg", "r-ph"]) assert.equal(r.querySelectorAll("." + c).length, 0, c);
+  }
+});
+
+test("a stop with no time: its page prints no time (no lone dash), and its time line is marked is-untimed (the designer's request 7)", () => {
+  const free = stop("s4", "", "Buy gloves");
+  const p = stopPageEl(free, model({ stops: [...stops, free], state: "used" }));
+  const when = p.querySelector(".sp-time");
+  assert.ok(when.className.split(" ").includes("is-untimed"));
+  assert.equal(when.querySelector("b"), null, "no time printed");
+  assert.equal(text(when).includes("—"), false);
+  assert.equal(text(when), "Done");
+  assert.ok(!stopPageEl(NEXT, model()).querySelector(".sp-time").className.includes("is-untimed"), "a timed stop is not marked");
+});
+
+test("Lost? with a meeting spot that already ends in a full stop: one full stop, on the stop's page and the row, in the words and the name", () => {
+  const spot = "12 Quill St. In Lantern Park, between the pond and the hedge.";
+  const p = stopPageEl(NEXT, model({ out: "s2", outSpot: spot }));
+  const lost = p.querySelector(".sp-lost");
+  assert.equal(text(lost), "Lost? Meet at " + spot + " Send this to the chat");
+  assert.equal(lost.at["aria-label"], "Meet at " + spot + " Lost? Send this to the chat");
+  const row = ticketEl(model({ out: "s2", outSpot: spot }));
+  const rl = row.querySelector(".r-lost");
+  assert.equal(rl.at["aria-label"], "Meet at " + spot + " Lost? Send this to the chat");
+  for (const n of [lost, rl]) assert.equal(/\.\./.test(n.at["aria-label"] + text(n)), false, "no doubled full stop");
+});
+
+
+test("review item 1: on the stop's page a ticket for a stop just gone by still says it is yours, with the seat; Used. only once tix.used; not on the phone says so first", () => {
+  const morning = stop("s1", "09:00", "Morning walk");
+  const t = { kind: "one", label: "1 code", saved: true, bk: null, later: "", whose: { kind: "mine", seat: "12A", count: 1 } };
+  const say = (tix) => text(stopPageEl(morning, model({ tix: { s1: tix } })).querySelector(".sp-tk-s"));
+  assert.equal(say(t), "Yours is on this phone (12A). It works with no signal.");
+  assert.equal(say({ ...t, used: true }), "Used.");
+  assert.equal(say({ ...t, used: true, saved: false }), "Not on this phone yet. It needs signal once, then works with none.");
+});

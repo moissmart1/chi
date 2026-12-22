@@ -61,6 +61,7 @@ import { thud, primeSound } from "../sound.js";
 import { tapOnRelease } from "./tap.js";
 import { clock as hhmm, localDay, dayHead } from "../format.js";
 import { homeToday, slipNo, dueLine, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 // How long a just-ticked row stays stamped in place, at the least.
 const HOLD_MS = 1600;
@@ -113,7 +114,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
   const band = el("div", "bw-band");
   const title = el("h2", "bw-title");
   title.id = "bwTitle";
-  title.append(el("i", "", "Reservation slips · Before we go"));
+  title.append(el("i", "", "Before you go"));
   const count = el("span", "num");
   // "2 yours" (#91): the open items waiting on this phone's person; read as "5 open, 2 yours".
   const mineN = el("span", "num is-me");
@@ -250,7 +251,10 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const head = button("bw-b");
     head.dataset.act = "open";
     head.setAttribute("aria-controls", moreId);
-    const label = el("span", "rv-l", "Booking");
+    // The item's own number before the word (review of fca2e60, item 3): the planner's number, which stays put
+    // as items are ticked; print only, as the counterfoil's number is.
+    const label = el("span", "rv-l");
+    label.append(el("span", "bw-no", slipNo(t.id, position)), " · Booking");
     label.setAttribute("aria-hidden", "true");
     head.append(label, el("span", "bw-n", t.item));
     const due = dueEl(t, today);
@@ -277,7 +281,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const safe = safeHref(t.link);
     const href = /^https:\/\//i.test(safe || "") ? safe : "";
     if (href) {
-      const a = el("a", "r-map alt bw-link", "Open the booking ↗");
+      const a = el("a", "r-map alt bw-link", "Open the booking ↗\uFE0E");
       a.href = href;
       a.target = "_blank";
       a.rel = "noopener";
@@ -458,6 +462,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
 
   function render() {
     const s = store.state;
+    paintInk(root, todayInk(s, now())); // To-do prints in today's ink (js/views/sheetink.js)
     me = s.me;
     personal = s.personal === true;
     people = list(s.people);

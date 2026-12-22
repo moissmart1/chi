@@ -35,6 +35,7 @@ import { groupDay } from "../stampbook.js";
 import { clock as timeOf, localDay } from "../format.js";
 import { fillSeal } from "../picture.js";
 import { newLinkKey, hashOfKey, linkFor, tailOf } from "../linkkey.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 const HOLD_MS = 10 * 60 * 1000;
 // The owner mails himself the six steps (README.md, "MAT: if my phone is lost"): then this says so.
@@ -610,6 +611,7 @@ export function mountLinks(phone, store, { beforeOpen = () => {}, share = shareH
     update();
     opener = from || document.activeElement;
     opened = true;
+    paintInk(sheet, todayInk(store.state, now())); // today's ink on its filled keys (review of fca2e60, item 6: no near-black)
     cancelled = new Set();
     sheet.classList.add("is-open");
     sheet.inert = false;

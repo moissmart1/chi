@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN, makeBackend, open, until, expectText, text, advance } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, expectText, text, advance, openStop, stopPageOf } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -53,13 +53,9 @@ const torn = (page) => page.evaluate(async () => {
   }
 });
 async function showTicket(page) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row))) await page.dispatchEvent(row + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row), "the stop opens");
-  await page.dispatchEvent(row + " .r-tk, " + row + " .r-tk0", "click");
+  await openStop(page, SKY);
+  const sp = stopPageOf(SKY);
+  await page.dispatchEvent(sp + " .r-tk, " + sp + " .r-tk0", "click");
   await until(() => page.evaluate(() => { const t = document.getElementById("tix"); return !!t && !t.hidden && !!t.querySelector(".tstub"); }), "the stub is up");
   await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .stub-code")].every((c) => {
     const img = c.querySelector("img");

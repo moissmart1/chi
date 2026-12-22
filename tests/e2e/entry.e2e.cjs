@@ -8,7 +8,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { tok, WITH_PLAN, open, until, atRest, text, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, open, until, atRest, text, expectText } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("entry");
 const shot = async (page, name) => {
@@ -68,7 +68,17 @@ module.exports = [
       });
       assert.equal(await page.getAttribute("#stay .en-box", "role"), "group");
       assert.equal(await page.getAttribute("#stay .en-box", "aria-label"), "How to get in");
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#stay .en-box")).borderTopColor), tok("--shu-deep"), "ruled in the darkest green (--shu-deep)");
+      // Menu-b (lane H, the hotel card): the box is a block with a 6 px rule on its left in the card's ink (the day's).
+      const rule = await page.evaluate(() => {
+        const cs = getComputedStyle(document.querySelector("#stay .en-box"));
+        const p = document.createElement("i");
+        p.style.color = getComputedStyle(document.querySelector("#stay")).getPropertyValue("--spot").trim();
+        document.body.append(p);
+        const ink = getComputedStyle(p).color;
+        p.remove();
+        return { left: cs.borderLeftWidth + " " + cs.borderLeftStyle, top: cs.borderTopWidth, colour: cs.borderLeftColor === ink && ink !== "rgb(0, 0, 0)" };
+      });
+      assert.deepEqual(rule, { left: "6px solid", top: "0px", colour: true }, "ruled on its left in the hotel card's ink");
       await shot(page, "136C-390");
       // With no signal: the same box, from the phone's own copy of the trip.
       backend.failWith = "network";

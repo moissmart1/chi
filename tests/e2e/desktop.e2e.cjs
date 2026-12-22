@@ -100,11 +100,15 @@ async function scrollsAlone(page, id, otherId) {
 
 async function openSkyEdit(page) {
   const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + SKY + '"]';
+  // Version 13: a stop opens as its own page over Days (#stopPage), where its Edit is.
+  const edit = '#stopPage .sp-in[data-id="' + SKY + '"] .r-edit';
+  await until(() => page.evaluate((sel) => !!document.querySelector(sel), row), "today's next stop is drawn");
+  await page.click(row + " .r-n");
   await until(() => page.evaluate((sel) => {
-    const e = document.querySelector(sel + " .r-edit");
+    const e = document.querySelector(sel);
     return !!e && e.getBoundingClientRect().height > 0;
-  }, row), "today's next stop is open, with its Edit");
-  await page.click(row + " .r-edit");
+  }, edit), "the stop's page is open, with its Edit");
+  await page.click(edit);
   await waitOpen(page, "stop");
   await still(page, "stop");
 }
