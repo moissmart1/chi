@@ -673,6 +673,16 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // A jump to a day: named (the default) for one that names it, false for a
   // move through the days.
   let aim = null; // the day a smooth jump is gliding to, until the strip comes to rest
+  // The rail gliding by itself (a jump, or onto a day: toDay) is also at rest once it stands still: a glide
+  // cut short may send no scrollend (WebKit, v12 gates, 2026-12-22). Its rest waits for the rail's stillness.
+  let steering = false;
+  let restTimer = null;
+  let fixes = 0; // times the rail was put on its day at once since it last stood squarely on one
+  function armRest() {
+    steering = true;
+    clearTimeout(restTimer);
+    restTimer = setTimeout(stillRail, 150);
+  }
   function jump(index, smooth = false, named = true) {
     if (!dates.length) return;
     const was = cur;
@@ -690,8 +700,10 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // the current one fade in when the app opens.
     if (was >= 0 && steer === null && Math.abs(root.scrollTop - want) > 1) noteReader(was);
     // The repeat keeps the glide's protection only while the rail is still
-    // off that day; once it is there, the protection ends as for any tap.
-    aim = moves && smooth && !calm() ? cur : again && offDay() ? aim : null;
+    // off that day, or Days is still looking at where it landed (steering:
+    // put there at once, it may yet be carried on); once it is there, the
+    // protection ends as for any tap.
+    aim = moves && smooth && !calm() ? cur : again && (offDay() || steering) ? aim : null;
     settle(named, smooth);
     // The rail does not move (the day's own square, an arrow at either end):
     // no rest will come to end the re-measure, so none is started.
@@ -862,7 +874,14 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (!dates.length) return;
     setCur(clamp(index));
     showDay();
-    rail.scrollTo({ left: cur * step(), behavior: smooth && !calm() ? "smooth" : "auto" });
+    const glide = smooth && !calm();
+    fixes = 0;
+    // Put there at once, it rests there now; unless a glide is still under way (a redraw mid-glide), whose
+    // own rest says so later (atRest).
+    if (glide) delete rail.dataset.rest;
+    else if (!steering) rail.dataset.rest = String(cur);
+    rail.scrollTo({ left: cur * step(), behavior: glide ? "smooth" : "auto" });
+    if (glide) armRest();
   }
 
   // The day in view is kept when the strip changes width (crossing into or
@@ -896,6 +915,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   rail.addEventListener("scroll", () => {
     if (!dates.length || resizing()) return;
     follow();
+    // Moved off the day it rested on (snapping, a scrollbar, a resize, Days' own glide): no longer at rest.
+    if (rail.dataset.rest != null && offDay()) delete rail.dataset.rest;
     // Swiped by a finger, or gliding onto a day by itself (toDay), the rail is
     // also at rest once it has stood still (below): a glide stopped part way
     // may never send scrollend.
@@ -922,28 +943,40 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // there stood still short of the day with no rest told of (WebKit, v12 gate,
   // 2026-12-22: the rail stayed 20 px short and nothing aimed it again), so
   // it goes the rest of the way at once.
-  let steering = false; // the rail is gliding onto a day by itself
   function toDay(stalled = false) {
     const by = offDay();
     if (!by) {
       steering = false;
+      fixes = 0;
       return false;
     }
     const smooth = !calm() && !stalled;
     rail.scrollTo({ left: rail.scrollLeft + by, behavior: smooth ? "smooth" : "auto" });
-    steering = smooth;
     // Its rest is also timed by stillness, even should the glide never move at all.
     if (smooth) {
-      clearTimeout(restTimer);
-      restTimer = setTimeout(stillRail, 150);
+      armRest();
+      return true;
     }
-    return smooth;
+    // Put there at once. The glide this replaces may still be alive in the browser: the stillness that
+    // called it stalled can be a busy phone, not a stopped glide, and Chrome then carries the glide on
+    // past the day (v13 gate, 2026-12-22: a square for day 5 ended on day 6). So this is not yet the
+    // rest: the day aimed at is kept and the rail is looked at again, three times at most.
+    if (stalled && fixes < 3) {
+      fixes++;
+      armRest();
+      return true;
+    }
+    // The last look: put there at once and taken as the rest without a further look. Bounded on purpose. A
+    // carry after this one would leave the rail off its day; the scroll listener then drops data-rest, so no
+    // rest is claimed there, and the next touch, tap or rest puts it right.
+    steering = false;
+    fixes = 0;
+    return false;
   }
 
   // A swipe has come to rest on another day. Never with a finger on the rail
   // (when it lifts), and never between two days: the rail is put on one
   // first, so the view keeps the reader's place on a day that is in view.
-  let restTimer = null;
   const atRest = (stalled = false) => {
     clearTimeout(restTimer);
     if (touching) {
@@ -966,6 +999,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // Rows slide only while the day in view changes: later ones (a minute
     // tick opening the next stop) never move the view.
     recheck = false;
+    rail.dataset.rest = String(cur); // the day the rail has come to rest on (tests ask this, not the pixels)
   };
   rail.addEventListener("scrollend", () => atRest());
   // Without scrollend (older iPhone Safari), or after a finger, the rail is at
@@ -984,11 +1018,17 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (ev.deltaX || ev.shiftKey) {
       aim = null;
       steering = false;
+      fixes = 0;
+      delete rail.dataset.rest;
+      // A rest still waiting from Days' own glide (a square, an arrow) would pull the strip onto a day mid swipe.
+      clearTimeout(restTimer);
     }
   }, { passive: true });
   rail.addEventListener("touchstart", () => {
     touching = touched = true;
     steering = false; // a finger takes the rail over
+    fixes = 0;
+    delete rail.dataset.rest;
   }, { passive: true });
   const lift = (ev) => {
     if (ev && ev.touches && ev.touches.length) return; // another finger is still on it
