@@ -118,7 +118,7 @@ body{font-weight:400;font-size:15.5px;line-height:1.46}
    down the Placemat key is its ring alone (its name stays its label, "Placemat, …"), from 380 down the line
    under the name is set a little tighter, and on the narrowest (320) Settings drops its empty ring and keeps its word. */
 @media (max-width:380px){ .plate::after{letter-spacing:.14em} }
-@media (max-width:370px){ :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::before{content:none} }
+@media (max-width:370px){ :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::before{content:none} :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp{justify-content:center;min-width:44px} }
 @media (max-width:340px){
   :is(#vDays,.ed-lay,.x-lay) .bar > .set-seal .seal-r{display:none}
 }
