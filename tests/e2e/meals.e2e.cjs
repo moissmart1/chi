@@ -62,7 +62,7 @@ const focused = (page) => page.evaluate(() => { const a = document.activeElement
 
 module.exports = [
   {
-    name: "11:40 on a normal day: three boxes, lunch is next and dark, breakfast faded, the stops' rows unchanged",
+    name: "11:40 on a normal day: three boxes, lunch is next (a tint box in look C1, dark in the transfer look), breakfast past, the stops' rows unchanged",
     async run({ page }) {
       await ready(page, at(D(12), "11:40"));
       const b = await boxes(page, D(12));
@@ -83,7 +83,8 @@ module.exports = [
         const cs = getComputedStyle(n);
         return { bg: cs.backgroundColor, h: n.getBoundingClientRect().height };
       }, box(D(12), "lunch"));
-      assert.equal(looks.bg, tok("--print"));
+      // Version 12: in look C1 the next meal is a tint box under a brown rule, not a black block (its words were 1.5:1).
+      assert.equal(looks.bg, tok("--tint"));
       assert.ok(looks.h >= 76, "a full tap target");
     },
   },

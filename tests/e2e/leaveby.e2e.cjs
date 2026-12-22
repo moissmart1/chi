@@ -72,9 +72,9 @@ module.exports = [
         return { underFixed: fx.top >= fixed.bottom - 0.5, aboveLead: fx.bottom <= s.top + 0.5, inside: Math.max(...words) <= edge + 0.5, lines, words, edge, sw: document.documentElement.scrollWidth, vw: innerWidth };
       }, row(SKY));
       assert.ok(lay.underFixed && lay.aboveLead && lay.inside && lay.sw <= lay.vw, JSON.stringify(lay));
-      // Look C1's narrower words keep it on one line at 320 too.
-      const c1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday");
-      assert.equal(lay.lines, tag === "320" && !c1 ? 2 : 1, "one line as drawn; two on a 320 phone: " + JSON.stringify(lay));
+      // Two lines on a 320 phone, broken only after the dot (hereRow's no-break spaces), in both looks: in look C1 the
+      // next stop's panel stands on the page's gutter since version 12 (one left edge), 20 px narrower than before.
+      assert.equal(lay.lines, tag === "320" ? 2 : 1, "one line as drawn; two on a 320 phone: " + JSON.stringify(lay));
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row(SKY));
       await shot(page, "1-leave-on-time-" + tag);
       assert.deepEqual(await leaks(page, backend), []);
