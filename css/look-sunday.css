@@ -299,6 +299,9 @@ body{font-weight:400;font-size:15.5px;line-height:1.46}
    transfer look's box). The one "Next" on Days. */
 .r.is-next .r-n>.tag:first-child{position:static;display:table;width:auto;height:auto;margin:0 0 6px;padding:3px 9px;overflow:visible;clip-path:none;white-space:nowrap;background:var(--accent);color:var(--bg);border:0}
 /* Held sideways the screen is short: the tag stands before the name on its line, so the open stop's keys still clear the slot. */
+/* A short screen (320 x 568): the open next stop is taller than the room above the ticket slot, so it is shown from
+   its top; less padding keeps its last button about 12 px clear of the slot (2 px before; v12 gate, 2026-12-22). */
+@media (max-height:600px){ .r.is-next{padding-top:8px;padding-bottom:8px} .r.is-next .r-n>.tag:first-child{margin-bottom:4px} }
 @media (orientation:landscape) and (max-height:520px){ .r.is-next .r-n>.tag:first-child{display:inline-block;margin:0 8px 0 0;vertical-align:4px} }
 /* Version 12: the leave-by line is read outside, at a glance: 14 px, sentence case, a line of its own. */
 .r-lv{display:block;font:700 14px/1.35 var(--narrow);text-transform:none;letter-spacing:0;color:var(--accent)}
