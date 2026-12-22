@@ -187,15 +187,7 @@ i{font-style:normal}
 .set-head{display:none}
 @media (orientation:portrait) and (max-width:999px), (orientation:portrait) and (max-height:520px), (min-height:521px) and (max-width:999px){
   .phone.has-seal .set-seal{display:flex}
-  /* Days: over the counter's line and the squares' line; the stamp button and the squares keep to its left.
-     The counter keeps its line to itself, so 全日程 All days stays beside the number (#190 B) with the
-     seal there: the stamp button goes to the end of the squares' line (the ::after is the line break). */
-  .phone.has-seal #vDays .bar{position:relative;padding-right:calc(var(--gr) + 62px)}
-  .phone.has-seal #vDays .bar-l{display:contents}
-  .phone.has-seal #vDays .bar::after{content:"";order:1;flex-basis:100%}
-  .phone.has-seal #vDays .bar .pager{order:2}
-  .phone.has-seal #vDays .bar .bar-stamp{order:3;margin-left:auto}
-  #vDays .bar > .set-seal{position:absolute;top:12px;right:var(--gr)}
+  /* Days has no seal since version 13 (the newspaper's head: the Placemat key at its top right). */
   /* Money: floated at the top of the sentence, which wraps beside it. */
   .phone.has-seal #vMoney .say{display:flow-root}
   #vMoney .say > .set-seal{float:right;margin:-4px 0 6px 12px}

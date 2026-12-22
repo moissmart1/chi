@@ -4,16 +4,17 @@
 const assert = require("node:assert/strict");
 const helpers = require("./helpers.cjs");
 const { WITH_PLAN, NOON12, makeBackend, until, railOn, expectText } = helpers;
-// The Today key's place beside the counter is the transfer look's head; look C1's head (three tiers, the key in the week's row) is tests/e2e/sunday.e2e.cjs. These open without the look layer.
+// These open without the look layer (the transfer look) but for the cases that measure where the key stands:
+// those open the newspaper's head (version 13), the look every phone has.
 const open = (page, o = {}) => helpers.open(page, { look: false, ...o });
 
 const DEFS = ["Aa", "Bb", "Cc"].map((n, i) => ({ id: "d0" + (i + 1), date: "2037-12-1" + i, name_ja: "試" + (i + 1), name_en: "Test " + n, place: "Place " + n, motif: "crest", ink: "shu", shape: "round" }));
 const DAY = 24 * 3600 * 1000;
 
-async function ready(page, { nowMs = NOON12, defs = DEFS, query } = {}) {
+async function ready(page, { nowMs = NOON12, defs = DEFS, query, look = false } = {}) {
   const backend = makeBackend(WITH_PLAN, { now: nowMs });
   for (const d of defs) backend.fake.tables.StampDefs.push({ ...d });
-  await open(page, { backend, nowMs, tab: "days" });
+  await open(page, { backend, nowMs, tab: "days", look });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg").length === 11), "the tickets draw");
   return backend;
 }
@@ -44,10 +45,12 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
   });
   for (const [day, defs, label] of [[5, DEFS, "Day 5 with the ring"], [1, DEFS, "Day 1 with the ring"], [5, [], "Day 5 without the ring"], [1, [], "Day 1 without the ring"]]) {
     cases.push({
+      // Version 13 (the newspaper, the look every phone has): the key stands in the week's line, after the
+      // squares and before All days, one line high, its tap target 44 px.
       name: "the Today key fits: " + label + ", at " + w,
       viewport: { width: w, height: h },
       async run({ page }) {
-        await ready(page, { defs });
+        await ready(page, { defs, look: true });
         const top0 = await pagerAt(page);
         await tapSquare(page, day - 1);
         await railOn(page, day);
@@ -55,28 +58,33 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
           const r = (e) => e.getBoundingClientRect();
           const k = document.getElementById("todayKey");
           const sp = k.querySelector("span");
-          const all = document.querySelector("#dayCount .bar-all");
-          const seal = document.querySelector("#vDays .set-seal");
-          const ring = document.getElementById("stampBtn");
-          const kr = r(k), sr = r(sp), ar = r(all);
+          const sq = [...document.querySelectorAll("#pager .sq")].map(r);
+          const all = r(document.getElementById("allDaysKey"));
+          const kr = r(k), sr = r(sp), pr = r(document.getElementById("pager"));
           const hit = (a, b) => !(a.right <= b.left + 0.5 || a.left >= b.right - 0.5 || a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5);
+          // The tap target: how far past the key a tap still lands on it, above and below.
+          const x = kr.left + kr.width / 2;
+          const on = (y) => k.contains(document.elementFromPoint(x, y));
+          let up = 0;
+          while (up < 20 && on(kr.top - up - 1)) up++;
+          let down = 0;
+          while (down < 20 && on(kr.bottom + down)) down++;
           return {
-            w: kr.width, h: kr.height, spanH: Math.round(sr.height),
-            centres: Math.abs((sr.top + sr.bottom) / 2 - (ar.top + ar.bottom) / 2),
-            rightOfMark: sr.left >= ar.right - 0.5,
-            leftOfSeal: !seal || sr.right <= r(seal).left + 0.5,
-            keyClearOfSeal: !seal || !hit(kr, r(seal)),
-            keyClearOfCounter: !hit(kr, r(document.getElementById("dayCount"))),
-            keyClearOfRing: ring.hidden || !hit(sr, r(ring)), // the visible key; its clear ground may meet the ring's by a few pixels
-            above: kr.bottom <= r(document.getElementById("pager")).top + 4,
-            side: document.documentElement.scrollWidth <= innerWidth,
-            oneLine: sr.height < 30 && sr.width > 0 && Math.round(sr.width) >= 40,
+            w: Math.round(kr.width), h: Math.round(kr.height) + up + down,
+            centres: Math.abs((sr.top + sr.bottom) / 2 - (pr.top + pr.bottom) / 2),
+            afterSquares: sq.every((q) => q.right <= sr.left + 0.5),
+            // Under 350 px the week's line wraps (css/look-sunday.css): the key then stands under the squares.
+            under: sq.every((q) => q.bottom <= sr.top + 0.5),
+            beforeAll: sr.right <= all.left + 0.5,
+            clearOfSquares: sq.every((q) => !hit(sr, q)),
+            side: document.documentElement.scrollWidth <= innerWidth && document.getElementById("vDays").scrollWidth <= document.getElementById("vDays").clientWidth,
+            oneLine: sr.height <= 36 && sr.width > 0 && (() => { const g = document.createRange(); g.selectNodeContents(sp); return [...g.getClientRects()].filter((x) => x.width > 0).length === 1; })(),
           };
         });
-        assert.ok(m.w >= 44 && m.h >= 44, "hit area " + JSON.stringify(m));
-        assert.equal(m.spanH, 22, JSON.stringify(m));
-        assert.ok(m.centres <= 1.5, "same line as the mark " + JSON.stringify(m));
-        assert.equal(m.rightOfMark && m.leftOfSeal && m.keyClearOfSeal && m.keyClearOfCounter && m.keyClearOfRing && m.above && m.side && m.oneLine, true, JSON.stringify(m));
+        assert.ok(m.w >= 44 && m.h >= 44, "tap target " + JSON.stringify(m));
+        if (w >= 350) assert.ok(m.centres <= 2 && m.afterSquares, "in the week's line, after the squares " + JSON.stringify(m));
+        else assert.ok((m.centres <= 2 && m.afterSquares) || m.under, "after the squares or under them " + JSON.stringify(m));
+        assert.equal(m.beforeAll && m.clearOfSquares && m.side && m.oneLine, true, JSON.stringify(m));
         const top1 = await pagerAt(page);
         assert.ok(Math.abs(top1 - top0) <= 1, "the squares' line has not moved " + top1 + " vs " + top0);
       },

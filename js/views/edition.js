@@ -57,7 +57,9 @@ const words = (node, drop = "") => {
 // Yesterday's facts and today's first stop, from the two pages.
 export function factsOf(prev, now) {
   const stops = prev ? prev.querySelectorAll(".rows > .r:not(.is-pack)").length : 0;
-  const spent = prev ? words(prev.querySelector(".tk-kind .fare"), "small") : "";
+  // The day's spending, on its facts line (version 13: "US$12.00 spent"; none while Money is hidden).
+  const spentAt = prev ? [...prev.querySelectorAll(".tk-facts > span")].map((n) => words(n)).find((t) => / spent$/.test(t)) : "";
+  const spent = spentAt ? spentAt.replace(/ spent$/, "") : "";
   const y = [stops === 1 ? "1 stop" : stops + " stops"];
   if (spent) y.push(spent + " spent");
   const first = now ? now.querySelector(".rows > .r:not(.is-pack)") : null;

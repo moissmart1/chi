@@ -56,7 +56,9 @@ test("Settings in the corner (look C): the seals show only where the bar is at t
     for (const block of css.split(RAIL).slice(1)) assert.doesNotMatch(block.slice(0, block.indexOf("\n}")), /set-seal|has-seal/);
   }
   // One seal per screen, each opening Settings; class has-seal only with a trip loaded and not on a view-only link.
-  for (const id of ["sealDays", "sealBefore", "sealTickets", "sealMoney"]) assert.match(app, new RegExp('settingsSeal\\("' + id + '"\\)'), id);
+  // Days has none since version 13 (the newspaper): its head's top right is the Placemat key, Settings is in the bar.
+  for (const id of ["sealBefore", "sealTickets", "sealMoney"]) assert.match(app, new RegExp('settingsSeal\\("' + id + '"\\)'), id);
+  assert.doesNotMatch(app, /settingsSeal\("sealDays"\)/);
   assert.match(app, /const settingsSeal = \(id\) => mountSettingsSeal\(store, \{ id, onOpen: \(b\) => openYou\(b\) \}\);/);
   assert.match(app, /const sealsOn = \(\) => store\.state\.status === "ready" && !viewer\(\);/);
   // Version 87's 設定 You tag on Days, its key on Money and its one-time tag are gone.

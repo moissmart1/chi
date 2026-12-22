@@ -161,7 +161,7 @@ for (const size of SIZES) {
       await openRow(page, SKY);
       await expectText(page, row(SKY) + " .r-tk", "Show ticketYours · 1 of 3");
       // The booking link stays, beside it, quieter.
-      assert.equal(await text(page, row(SKY) + " .r-map.alt"), "Ticket or booking ↗");
+      assert.equal(await text(page, row(SKY) + " .r-map.alt"), "Ticket or booking ↗\uFE0E");
       await shot(page, "day-" + size.tag);
       await showTicket(page, SKY);
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), true);

@@ -33,7 +33,6 @@ import { mountPassCase } from "./views/passcase.js";
 import { mountPapers } from "./views/papers.js";
 import { mountPaperSheet } from "./views/papersheet.js";
 import { mountMealSheet } from "./views/mealsheet.js";
-import { mountNextTicket } from "./views/nextticket.js";
 import { arrivalFor } from "./board.js";
 import { punchDue, dayList, dayBefore } from "./punch.js";
 import { mountPunch } from "./views/punch.js";
@@ -1372,9 +1371,12 @@ function start() {
   // A look-only link (issue 103): every callback but All days does nothing (the keys are not drawn; this is the guard behind).
   const days = mountDays(document.getElementById("vDays"), store, {
     clock,
-    seal: settingsSeal("sealDays"),
     where,
     storage: raw,
+    // Before you go, on the first day's page before the trip (version 13): the to-do list, as its key opens it.
+    onBefore: () => {
+      if (!viewer() && !beforeBtn.hidden) beforeBtn.click();
+    },
     ready: { slip: () => (viewer() ? null : ready.slip()), subscribe: (fn) => ready.subscribe(fn) },
     // Who paid? under the stop that has just passed (#181 C): the register on that stop's day, its name as the title.
     onPaid: (id) => {
@@ -1734,17 +1736,7 @@ function start() {
     onAddress: () => openYou(null, { to: "mail" }),
     seal: settingsSeal("sealMoney"),
   });
-  // Your next ticket in the slot above the bar, on Days (js/views/nextticket.js):
-  // the same stub the pass case and the stop open.
-  mountNextTicket(phone, store, {
-    clock,
-    keep,
-    where,
-    onTicket: (id, button) => {
-      closeForDays();
-      stub.open(id, button);
-    },
-  });
+  // Your next ticket is a block in the day's page (version 13, js/views/ticket.js .tk-nt), not a slot above the bar.
   mountUndoBar(phone, store);
   mountToTop(phone, tabs);
   const net = mountNet(phone, store, {

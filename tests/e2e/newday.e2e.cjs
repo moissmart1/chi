@@ -123,7 +123,7 @@ const copy = (page) => page.evaluate(([y, t]) => {
   return {
     hidden: layer.getAttribute("aria-hidden") === "true" && layer.inert === true,
     band: clone.querySelector(".tk-band").textContent === real.querySelector(".tk-band").textContent,
-    date: clone.querySelector(".tk-date").textContent === real.querySelector(".tk-date").textContent,
+    date: clone.querySelector(".tk-title").textContent === real.querySelector(".tk-title").textContent,
     ids: clone.querySelectorAll("[id]").length + (clone.id ? 1 : 0),
     punchDot: clone.querySelectorAll(".punch").length,
     focusable: [...clone.querySelectorAll("button, a, input, [tabindex]")].some((n) => n === document.activeElement),
@@ -395,8 +395,9 @@ module.exports = [
       assert.equal(moved.ok, true, moved.message);
       await addPic(be, DINNER, "Mika", 41);
       await phone(page, { backend: be, nowMs: at, storage: { "chi.punch": D12 } });
-      await until(() => page.evaluate(() => { const b = document.getElementById("ntBtn"); return !!b && b.getClientRects().length > 0; }), "the next ticket card shows");
-      await page.click("#ntBtn");
+      // Version 13: your next ticket is a block in today's page.
+      await until(() => page.evaluate(() => { const b = document.querySelector("#rail .tk-nt"); return !!b && b.getClientRects().length > 0; }), "the next ticket's block shows");
+      await page.click("#rail .tk-nt");
       await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub")), "the stub is up");
       await awayFor(page, be, 10 * 60 * MIN);
       await run(page, 1);

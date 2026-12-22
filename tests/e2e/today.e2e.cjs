@@ -1,5 +1,6 @@
-// Today on the ticket: used days, the faded and the next stop, leave-by,
-// fixed times, the open stop, and the countdown before the trip.
+// Today on the day's page: used days, the faded and the next stop, leave-by,
+// fixed times, the open stop (version 13: a page of its own over Days, #stopPage),
+// and the countdown before the trip.
 // The plan is tests/fixtures/plan.json over the seed; the clock is 13:20 on
 // Dec 12 in Chicago (Day 3) unless a case says otherwise.
 
@@ -31,9 +32,25 @@ const classes = (page, sel) => page.evaluate((s) => {
 }, sel);
 const has = async (page, sel, cls) => ((await classes(page, sel)) || []).includes(cls);
 const count = (page, sel) => page.evaluate((s) => document.querySelectorAll(s).length, sel);
-const openRows = (page) => page.evaluate(() => [...document.querySelectorAll("#rail .r.is-open")].map((r) => r.dataset.id));
-// Taps a stop's name, which opens or closes it.
+// The stop whose page is open, as a list (none: []). Version 13: a stop opens as a page over Days.
+const openRows = (page) => page.evaluate(() => {
+  const p = document.getElementById("stopPage");
+  const box = p && !p.hidden && p.getClientRects().length ? p.querySelector(".sp-in") : null;
+  return box ? [box.dataset.id] : [];
+});
+// Taps a stop's name, which opens its page.
 const tap = (page, id) => page.click(row(id) + " .r-n");
+// Opens a stop's page and waits for it.
+async function openStop(page, id) {
+  await tap(page, id);
+  await until(async () => (await openRows(page)).join() === id, id + "'s page opens");
+}
+// Close on the stop's page.
+async function closeStop(page) {
+  await page.click("#stopPage .sp-x");
+  await until(async () => (await openRows(page)).length === 0, "the stop's page is put away");
+}
+const PAGE = "#stopPage .sp-in";
 
 // The rail's day in view, once it sits squarely there.
 function inView(page) {
@@ -59,20 +76,25 @@ const setHidden = (page, hidden) => page.evaluate((h) => {
   document.dispatchEvent(new Event("visibilitychange"));
 }, hidden);
 
-// Fixed time on the Sky row, on one line, as large as the detail line.
+// Fixed time on Sky's page (version 13: by the time at the top of a stop's page, when the stop is neither
+// next nor gone by), on one line, no smaller than the page's labels.
 async function fixedMarkOnOneLine(page) {
+  await openStop(page, SKY);
   const mark = await page.evaluate((sel) => {
-    const fx = document.querySelector(sel + " .r-fx");
-    const en = fx.querySelector("span");
+    const fx = document.querySelector(sel + " .sp-time .tk-lab");
     const range = document.createRange();
-    range.selectNodeContents(en);
-    const lines = range.getClientRects().length;
-    return { all: fx.textContent, en: en.textContent, lines, enH: en.getBoundingClientRect().height, size: parseFloat(getComputedStyle(en).fontSize) };
-  }, row(SKY));
+    range.selectNodeContents(fx);
+    const own = [...range.getClientRects()].filter((r) => r.width > 0);
+    const t = fx.parentElement.querySelector("b").getBoundingClientRect();
+    const f = fx.getBoundingClientRect();
+    // One line: the words in one box, beside the time (their boxes overlap up and down).
+    const lines = own.length === 1 && Math.min(t.bottom, f.bottom) - Math.max(t.top, f.top) > 0 && f.left >= t.right ? 1 : own.length + 1;
+    return { all: fx.textContent, lines, size: parseFloat(getComputedStyle(fx).fontSize), sky: fx.parentElement.textContent };
+  }, PAGE);
   assert.equal(mark.all, "Fixed time", "the mark is the words alone");
-  assert.equal(mark.en, "Fixed time");
-  assert.equal(mark.lines, 1, "Fixed time is on one line");
-  assert.ok(mark.size >= 12.5, "at least the detail line's size: " + mark.size);
+  assert.equal(mark.sky, "14:00Fixed time");
+  assert.equal(mark.lines, 1, "the time and Fixed time are on one line");
+  assert.ok(mark.size >= 12, "12 px or more: " + mark.size);
 }
 
 async function seedWithSky(patch) {
@@ -81,51 +103,39 @@ async function seedWithSky(patch) {
   return seed;
 }
 
-// Every stop on the ticket has finished sliding open or shut: each open
-// row's details at full height, each closed one's at none (flake-report.md:
-// a tap inside a ticket while a row still moves can scroll the rail).
-const settled = (page, date) => until(() => page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id]")].every((r) => {
-  const inner = r.querySelector(".r-more > div");
-  if (!inner) return true;
-  const h = inner.getBoundingClientRect().height;
-  return r.classList.contains("is-open") ? Math.abs(h - inner.scrollHeight) < 1 : h < 1;
-}), tk(date)), "the stops have stopped moving");
-
 module.exports = [
   {
     name: "past, next and later",
     async run({ page }) {
       await ready(page);
       for (const id of [MEIJI, LUNCH]) assert.equal(await has(page, row(id), "is-done"), true, id + " is done");
-      await until(async () => (await has(page, row(SKY), "is-next")) && (await has(page, row(SKY), "is-open")), "Sky is next and open");
-      const sky = await text(page, row(SKY));
-      assert.ok(sky.includes("Next"), sky);
-      await expectText(page, row(SKY) + " .tag", "Next");
-      assert.ok(sky.includes("Leave by 13:30, in 10 min."), sky);
+      await until(() => has(page, row(SKY), "is-next"), "Sky is next");
+      // Version 13: the next stop prints its leave-by line and its keys where it stands; nothing opens by itself.
+      assert.deepEqual(await openRows(page), [], "no stop's page opens by itself");
+      await expectText(page, row(SKY) + " .r-nx", "NextLeave by 13:30in 10 min");
       const dinner = await classes(page, row(DINNER));
       assert.equal(dinner.includes("is-done") || dinner.includes("is-next") || dinner.includes("is-open"), false, dinner.join(" "));
       // An untimed stop is neither past nor next.
       const gloves = await classes(page, row(GLOVES));
       assert.equal(gloves.includes("is-done") || gloves.includes("is-next"), false, gloves.join(" "));
-      assert.equal(await count(page, "#rail .tag"), 1, "one Next tag on the rail");
+      assert.equal(await count(page, "#rail .r-nw"), 1, "one Next on the rail");
     },
   },
   {
     name: "a fixed time says so",
     async run({ page }) {
-      await ready(page);
-      const sky = await text(page, row(SKY));
-      assert.ok(sky.includes("Fixed time"), sky);
-      const others = await page.evaluate(() => [...document.querySelectorAll("#rail .r[data-id]")].filter((r) => r.dataset.id !== "planstop1203").map((r) => r.textContent));
-      for (const t of others) assert.equal(/Fixed time/.test(t), false, t);
+      await ready(page, { nowMs: ct("2037-12-12T08:00:00") });
       await fixedMarkOnOneLine(page);
+      await closeStop(page);
+      await openStop(page, DINNER);
+      assert.equal(/Fixed time/.test(await text(page, PAGE)), false, "Dinner is not fixed");
     },
   },
   {
     name: "a fixed time on a small phone is still one line",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
-      await ready(page);
+      await ready(page, { nowMs: ct("2037-12-12T08:00:00") });
       await fixedMarkOnOneLine(page);
     },
   },
@@ -133,45 +143,52 @@ module.exports = [
     name: "the open stop",
     async run({ page }) {
       await ready(page);
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
-      const sky = await text(page, row(SKY));
+      await until(() => has(page, row(SKY), "is-next"), "Sky is next");
+      await page.click(row(SKY) + " .r-k-open");
+      await until(async () => (await openRows(page)).join() === SKY, "Open the stop opens Sky's page");
+      const sky = await text(page, PAGE);
       assert.ok(sky.includes("Yamanote Line, Harajuku to Shibuya. One stop."), sky);
       assert.ok(sky.includes("Entrance is on floor 14."), sky);
       const links = await page.evaluate((sel) => [...document.querySelectorAll(sel + " a")].map((a) => ({
         text: a.textContent, href: a.getAttribute("href"), target: a.getAttribute("target"), rel: a.getAttribute("rel"),
-      })), row(SKY));
+      })), PAGE);
       assert.deepEqual(links, [
-        { text: "Directions from here ↗", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" },
-        { text: "Ticket or booking ↗", href: "https://example.test/sky-ticket", target: "_blank", rel: "noopener" },
+        { text: "Directions", href: "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Shibuya%20Sky", target: "_blank", rel: "noopener" },
+        { text: "Map", href: "https://www.google.com/maps/search/?api=1&query=Shibuya%20Sky", target: "_blank", rel: "noopener" },
+        { text: "Ticket or booking ↗\uFE0E", href: "https://example.test/sky-ticket", target: "_blank", rel: "noopener" },
       ]);
-      // The open stop's links are on screen and can be reached.
-      const box = await page.evaluate((sel) => document.querySelector(sel + " .r-map").getBoundingClientRect().height, row(SKY));
-      assert.ok(box > 20, "the Directions button is drawn: " + box);
-      // A closed stop's links cannot be tabbed to.
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .r-more").inert, row(DINNER)), true);
+      // The page's keys are on screen and can be reached.
+      const box = await page.evaluate((sel) => document.querySelector(sel + " .r-map").getBoundingClientRect().height, PAGE);
+      assert.ok(box > 20, "the Directions key is drawn: " + box);
+      // A row holds no links of its own but the next stop's two keys.
+      assert.equal(await count(page, "#rail .r[data-id]:not(.is-next) a"), 0);
     },
   },
   {
     name: "the first stop of a day starts from where the phone is, not the hotel",
     async run({ page }) {
       await ready(page);
-      await tap(page, MEIJI);
-      await until(() => has(page, row(MEIJI), "is-open"), "Meiji Shrine opens");
-      const href = await page.evaluate((sel) => document.querySelector(sel + " a.r-map").getAttribute("href"), row(MEIJI));
+      await openStop(page, MEIJI);
+      const href = await page.evaluate((sel) => document.querySelector(sel + " a.r-map").getAttribute("href"), PAGE);
       assert.equal(href, "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=Meiji%20Jingu");
     },
   },
   {
-    name: "one stop open at a time",
+    name: "one stop's page at a time: it covers the day, and Close goes back to it",
     async run({ page }) {
       await ready(page);
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
-      await tap(page, DINNER);
-      await until(async () => JSON.stringify(await openRows(page)) === JSON.stringify([DINNER]), "only Dinner is open");
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " [aria-expanded]").getAttribute("aria-expanded"), row(DINNER)), "true");
-      await tap(page, DINNER);
-      await until(async () => (await openRows(page)).length === 0, "none is open");
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " [aria-expanded]").getAttribute("aria-expanded"), row(DINNER)), "false");
+      await openStop(page, DINNER);
+      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " [aria-haspopup]").getAttribute("aria-haspopup"), row(DINNER)), "dialog");
+      // Over the rail: a tap where Sky's row is lands on the page.
+      const covered = await page.evaluate((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        const n = document.elementFromPoint(r.left + r.width / 2, Math.min(Math.max(r.top + 10, 120), innerHeight - 120));
+        return !!n && !!n.closest("#stopPage");
+      }, row(SKY));
+      assert.equal(covered, true, "the page covers the day");
+      await closeStop(page);
+      await openStop(page, SKY);
+      assert.deepEqual(await openRows(page), [SKY]);
     },
   },
   {
@@ -180,9 +197,11 @@ module.exports = [
       await ready(page);
       await page.focus(row(DINNER) + ' [role="button"]');
       await page.keyboard.press("Enter");
-      await until(() => has(page, row(DINNER), "is-open"), "Enter opens Dinner");
+      await until(async () => (await openRows(page)).join() === DINNER, "Enter opens Dinner's page");
+      // The focus is on Close: Space puts the page away, and the focus is back on Dinner.
       await page.keyboard.press(" ");
-      await until(async () => !(await has(page, row(DINNER), "is-open")), "Space closes it");
+      await until(async () => (await openRows(page)).length === 0, "Space closes it");
+      assert.equal(await page.evaluate((sel) => document.activeElement === document.querySelector(sel + ' [role="button"]'), row(DINNER)), true);
     },
   },
   {
@@ -190,29 +209,25 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await advance(page, backend, 11 * 60000);
-      await until(async () => (await text(page, row(SKY) + " .r-s")).includes("Leave now."), "Sky says Leave now.");
+      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Leave now", "Sky says Leave now");
       await advance(page, backend, 30 * 60000); // 14:01: Sky has started, and is still next (R38)
-      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now.", "Sky says Now.");
+      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now", "Sky says Now");
       assert.equal(await has(page, row(SKY), "is-done"), false, "Sky is not faded");
       assert.equal(await has(page, row(DINNER), "is-next"), false, "Dinner is not next yet");
       await advance(page, backend, 29 * 60000); // 14:30: Sky's half hour is up
       await until(() => has(page, row(SKY), "is-done"), "Sky is done");
       await until(() => has(page, row(DINNER), "is-next"), "Dinner is next");
-      const dinner = await text(page, row(DINNER));
-      assert.ok(dinner.includes("Next, in 4 h 30 min."), dinner);
-      assert.equal(await has(page, row(DINNER), "is-open"), true, "the next stop opens itself");
+      await expectText(page, row(DINNER) + " .r-nx", "Nextin 4 h 30 min");
+      assert.deepEqual(await openRows(page), [], "the next stop does not open itself");
     },
   },
   {
     name: "a late stop stays next for half an hour (R38)",
-    // A phone short enough that the ticket still fills the screen once Sky
-    // closes (the browser itself pulls a page back up that got shorter).
     viewport: { width: 390, height: 600 },
     async run({ page }) {
       const backend = await ready(page, { nowMs: ct("2037-12-12T13:59:00") });
-      await until(async () => (await has(page, row(SKY), "is-next")) && (await has(page, row(SKY), "is-open")), "Sky is next and open");
-      await settled(page, "2037-12-12");
-      // Scrolled down a little, as someone reading the ticket would be.
+      await until(() => has(page, row(SKY), "is-next"), "Sky is next");
+      // Scrolled down a little, as someone reading the day would be.
       await page.evaluate(() => { document.getElementById("vDays").scrollTop = 120; });
       const mark = () => page.evaluate((ids) => ids.forEach((id) => { document.querySelector('.r[data-id="' + id + '"]').__kept = 1; }), [MEIJI, LUNCH, SKY, GLOVES]);
       const kept = () => page.evaluate((ids) => ids.filter((id) => document.querySelector('.r[data-id="' + id + '"]').__kept === 1), [MEIJI, LUNCH, SKY, GLOVES]);
@@ -221,19 +236,18 @@ module.exports = [
       assert.equal(before.top, 120, "the screen is scrolled");
 
       await advance(page, backend, 2 * 60000); // 14:01
-      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now.", "Sky says Now.");
+      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now", "Sky says Now");
       const sky = await classes(page, row(SKY));
-      assert.ok(sky.includes("is-next") && sky.includes("is-open") && !sky.includes("is-done"), sky.join(" "));
-      await expectText(page, row(SKY) + " .r-n .tag", "Next");
-      assert.equal(/Leave|min/.test(await text(page, row(SKY) + " .r-s")), false, "no countdown");
+      assert.ok(sky.includes("is-next") && !sky.includes("is-done"), sky.join(" "));
+      assert.equal(/Leave|min/.test(await text(page, row(SKY) + " .r-nx")), false, "no countdown");
       assert.deepEqual(await kept(), [MEIJI, LUNCH, SKY, GLOVES], "no row was made again");
-      assert.equal(await count(page, "#rail .tag"), 1, "one Next tag on the rail");
+      assert.equal(await count(page, "#rail .r-nw"), 1, "one Next on the rail");
 
       await advance(page, backend, 29 * 60000); // 14:30, on the ordinary tick
       await until(() => has(page, row(DINNER), "is-next"), "Dinner is next");
       assert.equal(await has(page, row(SKY), "is-done"), true, "Sky is faded");
       assert.equal(await has(page, row(SKY), "is-next"), false);
-      assert.deepEqual(await openRows(page), [DINNER], "Dinner opens itself");
+      assert.deepEqual(await openRows(page), [], "nothing opens itself");
       // Sky has a spot, so for its first hour (#188 B) it asks Lost?, not Who paid?; Lunch, the stop before, loses its Who paid? as Sky has gone by.
       const asks = (sel) => page.evaluate((q) => [...document.querySelectorAll("#rail " + q)].map((b) => b.closest(".r").dataset.id), sel);
       assert.deepEqual(await asks(".r-who"), [], "no Who paid? within Sky's first hour");
@@ -249,17 +263,14 @@ module.exports = [
     },
   },
   {
-    name: "a stop opened by hand stays open when a late stop stops being next (R38, R32)",
+    name: "a stop's page opened by hand stays open when a late stop stops being next (R38, R32)",
     async run({ page }) {
       const backend = await ready(page, { nowMs: ct("2037-12-12T14:01:00") });
-      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now.", "Sky says Now.");
-      await settled(page, "2037-12-12");
-      await tap(page, MEIJI);
-      await until(async () => JSON.stringify(await openRows(page)) === JSON.stringify([MEIJI]), "only Meiji Shrine is open");
-      await settled(page, "2037-12-12");
+      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Now", "Sky says Now");
+      await openStop(page, MEIJI);
       await advance(page, backend, 29 * 60000); // 14:30
       await until(() => has(page, row(DINNER), "is-next"), "Dinner is next");
-      assert.deepEqual(await openRows(page), [MEIJI], "Meiji Shrine stays open");
+      assert.deepEqual(await openRows(page), [MEIJI], "Meiji Shrine's page stays open");
       assert.equal(await inView(page), "2037-12-12");
     },
   },
@@ -270,17 +281,16 @@ module.exports = [
       await ready(page, { nowMs: ct("2037-12-12T14:20:00") });
       assert.notEqual(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), "America/Chicago");
       await until(() => has(page, row(SKY), "is-next"), "Sky is next");
-      assert.equal(await text(page, row(SKY) + " .r-lv"), "Now.");
+      assert.equal(await text(page, row(SKY) + " .r-lv"), "Now");
       assert.equal(await has(page, row(SKY), "is-done"), false);
     },
   },
   {
-    name: "a stop closed by hand stays closed until the day in view changes",
+    name: "no stop opens by itself: not when Days opens, not when the next stop changes, not when the day comes back into view",
     async run({ page }) {
       const backend = await ready(page);
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
-      await tap(page, SKY);
-      await until(async () => (await openRows(page)).length === 0, "Sky is closed");
+      await until(() => has(page, row(SKY), "is-next"), "Sky is next");
+      assert.deepEqual(await openRows(page), []);
       await advance(page, backend, 70 * 60000); // 14:30 (R38: Sky is next until then)
       await until(() => has(page, row(DINNER), "is-next"), "Dinner is next");
       assert.deepEqual(await openRows(page), [], "Dinner does not open itself");
@@ -288,39 +298,58 @@ module.exports = [
       await until(async () => (await inView(page)) === "2037-12-13", "Dec 13 is in view");
       await page.click("#pager .sq:nth-child(3)");
       await until(async () => (await inView(page)) === "2037-12-12", "Dec 12 is back");
-      await until(async () => JSON.stringify(await openRows(page)) === JSON.stringify([DINNER]), "Dinner opens itself again");
+      assert.deepEqual(await openRows(page), [], "nor when the day comes back");
     },
   },
   {
     name: "a sync does not close what you opened",
     async run({ page }) {
       const backend = await ready(page);
-      await tap(page, MEIJI);
-      await until(() => has(page, row(MEIJI), "is-open"), "Meiji Shrine opens");
-      await page.focus(row(MEIJI) + ' [role="button"]');
+      await openStop(page, MEIJI);
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector("#stopPage .sp-x")), true, "Close has the focus");
+      // The day under the page cannot be reached (a modal page).
+      assert.equal(await page.evaluate(() => document.getElementById("rail").inert), true);
+      // The page is on top of the Days head, scrolled too: its top line with Close is what shows at the top
+      // (the day's inert parts let taps through, so they are made live for the look).
+      const onTop = () => page.evaluate(() => {
+        const under = [...document.querySelectorAll("#vDays > *")];
+        under.forEach((n) => (n.inert = false));
+        const x = document.querySelector("#stopPage .sp-x").getBoundingClientRect();
+        const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+        under.forEach((n) => (n.inert = true));
+        return !!hit && hit.closest(".sp-x") !== null;
+      });
+      assert.equal(await onTop(), true, "Close is not under the Days head");
+      await page.evaluate(() => (document.getElementById("stopPage").scrollTop = 400));
+      assert.equal(await onTop(), true, "scrolled, Close still shows");
+      await page.evaluate(() => (document.getElementById("stopPage").scrollTop = 0));
       await advance(page, backend, 20000);
       const env = await backend.handle({ key: "test-key", actor: "Aron", via: "app", action: "addStop", args: { stop: { id: "aronstop0001", date: "2037-12-12", time: "16:00", title: "Tower Records" } } });
       assert.equal(env.ok, true, JSON.stringify(env));
       await advance(page, backend, 20000);
-      await until(() => page.evaluate(() => !!document.querySelector('.r[data-id="aronstop0001"]')), "Aron’s stop is on the ticket");
+      await until(() => page.evaluate(() => !!document.querySelector('.r[data-id="aronstop0001"]')), "Aron’s stop is on the day");
       assert.deepEqual(await openRows(page), [MEIJI]);
       await expectText(page, "#dayCount", /^Day 3 of 11/);
-      assert.equal(await page.evaluate(() => !!document.activeElement.closest('.r[data-id="planstop1201"]')), true, "focus stays on Meiji Shrine");
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector("#stopPage .sp-x")), true, "the focus stays on the page");
+      await closeStop(page);
+      assert.equal(await page.evaluate(() => document.getElementById("rail").inert), false, "the day is back in reach");
+      assert.equal(await page.evaluate(() => !!document.activeElement.closest('.r[data-id="planstop1201"]')), true, "focus back on Meiji Shrine");
     },
   },
   {
-    name: "#174 A: at 320 px the head's Spent figure stays inside the ticket (it may wrap under the name)",
+    name: "#174 A: at 320 px the page's Spent figure stays inside the page",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await ready(page);
+      // Version 13: the day's spending is one of the facts under the headline.
       const m = await page.evaluate((sel) => {
-        const k = document.querySelector(sel + " .tk-kind");
-        const f = k.querySelector(".fare");
-        const kr = k.getBoundingClientRect();
-        const fr = f.getBoundingClientRect();
-        return { text: f.textContent, wrap: kr.height > 24, w: [Math.round(kr.width), Math.round(fr.width)], over: fr.right > kr.right + 0.5 || k.scrollWidth > k.clientWidth };
+        const pg = document.querySelector(sel);
+        const f = [...pg.querySelectorAll(".tk-facts > span")].find((n) => / spent$/.test(n.textContent));
+        const pr = pg.getBoundingClientRect();
+        const fr = f ? f.getBoundingClientRect() : null;
+        return { text: f ? f.textContent : null, over: !fr || fr.right > pr.right + 0.5 || fr.left < pr.left - 0.5 };
       }, tk("2037-12-11"));
-      assert.match(m.text, /^SpentUS\$/);
+      assert.match(m.text || "", /^US\$[\d,.]+ spent$/);
       assert.equal(m.over, false, JSON.stringify(m));
     },
   },
@@ -329,15 +358,16 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const d11 = tk("2037-12-11");
-      assert.equal(await count(page, d11 + " .insp"), 1);
-      assert.equal(await count(page, d11 + " .punch"), 1);
+      // Version 13: no gate stamp or punch hole on a used day; its stops are faded and its spending is a fact.
+      assert.equal(await count(page, d11 + " .insp, " + d11 + " .punch"), 0);
       const rows = await page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id]")].map((r) => r.classList.contains("is-done")), d11);
       assert.ok(rows.length > 0 && rows.every(Boolean), JSON.stringify(rows));
       const { tripCents } = await import(pathToFileURL(path.join(__dirname, "..", "..", "js", "money.js")).href);
       const { tripMoney } = await import(pathToFileURL(path.join(__dirname, "..", "..", "js", "format.js")).href);
       const total = SEED.expenses.filter((e) => e.day === "2037-12-11" && !e.deleted).reduce((a, e) => a + tripCents(e), 0);
       assert.ok(total > 0);
-      await expectText(page, d11 + " .fare", "Spent" + tripMoney(total));
+      const facts = await page.evaluate((sel) => [...document.querySelectorAll(sel + " .tk-facts > span")].map((n) => n.textContent), d11);
+      assert.ok(facts.includes(tripMoney(total) + " spent"), JSON.stringify(facts));
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await page.click("#pager .sq:nth-child(2)");
       await expectText(page, "#dayCount", /^Day 2 of 11 ?used$/);
@@ -346,13 +376,13 @@ module.exports = [
     },
   },
   {
-    name: "the gate stamp is kept across redraws",
+    name: "a used day's page is kept across redraws",
     async run({ page }) {
       const backend = await ready(page);
-      await page.evaluate(() => { document.querySelector('#rail .pg[data-date="2037-12-11"] .insp').__kept = 1; });
+      await page.evaluate(() => { document.querySelector('#rail .pg[data-date="2037-12-11"] .tk').__kept = 1; });
       await advance(page, backend, 61000);
-      await until(async () => (await text(page, row(SKY) + " .r-s")).includes("in 9 min."), "the minute ticks");
-      assert.equal(await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .insp').__kept), 1);
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 9 min", "the minute ticks");
+      assert.equal(await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .tk').__kept), 1);
     },
   },
   {
@@ -360,21 +390,20 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const d13 = tk("2037-12-13");
-      assert.equal(await count(page, d13 + " .insp"), 0);
       assert.equal(await count(page, d13 + " .is-done"), 0);
-      assert.equal(await count(page, d13 + " .tag"), 0, "no Next tag on tomorrow");
+      assert.equal(await count(page, d13 + " .is-next, " + d13 + " .r-nw"), 0, "no Next on tomorrow");
     },
   },
   {
-    name: "the same gate stamp on every phone",
+    name: "a used day reads the same on every phone",
     async run({ page, newPhone }) {
       const backend = await ready(page);
       const other = await newPhone();
       await ready(other, { backend });
-      const insp = (p) => p.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .insp').outerHTML);
-      const a = await insp(page);
-      assert.ok(a.includes("Shibuya") && a.includes("12.11") && a.includes("MAT"), a.slice(0, 200));
-      assert.equal(await insp(other), a);
+      const head = (p) => p.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .tk-head').textContent);
+      const a = await head(page);
+      assert.ok(a.includes("Dec. 11"), a.slice(0, 200));
+      assert.equal(await head(other), a);
     },
   },
   {
@@ -384,7 +413,7 @@ module.exports = [
       await ready(page);
       await expectText(page, "#dayCount", /^Day 3 of 11/);
       await until(() => has(page, row(SKY), "is-next"), "Sky is next");
-      assert.ok((await text(page, row(SKY))).includes("Leave by 13:30, in 10 min."));
+      await expectText(page, row(SKY) + " .r-nx", "NextLeave by 13:30in 10 min");
     },
   },
   {
@@ -393,13 +422,14 @@ module.exports = [
       const backend = await ready(page, { nowMs: ct("2037-12-12T23:40:00") });
       assert.equal(await has(page, row(DINNER), "is-done"), true);
       await expectText(page, "#dayCount", /^Day 3 of 11/);
-      assert.equal(await count(page, tk("2037-12-12") + " .insp"), 0);
+      const all = (sel) => page.evaluate((s) => [...document.querySelectorAll(s + " .r[data-id]")].every((r) => r.classList.contains("is-done")), sel);
+      assert.equal(await all(tk("2037-12-12")), false, "the untimed stop is not done yet");
       await advance(page, backend, 50 * 60000);
-      await until(async () => (await count(page, tk("2037-12-12") + " .insp")) === 1, "Dec 12 is used without a reload");
+      await until(() => all(tk("2037-12-12")), "Dec 12 is used without a reload");
       await expectText(page, "#dayCount", /^Day 3 of 11 ?used$/);
       assert.equal(await page.evaluate(() => document.querySelector("#pager .sq:nth-child(3)").classList.contains("is-done")), true, "the third square is filled");
       await page.reload();
-      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the days draw again");
       await expectText(page, "#dayCount", /^Day 4 of 11/);
     },
   },
@@ -408,19 +438,15 @@ module.exports = [
     async run({ page, newPhone }) {
       await ready(page, { nowMs: ct("2037-11-15T12:00:00") });
       await expectText(page, "#dayCount", /^Day 1 of 11 ?in 25 days$/);
-      const d10 = await text(page, tk("2037-12-10") + " .tk-date");
-      assert.ok(d10.includes("Valid in 25 days"), d10);
-      assert.equal(await count(page, "#rail .insp"), 0);
+      // Version 13: the countdown is the head's date line.
+      await expectText(page, "#vDays .fol-d", "In 25 days");
       assert.equal(await count(page, "#rail .is-done"), 0);
-      assert.equal(await count(page, "#rail .tag:not(.near)"), 0, "no Next tag before the trip");
-      assert.equal((await text(page, tk("2037-12-11") + " .tk-date")).includes("Valid"), false, "later days have no countdown");
-      assert.ok((await text(page, tk("2037-12-11") + " .tk-foot")).includes("Good for this day only"), "later days keep their good-for-this-day line");
+      assert.equal(await count(page, "#rail .r-nw"), 0, "no Next before the trip");
 
       const eve = await newPhone();
       await ready(eve, { nowMs: ct("2037-12-09T12:00:00") });
       await expectText(eve, "#dayCount", /^Day 1 of 11 ?tomorrow$/);
-      const d10eve = await text(eve, tk("2037-12-10") + " .tk-date");
-      assert.ok(d10eve.includes("Valid tomorrow"), d10eve);
+      await expectText(eve, "#vDays .fol-d", "Tomorrow");
     },
   },
   {
@@ -428,7 +454,8 @@ module.exports = [
     async run({ page }) {
       await ready(page, { nowMs: ct("2037-12-25T12:00:00") });
       await expectText(page, "#dayCount", /^Day 11 of 11/);
-      assert.equal(await count(page, "#rail .tk .insp"), 11);
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll("#rail .r[data-id]")].every((r) => r.classList.contains("is-done"))), true, "every stop is used");
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll("#pager .sq")].every((b) => b.classList.contains("is-done"))), true, "every square is filled");
     },
   },
   {
@@ -443,79 +470,75 @@ module.exports = [
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
       await expectText(page, row(MEIJI) + " .r-t", "—");
-      await tap(page, MEIJI);
-      await until(() => has(page, row(MEIJI), "is-open"), "Meiji Shrine opens");
+      await openStop(page, MEIJI);
       const bad = await page.evaluate(() => [...document.querySelectorAll("[href], [src]")]
         .map((n) => n.getAttribute("href") || n.getAttribute("src") || "")
         .filter((v) => /^\s*javascript:/i.test(v)));
       assert.deepEqual(bad, []);
       const titles = await page.evaluate((sel) => [...document.querySelectorAll(sel + " .r[data-id] .r-n")].map((n) => n.lastChild.textContent), tk("2037-12-12"));
       assert.deepEqual(titles, ["Lunch in Harajuku", "Shibuya Sky", "Dinner", "Meiji Shrine", "Buy gloves"]);
-      const band = await page.evaluate((sel) => {
-        const css = (el, p) => getComputedStyle(el).getPropertyValue(p).trim();
-        return { line: css(document.querySelector(sel + " .tk"), "--line"), keyHi: css(document.documentElement, "--key-hi") };
-      }, tk("2037-12-12"));
-      assert.equal(band.line, band.keyHi, "a neutral band");
     },
   },
   {
     name: "a photo that fails to load is not shown",
     async run({ page }) {
       await ready(page, { seed: await seedWithSky({ photo: "https://example.test/missing.jpg" }) });
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
+      await openStop(page, SKY);
       await until(() => page.evaluate((sel) => {
         const img = document.querySelector(sel + " img");
         if (!img) return true;
         const r = img.getBoundingClientRect();
         return getComputedStyle(img).display === "none" || r.height === 0;
-      }, row(SKY)), "no broken image box");
+      }, PAGE), "no broken image box");
     },
   },
   {
-    name: "a photo that loads is shown on the open stop",
+    name: "a photo that loads is shown on the stop's page",
     async run({ page, context }) {
       await context.route("https://example.test/sky.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
       await ready(page, { seed: await seedWithSky({ photo: "https://example.test/sky.png" }) });
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
+      await openStop(page, SKY);
       await until(() => page.evaluate((sel) => {
         const img = document.querySelector(sel + " img.r-ph");
         return !!img && img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().height > 100;
-      }, row(SKY)), "the photo shows");
+      }, PAGE), "the photo shows");
     },
   },
   {
     name: "the clock rests while Money is showing",
     async run({ page }) {
       const backend = await ready(page, { nowMs: ct("2037-12-12T13:20:50") });
-      await until(async () => (await text(page, row(SKY) + " .r-s")).includes("in 10 min."), "Sky reads 10 min");
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 10 min", "Sky reads 10 min");
       await page.click('[data-tab="money"]');
       await until(() => page.evaluate(() => document.getElementById("vMoney").classList.contains("is-active")), "Money shows");
       await advance(page, backend, 15000); // 13:21:05, before the first sync
-      assert.ok((await text(page, row(SKY) + " .r-s")).includes("in 10 min."), "no tick off screen");
+      assert.equal(await text(page, row(SKY) + " .r-in"), "in 10 min", "no tick off screen");
       await page.click('[data-tab="days"]');
-      await until(async () => (await text(page, row(SKY) + " .r-s")).includes("in 9 min."), "back on Days it catches up at once");
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 9 min", "back on Days it catches up at once");
     },
   },
   {
-    name: "the next stop's line changes in place each minute",
+    name: "the next stop's line changes in place each minute, and its open page with it, its photo kept",
     async run({ page, context }) {
       await context.route("https://example.test/sky.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
       const backend = await ready(page, { seed: await seedWithSky({ photo: "https://example.test/sky.png" }) });
-      await until(() => page.evaluate((sel) => !!document.querySelector(sel + ".is-open img.r-ph"), row(SKY)), "Sky is open with its photo");
+      await until(() => has(page, row(SKY), "is-next"), "Sky is next");
+      await openStop(page, SKY);
+      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " img.r-ph"), PAGE), "Sky's page has its photo");
       await page.evaluate((sel) => {
-        const r = document.querySelector(sel);
-        r.__kept = 1;
-        r.querySelector("img.r-ph").__kept = 1;
-      }, row(SKY));
-      assert.ok((await text(page, row(SKY) + " .r-lv")).includes("in 10 min."));
+        document.querySelector('.r[data-id="planstop1203"]').__kept = 1;
+        document.querySelector(sel + " img.r-ph").__kept = 1;
+      }, PAGE);
+      await expectText(page, PAGE + " .sp-nx", "NextLeave by 13:30, in 10 min");
       await advance(page, backend, 60000);
-      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Leave by 13:30, in 9 min.", "the line moves on");
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 9 min", "the row's line moves on");
+      await expectText(page, PAGE + " .sp-nx", "NextLeave by 13:30, in 9 min");
       const kept = await page.evaluate((sel) => {
-        const r = document.querySelector(sel);
-        const img = r.querySelector("img.r-ph");
-        return { row: r.__kept === 1, img: !!img && img.__kept === 1, open: r.classList.contains("is-open") };
-      }, row(SKY));
-      assert.deepEqual(kept, { row: true, img: true, open: true });
+        const img = document.querySelector(sel + " img.r-ph");
+        return { row: document.querySelector('.r[data-id="planstop1203"]').__kept === 1, img: !!img && img.__kept === 1 };
+      }, PAGE);
+      assert.deepEqual(kept, { row: true, img: true });
+      assert.deepEqual(await openRows(page), [SKY], "the page stays open");
     },
   },
   {
@@ -525,22 +548,23 @@ module.exports = [
       let asked = 0;
       page.on("request", (req) => { if (req.url() === MISSING) asked++; });
       const backend = await ready(page, { seed: await seedWithSky({ photo: MISSING }) });
-      await until(() => has(page, row(SKY), "is-open"), "Sky is open");
-      await until(() => page.evaluate((sel) => !document.querySelector(sel + " img"), row(SKY)), "the broken photo is gone");
+      await openStop(page, SKY);
+      await until(() => page.evaluate((sel) => !document.querySelector(sel + " img"), PAGE), "the broken photo is gone");
       assert.equal(asked, 1);
       // Watch for any photo drawn again while the minute and two syncs pass.
       await page.evaluate(() => {
         globalThis.__photos = 0;
         new MutationObserver((ms) => {
           for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches("img.r-ph") || n.querySelector("img.r-ph"))) globalThis.__photos++;
-        }).observe(document.getElementById("rail"), { childList: true, subtree: true });
+        }).observe(document.getElementById("stopPage"), { childList: true, subtree: true });
       });
       await advance(page, backend, 60000);
       await advance(page, backend, 20000);
       await advance(page, backend, 20000);
-      await until(async () => (await text(page, row(SKY) + " .r-lv")).includes("in 9 min."), "the minutes passed");
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 9 min", "the minutes passed");
+      await expectText(page, PAGE + " .sp-nx", "NextLeave by 13:30, in 9 min");
       assert.equal(await page.evaluate(() => globalThis.__photos), 0, "no photo drawn again");
-      assert.equal(await count(page, row(SKY) + " .r-ph"), 0);
+      assert.equal(await count(page, PAGE + " .r-ph"), 0);
       assert.equal(asked, 1, "asked for once");
     },
   },

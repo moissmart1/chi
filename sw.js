@@ -26,7 +26,7 @@
 // js/config.js CACHE_PREFIX and NEW_VERSION_MESSAGE say the same (a worker
 // cannot import it).
 const PREFIX = "chi-";
-const SW_VERSION = "4cc3cb2b5f";
+const SW_VERSION = "a3a447eee4";
 const SHELL_CACHE = PREFIX + "shell-" + SW_VERSION;
 const FONT_CACHE = PREFIX + "fonts";
 const NEW_VERSION = PREFIX + "new-version";
@@ -151,6 +151,7 @@ const SHELL = [
   "js/look.js",
   "js/sun.js",
   "js/nuggets.js",
+  "js/daypage.js",
   "js/extra.js",
   "js/effects.js",
   "js/views/ready.js",

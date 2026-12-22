@@ -67,13 +67,27 @@ const who = (page, n) => page.evaluate((i) => {
 // Everything on the page that is a stamp drawn in a ring.
 const stampsDrawn = (page) => page.locator("#bookGrid .bk-st").count();
 
+// The Placemat key's tap target, in px: how far a tap above and below the drawn pill still lands on it
+// (version 13: a 36 px outlined pill whose ::before reaches 5 px past it, css/look-sunday.css).
+const target = (page) => page.evaluate(() => {
+  const b = document.getElementById("stampBtn");
+  const r = b.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const on = (y) => b.contains(document.elementFromPoint(x, y));
+  let up = 0;
+  while (up < 20 && on(r.top - up - 1)) up++;
+  let down = 0;
+  while (down < 20 && on(r.bottom + down)) down++;
+  return { w: Math.round(r.width), h: Math.round(r.height) + up + down };
+});
+
 module.exports = [
   {
     name: "with no definitions the Days bar has no stamp button and today's ticket has no line; the rest of Days is as it was",
     async run({ page }) {
       await ready(page, { defs: [] });
       assert.equal(await visible(page, "#stampBtn"), false);
-      assert.equal(await page.locator(".tk-stampline").count(), 0);
+      assert.equal(await page.locator(".tk-stampline, #stampBtn.is-lit").count(), 0);
       assert.equal(await visible(page, "#dayCount"), true);
       assert.ok((await page.locator("#rail .tk").count()) > 0);
     },
@@ -83,7 +97,7 @@ module.exports = [
     async run({ page }) {
       const be = await ready(page, { defs: [], seed: { ...WITH_PLAN, missingTabs: ["StampDefs", "Stamps"] } });
       assert.equal(await visible(page, "#stampBtn"), false);
-      assert.equal(await page.locator(".tk-stampline").count(), 0);
+      assert.equal(await page.locator(".tk-stampline, #stampBtn.is-lit").count(), 0);
       assert.equal(await page.evaluate(() => globalThis.__matTest.store.state.status), "ready");
       assert.deepEqual(await page.evaluate(() => [globalThis.__matTest.store.state.stampDefs, globalThis.__matTest.store.state.stamps]), [[], []]);
       // everything else still writes: a stop add reaches the backend
@@ -95,9 +109,10 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       await until(() => visible(page, "#stampBtn"), "the stamp button shows");
-      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 0 of 12");
-      assert.equal(await text(page, "#stampBtn"), "0/12");
-      assert.equal((await page.locator("#stampBtn").boundingBox()).height >= 44, true, "a 44 px tap target");
+      assert.equal(await page.getAttribute("#stampBtn", "aria-label"), "Placemat, 0 of 12. Today’s stamp is open");
+      assert.equal(await text(page, "#stampBtn .bar-stamp-n"), "0/12");
+      const t = await target(page);
+      assert.ok(t.w >= 44 && t.h >= 44, "a 44 px tap target: " + JSON.stringify(t));
       await openBook(page);
       assert.equal(await page.locator("#bookGrid .bk-cell").count(), 12);
       assert.equal(await text(page, "#bookN"), "0 of 12");
@@ -149,7 +164,7 @@ module.exports = [
       // it stays across a reload
       await page.reload();
       await until(() => visible(page, "#stampBtn"), "the button again");
-      assert.equal(await text(page, "#stampBtn"), "1/12");
+      assert.equal(await text(page, "#stampBtn .bar-stamp-n"), "1/12");
     },
   },
   {
@@ -254,20 +269,22 @@ module.exports = [
     },
   },
   {
-    name: "the line on today's ticket opens the book, and goes once today's stamp is pressed",
+    // Version 13: no line on the day's page; the Placemat key's bulb lights instead.
+    name: "the Placemat key lights while today's stamp is open, says so, opens the book, and goes out once today's stamp is pressed",
     async run({ page }) {
       await ready(page);
-      await until(() => page.locator(".tk-stampline").count().then((n) => n === 1), "the line is on today's ticket only");
-      assert.equal(await text(page, ".tk-stampline"), "Today’s stamp is open›");
-      assert.equal((await page.locator(".tk-stampline").boundingBox()).height >= 44, true);
-      await page.click(".tk-stampline");
+      await until(() => page.locator("#stampBtn.is-lit").count().then((n) => n === 1), "the Placemat key is lit");
+      assert.equal(await page.locator(".tk-stampline").count(), 0, "no line on the day");
+      assert.match(await page.getAttribute("#stampBtn", "aria-label"), /Today’s stamp is open$/);
+      assert.equal((await page.locator("#stampBtn").boundingBox()).height >= 36, true);
+      await page.click("#stampBtn");
       await waitBook(page);
       await page.click(cell(TODAY));
       await until(() => stampsDrawn(page).then((n) => n === 1), "pressed");
       await page.click("#bookDone");
       await atRest(page, "#book", { open: false, message: "the book closes" });
-      await until(() => page.locator(".tk-stampline").count().then((n) => n === 0), "the line goes");
-      assert.equal(await text(page, "#stampBtn"), "1/12");
+      await until(() => page.locator("#stampBtn.is-lit").count().then((n) => n === 0), "the bulb goes out");
+      assert.equal(await text(page, "#stampBtn .bar-stamp-n"), "1/12");
     },
   },
   {
@@ -458,7 +475,8 @@ module.exports = [
       });
       assert.equal(m.docScroll, false, JSON.stringify(m));
       assert.equal(m.daysScroll, false, JSON.stringify(m));
-      assert.ok(m.btn[0] >= 43.5 && m.btn[1] >= 43.5, "button size " + JSON.stringify(m));
+      const t = await target(page);
+      assert.ok(t.w >= 44 && t.h >= 44, "a 44 px tap target: " + JSON.stringify(t));
       assert.equal(m.btnIn && m.countIn, true, JSON.stringify(m));
       assert.equal(m.squares, 11);
       assert.equal(m.squaresIn, true, JSON.stringify(m));

@@ -119,12 +119,18 @@ const tapSquare = (page, i) => page.$eval('#pager .sq[data-i="' + i + '"]', (b) 
 // Playwright's mobile WebKit has no way to make a native touch scroll: the
 // swipe here is Chrome's own (CDP Input.synthesizeScrollGesture), and mobile
 // WebKit refuses mouse.wheel too. The cases that swipe run in Chrome only.
+// Where a swipe starts: 40 px into the rail, below the head (version 13: the head stays on screen as the page
+// scrolls, and a finger on it moves no day).
+const swipeY = (page, rail) => page.evaluate((top) => {
+  const bar = document.querySelector("#vDays > .bar");
+  return Math.max(top, 0, bar ? bar.getBoundingClientRect().bottom : 0) + 40;
+}, rail.y);
 const NO_TOUCH_SWIPE = "Playwright's mobile WebKit cannot make a native touch swipe (CDP is Chrome's; mouse.wheel is refused in mobile WebKit)";
 // A touch swipe of six tenths of the rail, the finger held still before it
 // lifts (as in "swiping moves one day"): "next" or "back" one day, at rest.
 async function swipe(page, way) {
   const rail = await page.locator("#rail").boundingBox();
-  const y = Math.max(rail.y, 0) + 40;
+  const y = await swipeY(page, rail);
   await page.evaluate(() => {
     globalThis.__railRest = false;
     document.getElementById("rail").addEventListener("scrollend", () => (globalThis.__railRest = true), { once: true });
@@ -227,27 +233,27 @@ module.exports = [
     },
   },
   {
+    // Version 13, the newspaper: the band is the day's kicker and its number, the title the Sheet's route with
+    // its red arrow, then the dateline. No line colour, date row or foot (the transfer slip's) any more.
     name: "a full header",
     async run({ page }) {
       await ready(page);
       const t = tk("2037-12-12");
-      await expectText(page, t + " .tk-band", /^Yamanote Line\s*No\. 3 of 11$/);
+      await expectText(page, t + " .tk-band", /^Today · Saturday\s*No\. 3 of 11$/);
       await expectText(page, t + " .num", "No. 3 of 11");
-      assert.equal(await page.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .tk")).getPropertyValue("--line").trim(), t), "#9ACD32");
       const route = await text(page, t + " .tk-route");
       for (const s of ["Shinjuku", "Shibuya"]) assert.ok(route.includes(s), "the route reads " + s + ": " + route);
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .arr"), t), true, "the arrow");
-      const date = await text(page, t + " .tk-date");
-      assert.equal(date, "Sat Dec 12", "the date row");
-      await expectText(page, t + " .tk-foot", /^2037\.12\.12 MAT No\. 00003-01\s*Good for this day only$/);
+      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .tk-arr"), t), true, "the arrow");
+      await expectText(page, t + " .dl", "Chicago, Dec. 12");
+      for (const gone of ["tk-date", "tk-foot", "tk-vd"]) assert.equal(await page.evaluate((sel) => !!document.querySelector(sel), t + " ." + gone), false, gone);
     },
   },
   {
     name: "a day title prints when there is one",
     async run({ page }) {
       await ready(page);
-      await expectText(page, tk("2037-12-11") + " .tk-title", "Temples, then the view");
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-title"), tk("2037-12-12")), null);
+      await expectText(page, tk("2037-12-11") + " .tk-title", /^Chicago, Dec\. 11 Temples, then the view\./);
+      assert.equal(/Temples/.test(await text(page, tk("2037-12-12") + " .tk-title")), false, "not on a day without it");
     },
   },
   {
@@ -255,22 +261,16 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const d13 = tk("2037-12-13");
-      await expectText(page, d13 + " .tk-band", /^Niseko\s*No\. 4 of 11$/);
+      await expectText(page, d13 + " .tk-band", /^Sunday\s*No\. 4 of 11$/);
       await expectText(page, d13 + " .tk-route", "Niseko");
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .arr"), d13), false, "no arrow");
+      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-arr"), d13), false, "no arrow");
       const d14 = tk("2037-12-14");
-      await expectText(page, d14 + " .tk-band", "No. 5 of 11");
+      await expectText(page, d14 + " .tk-band", /No\. 5 of 11$/);
       await expectText(page, d14 + " .tk-route", "Japan 2037");
       for (const t of [d13, d14]) {
         const all = await text(page, t);
         assert.equal(/undefined|null|NaN/.test(all), false, t + ": " + all);
-        await expectText(page, t + " .rows", "Nothing planned yet.");
-        // The neutral band: the key colour (--key-hi), whatever it is.
-        const band = await page.evaluate((sel) => {
-          const css = (el, p) => getComputedStyle(el).getPropertyValue(p).trim();
-          return { line: css(document.querySelector(sel + " .tk"), "--line"), keyHi: css(document.documentElement, "--key-hi") };
-        }, t);
-        assert.equal(band.line, band.keyHi, t + ": a neutral band");
+        await expectText(page, t + " .r-none", "Nothing planned yet.");
       }
     },
   },
@@ -429,7 +429,7 @@ module.exports = [
       await ready(page);
       await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
       const rail = await page.locator("#rail").boundingBox();
-      const y = Math.max(rail.y, 0) + 40;
+      const y = await swipeY(page, rail);
       // The rail's scrollend: the swipe and its snap have finished.
       await page.evaluate(() => {
         globalThis.__railRest = false;
@@ -462,7 +462,7 @@ module.exports = [
       assert.ok(was.top > 0, "the long day scrolls");
       await watchTop(page);
       const rail = await page.locator("#rail").boundingBox();
-      const y = Math.max(rail.y, 0) + 40;
+      const y = await swipeY(page, rail);
       await page.evaluate(() => {
         globalThis.__railRest = false;
         document.getElementById("rail").addEventListener("scrollend", () => (globalThis.__railRest = true), { once: true });

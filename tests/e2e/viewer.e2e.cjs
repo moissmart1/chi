@@ -99,7 +99,7 @@ cases.push({
     await page.click('#rail .r[data-id="planstop1203"] .r-b');
     await until(() => isOpen("planstop1203"), "the stop opens");
     await until(() => visible(page, '#rail .r[data-id="planstop1203"] .r-map'), "its map key");
-    assert.equal(await text(page, '#rail .r[data-id="planstop1203"] .r-map'), "Map ↗");
+    assert.equal(await text(page, '#rail .r[data-id="planstop1203"] .r-map'), "Map ↗\uFE0E");
     assert.match(await page.getAttribute('#rail .r[data-id="planstop1203"] .r-map', "href"), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Shibuya%20Sky$/);
     assert.match(await text(page, '#rail .r[data-id="planstop1203"]'), /Booked for 14:00/);
     await nothingOf(page, "a stop open");

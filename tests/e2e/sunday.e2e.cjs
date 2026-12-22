@@ -35,11 +35,11 @@ const SKYLINE = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300
 async function photos(page) {
   await page.context().route(PHOTO, (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: SKYLINE }));
 }
-// The next stop opens by itself at an open; any other is opened by a tap on its name.
+// Version 13: a tap on a stop's name opens its own page over Days (#stopPage); nothing opens by itself.
+const sp = (id) => '#stopPage .sp-in[data-id="' + id + '"]';
 async function opened(page, id) {
-  await page.waitForTimeout(300);
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id)))) await page.click(row(id) + " .r-n");
-  await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id)), "the stop is open");
+  await page.click(row(id) + " .r-n");
+  await until(() => page.evaluate((sel) => !!document.querySelector(sel) && !document.getElementById("stopPage").hidden, sp(id)), "the stop's page is up");
 }
 function withSkyPhoto(photo = PHOTO) {
   const seed = JSON.parse(JSON.stringify(WITH_PLAN));
@@ -86,7 +86,9 @@ async function headShape(page) {
     };
     if (lines(bar.querySelector(".plate")) > 1) out.push("the nameplate wraps");
     for (const n of bar.querySelectorAll(".fol-d, .fol-r > b, .fol-r > span")) if (lines(n) > 1) out.push(n.className || n.tagName + " wraps");
-    if (lines(bar.querySelector("#dayCount")) > 1) out.push("the counter wraps");
+    // Version 13: the counter is laid over the date and clock, its words for a screen reader only (transparent).
+    const count = bar.querySelector("#dayCount");
+    if (count && getComputedStyle(count).color !== "rgba(0, 0, 0, 0)" && lines(count) > 1) out.push("the counter wraps");
     // The squares and the keys of the week's row do not overlap.
     const pg = bar.querySelector("#pager").getBoundingClientRect();
     // A square is seen only inside the week's row (it scrolls when the trip is longer than the row).
@@ -131,7 +133,7 @@ cases.push({
 });
 
 cases.push({
-  name: "Days head at 390: Placemat, Wendy's, Settings; the folio's date, Day N of 11, the trip's clock beside Chicago and Sunset; a letter and a date on each square",
+  name: "Days head at 390: Wendy's, then the Placemat key (no seal); the folio's date, Day N of 11, the trip's clock beside Chicago; Sunset on the day's page; a letter and a date on each square",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await open(page, { seed: WITH_PLAN, tab: "days" });
@@ -148,13 +150,13 @@ cases.push({
         count: bar.querySelector("#dayCount").textContent,
         time: bar.querySelector(".fol-t").textContent,
         city: bar.querySelector(".fol-r b i").textContent,
-        sun: bar.querySelector(".fol-r > span").textContent,
+        sun: document.querySelector("#rail .tk.is-today .tk-sun").textContent,
         squares: [...bar.querySelectorAll(".sq")].map((q) => [q.querySelector("small").textContent, q.querySelector("span").textContent]),
         cur: [...bar.querySelectorAll(".sq")].findIndex((q) => q.classList.contains("is-cur")),
         bulb: (() => { const c = getComputedStyle(bar.querySelector(".sq.is-cur span"), "::before"); return { fill: c.backgroundColor, image: c.backgroundImage, glow: c.boxShadow, ink: c.color, round: c.borderTopLeftRadius }; })(),
       };
     });
-    assert.deepEqual(h.order.filter((x) => x !== "bar-stamp"), ["plate", "set-seal"], "the nameplate, then Settings at the right");
+    assert.deepEqual(h.order.filter((x) => x !== "bar-stamp"), ["plate"], "the nameplate; no seal (the Placemat key, when the trip has stamps, at the right)");
     assert.equal(h.plate, "Wendy’s");
     assert.equal(h.sub, '"Chicago · Winter 2037"');
     assert.equal(h.date, "Sat Dec 12");
@@ -189,7 +191,7 @@ for (const width of [320, 360, 390, 430]) {
       await open(page, { seed: WITH_PLAN, tab: "days", nowMs: ct("2037-12-04T09:30:00") });
       await waitRows(page);
       await expectText(page, "#dayCount", /^Day 1 of 11 in 6 days$/);
-      assert.match(await text(page, ".fol-r > span"), /^Toronto \d{2}:\d{2} · Sunset \d{2}:\d{2}$/);
+      assert.match(await text(page, "#rail .pg:first-child .tk-quiet"), /^Sunset \d{2}:\d{2}Toronto \d{2}:\d{2}/);
       assert.deepEqual(await headShape(page), []);
       // On the trip, away from today: the Today key is in the week's row.
       page = await context.newPage();
@@ -204,7 +206,7 @@ for (const width of [320, 360, 390, 430]) {
 }
 
 cases.push({
-  name: "the head's keys: a square changes the day, Today comes back, the counter and All days both open All days, Settings opens Settings",
+  name: "the head's keys: a square changes the day, Today comes back, the counter and All days both open All days",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await open(page, { seed: WITH_PLAN, tab: "days" });
@@ -228,19 +230,20 @@ cases.push({
 });
 
 cases.push({
-  name: "the folio carries home's clock before the trip and on a day on home's offset, not on a Chicago day",
+  name: "version 13: the folio carries the trip's clock and Chicago; each day's quiet line has its sunset and the time at home, before the trip and on a Chicago day",
   viewport: { width: 390, height: 844 },
   async run({ page, context }) {
     const be = makeBackend(CHI, { now: ct("2026-12-20T10:00:00") });
     await open(page, { backend: be, me: "Mika", tab: "days", nowMs: ct("2026-12-20T10:00:00") });
     await waitRows(page);
-    assert.match(await text(page, ".fol-r > span"), /^Toronto 11:00 · Sunset 16:2\d$/);
+    assert.equal(await text(page, ".fol-r > b"), "10:00 Chicago");
+    assert.match(await text(page, "#rail .pg:first-child .tk-quiet"), /^Sunset 16:2\dToronto 11:00/);
     const be2 = makeBackend(CHI, { now: ct("2026-12-28T10:00:00") });
     page = await context.newPage();
     await open(page, { backend: be2, me: "Mika", tab: "days", nowMs: ct("2026-12-28T10:00:00") });
     await waitRows(page);
     assert.equal(await text(page, ".fol-r > b"), "10:00 Chicago");
-    assert.match(await text(page, ".fol-r > span"), /^Sunset 16:2\d$/);
+    assert.match(await text(page, "#rail .tk.is-today .tk-quiet"), /^Sunset 16:2\dToronto 11:00/);
   },
 });
 
@@ -252,13 +255,13 @@ cases.push({
     await open(page, { seed: withSkyPhoto(), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((sel) => { const i = document.querySelector(sel + ".is-open .ht img.r-ph"); return !!i && i.complete && i.naturalWidth > 0; }, row(SKY)), "the photo shows in its frame");
-    await ended(page, row(SKY), "the open stop");
+    await until(() => page.evaluate((sel) => { const i = document.querySelector(sel + " .ht img.r-ph"); return !!i && i.complete && i.naturalWidth > 0; }, sp(SKY)), "the photo shows in its frame");
+    await ended(page, sp(SKY), "the open stop");
     const got = await page.evaluate((sel) => {
       const r = document.querySelector(sel);
       return { frame: Math.round(r.querySelector(".ht-w").getBoundingClientRect().height), nug: r.querySelectorAll(".nug").length, nugText: (r.querySelector(".nug") || {}).textContent || "", keys: r.querySelectorAll(".r-btns > *").length };
-    }, row(SKY));
-    assert.equal(got.frame, 176);
+    }, sp(SKY));
+    assert.equal(got.frame, 200, "the stop page's frame");
     assert.equal(got.nug, 1);
     assert.match(got.nugText, /Edward Kemeys/);
     assert.ok(got.keys >= 2);
@@ -267,19 +270,19 @@ cases.push({
 });
 
 cases.push({
-  name: "a stop photo that fails to load: no broken picture, the frame keeps its 176 px with the place's name",
+  name: "a stop photo that fails to load: no broken picture, the frame keeps its 200 px with the place's name",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await photos(page);
     await open(page, { seed: withSkyPhoto("https://example.test/missing.jpg"), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .ht-no"), row(SKY)), "the frame says the place");
+    await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .ht-no"), sp(SKY)), "the frame says the place");
     const got = await page.evaluate((sel) => {
       const r = document.querySelector(sel);
       return { imgs: r.querySelectorAll("img.r-ph").length, h: Math.round(r.querySelector(".ht-w").getBoundingClientRect().height), name: r.querySelector(".ht-no").textContent };
-    }, row(SKY));
-    assert.deepEqual(got, { imgs: 0, h: 176, name: "Sky deck at the Art Institute" });
+    }, sp(SKY));
+    assert.deepEqual(got, { imgs: 0, h: 200, name: "Sky deck at the Art Institute" });
   },
 });
 
@@ -295,7 +298,8 @@ cases.push({
       return f ? f.dataset.nug + ": " + f.querySelector("b").textContent : null;
     }));
     const first = await feet();
-    assert.deepEqual(first, ["zero: On the grid", "deepdish: From the kitchen", first[2]]);
+    // Version 13's added lines are in the day's draw too: Dec 12's foot is the insurance building's.
+    assert.deepEqual(first, ["homeinsurance: Up high", "deepdish: From the kitchen", first[2]]);
     assert.match(first[2], /^(orchard: At the airport|ferris: At the fair)$/);
     // The foot of Days is under the day's last stop, never above it.
     assert.equal(await page.evaluate(() => { const pg = document.querySelector("#vDays .pg:nth-child(3)"); return pg.lastElementChild.classList.contains("is-fill") && pg.firstElementChild.classList.contains("tk"); }), true);
@@ -325,7 +329,8 @@ cases.push({
           // The lights (MAT's, Mo 2026-12-21) glow by design: the lamp on the table (Add tickets), the bar with the lamp on its top, its round lamps,
           // Ring up lit from inside, the day in view, the register's glass display, the boards, the lit Today key
           // and the small lamps. Lit things only: each is named here, so a new shadow elsewhere still fails.
-          if (n.matches("#bulk, #nav, #nav button, .ring-p, .sq span, .eve-lamp, .fol-r > span, .lcd, .led, .arv-b, .bar-today span, .ba-dots span, #setPhone b, .rcc-say .lamp, .net")) continue;
+          // Version 13: the Days head and a stop's page lit from the top (the newspaper drawing's lamp light).
+          if (n.matches("#bulk, #nav, #nav button, .ring-p, .sq span, .eve-lamp, .fol-r > span, .lcd, .led, .arv-b, .bar-today span, .ba-dots span, #setPhone b, .rcc-say .lamp, .net, #vDays > .bar, #stopPage")) continue;
           const drawn = (pseudo) => { const c = getComputedStyle(n, pseudo); return c.content !== "none" && c.content !== "normal" && c.display !== "none" ? c : null; };
           const parts = [["", getComputedStyle(n)], ["::before", drawn("::before")], ["::after", drawn("::after")]].filter(([, c]) => c);
           for (const [pseudo, c] of parts) {
