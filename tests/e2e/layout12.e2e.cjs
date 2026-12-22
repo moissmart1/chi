@@ -121,11 +121,11 @@ const nextMarks = (page) => page.evaluate(() => {
 const cases = [];
 
 cases.push({
-  name: "the name never meets the Placemat key or Settings at 390, 375 and 320 (the key shown), and the Tickets date never runs under Settings",
+  name: "the name never meets the Placemat key or Settings at 390, 375, 360, 345 and 320 (the key shown), and the Tickets date never runs under Settings",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const trouble = [];
-    for (const [width, height] of [[390, 844], [375, 667], [320, 568]]) {
+    for (const [width, height] of [[390, 844], [375, 667], [360, 640], [345, 640], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await page.click('#nav [data-tab="days"]');
       await until(() => page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), "Days shows");

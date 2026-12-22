@@ -116,10 +116,11 @@ body{font-weight:400;font-size:15.5px;line-height:1.46}
 :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp .bar-stamp-n{display:none}
 /* A narrow phone (version 12): the name is centred over the whole row, so the keys give it room. From 370
    down the Placemat key is its ring alone (its name stays its label, "Placemat, …"), from 380 down the line
-   under the name is set a little tighter, and on the narrowest (320) Settings drops its empty ring and keeps its word. */
+   under the name is set a little tighter, and from 360 down Settings drops its empty ring and keeps its word (with the ring
+   the name ran under it from 341 to 354 px). */
 @media (max-width:380px){ .plate::after{letter-spacing:.14em} }
 @media (max-width:370px){ :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::before{content:none} :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp{justify-content:center;min-width:44px} }
-@media (max-width:340px){
+@media (max-width:360px){
   :is(#vDays,.ed-lay,.x-lay) .bar > .set-seal .seal-r{display:none}
 }
 :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::after,:is(#vDays,.ed-lay,.x-lay) .bar > .set-seal::after{content:"";position:absolute;inset:6px 0;border:1px solid var(--muted);border-radius:var(--rad);pointer-events:none}
