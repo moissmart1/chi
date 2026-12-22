@@ -301,7 +301,9 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     if (t.detail) main.append(el("span", "pc-detail", t.detail));
     if (t.lead) {
       const lv = el("span", "pc-lv");
-      lv.append(deco("span", "pc-tag", "Next"), el("span", "pc-lt", t.lead));
+      // "Next" only on the day's next stop (version 12, as Days and the slot); a later ticket keeps its leave line.
+      if (t.atNext) lv.append(deco("span", "pc-tag", "Next"));
+      lv.append(el("span", "pc-lt", t.lead));
       main.append(lv);
     }
     main.append(statusLine(t.status, t.later));

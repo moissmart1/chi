@@ -19,8 +19,9 @@
 //   used (the trip over too).
 // - whose: js/tickets.js whoseOf ({ kind, seat, holders, count }).
 // - label: the small line over the title (jp is decoration, not read out).
-// - tag: "こんど" on the trip when the ticket is the day's next stop (the
-//   Tickets tab's window, as Days marks it), else "".
+// - tag: "Next" on the trip when the ticket's stop is the day's next stop, as
+//   Days marks it (passCase atNext), else "": a ticket later in the day is the
+//   next ticket ("Your next ticket" says so), not the next stop.
 // - title: the stop's title ("Ticket" when it has none).
 // - line: the second line: another day "Sat Dec 12 · 14:00 · Car 7 · 10B";
 //   today, the leave line when there is one (the case's own words), else
@@ -122,7 +123,7 @@ export function slotModel(s, nowMs, { have = () => false, here = null } = {}) {
     id: t.id,
     whose: { ...whose, kind },
     label: { ...LABELS[kind] },
-    tag: c.on && today && t === ahead[0] ? "Next" : "",
+    tag: c.on && today && t.atNext ? "Next" : "",
     title,
     line: lineWhose ? join([lineWhose, line], " · ") : line,
     lineWhose,

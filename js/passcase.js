@@ -60,7 +60,10 @@
 // - ago: an earlier ticket's minutes since its time (counted across midnight
 //   for yesterday's), else null.
 // - lead: the window's only: the leave line, on one line (plan.js tidyLine), for
-//   today's next stop (travel minutes, or where the phone is), else null.
+//   today's first ticket not yet used (travel minutes, or where the phone is), else null.
+// - atNext: the ticket's stop is the day's next stop on the Days screen (today, nextStopId),
+//   the only ticket that may be called "Next" (version 12: the window and the slot said Next
+//   over a ticket hours away while the stop that really was next was another).
 // - whose: whose it is for this phone's person (js/tickets.js whoseOf):
 //   { kind: "mine" | "all" | "none", seat, holders, count }.
 // - hook: the stay shown tonight (stayShownFor, so before 04:00 last night's)
@@ -193,6 +196,7 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
           ago: earlier && stopMin(stop) !== null ? Math.max(0, now.minutes + (date === now.date ? 0 : 1440) - stopMin(stop)) : null,
           // A train or bus with a ride line (js/ride.js): its card, drawn in type; else null.
           ride: later ? null : rideCard(stop, dayStops, me, people),
+          atNext: nextId !== null && stop.id === nextId,
         },
       });
     }

@@ -473,7 +473,8 @@ cases.push({
     await ready(page, { nowMs: at("2037-12-12T10:00:00"), only: [GLOVES] });
     await until(async () => (await slotShown(page)) && (await slot(page)).line === "Today", "the slot says Today");
     const t = await slot(page);
-    assert.deepEqual([t.title, t.tag, t.line, t.aria], ["Buy gloves", "Next", "Today", "Show the ticket for all of us: Buy gloves, today"]);
+    // No tag (version 12): Days calls only a timed stop next (plan.js nextStopId), so an untimed ticket is never "Next".
+    assert.deepEqual([t.title, t.tag, t.line, t.aria], ["Buy gloves", "", "Today", "Show the ticket for all of us: Buy gloves, today"]);
   },
 });
 

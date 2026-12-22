@@ -56,9 +56,9 @@ test("mine, today with a leave line: Next, the lead as the case prints it, nothi
   assert.equal(m.aria, "Show your ticket: Shibuya Sky, Leave by 13:30 · in 10 min, Car 7 · 10B");
 });
 
-test("today with no leave line (no time): Today and the seat", () => {
+test("today with no leave line (no time): Today and the seat; no Next tag, since Days calls only a timed stop next", () => {
   const m = slotModel(sky({ time: "" }), NOON, { have });
-  assert.equal(m.tag, "Next");
+  assert.equal(m.tag, "", "an untimed stop is never the day's next stop (plan.js nextStopId), so never Next (version 12)");
   assert.equal(m.line, "Today · Car 7 · 10B");
   assert.equal(m.aria, "Show your ticket: Shibuya Sky, today, Car 7 · 10B");
 });
@@ -188,6 +188,32 @@ test("#125: a ticket still to come (no picture, in the airline's app) is never t
   assert.equal(passCase(s, NOON, { have }).next.id, "fl", "the case's window holds the flight");
   const m = slotModel(s, NOON, { have });
   assert.equal(m.id, "sky");
-  assert.equal(m.tag, "Next", "marked as the first ticket with a picture, as before #125");
+  assert.equal(m.tag, "", "the day's next stop is the flight at 13:50, so the sky deck's ticket is not called Next (version 12)");
   assert.equal(slotModel(state({ stops: [stop("fl", "2037-12-12", "15:00", { tkLater: "pickup" })] }), NOON, { have }), null);
+});
+
+// Version 12: "Next" was printed over the first ticket not yet used even when another stop was next on Days
+// (at 13:10 the bar said Next over a 16:30 show while a 14:00 stop was next). The tag follows Days.
+test("Next only on the day's next stop: a ticket later in the day is the next ticket, not Next; on its stop it is Next", () => {
+  const s = state({
+    stops: [
+      stop("cafe", "2037-12-12", "10:00", { title: "Coffee", travelMin: 25 }),
+      stop("garden", "2037-12-12", "14:00", { title: "Garden", travelMin: 25 }),
+      stop("lights", "2037-12-12", "16:30", { title: "Lantern show", travelMin: 25 }),
+      stop("late", "2037-12-12", "19:30", { title: "Late show", travelMin: 25 }),
+    ],
+    tickets: [pic("l", "lights", { who: "Aron" }), pic("c", "late", { who: "Aron" })],
+  });
+  const tz = (hm) => at("2037-12-12T" + hm + ":00+09:00");
+  for (const [hm, id, tag, next] of [["09:20", "lights", "", "cafe"], ["13:10", "lights", "", "garden"], ["16:20", "lights", "Next", "lights"], ["18:40", "late", "Next", "late"]]) {
+    const m = slotModel(s, tz(hm), { have });
+    assert.equal(m.id, id, hm + ": the slot's ticket");
+    assert.equal(m.tag, tag, hm + ": the tag");
+    const c = passCase(s, tz(hm), { have });
+    assert.equal(c.next.atNext, c.next.id === next, hm + ": the case's window agrees (atNext)");
+    assert.ok(c.next.lead, hm + ": a leave line is still printed for the window's ticket");
+  }
+  // Another day: never Next.
+  assert.equal(passCase(s, BEFORE, { have }).next.atNext, false);
+  assert.equal(slotModel(s, BEFORE, { have }).tag, "");
 });
