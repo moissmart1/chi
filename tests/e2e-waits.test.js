@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 
 const DIR = new URL("./e2e/", import.meta.url);
-const FILES = readdirSync(DIR).filter((f) => /^(effects.*|sunday)\.e2e\.cjs$/.test(f)).sort();
+// totop and days joined on 2026-12-22 (v12 gate, WebKit): a timer on the page's clock judged after a set real time.
+const FILES = readdirSync(DIR).filter((f) => /^(effects.*|sunday|totop|days)\.e2e\.cjs$/.test(f)).sort();
 const REAL_WAIT = /\b(until|ended|atRest)\(|\.finished\b/;
 const CASE_END = /^(\}\);|cases\.push\()/;
 
@@ -38,7 +39,24 @@ export function racyWaits(src) {
 }
 
 test("the effects e2e files are found", () => {
-  assert.ok(FILES.includes("effects-c1.e2e.cjs") && FILES.includes("sunday.e2e.cjs"), FILES.join(", "));
+  assert.ok(["effects-c1", "sunday", "totop", "days"].every((f) => FILES.includes(f + ".e2e.cjs")), FILES.join(", "));
+});
+
+// The back-to-top circle's drawn state (shown, gone: its computed opacity and visibility) is only ever
+// waited for. Read once, WebKit can report a faded-in circle at an opacity of 0.02 to 0.17 for a moment
+// with its class on and nothing changed (v12 gate, 2026-12-22: "still there just before the wait ends"
+// failed once on GitHub, and 9 of 24 runs locally read it so within 60 reads). What the idle wait sets
+// (the class and aria-hidden) is what a timing assertion reads.
+export function drawnReadOnce(src) {
+  return src.split("\n").flatMap((l, i) => (/\bassert\b[^;]*\bawait (shown|gone)\(/.test(l) ? [i + 1] : []));
+}
+test("totop.e2e.cjs: no assertion reads the drawn circle once", () => {
+  assert.deepEqual(drawnReadOnce(readFileSync(new URL("totop.e2e.cjs", DIR), "utf8")), []);
+});
+test("the scan sees the gate's misread: a timing assertion on the drawn circle", () => {
+  assert.deepEqual(drawnReadOnce('      assert.equal(await shown(page), true, "still there just before the wait ends");'), [1]);
+  assert.deepEqual(drawnReadOnce('      assert.equal(await isOn(page), true, "still there just before the wait ends");'), []);
+  assert.deepEqual(drawnReadOnce('      await until(() => gone(page), "gone under the register");'), []);
 });
 
 for (const f of FILES) {

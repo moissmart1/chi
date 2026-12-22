@@ -91,14 +91,19 @@ async function lateRepeat(page, date, repeat) {
   }, before);
 }
 // The rail moved to a day by a plain scroll (not a jump): the counter follows.
+// Not pulled back to the earlier day afterwards: read once the rail's own rest (its
+// scrollend, which Days acts on first) has come and the rail stands still, not after a time.
 async function railFollows(page, i) {
   await page.evaluate((i) => {
     const rail = document.getElementById("rail");
     const pg = rail.firstElementChild;
+    globalThis.__followRest = false;
+    rail.addEventListener("scrollend", () => (globalThis.__followRest = true), { once: true });
     rail.scrollTo({ left: i * (pg.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0)), behavior: "auto" });
   }, i);
   await expectText(page, "#dayCount", new RegExp("^Day " + (i + 1) + " of 11"));
-  await page.waitForTimeout(400); // not pulled back to the earlier day afterwards
+  await until(() => page.evaluate(() => globalThis.__followRest), "the rail's rest after the scroll");
+  await railStill(page);
   await expectText(page, "#dayCount", new RegExp("^Day " + (i + 1) + " of 11"));
 }
 const toBottom = (page) => page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });
@@ -335,7 +340,7 @@ module.exports = [
       });
       assert.ok(second < glide.far - 10, "the second click came mid-glide");
       assert.deepEqual(glide.counts, ["Day 6 of 11"]);
-      await page.waitForTimeout(300);
+      await railStill(page);
       await railFollows(page, 7);
     },
   },

@@ -43,6 +43,21 @@ const scrollTo = (page, tab, y) => page.evaluate(([sel, y]) => { document.queryS
 const top = (page, tab) => page.evaluate((sel) => Math.round(document.querySelector(sel).scrollTop), view(tab));
 const shown = (page) => page.evaluate(() => { const b = document.querySelector(".to-top"); const s = getComputedStyle(b); return s.visibility === "visible" && Number(s.opacity) > 0.5; });
 const gone = (page) => page.evaluate(() => { const s = getComputedStyle(document.querySelector(".to-top")); return s.visibility === "hidden"; });
+// The app's own state: what the idle wait (on the page's clock) sets. shown and gone read the drawn circle,
+// whose fade WebKit can misreport for a moment (Playwright's WebKit, 2026-12-22: an opacity of 0.02 to 0.17
+// read on a circle whose fade had ended, class on and nothing changed, with the page's clock paused or not),
+// so they are only waited for (until), never read once to judge a time.
+const isOn = (page) => page.evaluate(() => { const b = document.querySelector(".to-top"); return b.classList.contains("is-on") && b.getAttribute("aria-hidden") === "false"; });
+// Scrolls the screen and returns once its scroll has been heard (the circle's own handler runs first, on the way down).
+const scrolledTo = async (page, tab, y) => {
+  await page.evaluate(([sel, y]) => {
+    const v = document.querySelector(sel);
+    globalThis.__heard = false;
+    v.addEventListener("scroll", () => (globalThis.__heard = true), { once: true });
+    v.scrollTop = y;
+  }, [view(tab), y]);
+  await until(() => page.evaluate(() => globalThis.__heard), "the scroll is heard");
+};
 
 // Nine points over the circle's box, the circle let through: nothing of the bar, Ring up, the slot's key or the undo line is under it,
 // and its box never meets theirs.
@@ -162,7 +177,7 @@ module.exports = [
       await until(() => shown(page), "shown while scrolling");
       assert.equal(await page.$eval(".to-top", (b) => b.getAttribute("aria-hidden")), "false");
       await page.clock.fastForward(IDLE - 100);
-      assert.equal(await shown(page), true, "still there just before the wait ends");
+      assert.equal(await isOn(page), true, "still there just before the wait ends");
       await page.clock.fastForward(200);
       await goneSoon(page, "gone 1.5 s after the last scroll");
       assert.equal(await page.$eval(".to-top", (b) => b.getAttribute("aria-hidden")), "true");
@@ -205,7 +220,7 @@ module.exports = [
       await until(() => shown(page), "shown");
       await page.focus(".to-top");
       await page.clock.fastForward(IDLE * 3);
-      assert.equal(await shown(page), true, "kept while it has focus");
+      assert.equal(await isOn(page), true, "kept while it has focus");
       await page.evaluate(() => document.querySelector(".to-top").blur());
       await page.clock.fastForward(IDLE + 100);
       await goneSoon(page, "gone after focus left and the wait ran");
@@ -265,18 +280,18 @@ module.exports = [
     async run({ page }) {
       await ready(page, { tab: "money" });
       await roomy(page, "money");
-      assert.equal(await gone(page), true, "hidden at the top");
+      assert.equal(await isOn(page), false, "hidden at the top");
+      await until(() => gone(page), "drawn hidden at the top");
       assert.equal(await page.$eval(".to-top", (b) => b.getAttribute("aria-label")), "Back to the top");
-      await scrollTo(page, "money", 200);
-      await page.waitForTimeout(300);
-      assert.equal(await gone(page), true, "still hidden at 200");
+      await scrolledTo(page, "money", 200);
+      assert.equal(await isOn(page), false, "still hidden at 200");
       await scrollTo(page, "money", 300);
       await until(() => shown(page), "shown at 300");
       await page.clock.fastForward(1000);
-      assert.equal(await shown(page), true, "still there 1 s after the last scroll");
-      await scrollTo(page, "money", 310); // a scroll again: the wait starts over
+      assert.equal(await isOn(page), true, "still there 1 s after the last scroll");
+      await scrolledTo(page, "money", 310); // a scroll again: the wait starts over
       await page.clock.fastForward(1000);
-      assert.equal(await shown(page), true, "the wait starts over on each scroll");
+      assert.equal(await isOn(page), true, "the wait starts over on each scroll");
       await page.click(".to-top");
       await until(async () => (await top(page, "money")) === 0, "the glide reaches the top");
       await until(() => gone(page), "it goes at the top");
@@ -295,9 +310,20 @@ module.exports = [
       await until(async () => (await top(page, "days")) === 0, "the glide reaches the top");
       assert.equal(await label(), before, "the day did not change");
       // Swipe to the next day: the top is kept (without the tap, the 500 would follow).
-      await page.evaluate(() => document.querySelector("#pager .sq.is-cur").nextElementSibling.click());
+      // Read once the rail's glide has come to rest (Days keeps the place on that rest, before this listener) and the
+      // view stands still, not after a time.
+      await page.evaluate(() => {
+        globalThis.__railRest = false;
+        document.getElementById("rail").addEventListener("scrollend", () => (globalThis.__railRest = true), { once: true });
+        document.querySelector("#pager .sq.is-cur").nextElementSibling.click();
+      });
       await until(async () => (await label()) !== before, "the next day shows");
-      await page.waitForTimeout(600);
+      await until(() => page.evaluate(() => globalThis.__railRest), "the rail comes to rest on the next day");
+      await until(async () => {
+        const a = await top(page, "days");
+        await page.waitForTimeout(120); // fixed window: the view stands still for 120 ms
+        return a === (await top(page, "days"));
+      }, "the view stands still");
       assert.equal(await top(page, "days"), 0, "the next day opens at its top");
     },
   },
@@ -310,7 +336,7 @@ module.exports = [
       await until(() => shown(page), "shown");
       await page.click("#ring");
       await atRest(page, "#reg", { message: "the register opens" });
-      assert.equal(await gone(page), true, "gone under the register");
+      await until(() => gone(page), "gone under the register");
     },
   },
 ];
