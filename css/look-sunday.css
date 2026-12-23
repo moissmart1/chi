@@ -157,7 +157,10 @@ body{font-weight:400;font-size:15px;line-height:1.38}
   /* By day the head is plain paper; the lamp lies over it only from sunset (B1, below). */
   background:var(--head-bg)}
 /* What the keyboard brings into view stops below the head and the demo banner (js/views/days.js sets both heights). */
-#vDays{scroll-padding-top:calc(var(--head-h, 0px) + var(--demo-h, 0px) + 8px)}
+#vDays{--roof:calc(var(--head-h, 0px) + var(--demo-h, 0px) + 8px);scroll-padding-top:var(--roof)}
+/* The head's own keys stand in the room kept clear above: counted as below it, or a key that gets the focus
+   (a keyboard, VoiceOver) would scroll the page up to show itself and lose the reader's place. */
+#vDays > .bar :is(button,a){scroll-margin:calc(-1 * var(--roof)) 0 var(--roof)}
 .phone.is-eve #vDays > .bar{background:radial-gradient(170% 885px at 30% 0%, rgba(236,160,70,.105), rgba(236,160,70,.06) 45%, transparent 78%), var(--head-bg)}
 :is(#vDays,.ed-lay,.x-lay) .bar::after{display:none}
 /* The running head: 44 px, three columns of its own, laid out apart from everything round it (contain), so its

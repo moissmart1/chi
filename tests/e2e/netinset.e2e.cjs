@@ -5,7 +5,7 @@
 // no such switch, so there the sheets are served with the inset written in: the same rules, computed the same way.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, open, until, ended, railOn } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, open, until, ended, railOn, inset } = require("./helpers.cjs");
 
 const PHONE = { width: 393, height: 852 };
 const WORDS = [
@@ -15,20 +15,6 @@ const WORDS = [
   ["No signal. 3 ticket pictures are not on this phone.", ""],
 ];
 const KEEP = "Couldn’t save unsent changes on this device. Keep the app open to avoid losing them.";
-
-async function inset(page, top) {
-  const name = page.context().browser().browserType().name();
-  if (name === "chromium") {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: top ? 34 : 0 } });
-    return;
-  }
-  await page.route(/\/css\/[a-z-]+\.css(\?|$)/, async (route) => {
-    const r = await route.fetch();
-    const body = (await r.text()).replaceAll("env(safe-area-inset-top, 0px)", top + "px").replaceAll("env(safe-area-inset-bottom, 0px)", (top ? 34 : 0) + "px");
-    await route.fulfill({ response: r, body });
-  });
-}
 
 const signal = async (page, backend, on) => {
   backend.failWith = on ? null : "network";

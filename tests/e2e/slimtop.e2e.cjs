@@ -3,7 +3,7 @@
 // facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
 
 const assert = require("node:assert/strict");
-const { until, railOn, touchBoxes, lettersWhole, text, atRest, ended } = require("./helpers.cjs");
+const { until, railOn, touchBoxes, lettersWhole, touch, text, atRest, ended } = require("./helpers.cjs");
 const { D, sid, ready } = require("./v13trip.cjs");
 
 const PHONE = { width: 393, height: 852 };
@@ -196,6 +196,7 @@ cases.push({
   async run({ page }) {
     await ready(page, BEFORE, PHONE, { names: NAMES });
     await railOn(page, 1);
+    await page.clock.resume(); // a paused page's clock holds its frames back: the glide would not be sampled, nor tapped during
     await watch(page);
     await page.click("#vDays .rh-next");
     await railOn(page, 2);
@@ -215,11 +216,41 @@ cases.push({
     const w = await watched(page);
     assert.equal(w.drawn, 0, "drawn again under a glide: " + w.what);
     assert.equal(w.heights.length, 1, "the head's heights: " + w.heights);
-    // The reader's place is kept from day to day, as with a date in the week.
+    // The reader's place is kept from day to day, by a finger on a side key and on a date of the week.
+    const place = () => page.evaluate(() => document.getElementById("vDays").scrollTop);
     await page.evaluate(() => { document.getElementById("vDays").scrollTop = 120; });
-    await page.click("#vDays .rh-next");
-    await railOn(page, 2);
-    await until(() => page.evaluate(() => Math.abs(document.getElementById("vDays").scrollTop - 120) <= 1), "the page keeps its place");
+    for (const [sel, i] of [["#vDays .rh-next", 2], ["#pager .sq:nth-child(4)", 4], ["#vDays .rh-prev", 3], ["#pager .sq:nth-child(1)", 1]]) {
+      await touch(page, sel);
+      await railOn(page, i);
+      await ringOn(page, i - 1);
+      await page.waitForTimeout(400); // a glide of the view's own would have begun and ended
+      assert.ok(Math.abs((await place()) - 120) <= 1, "the page keeps its place on day " + i + ": " + (await place()));
+    }
+    // So does a key that only gets the focus (Tab, VoiceOver): it is on screen already, and nothing scrolls to show it.
+    const kept = await page.evaluate(() => { const v = document.getElementById("vDays"); return [...v.querySelectorAll(":scope > .bar button")].filter((b) => b.getClientRects().length).map((b) => { v.scrollTop = 120; b.focus(); b.scrollIntoView({ block: "nearest" }); return [b.textContent, v.scrollTop]; }).filter((x) => Math.abs(x[1] - 120) > 1); });
+    assert.deepEqual(kept, []);
+  },
+});
+
+cases.push({
+  name: "onto today: a side key and a date keep the reader's place, as between any two days",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE, { names: NAMES });
+    await page.clock.resume();
+    for (const [from, sel] of [[4, "#vDays .rh-prev"], [1, "#pager .sq:nth-child(3)"]]) {
+      await touch(page, "#pager .sq:nth-child(" + from + ")");
+      await railOn(page, from);
+      await ringOn(page, from - 1);
+      await page.evaluate(() => { document.getElementById("vDays").scrollTop = 120; });
+      await page.waitForTimeout(100);
+      await touch(page, sel);
+      await railOn(page, 3);
+      await ringOn(page, 2);
+      await page.waitForTimeout(400);
+      const top = await page.evaluate(() => document.getElementById("vDays").scrollTop);
+      assert.ok(Math.abs(top - 120) <= 1, "from day " + from + " onto today: " + top);
+    }
   },
 });
 
@@ -230,6 +261,7 @@ cases.push({
   async run({ page }) {
     await ready(page, BEFORE, PHONE, { names: NAMES });
     await railOn(page, 1);
+    await page.clock.resume(); // a paused page's clock holds its frames back: the glide would not be sampled, nor tapped during
     await watch(page);
     const touch = await page.context().newCDPSession(page);
     const swipe = () => touch.send("Input.synthesizeScrollGesture", { x: 330, y: 400, xDistance: -240, yDistance: 0, speed: 1600, gestureSourceType: "touch", preventFling: true });

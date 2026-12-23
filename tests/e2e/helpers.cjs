@@ -552,4 +552,27 @@ async function lettersWhole(page, sel, { upTo = sel, floor = null } = {}) {
   return { same: cut.equals(free), ink: rows.dark.length > 0, below: (rows.h - 1 - rows.dark[rows.dark.length - 1]) * at.height / rows.h };
 }
 
-module.exports = { lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+// A finger's tap at the middle of a thing, where it stands. page.click() first scrolls its target into view, which
+// moves the page under a head that sticks; a finger does not.
+async function touch(page, sel) {
+  const b = await page.locator(sel).first().boundingBox();
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+}
+
+// A phone whose screens run under the clock and the camera: `top` points of inset there, 34 at the foot (none with 0).
+// The real thing in Chrome; WebKit has no such switch, so there the sheets are served with the inset written in.
+async function inset(page, top) {
+  const name = page.context().browser().browserType().name();
+  if (name === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: top ? 34 : 0 } });
+    return;
+  }
+  await page.route(/\/css\/[a-z-]+\.css(\?|$)/, async (route) => {
+    const r = await route.fetch();
+    const body = (await r.text()).replaceAll("env(safe-area-inset-top, 0px)", top + "px").replaceAll("env(safe-area-inset-bottom, 0px)", (top ? 34 : 0) + "px");
+    await route.fulfill({ response: r, body });
+  });
+}
+
+module.exports = { touch, inset, lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
