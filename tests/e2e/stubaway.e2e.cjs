@@ -217,19 +217,23 @@ module.exports = [
   },
   {
     name: "the covered bottom bar at 320: a thumb on the code drawn over the bar leaves the stub up (fix round 1, M4)",
-    viewport: { width: 320, height: 568 },
+    viewport: { width: 320, height: 460 }, // the same small phone in a Safari tab: the browser's own bars take about 108 px
     async run({ page }) {
       const be = await ticketed(["Mika", "Aron", "Tess"]);
       await ready(page, { backend: be, me: "Aron" });
       await showTicket(page);
-      // On a 568 px screen the lower part of Aron's code lies where the bar is under it: a point in that overlap.
+      // The stub scrolled so the middle of Aron's code lies over the middle of the bar, wherever the type above it ends.
       const at = await page.evaluate(() => {
-        const code = document.querySelector('#tix .pp-pg[data-who="Aron"] .stub-code').getBoundingClientRect();
+        const ov = document.querySelector("#tix .ov");
+        const code = document.querySelector('#tix .pp-pg[data-who="Aron"] .stub-code');
         const nav = document.getElementById("nav").getBoundingClientRect();
-        const x = code.left + code.width / 2, y = (nav.top + Math.min(code.bottom, nav.bottom)) / 2;
-        return { x, y, onCode: code.bottom > nav.top + 8 && !!document.elementFromPoint(x, y).closest(".stub-code") };
+        const mid = (r) => r.top + r.height / 2;
+        ov.scrollTop += mid(code.getBoundingClientRect()) - mid(nav);
+        const r = code.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = mid(nav);
+        return { x, y, overBar: r.top <= nav.top && r.bottom >= nav.bottom, onCode: document.elementFromPoint(x, y).closest(".stub-code") === code };
       });
-      assert.equal(at.onCode, true, "the code is over the bar there");
+      assert.deepEqual([at.overBar, at.onCode], [true, true], "the code is over the bar there");
       await page.mouse.click(at.x, at.y);
       await idle(page);
       assert.equal(await stubUp(page), true, "the stub stays up");

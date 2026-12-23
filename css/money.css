@@ -41,7 +41,7 @@
 .pt{font-variant-numeric:normal}
 .spot{position:relative;width:78px;height:78px;justify-self:end;border:0;background:none;padding:0;display:grid;place-items:center}
 .ghost{width:66px;height:66px;border-radius:50%;border:2px dashed rgba(47,74,30,.55);display:grid;place-items:center;
-  font-family:var(--narrow);font-size:32px;color:rgba(47,74,30,.32);transition:transform .15s ease-out,border-color .2s,color .2s}
+  font-family:var(--narrow);font-size:14.5px;font-weight:700;color:rgba(47,74,30,.32);transition:transform .15s ease-out,border-color .2s,color .2s}
 .spot:active .ghost{transform:scale(.97)}
 .spot.is-armed .ghost{border-style:solid;border-color:var(--shu);color:rgba(47,74,30,.6)}
 .stamp{position:absolute;inset:0;transform:rotate(var(--rot));mix-blend-mode:multiply;transition:filter 1.8s ease-out}

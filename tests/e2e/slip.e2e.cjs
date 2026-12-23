@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const P = require("../../backend/Pure.js");
-const { SEED: BASE, NOON12, open, until, text, expectText, visible } = require("./helpers.cjs");
+const { SEED: BASE, NOON12, open, until, text, expectText, visible, wordInRing } = require("./helpers.cjs");
 
 // Pictures are taken only when MAT_TAB_SHOTS names an output folder.
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
@@ -58,6 +58,16 @@ async function stubShare(page, how) {
 }
 
 module.exports = [
+  {
+    name: "the empty stamp spot: PAID stands whole in the middle of its ring",
+    viewport: { width: 320, height: 852 },
+    async run({ page }) {
+      await ready(page);
+      const w = await wordInRing(page, "#slip .spot .ghost");
+      assert.ok(w.air >= 4, "clear of the ring all round: " + JSON.stringify(w));
+      assert.ok(w.off <= 0.5, "in the middle: " + JSON.stringify(w));
+    },
+  },
   {
     name: "Simplify is on: one routed row, Mika → Tess $10.00, with its routing sentence",
     async run({ page }) {

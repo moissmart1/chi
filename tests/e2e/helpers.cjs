@@ -552,6 +552,21 @@ async function lettersWhole(page, sel, { upTo = sel, floor = null } = {}) {
   return { same: cut.equals(free), ink: rows.dark.length > 0, below: (rows.h - 1 - rows.dark[rows.dark.length - 1]) * at.height / rows.h };
 }
 
+// A word printed in a round ring: its drawn letters (the spacing after the last one is not ink) against the ring's
+// inner edge. { word, ring: their widths, air: the least room from a corner of the capitals to the ring, off: how far
+// the word's middle stands from the ring's }. Below 0 air a letter runs out of the ring.
+const wordInRing = (page, sel) => page.evaluate((sel) => {
+  const ring = document.querySelector(sel), cs = getComputedStyle(ring);
+  const words = document.createRange();
+  words.selectNodeContents(ring);
+  const w = words.getBoundingClientRect(), r = ring.getBoundingClientRect();
+  const right = w.right - (parseFloat(cs.letterSpacing) || 0), mid = r.left + r.width / 2;
+  const inner = r.width / 2 - parseFloat(cs.borderTopWidth);
+  const caps = parseFloat(cs.fontSize) * 0.74; // the height of a capital in both looks' faces
+  const px = (n) => Math.round(n * 10) / 10;
+  return { word: px(right - w.left), ring: px(inner * 2), air: px(inner - Math.hypot(Math.max(mid - w.left, right - mid), caps / 2)), off: px(Math.abs((w.left + right) / 2 - mid)) };
+}, sel);
+
 // A finger's tap at the middle of a thing, where it stands. page.click() first scrolls its target into view, which
 // moves the page under a head that sticks; a finger does not.
 async function touch(page, sel) {
@@ -575,4 +590,4 @@ async function inset(page, top) {
   });
 }
 
-module.exports = { touch, inset, lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+module.exports = { touch, inset, wordInRing, lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };

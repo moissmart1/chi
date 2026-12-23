@@ -7,7 +7,7 @@
 
 const shotPath = require("./shots.cjs");
 const assert = require("node:assert/strict");
-const { tok, SEED, NOON12, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { tok, SEED, NOON12, makeBackend, open, advance, until, text, expectText, visible, wordInRing } = require("./helpers.cjs");
 // The transfer look's colours, for cases that run with look C1 switched off.
 const tokT = (name) => tok(name, { look: false });
 
@@ -1290,3 +1290,24 @@ module.exports.push({
     assert.equal(await page.evaluate(() => window.__thuds), 0, "no thud for a tick refused");
   },
 });
+
+// The empty stamp spot beside Mark done: its word stands whole inside the ring, as the stamp that lands there sets it.
+// (It was printed at the size of a sister app's one-letter stamp, so the ring cut its last letter. Live to version 15.)
+for (const width of [320, 393, 430]) {
+  module.exports.push({
+    name: "at " + width + ": DONE beside Mark done stands whole in the middle of its ring, about as wide as on the stamp that lands there",
+    viewport: { width, height: 852 },
+    async run({ page }) {
+      await ready(page);
+      await openRow(page, "3");
+      const w = await wordInRing(page, row(3) + " .bw-tick .ghost");
+      assert.ok(w.air >= 4, "clear of the ring all round: " + JSON.stringify(w));
+      assert.ok(w.off <= 0.5, "in the middle: " + JSON.stringify(w));
+      await tapTick(page, "3");
+      await until(() => page.$(row(3) + ".is-landed .bw-spot .stamp"), "the stamp lands");
+      // The stamp turns and shrinks as it lands, so its word is measured in its own drawing (100 to the box's width).
+      const landed = await page.$eval(row(3) + ".is-landed .bw-spot", (b) => b.querySelector("text").textLength.baseVal.value * b.clientWidth / 100);
+      assert.ok(Math.abs(w.word - landed) <= 4, "the ring's word is " + w.word + " px wide, the stamp's " + landed);
+    },
+  });
+}
