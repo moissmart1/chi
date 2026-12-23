@@ -22,7 +22,7 @@
    active green on the table, the label small in capitals, the ticket's name in the
    narrow face, Show (or Buy) in the light green behind a dashed rule. ---------- */
 .phone.has-slot{--slot-h:76px}
-.ntk{--line:var(--key-hi);position:absolute;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom, 0px));z-index:6;height:76px;pointer-events:none;
+.ntk{--line:var(--key-hi);position:absolute;left:12px;right:12px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));z-index:6;height:76px;pointer-events:none;
   filter:none}
 /* The day above fades into the slot. */
 .ntk::before{content:none}
@@ -68,8 +68,8 @@
    inset too), and the undo line stands above it. :where() keeps that last rule
    as weak as .ubar alone, so every "a sheet is open: the undo line goes to the
    top" rule (.phone.you-open .ubar and the rest) still wins. */
-#vDays{padding-bottom:calc(150px + env(safe-area-inset-bottom, 0px) + var(--slot-h, 0px))} /* and above the back-to-top circle (css/totop.css) */
-:where(.phone.has-slot:not(.reg-open):has(#vDays.is-active)) .ubar{bottom:calc(86px + env(safe-area-inset-bottom, 0px) + var(--slot-h, 0px))}
+#vDays{padding-bottom:calc(var(--nav-h) + 68px + env(safe-area-inset-bottom, 0px) + var(--slot-h, 0px))} /* and above the back-to-top circle (css/totop.css) */
+:where(.phone.has-slot:not(.reg-open):has(#vDays.is-active)) .ubar{bottom:calc(var(--nav-h) + 4px + env(safe-area-inset-bottom, 0px) + var(--slot-h, 0px))}
 
 /* 320 px: a smaller seal, the Japanese label only for your own, words end in an ellipsis. */
 @media (max-width:350px){

@@ -548,6 +548,32 @@ cases.push({
   },
 });
 
+// The same with the line about a missing picture up: the tab starts 45 px lower, and Show ticket still stands
+// whole above the bar, on both sizes of phone the owner's trip is on.
+for (const viewport of [{ width: 390, height: 844 }, { width: 393, height: 852 }]) {
+  cases.push({
+    name: "a booking today with no time over today's timed ticket, the status line up, at " + viewport.width + " × " + viewport.height + ": Show ticket stands whole above the bar",
+    viewport,
+    async run({ page }) {
+      const backend = await caseBackend();
+      assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { tkRef: "TEST-0418" } })).ok, true); // Buy gloves
+      await ready(page, { backend });
+      await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+      await goTickets(page);
+      await picturesIn(page);
+      await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+      assert.equal(await page.evaluate(() => document.querySelectorAll(".pc-case .pc-none").length), 1, "the booking stands over it");
+      const g = await page.evaluate(() => {
+        const r = document.getElementById("pcShow").getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
+        return { bottom: r.bottom, nav: document.getElementById("nav").getBoundingClientRect().top, own: !!at && !!at.closest("#pcShow"), scrolled: document.getElementById("vTickets").scrollTop };
+      });
+      assert.equal(g.scrolled, 0, "read from the top of the tab");
+      assert.ok(g.bottom <= g.nav && g.own, "Show ticket is above the bar: " + JSON.stringify(g));
+    },
+  });
+}
+
 cases.push({
   name: "the picture of the tab at 390 wide, Before slip and every kind of slot",
   viewport: { width: 390, height: 844 },

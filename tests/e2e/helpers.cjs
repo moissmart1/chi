@@ -507,4 +507,14 @@ async function slideEnds(page, who) {
   };
 }
 
-module.exports = { slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+// What a finger can hit of each shown element of sel: from its middle, out to where a tap no longer lands on it.
+// A pill may be drawn 36 or 38 px tall and still answer over 44 (a ::before reaches past it), so its own box is not
+// the measure. The part under another key does not count, as it would not for a finger. Bring it into sight first.
+const touchBoxes = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const on = (px, py) => { const h = document.elementFromPoint(px, py); return !!h && (h === e || e.contains(h)); };
+  const out = (dx, dy) => { let n = 0; while (n < 400 && on(x + dx * (n + 0.5), y + dy * (n + 0.5))) n += 0.5; return n; };
+  return { e: e.id ? "#" + e.id : (e.className + " " + e.textContent.trim().slice(0, 18)).trim(), w: Math.round(out(-1, 0) + out(1, 0)), h: Math.round(out(0, -1) + out(0, 1)), drawn: Math.round(r.height * 10) / 10 };
+}), sel);
+
+module.exports = { touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };

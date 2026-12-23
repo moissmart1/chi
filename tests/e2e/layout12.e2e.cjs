@@ -314,7 +314,7 @@ cases.push({
 
 cases.push({
   // Version 13: on the next stop's own line, over its name, after the red Next.
-  name: "leave by: 14 px or more, on the line over the next stop's name",
+  name: "leave by: the label's size, on the line over the next stop's name",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const g = await page.evaluate((id) => {
@@ -322,7 +322,7 @@ cases.push({
       const lv = r.querySelector(".r-lv");
       return { size: parseFloat(getComputedStyle(lv).fontSize), words: lv.textContent, above: lv.getBoundingClientRect().bottom <= r.querySelector(".r-n").getBoundingClientRect().top + 1 };
     }, ID.garden);
-    assert.ok(g.size >= 14, "size " + g.size);
+    assert.equal(g.size, 11.5, "version 16: the strip is set in the label's size, white capitals on the day's ink");
     assert.match(g.words, /^Leave by \d\d:\d\d$/);
     assert.ok(g.above, "over the name");
   },

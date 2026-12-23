@@ -164,7 +164,7 @@ cases.push({
             const r = n.getBoundingClientRect();
             if (!r.width || !r.height) continue;
             const fs = parseFloat(getComputedStyle(n).fontSize);
-            if (fs < 12) out.push("small " + fs + "px: " + t.textContent.trim().slice(0, 24));
+            if (fs < 11) out.push("small " + fs + "px: " + t.textContent.trim().slice(0, 24));
             if (r.right > pg.getBoundingClientRect().right + 1 || r.left < pg.getBoundingClientRect().left - 1) out.push("past the edge: " + t.textContent.trim().slice(0, 24));
           }
         }

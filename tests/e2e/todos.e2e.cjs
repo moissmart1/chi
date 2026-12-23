@@ -1020,7 +1020,7 @@ module.exports.push({
     assert.equal(edge.top, "1px solid " + (c1 ? tok("--hair") : "rgb(0, 0, 0)"));
     assert.equal(edge.shadow, "none", "no inset highlight and no outer shadow");
     assert.equal(edge.bg, "none", "no gradient on the bar");
-    assert.equal(edge.height, 82);
+    assert.equal(edge.height, c1 ? 56 : 82, "version 16: the look's bar is 56 px");
     // Look C1's --bar-lit is its standing paper (--bg), the bar's own colour: there is no lit top edge to tint.
     assert.equal(edge.barLit, c1 ? edge.paper : "#241d19");
     // Look C1's unlit lamp is its hairline (--lamp-off: var(--hair)), whatever grey the look prints it in.

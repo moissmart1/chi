@@ -387,11 +387,11 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
    middle key, a little wider and taller, lit from inside. Each tab key has a lamp
    (its ::before) that is lit on the current one. The bar catches the table's
    lamp on its top edge; it paints nothing above or below it. */
-.nav{position:absolute;left:0;right:0;bottom:0;z-index:6;height:calc(82px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:6px;
+.nav{position:absolute;left:0;right:0;bottom:0;z-index:6;height:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:6px;
   padding:0 10px env(safe-area-inset-bottom, 0px);
   background:linear-gradient(var(--bar-lit),var(--ground) 60%);transition:opacity .16s;
   border-top:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,214,160,.07)}
-.nav button{position:relative;flex:1 1 0;min-width:0;height:56px;padding:8px 2px 0;border:0;border-radius:0;background:none;color:var(--dim);
+.nav button{position:relative;flex:1 1 0;min-width:0;height:var(--nav-key);padding:8px 2px 0;border:0;border-radius:0;background:none;color:var(--dim);
   display:grid;justify-items:center;align-content:center;font-weight:600;
   /* 15px, but a word like Before is about 4.2 em wide: on a narrow phone the label scales so it always sits whole inside its key. */
   font-size:min(15px,calc((100vw - 44px) / 21.8 - 1.67px));line-height:1.15;white-space:nowrap;
@@ -413,7 +413,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 /* Ring up: the middle key, a little wider and taller, no lamp of its own: the key itself is lit
    from inside, as a register's lit key is (its face the key grey, a warm light round its rim and
    through its words), not a filled paper block. */
-.nav .ring{flex:1.2 1 0;height:64px;padding:0 2px;background:var(--key);color:var(--lamp-lit);font-weight:800;text-shadow:0 0 6px var(--led);
+.nav .ring{flex:1.2 1 0;height:var(--nav-ring);padding:0 2px;background:var(--key);color:var(--lamp-lit);font-weight:800;text-shadow:0 0 6px var(--led);
   box-shadow:var(--key-edge), inset 0 0 0 1.5px rgba(255,216,154,.5), inset 0 0 16px rgba(255,178,92,.2), 0 0 14px -2px rgba(255,178,92,.35)}
 .nav .ring::before{display:none}
 /* Four keys (no Before or Tickets key): Ring up is last and the row is even. */

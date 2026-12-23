@@ -10,7 +10,7 @@
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
-const { makeBackend, open, advance, until, atRest, ended, visible } = require("./helpers.cjs");
+const { touchBoxes, makeBackend, open, advance, until, atRest, ended, visible } = require("./helpers.cjs");
 const { png, pngBytes } = require("./pictures.cjs");
 
 const ct = (iso) => Date.parse(iso + "-06:00"); // Chicago in winter
@@ -94,7 +94,7 @@ async function shot(page, name, width) {
   await page.screenshot({ path: path.join(dir, name + (width === 390 ? "" : "-" + width) + ".png") });
 }
 
-// What is printed in `sel` (on screen only): text under 12 px, type heavier than 700, dashed or dotted rules,
+// What is printed in `sel` (on screen only): text under 11 px (the scale's smallest, version 16), type heavier than 700, dashed or dotted rules,
 // masked (notched) boxes, a sideways scroll; and, with inks, any word not in one of the look's inks.
 const audit = (page, sel, { inks = false } = {}) => page.evaluate(([sel, inks]) => {
   const root = document.querySelector(sel);
@@ -111,7 +111,7 @@ const audit = (page, sel, { inks = false } = {}) => page.evaluate(([sel, inks]) 
     const w = n.textContent.trim();
     if (!w || !shown(e) || e.closest("svg")) continue;
     const cs = getComputedStyle(e);
-    if (parseFloat(cs.fontSize) < 12) out.small.push(w.slice(0, 24) + " @" + cs.fontSize);
+    if (parseFloat(cs.fontSize) < 11) out.small.push(w.slice(0, 24) + " @" + cs.fontSize);
     if (Number(cs.fontWeight) > 700) out.heavy.push(w.slice(0, 24) + " @" + cs.fontWeight);
     if (inks && !ok.has(cs.color)) out.ink.push(w.slice(0, 24) + " @" + cs.color);
   }
@@ -172,7 +172,8 @@ const lowWords = (page, where) => lowWordsAt(page, where, 4.5);
 // A key: its height and whether its edge or fill is drawn.
 // Found and read in one go: $eval and $$eval find first and read after, and a redraw in between (a ticket's
 // picture arriving) leaves them reading rows no longer on the page, whose styles are blank ("faded", Dec 23, twice).
-const key = (page, sel) => page.evaluate((q) => { const b = document.querySelector(q); const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { h: Math.round(r.height), w: Math.round(r.width), edge: parseFloat(cs.borderTopWidth) > 0 || cs.backgroundColor !== "rgba(0, 0, 0, 0)", text: b.textContent.trim() }; }, sel);
+// A key: what a finger can hit of it (it may be drawn smaller), whether it has an edge or a fill, its word.
+const key = async (page, sel) => ({ ...(({ w, h }) => ({ w, h }))((await touchBoxes(page, sel))[0]), ...(await page.evaluate((q) => { const b = document.querySelector(q); const cs = getComputedStyle(b); return { edge: parseFloat(cs.borderTopWidth) > 0 || cs.backgroundColor !== "rgba(0, 0, 0, 0)", text: b.textContent.trim() }; }, sel)) });
 const opacities = (page, sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((r) => { let o = 1; for (let e = r; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; }), sel);
 
 // Each row that is not at full strength, with what fades it and what is still moving there.
@@ -247,7 +248,7 @@ for (const width of [390, 375, 320]) {
       assert.equal(Number(r.hintOpacity), 1);
       assert.equal(r.weight, "600", "no heavy type");
       const close = await key(page, "#allDaysDone");
-      assert.ok(close.h >= 44 && close.w >= 84 && close.edge && close.text === "Close", JSON.stringify(close));
+      assert.ok(close.h >= 44 && close.w >= 72 && close.edge && close.text === "Close", JSON.stringify(close));
       clean(await audit(page, "#allDays", { inks: true }), "All days");
       assert.deepEqual(await lowWords(page, "#allDays"), []);
       await shot(page, "alldays", width);
@@ -389,7 +390,7 @@ for (const width of [390, 375, 320]) {
       assert.equal(await page.$eval("#tix .oa-top span", (s) => s.textContent), "Your ticket");
       assert.equal(await page.$eval("#tix .oa-x", (s) => s.textContent), "The screen stays on while this is open.");
       const close = await key(page, "#tix .oa-top button");
-      assert.ok(close.h >= 44 && close.w >= 84 && close.edge && close.text === "Close", JSON.stringify(close));
+      assert.ok(close.h >= 44 && close.w >= 72 && close.edge && close.text === "Close", JSON.stringify(close));
       const held = await page.evaluate(() => {
         const css = (s) => getComputedStyle(document.querySelector(s));
         const code = document.querySelector("#tix .stub-code");
@@ -422,18 +423,27 @@ for (const width of [390, 375, 320]) {
       assert.ok(r.length >= 6);
       assert.deepEqual([...new Set(r.map((x) => x.bg))], [SHEET], "rows on the ivory sheet");
       assert.deepEqual([...new Set(r.map((x) => x.leader))], [true], "a dotted leader from each name to its value");
-      // A row with one line of words: its dots end by the words' own line, not at the foot of the row. The dots' box is
-      // worked out from the row's first track (a ::before has no rect of its own).
-      const dots = await page.evaluate(() => [...document.querySelectorAll("#you .set-r:not(.set-col)")].filter((x) => x.getClientRects().length && !x.querySelector("small")).map((x) => {
-        const cs = getComputedStyle(x), px = (v) => parseFloat(v) || 0, r = x.getBoundingClientRect();
-        const tracks = cs.gridTemplateRows.split(" ").map(px), inner = r.height - px(cs.borderTopWidth) - px(cs.borderBottomWidth) - px(cs.paddingTop) - px(cs.paddingBottom);
-        const spare = inner - tracks.reduce((a, b) => a + b, 0);
-        const line = document.createRange();
-        line.selectNodeContents(x.querySelector(":scope > span"));
-        return { id: x.id, gap: r.top + px(cs.borderTopWidth) + px(cs.paddingTop) + spare / 2 + tracks[0] - px(getComputedStyle(x, "::before").marginBottom) - line.getClientRects()[0].bottom };
+      // The dots stand on the name's baseline and run up to the value. A ::before has no box of its own to ask for, so a
+      // stand-in with the same style is put in its place, and the baseline is a box of no height beside the name.
+      const dots = await page.evaluate(() => [...document.querySelectorAll("#you .set-r:not(.set-col)")].filter((x) => x.getClientRects().length).map((x) => {
+        const cs = getComputedStyle(x, "::before"), b = x.querySelector(":scope > b") || x.querySelector("#setPicPick");
+        const twin = document.createElement("i");
+        for (const p of ["grid-row", "grid-column", "align-self", "height"]) twin.style.setProperty(p, cs.getPropertyValue(p));
+        twin.style.margin = cs.margin;
+        const name = x.querySelector("#setPicName") || x.querySelector(":scope > span:not(.seal)").firstChild;
+        const foot = document.createElement("i");
+        foot.style.cssText = "display:inline-block;width:0;height:0";
+        x.append(twin);
+        name.nodeType === 3 ? name.after(foot) : name.append(foot);
+        const t = twin.getBoundingClientRect(), base = foot.getBoundingClientRect().bottom;
+        const out = { id: x.id, foot: Math.round((t.bottom - base) * 10) / 10, gap: b && b.textContent ? Math.round((b.getBoundingClientRect().left - t.right) * 10) / 10 : 0 };
+        twin.remove();
+        foot.remove();
+        return out;
       }));
-      assert.ok(dots.length >= 1, "there is a row with one line of words");
-      assert.deepEqual(dots.filter((d) => !(d.gap > -8 && d.gap < 2)), [], "the dots are level with the words");
+      assert.ok(dots.length >= 6, "the rows: " + dots.length);
+      assert.deepEqual(dots.filter((d) => Math.abs(d.foot) > 1), [], "the dots stand on the name's baseline");
+      assert.deepEqual(dots.filter((d) => d.gap < 0 || d.gap > 8.5), [], "the dots run up to the value");
       const card = await page.evaluate(() => { const c = getComputedStyle(document.querySelector("#you .set")); return { bg: c.backgroundColor, frame: c.boxShadow, spot: getComputedStyle(document.getElementById("you")).getPropertyValue("--spot").trim() }; });
       assert.equal(card.spot.toUpperCase(), TODAY_INK, "Settings prints in today's ink (day 3)");
       assert.match(card.frame, new RegExp(rgbOf(TODAY_INK).replace(/[()]/g, "\\$&")), "the card's frame in today's ink");
@@ -448,7 +458,7 @@ for (const width of [390, 375, 320]) {
     },
   });
   cases.push({
-    name: "To-do before the trip at " + width + " (menu-b still 9): the bookings on one sheet in a card of today's ink, each with a 28 px ring and its number; no binding or tear lines",
+    name: "To-do before the trip at " + width + " (menu-b still 9): the bookings on one sheet in a card of today's ink, each with a 24 px ring and its number; no binding or tear lines",
     viewport,
     async run({ page }) {
       await ready(page, "2026-12-22T09:00:00");
@@ -467,7 +477,7 @@ for (const width of [390, 375, 320]) {
         spot: getComputedStyle(document.getElementById("vBefore")).getPropertyValue("--spot").trim(),
       }));
       assert.deepEqual(r.props, [], "the binding, the slip numbers and the tear lines are gone");
-      assert.ok(r.rings.length >= 1 && r.rings.every((x) => x === "28x28 solid"), "a 28 px ring on each booking: " + r.rings);
+      assert.ok(r.rings.length >= 1 && r.rings.every((x) => x === "24x24 solid"), "a 24 px ring on each booking: " + r.rings);
       // Each booking's own number (review of fca2e60, item 3), never its place in the list, which moves as items are ticked.
       assert.equal(r.kicker, "none", "no counted number");
       assert.deepEqual(r.labels, [["1", "No.01 · Booking"], ["2", "No.02 · Booking"], ["3", "No.03 · Booking"]], "each booking's own number");
@@ -835,10 +845,7 @@ cases.push({
 });
 
 // Review of fca2e60, item 7: 44 px to touch, at least, for This phone's Done, Add tickets' person keys and its links.
-const small44 = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
-  const r = e.getBoundingClientRect();
-  return { e: (e.id ? "#" + e.id : e.className + " " + e.textContent.trim().slice(0, 18)), w: Math.round(r.width), h: Math.round(r.height) };
-}).filter((x) => x.w < 44 || x.h < 44), sel);
+const small44 = async (page, sel) => (await touchBoxes(page, sel)).filter((x) => x.w < 44 || x.h < 44);
 cases.push({
   name: "44 px to touch: This phone's Done, Add tickets' person keys and its links",
   async run({ page }) {

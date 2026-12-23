@@ -167,10 +167,10 @@ module.exports = [
       await ready(page);
       await openCard(page, "2037-12-12");
       await expectFullCard(page);
-      assert.ok((await size(page, "#stay .sy-name")) >= 28, "the name is large: " + (await size(page, "#stay .sy-name")));
+      assert.ok((await size(page, "#stay .sy-name")) >= 22, "the name is the title: " + (await size(page, "#stay .sy-name")));
       assert.equal(await text(page, "#stay .sy-name"), "Asakusa hotel");
       assert.equal(await text(page, "#stay .sy-ad"), ADDRESS);
-      assert.ok((await size(page, "#stay .sy-ad")) >= 20, "the address is large: " + (await size(page, "#stay .sy-ad")));
+      assert.ok((await size(page, "#stay .sy-ad")) >= 17, "the address is a name's size (version 16): " + (await size(page, "#stay .sy-ad")));
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stayDone", "focus on Done");
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "Done closes it" });
@@ -269,7 +269,7 @@ module.exports = [
       await railOn(page, 4);
       await openCard(page, "2037-12-13");
       assert.equal(await text(page, "#stay .sy-name"), "Niseko lodge");
-      assert.ok((await size(page, "#stay .sy-name")) >= 28);
+      assert.ok((await size(page, "#stay .sy-name")) >= 22);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-ad").length), 0, "no empty address line");
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#stay *")].filter((n) => !n.children.length && n.textContent.trim() === "Niseko lodge").length), 1, "the name is not printed twice");
       const t = await cardText(page);

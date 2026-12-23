@@ -94,7 +94,7 @@ async function fixedMarkOnOneLine(page) {
   assert.equal(mark.all, "Fixed time", "the mark is the words alone");
   assert.equal(mark.sky, "14:00Fixed time");
   assert.equal(mark.lines, 1, "the time and Fixed time are on one line");
-  assert.ok(mark.size >= 12, "12 px or more: " + mark.size);
+  assert.ok(mark.size >= 11.5, "the label size: " + mark.size); // version 16: a label is 11.5
 }
 
 async function seedWithSky(patch) {
