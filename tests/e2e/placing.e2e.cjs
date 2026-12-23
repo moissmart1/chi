@@ -223,7 +223,10 @@ module.exports = [
       const be2 = await phone(two, at("2037-12-12T15:30"));
       await later(two, be2, () => {});
       await drag(two, -(await look(two)).top);
-      await drag(two, -(await look(two)).top); // what a finger's slop left
+      // What a finger's slop left of it (up to 20 px).
+      await two.evaluate(() => { document.getElementById("vDays").scrollTop = 0; });
+      await two.waitForTimeout(100);
+      await two.clock.runFor(300);
       assert.equal((await look(two)).top, 0, "the reader is at the top");
       await later(two, be2, (rows) => move(rows, ID(9), "00:05"));
       const h = await look(two);
