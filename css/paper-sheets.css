@@ -171,7 +171,9 @@
 .sy .r-map,.sy .r-map.alt{font:var(--t-key)}
 .sy .r-btns > .r-map.sy-map{border-color:var(--ps-key);background:var(--ps-key);color:var(--ps-on-ink)}
 .sy .r-btns > *:active{transform:none;opacity:.8}
-.sy .r-map.sy-tel .sy-telno{font-weight:600;border-left-width:1px}
+/* Half the card is too narrow for "Call | +1-312-555-0100" on one line, which broke the word into letters: the number goes under it. */
+.sy .r-btns > .sy-tel{flex-direction:column;overflow-wrap:normal}
+.sy .r-map.sy-tel .sy-telno{margin:0;padding:0;border:0;font-weight:600;overflow-wrap:anywhere}
 .sy .r-map.sy-cp{font:var(--t-key)}
 /* Show to driver and Show booking: rows across the card, the name, a dotted leader, its mark (›, or the nights). */
 .stay :is(.drv,.bk-key){display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;width:100%;min-height:46px;margin:14px 0 0;padding:11px 0;
