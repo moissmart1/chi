@@ -438,8 +438,11 @@ button.r-ml{cursor:pointer}
 .r-ml-b{display:block;min-width:0}
 .r-ml-l{display:block;margin-bottom:2px}
 .r-ml-n{display:block;font:var(--t-name);color:var(--ink)}
-.r-ml-n:has(> .r-ml-k){position:relative;overflow:hidden;padding-right:4.6em}
-.r-ml-n:has(> .r-ml-k)::after{content:"";display:inline-block;width:100%;height:4px;margin:0 -100% 0 .55em;vertical-align:baseline;opacity:.5;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x}
+.r-ml-n:has(> .r-ml-k){position:relative;overflow:hidden}
+/* The name's last word, its leader and the room for "2 suggestions" (5em, clear of the word) are one piece:
+   the lines above it have the row's whole width. */
+.r-ml-z{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.r-ml-z::after{content:"";display:inline-block;width:30em;height:4px;margin:0 -25em 0 .55em;vertical-align:baseline;opacity:.5;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x}
 .r-ml-k{position:absolute;right:0;bottom:0;z-index:1;padding-left:.5em;background:var(--surf);font:italic 400 16px/1.42 var(--f);color:var(--ink2)}
 .r-ml-s{display:block;margin-top:2px;font:var(--t-body);color:var(--ink2)}
 .chev{display:none}
@@ -1015,7 +1018,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
   :is(#vDays,.ed-lay,.x-lay) .bar .sq span{width:24px;height:24px;font-size:13.5px;line-height:24px}
   :is(#vDays,.ed-lay,.x-lay) .bar .sq::before,:is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) .sq::before{background-size:28px 28px}
   .r-n,.r-ml-n:has(> .r-ml-k){padding-right:0;overflow:visible;overflow-wrap:normal}
-  .r-n::after,.r-ml-n:has(> .r-ml-k)::after{content:none}
+  .r-n::after,.r-ml-z::after{content:none}
   .r-n > .r-tm,.r-ml-k{position:static;display:block;padding-left:0}
   .r.is-next .r-n{overflow-wrap:normal}
   .tk-route{font-size:30px}

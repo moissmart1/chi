@@ -511,7 +511,7 @@ cases.push({
       meal("2037-12-13", { rank: "", status: "included", time: "08:00" }),
     ] };
     await ready(page, { seed, nowMs: NOON11, own: "Mika", storage: { "chi.where": "off" } });
-    const rows = (date) => page.evaluate((sel) => [...document.querySelectorAll(sel + ' .r-ml[data-meal="breakfast"]')].map((r) => [r.tagName, [...r.querySelector(".r-ml-n").childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""), (r.querySelector(".r-ml-s") || {}).textContent || "", r === r.parentElement.firstElementChild]), tk(date));
+    const rows = (date) => page.evaluate((sel) => [...document.querySelectorAll(sel + ' .r-ml[data-meal="breakfast"]')].map((r) => [r.tagName, [...r.querySelector(".r-ml-n").childNodes].filter((n) => !(n.classList && n.classList.contains("r-ml-k"))).map((n) => n.textContent).join(""), (r.querySelector(".r-ml-s") || {}).textContent || "", r === r.parentElement.firstElementChild]), tk(date));
     assert.deepEqual(await rows(D10), [], "the arrival day");
     assert.deepEqual(await rows("2037-12-11"), [["DIV", "With the room", "At the hotel, 06:45 to 09:15", true]]);
     assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .r-ml").classList.contains("is-done"), tk("2037-12-11")), true, "gone by at 13:00");

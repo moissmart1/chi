@@ -225,6 +225,33 @@ module.exports = [
     },
   },
   {
+    name: "the suggestions count never covers a name, at 390, 360 and 320: the words end clear of it, on as few lines as they need",
+    async run({ page }) {
+      const names = ["Kissa Hinode", "The Example Pancake House", "Corner Griddle and Coffee Bar", LONG, "Made-up Grill by the River Bend", "Pannenkoekenhuisjeaanderivier"];
+      const days = [11, 12, 13, 14, 16, 17];
+      const meals = days.flatMap((d, i) => [M(D(d), "lunch", 1, names[i], ""), M(D(d), "dinner", 1, names[i], ""), M(D(d), "dinner", 2, "Ramen Kogane", "")]);
+      await ready(page, at(D(12), "08:00"), { seed: seed({ meals }) });
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const r = await page.evaluate(() => [...document.querySelectorAll("#rail button.r-ml")].map((row) => {
+          const n = row.querySelector(".r-ml-n"), k = n.querySelector(".r-ml-k"), kb = k.getBoundingClientRect();
+          const words = [];
+          const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+          for (let t; (t = walk.nextNode()); ) {
+            if (k.contains(t)) continue;
+            const g = document.createRange();
+            g.selectNodeContents(t);
+            words.push(...g.getClientRects());
+          }
+          const beside = words.filter((w) => w.bottom > kb.top + 2 && w.top < kb.bottom - 2);
+          return { name: n.textContent, gap: Math.round(kb.left - Math.max(...beside.map((w) => w.right), 0)), out: words.some((w) => w.right > n.getBoundingClientRect().right + 0.5) };
+        }));
+        assert.equal(r.length, days.length * 2);
+        assert.deepEqual(r.filter((x) => x.gap < 0 || x.out), [], "at " + width);
+      }
+    },
+  },
+  {
     name: "another day than today: nothing faded, no next meal",
     async run({ page }) {
       await ready(page, at(D(12), "11:40"));

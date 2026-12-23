@@ -739,8 +739,10 @@ function mealRowEl(entry, mealNow) {
     const k = el("span", "r-ml-k", w.count);
     k.setAttribute("aria-hidden", "true");
     name.append(k);
-  }
-  name.append(w.name);
+    // Its last word goes with the leader (.r-ml-z), so only the last line leaves the count its room.
+    const cut = w.name.lastIndexOf(" ") + 1;
+    name.append(w.name.slice(0, cut), el("span", "r-ml-z", w.name.slice(cut)));
+  } else name.append(w.name);
   body.append(el("small", "r-ml-l", w.label), name);
   if (w.line) body.append(el("span", "r-ml-s", w.line));
   b.append(body);
