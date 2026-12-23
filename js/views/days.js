@@ -100,7 +100,7 @@ import { stripFor } from "../board.js";
 import { settleState } from "./slip.js";
 import { pinOn } from "./compass.js";
 import { doorPaper } from "./staycard.js";
-import { doorNow, nightsShort, nightsLong } from "../staywords.js";
+import { doorNow, nightsShort, nightsLong, withHotelBreakfast } from "../staywords.js";
 import { ownerOf } from "../check.js";
 import { mealsFor, mealNow } from "../meals.js";
 import { rateLine, houseLine, datedLine } from "../daypage.js";
@@ -151,8 +151,9 @@ const withoutLead = (html) => html.replace(LEAD, "$1$2$3").replace(LEFT, "$1$2")
 // node, and only those words change, so
 // focus, its photo, a height change under way and a screen reader are left
 // alone. Only rows that changed otherwise, or moved, are touched.
-// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same.
-const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.dataset.meal : "");
+// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same. Breakfast may have
+// two: the hotel's own (a div) and the picks (a button).
+const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.tagName + ":" + r.dataset.meal : "");
 function patchRows(rows, fresh) {
   const old = new Map();
   for (const r of rows.children) if (rowKey(r)) old.set(rowKey(r), r);
@@ -1734,8 +1735,9 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         model.me = s.me;
       }
       // The meal line (option B): the day's three meals from the Meals tab, and
-      // which is next on today's ticket (moves twice a day at most).
-      const meals = viewer ? null : mealsFor(s.meals, day.date);
+      // which is next on today's ticket (moves twice a day at most). The hotel's free
+      // breakfast stands first, read from the note of the stay slept in the night before.
+      const meals = viewer ? null : withHotelBreakfast(mealsFor(s.meals, day.date), stays, day.date);
       if (meals) {
         model.meals = meals;
         model.mealNow = mealNow(state, now.minutes);
