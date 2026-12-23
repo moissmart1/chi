@@ -507,8 +507,16 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const box = el("div", "pc-none");
     box.append(el("b", "", held(k.title)), el("span", "", [day, k.time].filter(Boolean).join(" · ")));
     const whose = k.other ? k.other + "’s booking" : "";
-    const ref = (whose ? [whose, k.ref] : [k.ref ? "Booking ref " + k.ref : "", k.name ? "under " + k.name : ""]).filter(Boolean).join(" · ");
-    if (ref) box.append(el("span", "", ref));
+    // The reference is always whole; whom it is under stays on one line, its end cut if it must be (Show booking has
+    // it all), so the ticket below keeps its key above the bar.
+    const refs = whose ? [whose, k.ref].filter(Boolean).join(" · ") : k.ref ? "Booking ref " + k.ref : "";
+    const under = !whose && k.name ? "under " + k.name : "";
+    if (refs || under) {
+      const line = el("span", under ? "pc-refs" : "", under ? "" : refs);
+      if (under && refs) line.append(el("span", "", refs + " ·"), " ");
+      if (under) line.append(el("span", "pc-under", under));
+      box.append(line);
+    }
     if (whose) box.append(el("span", "", otherSay(k, k.other)));
     win.append(box);
     const show = button("pc-show");

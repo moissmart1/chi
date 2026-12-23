@@ -9,7 +9,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept, touchBoxes } = require("./helpers.cjs");
+const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept, touchBoxes, inset } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Pictures of the case are taken only when MAT_TAB_SHOTS names an output folder.
@@ -573,6 +573,46 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 393, height: 852 }
     },
   });
 }
+
+// The same on the owner's phone (a Home Screen icon, 59 and 34 points of inset), the booking's name, reference and
+// the name it is under all long: only that last one is cut, on one line, and the booking's own card has it whole.
+cases.push({
+  name: "a long booking today over today's timed ticket, the status line up, at 393 × 852 with the phone's insets: Show ticket stands whole above the bar, only the name it is under is cut",
+  viewport: { width: 393, height: 852 },
+  async run({ page }) {
+    const TITLE = "Made-up winter lantern show, late entry";
+    const REF = "TEST-0418-7731-QX";
+    const UNDER = "Mika Example-Samplewood, a party of two at the late door"; // three lines with its reference, were it whole
+    const backend = await caseBackend();
+    assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { title: TITLE, tkRef: REF, tkName: UNDER } })).ok, true);
+    await inset(page, 59);
+    await ready(page, { backend });
+    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await goTickets(page);
+    await picturesIn(page);
+    await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+    const g = await page.evaluate(() => {
+      const r = document.getElementById("pcShow").getBoundingClientRect();
+      const box = document.querySelector(".pc-case .pc-none"), under = box.querySelector(".pc-under");
+      const lines = (n) => { const g = document.createRange(); g.selectNodeContents(n); return new Set([...g.getClientRects()].map((c) => Math.round(c.top))).size; };
+      const cut = [...box.querySelectorAll("b, span")].filter((n) => getComputedStyle(n).display !== "inline" && n.scrollWidth > n.clientWidth + 1).map((n) => n.className);
+      const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
+      return { bottom: r.bottom, nav: document.getElementById("nav").getBoundingClientRect().top, own: !!at && !!at.closest("#pcShow"),
+        text: [...box.children].map((n) => n.textContent), under: under ? lines(under) : 0, cut, net: document.getElementById("net").getBoundingClientRect().height };
+    });
+    assert.deepEqual(g.text, [TITLE, "Sat Dec 12", "Booking ref " + REF + " · under " + UNDER]);
+    assert.ok(g.net >= 44, "the status line is up: " + g.net);
+    assert.ok(g.bottom <= g.nav && g.own, "Show ticket is above the bar: " + JSON.stringify(g));
+    assert.equal(g.under, 1, "whom it is under is one line");
+    assert.deepEqual(g.cut.filter((c) => c !== "pc-under"), [], "nothing else is cut");
+    // Its own card has the whole of it, uncut.
+    await page.click('.pc-case .pc-show[data-act="booking"]');
+    await until(() => page.evaluate((u) => {
+      const n = [...document.querySelectorAll("body *")].reverse().find((x) => !x.closest(".pc-case") && x.getClientRects().length && x.textContent.includes(u));
+      return !!n && (getComputedStyle(n).display === "inline" || n.scrollWidth <= n.clientWidth + 1);
+    }, UNDER), "the booking's own card has the whole name");
+  },
+});
 
 cases.push({
   name: "the picture of the tab at 390 wide, Before slip and every kind of slot",

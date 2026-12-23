@@ -380,6 +380,9 @@
 .pc-none{min-height:0;padding:16px 0;border:0;color:var(--ps-text2);text-align:left;justify-items:start}
 .pc-none b{font:var(--t-name);color:var(--ps-text)}
 .pc-none span{font:var(--t-body);color:var(--ps-text2)}
+.pc-refs{display:flex;flex-wrap:wrap;column-gap:.28em;max-width:100%;min-width:0}
+.pc-refs > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.pc-refs > .pc-under{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A booking over its Show booking key: no taller than it needs, so a ticket for the same day shows its key too. */
 .pc-win:has(+ .pc-show) .pc-none{padding:12px 0 4px}
 /* The foot: tonight's stay, still to book, documents; plain rows with an underlined word. The stay: its label over
