@@ -759,6 +759,8 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* A tip: a separate small card with an edge in the day's ink, flat and straight (the tilt and the deep shadow
    were the Japan look's paper tag). Got it stays a 44 px key. */
 .tip{padding:10px 6px 10px 14px;border:1.5px solid var(--spot, var(--accent));background:var(--sheet-paper);color:var(--ink);box-shadow:none;transform:none;animation:ed-fade 160ms ease-out both}
+/* The dates' tag is as tall as the running head it hangs over, no more (js/views/tips.js). */
+.tip[data-tip="squares"]{padding-block:0}
 .tip::before{width:12px;height:12px;background:var(--sheet-paper);border:solid var(--spot, var(--accent));border-width:1.5px 0 0 1.5px}
 .tip.is-up::before{top:-7.5px}
 .tip.is-down::before{bottom:-7.5px;transform:translateX(-50%) rotate(225deg)}

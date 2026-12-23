@@ -1899,8 +1899,9 @@ function start() {
       if (!still(1000)) return squaresSoon();
       const pager = document.getElementById("pager");
       if (pager && pager.querySelectorAll(".sq").length >= 2) tip("squares", pager, "below");
-      // The day-number tag (#190) takes its turn once the squares tag is spent (one tag at a time).
-      if (!tipsOff && !tipDue("squares")) tip("dayCount", daysKey(), "below");
+      // The day-number tag (#190) takes its turn once the squares tag is spent (one tag at a time), or where that
+      // one has no room (js/views/tips.js place).
+      if (!tipsOff && (!tipDue("squares") || !tips.current())) tip("dayCount", daysKey(), "below");
     }, 1500);
   };
   // The receipt's Find tag: Money shown, six lines or more, the Find line whole inside the phone. Looked at on a tab change,

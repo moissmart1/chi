@@ -67,9 +67,9 @@ module.exports = [
       await tag(page, backend, SQUARES);
       const info = await page.evaluate(() => {
         const t = document.querySelector(".tip");
-        const p = document.getElementById("pager").getBoundingClientRect();
+        const p = document.getElementById("pager").parentElement.getBoundingClientRect(); // the dates' line, by its rule
         const r = t.getBoundingClientRect();
-        return { role: t.getAttribute("role"), below: r.top >= p.bottom, button: t.querySelector("button").textContent, h: t.querySelector("button").getBoundingClientRect().height, dim: document.querySelectorAll(".veil:not([hidden]), .scrim:not([hidden])").length };
+        return { role: t.getAttribute("role"), below: r.top >= p.bottom && r.top <= p.bottom + 8, button: t.querySelector("button").textContent, h: t.querySelector("button").getBoundingClientRect().height, dim: document.querySelectorAll(".veil:not([hidden]), .scrim:not([hidden])").length };
       });
       assert.deepEqual(info, { role: "status", below: true, button: "Got it", h: info.h, dim: 0 });
       assert.ok(info.h >= 44, "44 px to touch: " + info.h);
@@ -318,6 +318,31 @@ module.exports = [
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg").length === 11), "the tickets draw again");
       await tag(page, backend, SQUARES);
+    },
+  },
+  {
+    name: "the squares tag points at the dates: it hangs under their own line, ends within the head and is clear of Next, even at the top of its room",
+    viewport: { width: 393, height: 852 },
+    async run({ page }) {
+      const backend = await days(page);
+      await tag(page, backend, SQUARES);
+      const look = () => page.evaluate(() => {
+        const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+        const tip = document.querySelector(".tip"), t = box(".tip"), dates = box("#pager"), line = document.getElementById("pager").parentElement.getBoundingClientRect(); // its keys reach past the rule, to the touch
+        const x = t.left + parseFloat(tip.style.getPropertyValue("--px"));
+        const next = document.querySelector("#rail .r.is-next").getBoundingClientRect().top - t.bottom;
+        return { gap: Math.round(t.top - line.bottom), at: x >= dates.left && x <= dates.right, foot: t.bottom - box("#vDays > .bar").bottom, next, key: document.querySelector(".tip button").getBoundingClientRect().height };
+      });
+      const check = (g) => {
+        assert.ok(g.gap >= 0 && g.gap <= 8 && g.at, "it points at the dates: " + JSON.stringify(g));
+        assert.ok(g.foot <= 2 && g.key >= 44, "within the head: " + JSON.stringify(g));
+        assert.ok(g.next >= 0, "clear of Next: " + JSON.stringify(g));
+      };
+      check(await look());
+      // Next as high as the page ever puts it: 8 px under the head.
+      await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop += document.querySelector("#rail .r.is-next").getBoundingClientRect().top - document.querySelector("#vDays > .bar").getBoundingClientRect().bottom - 8; });
+      await until(() => page.evaluate(() => !!document.querySelector(".tip")), "the tag stays with the head");
+      check(await look());
     },
   },
   {

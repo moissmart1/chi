@@ -12,6 +12,7 @@
 //   its notch at the anchor's middle, and put again on resize, scroll and every
 //   class change.
 //   It counts as shown once, when it is drawn.
+//   The squares tag hangs from the dates' own line and ends within the head of Days, or does not come.
 // - "Got it", and Escape pressed with the focus on the tag, end it for good. used(id): the person did the thing
 //   (whether or not the tag was up): ended for good. The tag closes by itself,
 //   not ended, when its anchor goes away (a sheet shut, another screen).
@@ -22,6 +23,7 @@
 import { KEY, TIPS, parseKept, due, shown, finish } from "../tips.js";
 
 const GAP = 9;
+const DATES_GAP = 3; // under the dates: the pointer stands in their line's own room
 const SIDE = 12;
 const WIDE = 300;
 // What always keeps a tag away: the first-open paper and the no-key gate, the stamp that comes up, the undo bar, the arrival-night door (#183).
@@ -66,14 +68,17 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
   // the other side. False when it fits on neither (nothing is drawn, nothing is counted).
   function place() {
     if (!cur) return false;
-    const { anchor, node, host } = cur;
+    const { id, anchor, node, host } = cur;
     const p = phone.getBoundingClientRect();
     const hr = host === phone ? p : host.getBoundingClientRect();
     const r = anchor.getBoundingClientRect();
     // An anchor in the head of Days (the date, a day of the week strip): the tag stands clear of the whole head,
     // under its rule, never on the days it is explaining; its pointer still marks the anchor across.
+    // The dates themselves (the squares tag): it hangs from their own line, over the running head, and has to end
+    // within the head, clear of the day's first stop; where it cannot (a larger type, a one-line head) it does not come.
     const head = anchor.closest("#vDays > .bar");
-    const rv = head ? head.getBoundingClientRect() : r;
+    const dates = head && id === "squares" ? anchor.parentElement : null;
+    const rv = (dates || head || anchor).getBoundingClientRect();
     const w = Math.min(WIDE, p.width - SIDE * 2);
     node.style.width = w + "px";
     const mid = r.left + r.width / 2 - p.left;
@@ -81,6 +86,13 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
     node.style.left = Math.round(left - (hr.left - p.left)) + "px";
     node.style.setProperty("--px", Math.max(16, Math.min(w - 16, mid - left)) + "px");
     const h = node.offsetHeight;
+    if (dates) {
+      const t = rv.bottom + DATES_GAP;
+      if (t + h > head.getBoundingClientRect().bottom + 2 || t + h > p.bottom) return false;
+      node.style.top = Math.round(t - hr.top) + "px";
+      node.classList.toggle("is-up", true); // toggle, never add: add writes the class each time, which the watch above hears
+      return true;
+    }
     const above = rv.top - p.top - h - GAP;
     const below = rv.bottom - p.top + GAP;
     const fits = (t) => t >= 0 && t + h <= p.height;
