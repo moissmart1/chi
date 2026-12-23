@@ -23,6 +23,7 @@ const WEBKIT_FILES = [
   "days", // the Days pages and their glide
   "flightbags", // a flight's cut-off ladder and bags on its stub
   "frames", // the photo frames on the stop and ride cards
+  "netinset", // the no-signal strip below the clock of a Home Screen app
   "passcase", // the pass case friends open at the ticket gate
   "photodesk", // Photos
   "slip", // the settlement slip

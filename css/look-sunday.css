@@ -498,7 +498,10 @@ button.r-ml{cursor:pointer}
 /* The line at the very top (no signal, a picture not downloaded): the look's label type and a plain key. */
 .net,.net.is-led,.net.is-amber{font:600 13px/1.3 var(--narrow);text-shadow:none;color:var(--ink)}
 .net.is-led::before,.net.is-led.is-amber::before{box-shadow:none}
-.net{min-height:44px}
+/* It starts below the clock of a Home Screen icon with a top inset (its ground is .phone::before), and has no inset in its
+   own height: the screens add the inset themselves (css/base.css .view), so they meet its foot. */
+.net{top:var(--inset-t);min-height:44px}
+.net > span{padding-block:6px} /* plain words can take three lines on a narrow phone */
 .net-w{min-height:44px;padding-block:6px}
 /* The words are a 44 px key: the strip adds no padding of its own over and under it (one line is 45 px, not 61). */
 .net:has(> .net-w){padding-block:0}
