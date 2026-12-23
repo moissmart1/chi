@@ -171,11 +171,11 @@ const cases = [
       assert.equal(await count(page, '#pager .sq.is-done'), 0, "nothing used yet");
       await shot(page, "day-1145.png", { top: true });
       // The minute timer moves the clocks without redrawing the ticket.
-      await page.evaluate((s) => { document.querySelector(s + " .d-facts .zs").__kept = true; }, D1);
+      await page.evaluate((s) => { document.querySelector(s + " .tk-day").__kept = true; }, D1);
       await page.clock.fastForward(60000);
       await until(async () => (await clocks(page, D1))[0] === "11:46", "the clock moves");
       assert.deepEqual(await clocks(page, D1), ["11:46", "10:46Wed"]);
-      assert.equal(await page.evaluate((s) => document.querySelector(s + " .d-facts .zs").__kept === true, D1), true, "the clocks were not redrawn");
+      assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-day").__kept === true, D1), true, "the ticket was not redrawn");
       // Tickets: the first flight in Used, the second in the window.
       await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
       await page.click("#ticketsBtn");

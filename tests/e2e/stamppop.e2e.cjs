@@ -321,7 +321,7 @@ module.exports = [
       await quiet(page);
       await page.reload();
       await quiet(page);
-      await page.getByRole("button", { name: /Today’s stamp is open/ }).click();
+      await page.locator("#stampBtn.is-lit").click();
       await atRest(page, "#book");
       assert.equal(await page.locator('#bookGrid .bk-cell[data-def="' + TODAY + '"].is-have').count(), 0);
       await page.click("#bookDone");

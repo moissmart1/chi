@@ -68,9 +68,11 @@ const who = (page, n) => page.evaluate((i) => {
 const stampsDrawn = (page) => page.locator("#bookGrid .bk-st").count();
 
 // The Placemat key's tap target, in px: how far a tap above and below the drawn pill still lands on it
-// (version 13: a 36 px outlined pill whose ::before reaches 5 px past it, css/look-sunday.css).
+// (a 38 px outlined pill whose ::before reaches past it, css/look-sunday.css).
+// Brought to the middle first: it is at the day's foot (version 16).
 const target = (page) => page.evaluate(() => {
   const b = document.getElementById("stampBtn");
+  b.scrollIntoView({ block: "center" });
   const r = b.getBoundingClientRect();
   const x = r.left + r.width / 2;
   const on = (y) => b.contains(document.elementFromPoint(x, y));

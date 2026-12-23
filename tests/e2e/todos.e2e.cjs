@@ -402,6 +402,34 @@ module.exports = [
     },
   },
   {
+    // Version 16: one line on the first day, after its first sheet of stops, wherever that sheet comes from.
+    name: "Before you go on the first day: after the first sheet at first, when another phone's stop makes a new first sheet, gone with the last booking, back in its place when one comes back",
+    async run({ page }) {
+      const backend = await ready(page, { go: false });
+      const D1 = '#rail .pg:first-child .d-later';
+      const parts = () => page.evaluate((s) => [...document.querySelector(s).children].map((n) => n.dataset.part || n.className.split(" ").find((c) => c !== "tk-blk") || ""), D1);
+      const say = () => page.evaluate((s) => { const n = document.querySelector(s + " > .tk-pre"); return n ? n.textContent : null; }, D1);
+      const after = (p) => p.indexOf("tk-pre") === 1 && p.filter((x) => x === "tk-pre").length === 1 && p[0] !== "tk-add";
+      await until(async () => /^Before you go\. 4 bookings still open/.test((await say()) || ""), "the line shows");
+      const was = await parts();
+      assert.ok(after(was), "after the first sheet: " + was);
+      const first = await page.evaluate((s) => document.querySelector(s).firstElementChild.textContent, D1);
+      // A stop before any of the day's others, added on another phone.
+      assert.equal((await backend.call("addStop", { stop: { id: "earlystop01", date: "2037-12-10", time: "05:30", title: "Early train" } }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return page.evaluate((s) => !!document.querySelector(s + ' .r[data-id="earlystop01"]'), D1); }, "the new stop shows", 15000);
+      assert.ok(after(await parts()), "after a refresh: " + (await parts()));
+      assert.notEqual(await page.evaluate((s) => document.querySelector(s).firstElementChild.textContent, D1), first, "the first sheet did change");
+      for (const id of ["1", "2", "3", "4"]) assert.equal((await backend.call("tickTodo", { id }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return (await say()) === null; }, "gone with the last booking", 15000);
+      assert.equal((await backend.call("untickTodo", { id: "3" }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return /^Before you go\. 1 booking still open/.test((await say()) || ""); }, "back with a booking", 15000);
+      assert.ok(after(await parts()), "back in its place: " + (await parts()));
+      // The whole line is the way to the list.
+      await page.click(D1 + " > .tk-pre");
+      await until(async () => (await onScreen(page)) === "vBefore", "the list opens");
+    },
+  },
+  {
     name: "Tick it off: the stamp lands with its thud, the planner is written, the row moves to done; History has it and its Undo brings it back",
     async run({ page }) {
       const backend = await ready(page);

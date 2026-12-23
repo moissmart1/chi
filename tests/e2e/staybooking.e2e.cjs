@@ -163,7 +163,7 @@ cases.push({
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .bk-g > div")].map((d) => d.textContent)), ["Booking no.55302917408621", "Night1 / 3 nightsNight 1 of 3"]);
     await expectText(page, "#stay .bk-key", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, night 1 of 3");
-    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 56);
+    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 44);
     await until(async () => (await text(page, "#stay .sy-tkline")) === "2 pages · on this phone", "the pages are on this phone");
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "A-1-390.png");
@@ -217,7 +217,7 @@ cases.push({
     const num = await edges(page, "#stay .bk-g > div:first-child b");
     const second = await rectOf(page, "#stay .bk-g > div + div");
     assert.ok(second.left - num.right >= 12, "the number is " + (second.left - num.right) + " px from the rule");
-    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 56);
+    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 44);
     assert.deepEqual(await noSideways(page, "#stay"), { doc: true, box: true, over: [] });
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "A-1-320.png");

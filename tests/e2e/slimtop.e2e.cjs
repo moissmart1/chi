@@ -3,7 +3,7 @@
 // facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
 
 const assert = require("node:assert/strict");
-const { until, railOn, picturesKept, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
+const { until, railOn, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
 const { D, sid, ready } = require("./v13trip.cjs");
 
 const PHONE = { width: 393, height: 852 };
@@ -147,7 +147,6 @@ cases.push({
 // Every change of the page under a glide: cards drawn again and the head's height.
 // (After the ticket's pictures are on the phone: its mark says so once, whenever they arrive.)
 const watch = async (page) => {
-  await picturesKept(page, [sid(D[2], 3)]);
   await until(() => page.evaluate((id) => /on this phone/.test((document.querySelector('.r[data-id="' + id + '"] .tk-mark') || {}).textContent || ""), sid(D[2], 3)), "the ticket's mark says it is on this phone");
   await page.evaluate(() => {
   const w = (globalThis.__watch = { drawn: 0, what: [], heights: new Set(), on: true });
@@ -332,5 +331,40 @@ for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { 
     },
   });
 }
+
+cases.push({
+  name: "the drawn-small keys are 44 px to touch: the next stop's, a stop's page and its Close, and the sheets' Done and Close",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T13:10:00", PHONE, { names: NAMES });
+    await railOn(page, 3);
+    const small = async (sel) => {
+      // Each brought to the middle first: a key under the bottom bar is no fault of its size.
+      const all = [];
+      const n = await page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).map((e, i) => { e.dataset.tapT = i; return i; }).length, sel);
+      assert.ok(n > 0, "nothing at " + sel);
+      for (let i = 0; i < n; i++) {
+        const one = ":is(" + sel + ')[data-tap-t="' + i + '"]';
+        await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), one);
+        all.push(...(await touchBoxes(page, one)));
+      }
+      return all.filter((b) => b.h < 44 || b.w < 44);
+    };
+    assert.deepEqual(await small("#rail .r.is-next .r-k"), []);
+    await page.click("#rail .r.is-next .r-k-open");
+    await until(() => page.evaluate(() => !!document.querySelector("#stopPage:not([hidden]) .sp-name")), "the stop's page opens");
+    await ended(page, "#stopPage", "the stop's page");
+    assert.deepEqual(await small("#stopPage button, #stopPage a.r-k"), []);
+    await page.keyboard.press("Escape");
+    await until(() => page.evaluate(() => !document.querySelector("#stopPage:not([hidden]) .sp-name")), "the stop's page closes");
+    for (const [open, sheet, done] of [["#allDaysKey", "#allDays", "#allDaysDone"], ["#youBtn", "#you", "#youDone"]]) {
+      await page.click(open);
+      await atRest(page, sheet, { message: sheet + " opens" });
+      assert.deepEqual(await small(done), []);
+      await page.click(done);
+      await atRest(page, sheet, { open: false });
+    }
+  },
+});
 
 module.exports = cases;

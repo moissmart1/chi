@@ -93,6 +93,7 @@ module.exports = [
     // Version 13: the Days head with its squares stays on screen above the rows, so Days can no longer
     // scroll them out of view; the old "the tag waits until they are in view" has no case left on Days.
     name: "the squares stay on screen with Days scrolled, and the squares tag comes without scrolling back",
+    viewport: { width: 390, height: 600 }, // short enough for the made-up days to scroll
     async run({ page }) {
       const backend = await days(page);
       await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });

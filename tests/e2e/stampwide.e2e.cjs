@@ -31,12 +31,13 @@ const box = (page, sel) => page.evaluate((s) => { const r = document.querySelect
 
 module.exports = [
   {
-    name: "on a computer the way in sits in the Days pane's bar and the book opens inside the Days pane",
+    name: "on a computer the way in sits at the foot of the Days pane's day and the book opens inside the Days pane",
     viewport: { width: 1440, height: 900 },
     mobile: false,
     async run({ page }) {
       await ready(page);
       const phone = await box(page, "#phone");
+      await page.evaluate(() => document.getElementById("stampBtn").scrollIntoView({ block: "center" }));
       const btn = await box(page, "#stampBtn");
       const days = await box(page, "#vDays");
       // The tap target, not the drawn key: version 13's look draws a 36 px key whose hit area reaches 5 px

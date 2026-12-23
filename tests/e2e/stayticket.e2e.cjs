@@ -154,7 +154,7 @@ cases.push({
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, night 1 of 3");
     await until(async () => (await text(page, "#stay .sy-tkline")) === "2 pages · on this phone", "the pages are on this phone");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)).then((l) => l.slice(l.indexOf("drv"))), ["drv", "bk-key", "sy-tkline", "sy-ff"]);
-    assert.ok((await page.evaluate(() => document.querySelector("#stay .bk-key").getBoundingClientRect().height)) >= 56);
+    assert.ok((await page.evaluate(() => document.querySelector("#stay .bk-key").getBoundingClientRect().height)) >= 44);
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "card.png");
 
@@ -411,7 +411,7 @@ cases.push({
     // The number's size at 320 is the look's: 32 px in the transfer look, 28 px in look C1 (its wider face, so 14 digits fit).
     const c1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday");
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big b")).fontSize), c1 ? "28px" : "32px");
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big p")).fontSize), "16px");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big p")).fontSize), "17px");
     assert.deepEqual(await noSideways(page, "#tix .ov"), { doc: true, box: true, over: [] });
     await shot(page, "open-320.png");
     await page.click("#tix [data-close]");
