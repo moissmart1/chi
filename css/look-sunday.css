@@ -172,9 +172,10 @@ body{font-weight:400;font-size:15px;line-height:1.38}
 .rh-k i{font:400 22px/1 var(--f)}
 .rh-k:active{opacity:.7;transition:opacity 80ms}
 .rh-m{grid-column:2;grid-row:1;display:grid;gap:1px;min-width:0;text-align:center;font-size:0}
-.rh-m > *{display:block;min-width:0;overflow:hidden;overflow:clip;overflow-clip-margin:4px;text-overflow:ellipsis;white-space:nowrap}
+/* A long name is cut at its side only: cut above and below too, the box shaved the tails of a g and a y. */
+.rh-m > *{display:block;min-width:0;overflow:hidden;overflow:clip visible;text-overflow:ellipsis;white-space:nowrap}
 .dh-d{font:var(--t-lab);letter-spacing:.07em;text-transform:uppercase;font-variant-numeric:lining-nums tabular-nums;color:var(--ink-day)}
-.dh-t{font:var(--t-title);line-height:1.2;color:var(--ink)}
+.dh-t{margin-bottom:3px;font:var(--t-title);line-height:1.2;color:var(--ink)} /* 3 px: the tails stand clear of the rule under the head */
 .dh-t:empty{display:none}
 .set-seal{flex-direction:row;gap:6px;position:relative;padding:6px 12px;font:600 13px/1 var(--narrow);color:var(--ink);letter-spacing:.01em}
 .set-seal::after{content:"";position:absolute;inset:6px 0;border:1px solid var(--muted);border-radius:var(--rad);pointer-events:none}
@@ -897,7 +898,8 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 @keyframes ed-up{from{transform:none}to{transform:translateY(-100%)}}
 @keyframes ed-fade{from{opacity:0}to{opacity:1}}
 @keyframes ed-out{from{opacity:.7}to{opacity:0}}
-@keyframes ed-set{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+/* It stays on when it is done, so it reaches past the line on every side: the tails of a g and a y hang below it. */
+@keyframes ed-set{from{clip-path:inset(-.4em 100% -.4em -.4em)}to{clip-path:inset(-.4em)}}
 
 /* The New Year's Extra (js/views/extra.js): over whatever screen is open. */
 /* It starts below the top strip (--net-h, 0 with no strip: js/views/net.js), which stands over every screen. */

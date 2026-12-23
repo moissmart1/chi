@@ -3,7 +3,7 @@
 // facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
 
 const assert = require("node:assert/strict");
-const { until, railOn, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
+const { until, railOn, touchBoxes, lettersWhole, text, atRest, ended } = require("./helpers.cjs");
 const { D, sid, ready } = require("./v13trip.cjs");
 
 const PHONE = { width: 393, height: 852 };
@@ -141,6 +141,26 @@ cases.push({
       return { cut: n.scrollWidth > n.clientWidth, over: getComputedStyle(n).textOverflow, h: r(".dh-t").height, bar: r(".bar").height, clear: r(".dh-t").left >= r(".rh-prev > span").right && r(".dh-t").right <= r(".rh-next > span").left };
     });
     assert.deepEqual({ ...g, h: g.h < 30, bar: Math.abs(g.bar - 97) <= 1 }, { cut: true, over: "ellipsis", h: true, bar: true, clear: true }, JSON.stringify(g));
+  },
+});
+
+cases.push({
+  name: "the day's name keeps the whole of its g, y, f and p, drawn, on every day and at 320, with clear paper over the coloured rule",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE, { names: NAMES });
+    for (const size of [PHONE, { width: 320, height: 568 }]) {
+      await page.setViewportSize(size);
+      for (let i = 0; i < 7; i++) {
+        await goTo(page, i);
+        await until(async () => (await page.locator("#vDays .dh-t").textContent()) === NAMES[i], "the head says " + NAMES[i]);
+        await ended(page, "#vDays", "Days");
+        // The picture ends at the head's line, where the coloured rule begins.
+        const g = await lettersWhole(page, "#vDays .dh-t", { upTo: ".bar-3", floor: "#vDays .bar-3" });
+        assert.deepEqual({ same: g.same, ink: g.ink }, { same: true, ink: true }, NAMES[i] + " at " + size.width);
+        assert.ok(g.below >= 2, NAMES[i] + ": " + g.below + " px of paper under the tails");
+      }
+    }
   },
 });
 

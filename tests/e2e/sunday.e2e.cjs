@@ -7,7 +7,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { tok, WITH_PLAN, makeBackend, open, advance, until, ended, railOn, text, expectText } = require("./helpers.cjs");
+const { lettersWhole, tok, WITH_PLAN, makeBackend, open, advance, until, ended, railOn, text, expectText } = require("./helpers.cjs");
 
 const SHOTS = process.env.MAT_C1_SHOTS || "";
 // A picture is of the screen at rest: finite animations (the edition's drop, the stamp's thud) have ended.
@@ -469,6 +469,8 @@ cases.push({
 
 // ---- the three big moments ----
 
+const same = (g) => ({ same: g.same, ink: g.ink });
+
 const started = (page) => until(() => page.evaluate(() => !!globalThis.__matTest && globalThis.__matTest.started === true), "the start's open check has run");
 const D11 = "2037-12-11";
 const DAY2 = ct("2037-12-11T09:30:00");
@@ -490,6 +492,9 @@ cases.push({
       under: document.getElementById("vDays").classList.contains("ed-under"),
       punch: document.querySelectorAll(".pn").length,
     }));
+    // The headline is wiped in with a clip-path that stays when it is done: it may not shave a g or a y.
+    await ended(page, "#edition", "the edition");
+    for (const n of [1, 2]) assert.deepEqual(same(await lettersWhole(page, "#edition .ed-h span:nth-child(" + n + ")")), { same: true, ink: true }, ed.h[n - 1]);
     assert.deepEqual(ed, { k: "This morning’s edition", h: ["Friday,", "December 11"], go: "Open today’s page", rows: ["Yesterday", "First today"], under: true, punch: 0 });
     // The first stop's time once, then its name (lane D: a row's line also carries its time at the right, .r-tm).
     const firstToday = await page.evaluate(() => document.querySelectorAll("#edition .ed-l li span")[1].textContent);
@@ -640,6 +645,8 @@ cases.push({
       rows: [...document.querySelectorAll("#extra .ed-l li")].map((li) => li.querySelector("b").textContent + ": " + li.querySelector("span").textContent),
       nug: document.querySelector("#extra .nug b").textContent,
     }));
+    await ended(page, "#extra", "the Extra");
+    assert.deepEqual(same(await lettersWhole(page, "#extra .x-h")), { same: true, ink: true }, x.h);
     assert.deepEqual(x, {
       bar: "Extra",
       k: "Chicago, Jan. 1, 2027 · 00:00",
