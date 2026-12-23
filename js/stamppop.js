@@ -19,7 +19,7 @@
 // among the day stamps, from 1.
 
 import { stateOf, usableDefs } from "./stampbook.js";
-import { tripNow, stopInstant, arrivalStay, dayBefore } from "./plan.js";
+import { tripNow, stopInstant, arrivalStay, dayBefore, NIGHT_ENDS_MIN } from "./plan.js";
 import { slotModel } from "./nextticket.js";
 import { passCase } from "./passcase.js";
 
@@ -56,7 +56,7 @@ export function dueStamp(state, nowMs, { owner = false, dismissedDay = "" } = {}
 // the roll call, or "day", as dueStamp gives it) must stay down; it waits in
 // the book and is tried again at the next open. The roll call keeps the rule
 // of version 63, the 3 hours before a ticket, and nothing else (fix round 1:
-// the new rules are for day stamps). A day stamp has all three.
+// the new rules are for day stamps). A day stamp has all four.
 // - Before a ticket: the person's next ticket (js/nextticket.js slotModel) is
 //   within POP_BEFORE_MS, or has begun and is still the next one (the owner,
 //   2026-11-29). One with no time keeps it down all its day, and for a ticket
@@ -70,6 +70,8 @@ export function dueStamp(state, nowMs, { owner = false, dismissedDay = "" } = {}
 //   hotel change; the night before may be the eve's), from ARRIVE_FROM_MIN
 //   local that day to ARRIVE_UNTIL_MIN the next morning. Two rows with the
 //   same name are one stay (a second booking at the same hotel).
+// - Before 04:00 (NIGHT_ENDS_MIN), every night: it is still last night, and
+//   the way back to the hotel (js/staywords.js doorNow) is not to be covered.
 // Local is the Days clock (plan.js tripNow). Pure: callers pass the instant;
 // have(pictureId) says whether a picture is on this phone (passCase's own).
 
@@ -122,7 +124,7 @@ export function popQuiet(state, nowMs, have = () => false, kind = "day") {
   };
   if (quietly(() => ticketBefore(state, nowMs, have))) return true;
   if (kind !== "day") return false;
-  return quietly(() => ticketAfter(state, nowMs, have)) || quietly(() => arrivalNight(state, nowMs));
+  return quietly(() => tripNow(state, nowMs).minutes < NIGHT_ENDS_MIN) || quietly(() => ticketAfter(state, nowMs, have)) || quietly(() => arrivalNight(state, nowMs));
 }
 
 // A short return leaves the card alone. A new open puts a finished card away.

@@ -776,7 +776,7 @@ function start() {
     ready: { model: () => ready.model(), subscribe: (fn) => ready.subscribe(fn) },
     isBusy: popBusy,
     // Never at the door (js/stamppop.js popQuiet, #183): the person's next ticket within 3 hours; for a day
-    // stamp also the hour after one, and arrival night from the trip's first day on.
+    // stamp also the hour after one, arrival night from the trip's first day on, and every night before 04:00.
     quiet: (due) => popQuiet(store.state, Date.now(), (x) => !!keep && keep.have(x), due.kind),
     owner: () => tripCheck.owner(),
     // Put down: a board that waited for it is tried now (moments, below).
