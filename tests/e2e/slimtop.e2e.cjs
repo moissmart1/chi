@@ -372,6 +372,10 @@ cases.push({
       return all.filter((b) => b.h < 44 || b.w < 44);
     };
     assert.deepEqual(await small("#rail .r.is-next .r-k"), []);
+    // Its frame is one ink all round, the last row on its sheet or not.
+    const frames = await page.evaluate(() => { const n = document.querySelector("#rail .r.is-next"), next = n.nextElementSibling, ink = () => { const c = getComputedStyle(n); return new Set(["Top", "Right", "Bottom", "Left"].map((s) => c["border" + s + "Width"] + " " + c["border" + s + "Color"])).size; };
+      const out = [ink()]; const rest = []; while (n.nextSibling) { rest.push(n.nextSibling); n.nextSibling.remove(); } out.push(n.matches(":last-child"), ink()); n.after(...rest); return out; });
+    assert.deepEqual(frames, [1, true, 1]);
     await page.click("#rail .r.is-next .r-k-open");
     await until(() => page.evaluate(() => !!document.querySelector("#stopPage:not([hidden]) .sp-name")), "the stop's page opens");
     await ended(page, "#stopPage", "the stop's page");

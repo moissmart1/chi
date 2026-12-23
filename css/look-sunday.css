@@ -400,6 +400,7 @@ button.r-ml{cursor:pointer}
    the leave-by time on the left and how long that is on the right; under it, on the day's tint, the name set
    large with its leader and time, the way there, its line, its history note, its ticket line and its keys. */
 .r.is-next{display:block;margin:4px calc(-1 * (14px + var(--next-bleed))) 6px calc(-1 * (14px + var(--next-bleed)));padding:0 calc(13px + var(--next-bleed)) 12px calc(13px + var(--next-bleed));border:0;border-inline:var(--next-frame) solid var(--next-rule);border-block:var(--next-frame) solid var(--next-rule);border-radius:0;background:var(--next-bg);color:var(--next-ink);--surf:var(--next-bg)}
+.r.is-next:last-child{border-bottom:var(--next-frame) solid var(--next-rule)} /* over days.css, whose last row had a line in black */
 .r.is-next + *{border-top:0}
 .r-nx{display:flex;align-items:center;gap:0;flex-wrap:wrap;min-height:30px;margin:0 calc(-13px - var(--next-bleed)) 9px;padding:5px 13px;background:var(--next-rule);color:var(--sheet-paper);font:var(--t-lab);letter-spacing:.08em;text-transform:uppercase}
 .r-nx .r-lv{display:inline;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
