@@ -3,8 +3,8 @@
 // facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
 
 const assert = require("node:assert/strict");
-const { until, railOn, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
-const { D, ready } = require("./v13trip.cjs");
+const { until, railOn, picturesKept, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
+const { D, sid, ready } = require("./v13trip.cjs");
 
 const PHONE = { width: 393, height: 852 };
 const NAMES = ["Landing day", "Lakefront & blues", "Lincoln Park", "Skyline & comedy", "Garden & shops", "New Year’s Eve", "Flying home"];
@@ -145,7 +145,11 @@ cases.push({
 });
 
 // Every change of the page under a glide: cards drawn again and the head's height.
-const watch = (page) => page.evaluate(() => {
+// (After the ticket's pictures are on the phone: its mark says so once, whenever they arrive.)
+const watch = async (page) => {
+  await picturesKept(page, [sid(D[2], 3)]);
+  await until(() => page.evaluate((id) => /on this phone/.test((document.querySelector('.r[data-id="' + id + '"] .tk-mark') || {}).textContent || ""), sid(D[2], 3)), "the ticket's mark says it is on this phone");
+  await page.evaluate(() => {
   const w = (globalThis.__watch = { drawn: 0, what: [], heights: new Set(), on: true });
   const bar = document.querySelector("#vDays > .bar");
   const o = new MutationObserver((l) => { const cards = l.filter((m) => m.target.closest && m.target.closest("#rail .d-card"));
@@ -154,7 +158,8 @@ const watch = (page) => page.evaluate(() => {
   o.observe(document.getElementById("rail"), { childList: true, subtree: true });
   const tick = () => { w.heights.add(Math.round(bar.getBoundingClientRect().height)); if (w.on) requestAnimationFrame(tick); };
   tick();
-});
+  });
+};
 const watched = (page) => page.evaluate(() => { const w = globalThis.__watch; w.on = false; return { drawn: w.drawn, what: w.what, heights: [...w.heights] }; });
 const landed = (page) => page.evaluate(() => {
   const rail = document.getElementById("rail");
@@ -279,6 +284,8 @@ cases.push({
       if (g.gap < 4 || g.gap > 24) say("the name and the key are not together");
       if (!g.seen) say("the key is under the bottom bar at the day's end");
       if (g.under) say("the back-to-top circle covers it");
+      // A short day's foot goes up under the head at the view's very end: to touch it is brought to the middle.
+      await page.evaluate(() => document.getElementById("stampBtn").scrollIntoView({ block: "center" }));
       const [t] = await touchBoxes(page, "#stampBtn");
       if (!t || t.h < 44 || t.w < 44) say("to touch " + JSON.stringify(t));
     }

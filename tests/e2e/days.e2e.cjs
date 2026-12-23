@@ -46,8 +46,8 @@ const stopsOn = (date, n, tag, every = 60) => Array.from({ length: n }, (_, i) =
   gettingThere: "Take the Yamanote line two stops, then walk five minutes.",
   travelMin: 10,
 }));
-// A long day, a short one, a long one: Dec 12 (ten stops), Dec 13 (two), Dec 14 (ten).
-const LONG_SHORT_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-13", "2037-12-14"].includes(s.date)), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-13", 2, "two"), ...stopsOn("2037-12-14", 10, "tnx")] };
+// A long day, a short one, a long one: Dec 12 (fifteen stops), Dec 13 (six), Dec 14 (fifteen).
+const LONG_SHORT_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-13", "2037-12-14"].includes(s.date)), ...stopsOn("2037-12-12", 15, "ten"), ...stopsOn("2037-12-13", 6, "two"), ...stopsOn("2037-12-14", 15, "tnx")] };
 // Today, then two longer days: Dec 12 (ten stops), Dec 14 and Dec 15 (twenty each).
 const THEN_LONGER = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-14", "2037-12-15"].includes(s.date)), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-14", 20, "twa", 40), ...stopsOn("2037-12-15", 20, "twb", 40)] };
 const TWO_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => s.date !== "2037-12-12" && s.date !== "2037-12-13"), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-13", 9, "nine")] };
