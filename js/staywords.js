@@ -26,8 +26,9 @@
 //   day, { from: "06:45", to: "09:15" }, read strictly from the stay's note
 //   ("Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45."), or null
 //   when any part of that sentence is not understood, or the note says more
-//   about breakfast: the word again anywhere ("No breakfast on Sundays"), or a
-//   day or an hour in a sentence after it.
+//   about breakfast: the word again anywhere ("No breakfast on Sundays"), "no"
+//   before it, or a sentence after it that names a meal or starts with a day, a
+//   date or hours.
 // - withHotelBreakfast(meals, stays, date): the day's meals (js/meals.js
 //   mealsFor, or null) with that breakfast first, from the stay slept in the
 //   night before; as they were when there is none, or the Sheet's own row
@@ -161,8 +162,24 @@ const HOURS_RE = new RegExp("^(?:daily|every day|(" + DAY_WORD + ")(?:" + TO + "
 const BREAKFAST_FROM = 4 * 60;
 const BREAKFAST_TO = 12 * 60;
 
-// A day or an hour in a later sentence: it may be another breakfast's, so it is not guessed at.
-const WHEN_RE = new RegExp("\\b(?:" + DAY_WORD + "s?|tues?|weds|thurs?|daily|(?:week|holi|every ?)days?|weekends?|noon|(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.?\\s+\\d+)\\b|\\d:\\d|\\d\\s*[ap]\\.?m\\b|\\d\\s*(?:[–-]|to)\\s*\\d|\\b(?:from|until|till|by|at|before|after)\\s+\\d", "i");
+// A later sentence that could be about breakfast too, so the hours are not guessed at: it names the meal, or it
+// starts with a day, a date or hours ("Sat–Sun 7:15–10:45", "Closed on Sundays", "Dec 31: 8 to 10"). Any other
+// sentence is about something else, whatever hours it holds ("Check-out 11:00"). A short day name is one only
+// with hours, another day, a comma or a colon after it, or nothing: "Sun terrace" is no Sunday.
+const MEAL_RE = /\b(?:breakfasts?|brunch|buffet|meals?)\b/i;
+const LEAD = "(?:(?:on|from|until|till|by|at|before|after|and|but|except|only|not|no|closed|later|earlier|it|it[’']s|is|served|starts|opens?|also|note|for|during)\\b:?\\s*)";
+const CLOCK = "(?:\\d{1,2}[:.]\\d\\d|\\d{1,2}\\s*[ap]\\.?m\\b|\\d{1,2}\\s*(?:[–-]|to\\b)\\s*\\d)";
+const SHORT_DAY = "(?:mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun|daily|every ?day)\\b";
+const LONG_DAY = "(?:(?:" + DAY_NAMES.join("|") + "|weekday|weekend|holiday)s?|christmas|new year(?:[’']?s)?)\\b";
+const MONTH = "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*";
+const DAY_TAIL = "(?:\\s*[,:]|\\s*$|\\s*(?:[–&/-]|and\\b|to\\b)\\s*(?:" + SHORT_DAY + "|" + LONG_DAY + ")|\\s*(?:(?:from|until|till|at|only|after|before)\\s+)*\\d)";
+const WHEN_RE = new RegExp(
+  "^(?:" + LEAD + "*(?:" + CLOCK + "|" + SHORT_DAY + DAY_TAIL + "|" + LONG_DAY + "(?:" + DAY_TAIL + "|.*(?:\\d|\\b(?:later|earlier|closed|no|not|none|only)\\b))" +
+  "|" + MONTH + "\\.?\\s+\\d|\\d{1,2}(?:st|nd|rd|th)?\\s+" + MONTH + "\\b|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}/\\d)" +
+  "|" + LEAD + "+" + LONG_DAY + "|" + LEAD + "+\\d{1,2}\\s*$)", "i");
+const aboutBreakfast = (words) => MEAL_RE.test(words) || words.split(/[;!?·\n]+/).some((x) => WHEN_RE.test(x.replace(/^[\s("“*•–-]+/, "")));
+// "No breakfast included", "ask if breakfast included": not a yes.
+const NOT_A_YES = /\b(?:no|not|non|never|without|if|whether|unless|\w+n[’']t)\b[^.;!?\n]*$/i;
 
 export function hotelBreakfast(stay, date) {
   if (typeof date !== "string" || !DATE_RE.test(date)) return null;
@@ -171,7 +188,7 @@ export function hotelBreakfast(stay, date) {
   const said = note.split(/\bbreakfast included\b/i);
   if (said.length !== 2) return null;
   const [sentence, ...rest] = said[1].replace(/^\s*:/, "").split(/\.(?=\s|$)/);
-  if (rest.some((x) => WHEN_RE.test(x))) return null;
+  if (NOT_A_YES.test(said[0]) || rest.some(aboutBreakfast)) return null;
   const [y, m, d] = date.split("-").map(Number);
   const today = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday is 0
   const dayNo = (w) => DAY_NAMES.findIndex((n) => n.startsWith(w.slice(0, 3).toLowerCase()));

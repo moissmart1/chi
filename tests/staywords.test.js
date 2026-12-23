@@ -103,9 +103,23 @@ test("hotelBreakfast: null when the note says anything else about breakfast; oth
     "Sat–Sun 7:15–10:45.", "Weekends from 8.", "Sundays till 11am.", "Closed on Tuesday.", "Dec 12: 8 to 10.", "Pool on the roof. Holidays 8–10.",
     "No breakfast on the last day.", "The breakfast room is on floor 2.",
   ]) assert.equal(hours(SAID + " " + more, 12), null, more);
+  for (const more of [
+    "Sundays are later.", "Not on Sundays.", "Closed Sun.", "Later on Saturday.", "On Sat & Sun from 8.", "Sun, 8:00–10:00.", "Sunday: ask.", "Saturday it starts at 8:00.",
+    "Dec 12 has other hours.", "12 December from 8:00.", "8:00–10:00 on weekends.", "From 8am on Saturday.", "Served 8 to 10 on holidays.", "Pool on the roof; Sat–Sun 8:00–10:00.",
+    "The meal starts later on Saturday.", "Brunch on Sundays.",
+  ]) assert.equal(hours(SAID + " " + more, 12), null, more);
+  for (const no of ["No breakfast included: daily 6:45–9:15.", "Breakfast not included: daily 6:45–9:15.", "Rates without breakfast included: daily 6:45–9:15.", "Ask if breakfast included: daily 6:45–9:15."]) assert.equal(hours(no, 12), null, no);
+  assert.equal(hours("No city fee. " + SAID, 12), "06:45 09:15", "a no in the sentence before is another matter");
   assert.equal(hours("No breakfast on Sundays. " + SAID, 12), null, "said before it too");
   assert.equal(hours("Breakfast is on floor 2. " + SAID, 12), null);
   for (const more of ["Pool on the roof.", "Ask at the desk for towels.", "Room 1204, floor 12.", "Quiet street."]) assert.equal(hours(SAID + " " + more, 12), "06:45 09:15", more);
+  // Hours and days of other things.
+  for (const more of [
+    "Check-in 15:00, check-out 11:00.", "Check-out 11:00 Sun Dec 13.", "The desk can hold bags until 15:00.", "Sun terrace open until 21:00.", "Sun loungers from 9:00.", "Sat-nav: use the back gate.",
+    "Pool 7:00–22:00, Sat–Sun to 23:00.", "Quiet hours after 22:00.", "Daily housekeeping until 14:00.", "21 or over to check in.", "24-hour desk.",
+  ]) assert.equal(hours(SAID + " " + more, 12), "06:45 09:15", more);
+  const LONG = "Check-in 15:00 Mon Dec 7, check-out 10:30 Sun Dec 13. Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45. Bring a photo card to check in; 18 or over. No city fee. Check-in from 15:00. Check-out 10:30. Holding bags isn’t confirmed: ask the desk to hold them until 16:00.";
+  assert.deepEqual([8, 9, 10, 11, 12, 13].map((d) => hours(LONG, d)), [...Array(4).fill("06:45 09:15"), "07:15 10:45", "07:15 10:45"], "every morning of a stay whose note goes on to other things");
   assert.equal(hours("Front desk all night. Check-in from 15:00, Mon–Sun. Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45.", 12), "07:15 10:45", "days and hours before it are other things");
 });
 
