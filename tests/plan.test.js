@@ -76,6 +76,9 @@ test("directions start from where the phone is: no origin, ever", () => {
 test("links from the Sheet", () => {
   assert.equal(safeHref("https://example.test/a"), "https://example.test/a");
   for (const bad of ["javascript:alert(1)", "data:text/html,x", " https://x.test", "https://x .test", "", null, 7]) assert.equal(safeHref(bad), "");
+  // https only (review, 2026-12-22): a plain http link is refused; the live trip has none.
+  for (const bad of ["http://example.test/a", "HTTP://example.test/a"]) assert.equal(safeHref(bad), "", bad);
+  assert.equal(safeHref("HTTPS://example.test/a"), "HTTPS://example.test/a");
 });
 test("the header copes with a sparse or hand-edited day", () => {
   assert.deepEqual(header({ date: "2037-12-13", city: "Niseko" }), { line: null, colour: null, ink: null, route: null, city: "Niseko", title: "" });
@@ -235,14 +238,19 @@ test("leave-by from where you are: on time, close, late", () => {
   const walk = walkMinutes(m);
   assert.equal(walk, 20); // 1350 m along the grid at a winter 70 m a minute = 19.3, up
   // 13:20; leave at 13:40 -> in 20 min.
-  assert.deepEqual(hereLine(skyStop(), 800, here), { dist: "0.8 mi · 20 min walk", lead: "Leave by 13:40, in 20 min.", late: false });
+  assert.deepEqual(hereLine(skyStop(), 800, here), { dist: "0.8 mi · 20 min walk", lead: "Leave by 13:40, in 20 min.", late: false, close: false });
   // 13:35: 5 min to spare.
-  assert.deepEqual(hereLine(skyStop(), 815, here), { dist: "0.8 mi · 20 min walk", lead: "Leave now. 5 min to spare.", late: false });
+  assert.deepEqual(hereLine(skyStop(), 815, here), { dist: "0.8 mi · 20 min walk", lead: "Leave now. 5 min to spare.", late: false, close: true });
   assert.equal(hereLine(skyStop(), 819, here).lead, "Leave now. 1 min to spare.");
   assert.equal(hereLine(skyStop(), 814, here).lead, "Leave by 13:40, in 6 min.");
   assert.equal(hereLine(skyStop(), 820, here).lead, "Leave now.");
+  // Cutting it close is the "Leave now" stretch only: 6 min to spare is not, 0 is, late is not.
+  for (const [min, close, late] of [[814, false, false], [815, true, false], [819, true, false], [820, true, false], [821, false, true]]) {
+    const h = hereLine(skyStop(), min, here);
+    assert.deepEqual([h.close, h.late], [close, late], "at minute " + min);
+  }
   // 13:46: six minutes late, in vermilion.
-  assert.deepEqual(hereLine(skyStop(), 826, here), { dist: "0.8 mi · 20 min walk", lead: "About 6 min late. Leave now.", late: true });
+  assert.deepEqual(hereLine(skyStop(), 826, here), { dist: "0.8 mi · 20 min walk", lead: "About 6 min late. Leave now.", late: true, close: false });
   // Well ahead: hours.
   assert.equal(hereLine(skyStop(), 600, here).lead, "Leave by 13:40, in 3 h 40 min.");
 });

@@ -7,7 +7,7 @@
 // here is made up.
 
 const assert = require("node:assert/strict");
-const { SEED, WITH_PLAN, NOON12, open, advance, until, atRest, visible } = require("./helpers.cjs");
+const { SEED, WITH_PLAN, NOON12, open, advance, until, atRest, visible, openStop, stopPageOf } = require("./helpers.cjs");
 
 const PORTRAIT = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
@@ -122,13 +122,8 @@ for (const [name, size] of [["upright", PORTRAIT], ["sideways", SIDEWAYS]]) {
         // strip to the next day; the row is then never reached (seen about one run in two, on the
         // first case of a run only).
         const tap = (sel) => page.dispatchEvent(sel, "click");
-        await tap(row + " .r-b");
-        await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row), "the stop opens");
-        await until(() => page.evaluate((sel) => {
-          const e = document.querySelector(sel + " .r-edit");
-          return !!e && e.getBoundingClientRect().height > 0;
-        }, row), "Edit shows");
-        await tap(row + " .r-edit");
+        await openStop(page, DINNER);
+        await tap(stopPageOf(DINNER) + " .r-edit"); // Edit is on the stop's page
         await waitOpen(page, "stop");
         await raiseNotice(page);
         await expectReach(page, "#stDone");
@@ -666,7 +661,11 @@ async function trouble(page) {
       const fs = parseFloat(getComputedStyle(l.el).fontSize);
       // The placemat's map captions are chi main's own look, kept exactly as it is (Mo, 2026-12-21): 9 px at 320, as printed on main.
       const placematCaption = !!l.el.closest("#book .bk-cap");
-      if (fs < smallest && !(placematCaption && fs >= 9)) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
+      // The day counter ("Day 3 of 11") is laid unseen over the date and clock, 1 px on purpose (css/look-sunday.css):
+      // it is the #dayCount button's words for a screen reader, and the date and week show the day. Only that one,
+      // and only while it is unseen.
+      const unseenCounter = l.el.matches("#dayCount > .bar-n") && fs === 1 && getComputedStyle(l.el).color === "rgba(0, 0, 0, 0)";
+      if (fs < smallest && !(placematCaption && fs >= 9) && !unseenCounter) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
       const chips = l.el.closest(".chips");
       const scrollableChips = chips && ["auto", "scroll"].includes(getComputedStyle(chips).overflowX) && chips.scrollWidth > chips.clientWidth;
       if (!scrollableChips && l.rs.some((r) => r.right > innerWidth + 0.5 || r.left < -0.5)) out.push("off the screen's side: " + desc(l.el) + " " + JSON.stringify(l.text));
@@ -721,13 +720,11 @@ const walk = {
   async days(page) { await days(page); },
   async "days-stop-open"(page) {
     await days(page);
-    const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"]';
-    await page.evaluate((sel) => document.querySelector(sel + " .r-b").click(), row);
-    await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row), "the stop opens");
+    await openStop(page, DINNER);
   },
   async "stop-sheet"(page) {
     await walk["days-stop-open"](page);
-    const edit = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"] .r-edit';
+    const edit = stopPageOf(DINNER) + " .r-edit";
     await until(() => page.evaluate((sel) => { const e = document.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; }, edit), "Edit shows");
     await page.evaluate((sel) => document.querySelector(sel).click(), edit);
     await waitOpen(page, "stop");

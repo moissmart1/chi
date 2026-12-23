@@ -4,10 +4,10 @@ import { TIPS, KEY, MAX_SHOWN, parseKept, due, shown, finish } from "../js/tips.
 
 test("the four tags and their words (the draft wordings, the owner's pick B, 2026-11-30)", () => {
   assert.deepEqual(Object.keys(TIPS), ["squares", "dayCount", "nosignal", "findStop", "findItem"]);
-  assert.equal(TIPS.squares.text, "Tap a square to jump to that day.");
+  assert.equal(TIPS.squares.text, "Tap a date to jump to that day.");
   assert.equal(TIPS.nosignal.text, "No signal is fine. Everything is on this phone, and what you add is sent when it’s back.");
   assert.equal(TIPS.findStop.text, "Type part of a name or place to find a stop on any day.");
-  assert.equal(TIPS.dayCount.text, "Tap the day number to see every day in a list, and search them.");
+  assert.equal(TIPS.dayCount.text, "Tap the date up here to see every day in a list, and search them.");
   assert.equal(TIPS.findItem.text, "Type part of an item here to find what we paid for it.");
   for (const [id, t] of Object.entries(TIPS)) assert.equal(t.id, id);
   assert.equal(KEY, "chi.tips");

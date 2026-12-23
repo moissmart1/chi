@@ -1,10 +1,10 @@
 // Adding, changing and removing stops: the ＋ Add a stop row on each ticket,
-// the Edit button on an open stop, the stop sheet (#stop) they open, the undo
+// the Edit button on a stop's page, the stop sheet (#stop) they open, the undo
 // bar and History. The plan is tests/fixtures/plan.json over the seed; the
 // clock is 13:20 on Dec 12 in Chicago, Day 3 (Shibuya Sky at 14:00 is next).
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { WITH_PLAN, open, advance, until, atRest, text, expectText, visible, openStop, closeStop, stopPageOf } = require("./helpers.cjs");
 
 const D12 = "2037-12-12";
 const SKY = "planstop1203";
@@ -41,28 +41,20 @@ const value = (page, sel) => page.evaluate((s) => document.querySelector(s).valu
 const disabled = (page, sel) => page.evaluate((s) => document.querySelector(s).disabled, sel);
 
 async function openAdd(page, date = D12) {
+  // A stop's page stands over Days (and the day under it cannot be reached): put it away first.
+  if (await page.evaluate(() => !document.getElementById("stopPage").hidden)) await closeStop(page);
+  // Read down to it first, as a person does: on the v14 face the day's page is longer and ＋ Add a stop starts under
+  // the bottom bar, where the click's own scrolling into view could nudge the rail off the day, so the tap landed
+  // on a neighbour's paper (a mouse tap there goes to that day) and the sheet never opened (GitHub run 51149890643).
+  await page.$eval(tk(date) + " .tk-add", (b) => b.scrollIntoView({ block: "center", inline: "nearest" }));
   await page.click(tk(date) + " .tk-add");
   await waitSheet(page);
 }
 
+// Edit is on the stop's page (#stopPage).
 async function openEdit(page, id) {
-  const opened = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id));
-  if (!opened) await page.click(row(id) + " .r-b");
-  // Opened all the way: on its ticket every stop's details have finished
-  // sliding open or shut (0.2 s). Tapped while they still move, Playwright
-  // finds Edit "not stable" and its retries scroll Edit into view with
-  // inline "end" or "start", which snaps the rail to the next or previous day.
-  await until(
-    () => page.evaluate((sel) => {
-      const r = document.querySelector(sel);
-      return r.classList.contains("is-open") && [...r.closest(".tk").querySelectorAll(".r[data-id]")].every((x) => {
-        const d = x.querySelector(".r-more > div");
-        return !d || d.clientHeight === (x.classList.contains("is-open") ? d.scrollHeight : 0);
-      });
-    }, row(id)),
-    "the stop opens",
-  );
-  await page.click(row(id) + " .r-edit");
+  await openStop(page, id);
+  await page.click(stopPageOf(id) + " .r-edit");
   await waitSheet(page);
 }
 
@@ -413,7 +405,8 @@ module.exports = [
       await page.click("#stSave");
       await waitSheetClosed(page);
       await expectText(page, row(SKY) + " .r-t", "15:00");
-      await expectText(page, row(SKY) + " .r-lv", "Leave by 14:40, in 1 h 20 min.");
+      await expectText(page, row(SKY) + " .r-lv", "Leave by 14:40"); // version 13: the time and how long are two pieces of print
+      await expectText(page, row(SKY) + " .r-in", "in 1 h 20 min");
       await expectText(page, "#ubarT", "Changed Shibuya Sky.");
       await idle(page);
       const saved = backend.fake.tables.Stops.find((r) => r.id === SKY);
@@ -735,17 +728,20 @@ module.exports = [
     name: "the add row and Edit are kept as the minute moves on",
     async run({ page }) {
       const backend = await ready(page);
+      // The row and the add row first (the day under an open page stays in the document), then the page's Edit.
       await page.evaluate(([t, s]) => {
         document.querySelector(t + " .tk-add").__kept = 1;
         document.querySelector(s).__kept = 1;
-        document.querySelector(s + " .r-edit").__kept = 1;
       }, [tk(D12), row(SKY)]);
+      await openStop(page, SKY);
+      await page.focus(stopPageOf(SKY) + " .r-edit");
       await advance(page, backend, 60000);
-      await until(async () => (await text(page, row(SKY) + " .r-lv")) === "Leave by 13:30, in 9 min.", "the line moves on");
+      await until(async () => (await text(page, row(SKY) + " .r-in")) === "in 9 min", "the line moves on");
       const kept = await page.evaluate(([t, s]) => ({
         add: document.querySelectorAll(t + " .tk-add").length === 1 && document.querySelector(t + " .tk-add").__kept === 1,
         row: document.querySelector(s).__kept === 1,
-        edit: document.querySelectorAll(s + " .r-edit").length === 1 && document.querySelector(s + " .r-edit").__kept === 1,
+        // The page is drawn again when what it says changes: one Edit, and it keeps the focus it had.
+        edit: document.querySelectorAll("#stopPage .r-edit").length === 1 && document.activeElement === document.querySelector("#stopPage .r-edit"),
       }), [tk(D12), row(SKY)]);
       assert.deepEqual(kept, { add: true, row: true, edit: true });
       assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .tk-add").length), 11, "one add row per ticket");

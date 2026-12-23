@@ -1,0 +1,91 @@
+// Fills js/photocredit.js's CREDITS from the live trip: for each stop's Commons photo, the author and
+// licence its own Commons page gives, keyed by photoKey (a short hash of the address). Run it after the
+// trip's Sheet gains photos:
+//
+//   node scripts/photo-credits.mjs
+//
+// It also writes ~/.config/chi/photo-check.json (mode 600, outside the repository): the trip's photo
+// addresses, their files' names and the stops' and stays' titles and places, which
+// tests/photocredit.test.js holds the public file against. Prints counts, never those strings.
+import { readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { join } from "node:path";
+import { PRIVATE_DIR, ROOT, call, checkKey, privateEnv, readConfig, tripLoaded } from "./release-lib.mjs";
+import { photoKey, COMMONS } from "../js/photocredit.js";
+
+export const CHECK_NAME = "photo-check.json";
+
+// "…/commons/thumb/a/ab/Some_place.jpg/1280px-Some_place.jpg" or "…/commons/a/ab/Some_place.jpg" → "Some place.jpg".
+export function fileOf(url) {
+  const m = /\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i.exec(String(url || ""));
+  if (!m) return "";
+  try {
+    return decodeURIComponent(m[1]).replace(/_/g, " ");
+  } catch {
+    return m[1].replace(/_/g, " ");
+  }
+}
+
+// Commons' Artist field is HTML ("<a href=…>Name</a>"): its words only, one line, at most 60 characters.
+export function plain(html) {
+  const t = String(html || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^User:\s*/i, "");
+  return t.length > 60 ? "" : t;
+}
+
+async function commonsMeta(files) {
+  const out = new Map();
+  for (let i = 0; i < files.length; i += 40) {
+    const batch = files.slice(i, i + 40);
+    const q = new URLSearchParams({ action: "query", format: "json", prop: "imageinfo", iiprop: "extmetadata", titles: batch.map((f) => "File:" + f).join("|") });
+    const r = await fetch("https://commons.wikimedia.org/w/api.php?" + q, { headers: { "User-Agent": "trip-app-photo-credits/1.0" } });
+    const j = await r.json();
+    const norm = new Map(((j.query && j.query.normalized) || []).map((n) => [n.to, n.from]));
+    for (const p of Object.values((j.query && j.query.pages) || {})) {
+      const m = p.imageinfo && p.imageinfo[0] && p.imageinfo[0].extmetadata;
+      if (!m) continue;
+      const asked = (norm.get(p.title) || p.title).replace(/^File:/, "");
+      out.set(asked, { author: plain(m.Artist && m.Artist.value), licence: plain(m.LicenseShortName && m.LicenseShortName.value) });
+    }
+  }
+  return out;
+}
+
+async function main() {
+  const env = privateEnv();
+  const r = await call(readConfig().apiUrl, checkKey(env), "load");
+  if (!tripLoaded(r)) {
+    console.error("photo-credits: the live trip did not answer (" + ((r && r.error) || "no trip") + ")");
+    process.exit(1);
+  }
+  const d = r.data;
+  const things = [...(d.stops || []), ...(d.stays || [])];
+  const urls = [...new Set(things.map((s) => String(s.photo || "").trim()).filter(Boolean))];
+  const commons = urls.filter((u) => COMMONS.test(u));
+  const files = commons.map(fileOf);
+  const words = [...new Set(things.flatMap((s) => [s.title, s.name, s.place, s.nameJp, s.addressJp]).map((w) => String(w || "").trim()).filter((w) => w.length >= 4))];
+  mkdirSync(PRIVATE_DIR, { recursive: true, mode: 0o700 });
+  const check = join(PRIVATE_DIR, CHECK_NAME);
+  writeFileSync(check, JSON.stringify({ urls, files: files.filter(Boolean), words }) + "\n", { mode: 0o600 });
+  chmodSync(check, 0o600);
+  const meta = await commonsMeta([...new Set(files.filter(Boolean))]);
+  const credits = {};
+  let missing = 0;
+  for (const u of commons) {
+    const m = meta.get(fileOf(u));
+    if (m && m.author && m.licence) credits[photoKey(u)] = [m.author, m.licence];
+    else missing++;
+  }
+  const keys = Object.keys(credits).sort();
+  const body = "export const CREDITS = {\n" + keys.map((k) => "  " + JSON.stringify(k) + ": " + JSON.stringify(credits[k]) + ",\n").join("") + "};\n";
+  const file = join(ROOT, "js", "photocredit.js");
+  const src = readFileSync(file, "utf8");
+  const next = src.replace(/(\/\/ BEGIN CREDITS[^\n]*\n)[\s\S]*?(\/\/ END CREDITS)/, (_, a, b) => a + body + b);
+  writeFileSync(file, next);
+  console.log("photo-credits: " + commons.length + " Commons photos, " + keys.length + " credited, " + missing + " without an author or licence on Commons (they keep the plain line); check file " + check);
+}
+
+if (import.meta.url === "file://" + process.argv[1]) main();

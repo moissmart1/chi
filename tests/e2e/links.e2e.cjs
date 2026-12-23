@@ -112,6 +112,38 @@ const noKey = async (page, be, label) => assert.equal(/[0-9a-f]{64}/.test(await 
 
 const cases = [];
 
+// Review of fca2e60, item 6 (Mo: no near-black): Links' filled keys take the day's ink, not near-black.
+// Near-black: a fill at half strength or more whose every channel is under 70 (the darkest day ink reaches 90).
+const nearBlack = (page, sel) => page.evaluate((sel) => {
+  const out = [];
+  for (const e of document.querySelectorAll(sel + ", " + sel + " *")) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || e.closest("img, svg, canvas, .seal")) continue;
+    const cs = getComputedStyle(e);
+    if (cs.visibility === "hidden" || cs.display === "none") continue;
+    const m = cs.backgroundColor.match(/[\d.]+/g);
+    if (!m) continue;
+    // color(srgb r g b / a) gives 0 to 1; rgb() gives 0 to 255.
+    const k = cs.backgroundColor.startsWith("color(") ? 255 : 1;
+    const [R, G, B] = m.slice(0, 3).map((x) => Number(x) * k);
+    const A = m[3] === undefined ? 1 : Number(m[3]);
+    if (A >= 0.5 && Math.max(R, G, B) < 70) out.push((e.id ? "#" + e.id : "." + String(e.className).trim().split(/\s+/).join(".")) + " " + cs.backgroundColor);
+  }
+  return out;
+}, sel);
+cases.push({
+  name: "no near-black on Links: the list's keys and a new link's filled keys print in the day's ink",
+  async run({ page }) {
+    await owner(page);
+    await openSheet(page);
+    const list = await nearBlack(page, "#links");
+    await toMade(page, "Aron");
+    const made = await nearBlack(page, "#links");
+    assert.ok(await page.evaluate(() => document.querySelectorAll("#links .lk-b.is-go, #links .lk-go button").length > 0), "a filled key is drawn");
+    assert.deepEqual({ list, made }, { list: [], made: [] });
+  },
+});
+
 for (const who of ["Aron", null]) {
   cases.push({
     name: (who ? "a friend's phone" : "the shared link, even as Mika") + ": no Links row, no Links sheet in the page",
@@ -670,4 +702,5 @@ cases.push({
   },
 });
 
-module.exports = cases;
+// LINKS_ONLY=<words>: only the cases whose name holds them.
+module.exports = process.env.LINKS_ONLY ? cases.filter((c) => c.name.includes(process.env.LINKS_ONLY)) : cases;

@@ -6,7 +6,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { WITH_PLAN, open, until, atRest, text } = require("./helpers.cjs");
+const { WITH_PLAN, open, until, atRest, text, openStop, stopPageOf } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("loc");
 const shot = async (page, name) => {
@@ -33,13 +33,8 @@ async function ready(page, opts = {}) {
 const isOpen = (page, id) => page.evaluate((i) => !!document.getElementById(i) && document.getElementById(i).classList.contains("is-open"), id);
 const waitSheet = (page) => atRest(page, "#stop", { message: "the stop sheet opens" });
 async function openEdit(page, id) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id)))) await page.dispatchEvent(row(id) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d.clientHeight === d.scrollHeight;
-  }, row(id)), "the stop opens");
-  await page.dispatchEvent(row(id) + " .r-edit", "click");
+  await openStop(page, id); // Edit is on the stop's page
+  await page.dispatchEvent(stopPageOf(id) + " .r-edit", "click");
   await waitSheet(page);
 }
 const stored = (backend, id) => {
@@ -76,7 +71,8 @@ module.exports = [
     name: "a saved pin becomes the Directions destination, in the real link",
     async run({ page }) {
       await ready(page);
-      const href = () => page.evaluate((sel) => document.querySelector(sel + " a.r-map").getAttribute("href"), row(DINNER));
+      await openStop(page, DINNER);
+      const href = () => page.evaluate((sel) => document.querySelector(sel + " a.r-map").getAttribute("href"), stopPageOf(DINNER));
       assert.match(await href(), /destination=Dinner$/, "no pin yet: the text fallback");
       await openEdit(page, DINNER);
       await page.fill("#stPin", LINK);

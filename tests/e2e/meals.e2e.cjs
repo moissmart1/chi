@@ -1,12 +1,12 @@
-// The meal line (option B, Mo's pick 2026-12-08): three boxes Breakfast, Lunch,
-// Dinner under each day's heading, the next meal dark on today, a tap opens
-// the meal's slip (two picks, Map). A made-up trip over the plan
+// The meals (version 13, the newspaper): each meal is a row among the day's stops, in time order
+// (breakfast before the first stop from 08:30, lunch from 12:30, dinner from 18:30), the meals gone by
+// faded on today; a tap opens the meal's slip (two picks, Map). A meal with nothing to show has no row. A made-up trip over the plan
 // fixture: a normal day (Dec 12), a ryokan night (Dec 14), a travel day
 // (Dec 15). Every place is made up. The phone opens on Mika's own link
 // (the shared key's load has no meals).
 
 const assert = require("node:assert/strict");
-const { tok, WITH_PLAN, PLAN, open, until, advance, atRest } = require("./helpers.cjs");
+const { WITH_PLAN, PLAN, open, until, advance, atRest } = require("./helpers.cjs");
 
 const D = (n) => "2037-12-" + n;
 const at = (d, hm) => Date.parse(`${d}T${hm}:00-06:00`);
@@ -44,81 +44,90 @@ async function ready(page, nowMs, opts = {}) {
   return backend;
 }
 const pg = (d) => '#rail .pg[data-date="' + d + '"]';
-const box = (d, meal) => pg(d) + ' .ms .ms-c[data-meal="' + meal + '"]';
+const box = (d, meal) => pg(d) + ' .r-ml[data-meal="' + meal + '"]';
 // The words as written: a look may print a label in capitals (look C1's kickers, text-transform), which innerText
 // would report; the read sets the case aside for its moment and puts it back.
 const boxes = (page, d) => page.evaluate((s) => {
-  const all = [...document.querySelectorAll(s + " .ms .ms-c, " + s + " .ms .ms-c *")];
+  const all = [...document.querySelectorAll(s + " .r-ml, " + s + " .r-ml *")];
   const was = all.map((n) => n.style.textTransform);
   all.forEach((n) => n.style.setProperty("text-transform", "none", "important"));
-  const out = [...document.querySelectorAll(s + " .ms .ms-c")].map((n) => ({
-    meal: n.dataset.meal, tag: n.tagName, cls: n.className, text: n.innerText.replace(/\s+/g, " ").trim(), label: n.getAttribute("aria-label") || "",
+  // The picks count (.r-ml-k, at the leader's end in the look) is read apart from the row's words.
+  const ks = [...document.querySelectorAll(s + " .r-ml-k")];
+  const kWas = ks.map((k) => k.style.display);
+  ks.forEach((k) => k.style.setProperty("display", "none", "important"));
+  const out = [...document.querySelectorAll(s + " .r-ml")].map((n) => ({
+    meal: n.dataset.meal, tag: n.tagName, cls: n.className, text: n.innerText.replace(/\s+/g, " ").replace(" ›", "").trim(), label: n.getAttribute("aria-label") || "",
+    count: n.querySelector(".r-ml-k") ? n.querySelector(".r-ml-k").textContent : "",
+    countFirst: !!n.querySelector(".r-ml-n > .r-ml-k:first-child") && n.querySelector(".r-ml-k").getAttribute("aria-hidden") === "true",
   }));
+  ks.forEach((k, i) => (kWas[i] ? k.style.setProperty("display", kWas[i]) : k.style.removeProperty("display")));
   all.forEach((n, i) => (was[i] ? n.style.setProperty("text-transform", was[i]) : n.style.removeProperty("text-transform")));
   return out;
 }, pg(d));
+// The day's rows in order: a meal's name, or a stop's time.
+const order = (page, d) => page.evaluate((s) => [...document.querySelectorAll(s + " .tk .rows > .r-ml, " + s + " .tk .rows > .r[data-id]")].map((n) => n.dataset.meal || n.querySelector(".r-t").textContent), pg(d));
 const slipUp = (page) => atRest(page, "#meal");
 const focused = (page) => page.evaluate(() => { const a = document.activeElement; return a ? (a.id || a.className) + "|" + (a.dataset.meal || "") : ""; });
+const stopPage = (page) => page.evaluate(() => { const p = document.getElementById("stopPage"); return !!p && !p.hidden; });
+const AT = { breakfast: "08:30", lunch: "12:30", dinner: "18:30" };
 
 module.exports = [
   {
-    name: "11:40 on a normal day: three boxes, lunch is next (a tint box in look C1), breakfast past, the stops' rows unchanged",
+    name: "11:40 on a normal day: each meal a row among the stops at its hour, lunch the next meal, breakfast faded",
     async run({ page }) {
       await ready(page, at(D(12), "11:40"));
       const b = await boxes(page, D(12));
       assert.deepEqual(b.map((x) => [x.meal, x.tag]), [["breakfast", "BUTTON"], ["lunch", "BUTTON"], ["dinner", "BUTTON"]]);
-      assert.deepEqual(b.map((x) => x.text), ["Breakfast Kissa Hinode 3 min · 2 picks", "Lunch Kiri Soba 4 min · 2 picks", "Dinner Yakitori Sumika 5 min · 2 picks"]);
-      assert.ok(b[0].cls.includes("is-past") && !b[0].cls.includes("is-next"));
-      assert.ok(b[1].cls.includes("is-next"));
+      assert.deepEqual(b.map((x) => x.text), [
+        "Breakfast Kissa Hinode 3 min.",
+        "Lunch Kiri Soba Ten-zaru: cold soba with tempura. 4 min.",
+        "Dinner Yakitori Sumika 5 min.",
+      ]);
+      // The count ends the row's leader (first in the name, unread: the button's name says it).
+      assert.deepEqual(b.map((x) => [x.count, x.countFirst]), [["2 picks", true], ["2 picks", true], ["2 picks", true]]);
+      assert.ok(b[0].cls.includes("is-done"), "breakfast is gone by");
+      assert.ok(!b[1].cls.includes("is-done") && !b[2].cls.includes("is-done"));
       assert.equal(b[1].label, "Lunch, next meal: Kiri Soba, 4 min, 2 picks");
-      assert.equal(await page.getAttribute(box(D(12), "lunch"), "aria-current"), "true");
-      // The strip sits after the perforation, before the rows, and is not a row.
-      const where = await page.evaluate((s) => {
-        const ms = document.querySelector(s + " .tk > .ms");
-        return { prev: ms.previousElementSibling.className, inRows: !!ms.closest(".rows"), isRow: ms.classList.contains("r"), rows: document.querySelectorAll(s + " .tk > .rows > .r[data-id]").length };
-      }, pg(D(12)));
-      assert.deepEqual(where, { prev: "tk-perf", inRows: false, isRow: false, rows: PLAN.stops.filter((x) => x.date === D(12)).length + 3 });
-      const looks = await page.evaluate((s) => {
-        const n = document.querySelector(s);
-        const cs = getComputedStyle(n);
-        return { bg: cs.backgroundColor, h: n.getBoundingClientRect().height };
-      }, box(D(12), "lunch"));
-      // Version 12: in look C1 the next meal is a tint box under a brown rule, not a black block (its words were 1.5:1).
-      assert.equal(looks.bg, tok("--tint"));
-      assert.ok(looks.h >= 76, "a full tap target");
+      // In time order: each meal after the stops before its hour and before the first stop from it.
+      const rows = await order(page, D(12));
+      assert.equal(rows.filter((x) => /^\d\d:\d\d$/.test(x)).length, PLAN.stops.filter((x) => x.date === D(12) && x.time).length + 3, "the stops' rows are all there");
+      for (const meal of ["breakfast", "lunch", "dinner"]) {
+        const i = rows.indexOf(meal);
+        const before = rows.slice(0, i).filter((x) => /^\d\d:\d\d$/.test(x));
+        const after = rows.slice(i + 1).filter((x) => /^\d\d:\d\d$/.test(x));
+        assert.ok(before.every((t) => t < AT[meal]) && (!after.length || after[0] >= AT[meal]), meal + " in its place: " + rows.join(" "));
+      }
     },
   },
   {
-    name: "a ryokan night: dinner is a box with nothing to open, With the room at 18:30; a tap does nothing",
+    name: "a ryokan night: dinner is a row with nothing to open, With the room at 18:30; a tap does nothing",
     async run({ page }) {
       await ready(page, at(D(14), "12:20"));
       const b = await boxes(page, D(14));
       assert.deepEqual(b.map((x) => x.tag), ["BUTTON", "BUTTON", "DIV"]);
       assert.equal(b[2].text, "Dinner With the room 18:30");
-      assert.ok(b[2].cls.includes("is-st"));
-      assert.equal(b[0].text, "Breakfast Kissa Hinode 3 min", "one pick: no count");
-      const open = () => page.evaluate(() => [document.querySelectorAll("#rail .r.is-open").length, document.querySelector("#meal").classList.contains("is-open"), document.getElementById("phone").className]);
-      const before = await open();
+      assert.equal(b[0].text, "Breakfast Kissa Hinode 3 min.", "one pick: no count");
+      const opened = () => page.evaluate(() => [document.querySelector("#meal").classList.contains("is-open"), document.getElementById("phone").className]);
+      const before = await opened();
       await page.click(box(D(14), "dinner"));
-      await page.waitForTimeout(150);
-      assert.deepEqual(await open(), before);
+      await page.waitForTimeout(150); // fixed window: nothing is to happen within it
+      assert.deepEqual(await opened(), before);
+      assert.equal(await stopPage(page), false);
     },
   },
   {
-    name: "a travel day: With the room, In flight, Planned; breakfast is next",
+    name: "a travel day: With the room, In flight, Planned",
     async run({ page }) {
       await ready(page, at(D(15), "08:10"));
       const b = await boxes(page, D(15));
       assert.deepEqual(b.map((x) => x.text), ["Breakfast With the room 07:30", "Lunch In flight", "Dinner Planned 19:00"]);
       assert.deepEqual(b.map((x) => x.tag), ["DIV", "DIV", "DIV"]);
-      assert.ok(b[0].cls.includes("is-next"), "a status meal can be next");
     },
   },
   {
-    name: "a tap on lunch opens its slip: two picks, Map is the Maps search; Escape closes and focus is back on the box",
+    name: "a tap on lunch opens its slip: two picks, Map is the Maps search; Escape closes and focus is back on the row",
     async run({ page }) {
       await ready(page, at(D(12), "11:40"));
-      const openId = await page.evaluate(() => [...document.querySelectorAll("#rail .r.is-open")].map((r) => r.dataset.id).join());
       await page.click(box(D(12), "lunch"));
       await slipUp(page);
       const slip = await page.evaluate(() => ({
@@ -140,36 +149,36 @@ module.exports = [
       assert.equal(slip.focus, "mealClose");
       await page.keyboard.press("Escape");
       await atRest(page, "#meal", { open: false });
-      assert.equal(await focused(page), "ms-c is-next|lunch");
-      // Not a stop: the open stop is as it was.
-      assert.equal(await page.evaluate(() => [...document.querySelectorAll("#rail .r.is-open")].map((r) => r.dataset.id).join()), openId);
+      assert.equal(await focused(page), "r-ml|lunch");
+      // Not a stop: no stop's page opened.
+      assert.equal(await stopPage(page), false);
     },
   },
   {
-    name: "a trip with no Meals tab: no strip anywhere, the ticket otherwise the same",
+    name: "a trip with no Meals tab: no meal rows anywhere, the day otherwise the same",
     async run({ page, newPhone }) {
       await ready(page, at(D(12), "11:40"), { seed: seed({ meals: [], missingTabs: ["Meals"] }) });
       assert.equal(await page.evaluate(() => "meals" in globalThis.__matTest.store.state ? globalThis.__matTest.store.state.meals.length : -1), 0);
-      assert.equal(await page.locator("#rail .ms").count(), 0);
+      assert.equal(await page.locator("#rail .r-ml").count(), 0);
       const other = await newPhone();
       await ready(other, at(D(12), "11:40"));
       const bare = (p) => p.evaluate((s) => {
         const t = document.querySelector(s + " .tk").cloneNode(true);
-        t.querySelectorAll(".ms").forEach((n) => n.remove());
+        t.querySelectorAll(".r-ml").forEach((n) => n.remove());
         return t.outerHTML;
       }, pg(D(12)));
-      assert.equal(await other.locator(pg(D(12)) + " .ms").count(), 1);
+      assert.equal(await other.locator(pg(D(12)) + " .r-ml").count(), 3);
       assert.equal(await bare(page), await bare(other));
     },
   },
   {
-    name: "a reload with no signal: the strip and the slip still read",
+    name: "a reload with no signal: the meal rows and the slip still read",
     async run({ page }) {
       const backend = await ready(page, at(D(12), "11:40"));
       backend.failWith = "network";
       await page.reload();
-      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets paint from saved data");
-      await until(() => page.evaluate((s) => document.querySelectorAll(s + " .ms .ms-c").length === 3, pg(D(12))), "the strip is drawn");
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the days paint from saved data");
+      await until(() => page.evaluate((s) => document.querySelectorAll(s + " .r-ml").length === 3, pg(D(12))), "the meal rows are drawn");
       await page.click(box(D(12), "dinner"));
       await slipUp(page);
       assert.equal(await page.locator("#meal .mls-pk").count(), 2);
@@ -177,48 +186,51 @@ module.exports = [
     },
   },
   {
-    name: "the clock passes 15:00: dinner becomes next; the open stop stays open and the page does not move",
+    name: "the clock passes 15:00: lunch fades; a stop's open page stays open and the day does not move",
     async run({ page }) {
       const backend = await ready(page, at(D(12), "14:58"));
       await page.click(pg(D(12)) + ' .r[data-id="mkstop1201"] .r-b');
-      await atRest(page, pg(D(12)) + ' .r[data-id="mkstop1201"]');
-      const place = () => page.evaluate(() => [document.getElementById("vDays").scrollTop, document.getElementById("rail").scrollLeft, [...document.querySelectorAll("#rail .r.is-open")].map((r) => r.dataset.id).join()]);
+      await until(() => stopPage(page), "the stop's page opens");
+      const place = () => page.evaluate(() => [document.getElementById("vDays").scrollTop, document.getElementById("rail").scrollLeft, document.querySelector("#stopPage .sp-in").dataset.id]);
       const was = await place();
       assert.equal(was[2], "mkstop1201");
-      assert.equal(await page.getAttribute(box(D(12), "lunch"), "class"), "ms-c is-next");
+      assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-done"), box(D(12), "lunch")), false);
       await advance(page, backend, 3 * 60 * 1000);
-      await until(() => page.evaluate((s) => document.querySelector(s).classList.contains("is-next"), box(D(12), "dinner")), "dinner is next");
-      assert.equal(await page.getAttribute(box(D(12), "lunch"), "class"), "ms-c is-past");
+      await until(() => page.evaluate((s) => document.querySelector(s).classList.contains("is-done"), box(D(12), "lunch")), "lunch fades");
+      assert.equal(await page.getAttribute(box(D(12), "dinner"), "aria-label"), "Dinner, next meal: Yakitori Sumika, 5 min, 2 picks");
       assert.deepEqual(await place(), was);
     },
   },
   {
-    name: "320 px wide: nothing runs sideways; a 40-letter name is clamped to two lines",
+    name: "320 px wide: nothing runs sideways; a 40-letter name wraps whole inside its row; a day with one meal has one meal row",
     viewport: { width: 320, height: 640 },
     async run({ page }) {
       await ready(page, at(D(13), "08:00"));
       const m = await page.evaluate((s) => {
-        const n = document.querySelector(s + " strong");
-        return { lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)), full: n.scrollHeight > n.clientHeight + 1, sw: document.documentElement.scrollWidth, w: window.innerWidth };
+        const row = document.querySelector(s);
+        const n = row.querySelector(".r-ml-n");
+        const r = n.getBoundingClientRect();
+        const rr = row.getBoundingClientRect();
+        return { lines: Math.round(r.height / parseFloat(getComputedStyle(n).lineHeight)), cut: n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1, inside: r.right <= rr.right + 0.5, sw: document.documentElement.scrollWidth, w: window.innerWidth };
       }, box(D(13), "lunch"));
       assert.equal(m.sw, m.w);
-      assert.equal(m.lines, 2);
-      assert.equal(m.full, true, "the rest is clipped");
-      // A day with one meal: the other two boxes print their label only.
+      assert.ok(m.lines >= 1 && m.lines <= 2, JSON.stringify(m));
+      assert.equal(m.cut, false, "the whole name shows");
+      assert.equal(m.inside, true);
       const b = await boxes(page, D(13));
-      assert.deepEqual(b.map((x) => [x.tag, x.text]), [["DIV", "Breakfast"], ["BUTTON", "Lunch " + LONG + " 2 min"], ["DIV", "Dinner"]]);
+      assert.deepEqual(b.map((x) => [x.tag, x.text]), [["BUTTON", "Lunch " + LONG + " 2 min."]]);
     },
   },
   {
-    name: "another day than today: no dark box, nothing faded",
+    name: "another day than today: nothing faded, no next meal",
     async run({ page }) {
       await ready(page, at(D(12), "11:40"));
       for (const d of [D(14), D(13)]) {
         const b = await boxes(page, d);
-        assert.ok(b.length === 3, d);
-        assert.ok(b.every((x) => !x.cls.includes("is-next") && !x.cls.includes("is-past")), d);
+        assert.ok(b.length > 0, d);
+        assert.ok(b.every((x) => !x.cls.includes("is-done") && !/next meal/.test(x.label)), d);
       }
-      assert.equal(await page.locator("#rail .ms .is-next").count(), 1, "only today's");
+      assert.equal(await page.locator("#rail .r-ml[aria-label*='next meal']").count(), 1, "only today's");
     },
   },
 ];

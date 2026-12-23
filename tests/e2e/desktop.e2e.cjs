@@ -11,7 +11,7 @@
 // These cases run as a computer: a mouse and a keyboard, no touch.
 
 const assert = require("node:assert/strict");
-const { tok, SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible } = require("./helpers.cjs");
+const { tok, SEED, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, visible, closeStop } = require("./helpers.cjs");
 // The pages here open with look C1 (css/look-sunday.css), whose focus ring is one colour everywhere, --accent2.
 const LOOK_C1 = true;
 
@@ -100,11 +100,15 @@ async function scrollsAlone(page, id, otherId) {
 
 async function openSkyEdit(page) {
   const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + SKY + '"]';
+  // Version 13: a stop opens as its own page over Days (#stopPage), where its Edit is.
+  const edit = '#stopPage .sp-in[data-id="' + SKY + '"] .r-edit';
+  await until(() => page.evaluate((sel) => !!document.querySelector(sel), row), "today's next stop is drawn");
+  await page.click(row + " .r-n");
   await until(() => page.evaluate((sel) => {
-    const e = document.querySelector(sel + " .r-edit");
+    const e = document.querySelector(sel);
     return !!e && e.getBoundingClientRect().height > 0;
-  }, row), "today's next stop is open, with its Edit");
-  await page.click(row + " .r-edit");
+  }, edit), "the stop's page is open, with its Edit");
+  await page.click(edit);
   await waitOpen(page, "stop");
   await still(page, "stop");
 }
@@ -401,6 +405,11 @@ cases.push(
       assert.equal(await reloaded(), false, "not while the register is open in the Money pane");
       await page.click("#regDone");
       await waitClosed(page, "reg");
+      // The stop's own page is still open under where its form was: still waiting.
+      assert.equal(await page.isVisible("#stopPage"), true, "the stop's page stayed open");
+      await forward(10000);
+      assert.equal(await reloaded(), false, "not while the stop's page is open in the Days pane");
+      await closeStop(page);
       page.clock.fastForward(4000).catch(() => {});
       await until(() => reloaded(), "then it reloads");
       // The new page is up before the case ends, so the browser is not closed mid-load.

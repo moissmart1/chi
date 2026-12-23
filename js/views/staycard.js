@@ -14,7 +14,7 @@
 // Show to driver: when the stay has an address (addressEn), the card's one
 // bold key opens the driver's screen (js/views/driver.js, mounted once by the
 // app and handed in as `driver`) with "Stay" and the stay's name in its dark
-// bar. Done, Escape and the scrim close it, back to the card (inert while the
+// bar. Close, Escape and the scrim close it, back to the card (inert while the
 // screen is up). Closing the card closes it too; a stay that loses its
 // address closes it.
 //
@@ -60,9 +60,10 @@ import { stayMark } from "../tickets.js";
 import { nightsShort, nightsLong, nightLabel, stayArrow, cardCell, entryWords } from "../staywords.js";
 import { ownerOf } from "../check.js";
 import { halftone } from "./halftone.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 const MARKUP = `
-<div class="sheet-top"><span>Where you sleep</span><button type="button" id="stayDone">Done</button></div>
+<div class="sheet-top"><span>Where you sleep</span><button type="button" id="stayDone">Close</button></div>
 <div class="sy" id="stayBody"></div>`;
 
 function el(tag, cls, text) {
@@ -181,7 +182,7 @@ export function doorPaper(stay, entry, owner = false) {
     keys.append(drv);
   }
   const map = stayMapsUrl(stay);
-  if (map) keys.append(link("door-k2", "Map ↗", map));
+  if (map) keys.append(link("door-k2", "Map ↗\uFE0E", map));
   if (keys.children.length === 1) keys.classList.add("is-one");
   if (keys.children.length) p.append(keys);
   const foot = el("div", "door-foot");
@@ -229,9 +230,9 @@ function card(stay, far = "", tag = null, entry = null, owner = false) {
   if (note) nodes.push(el("div", "sy-note", note));
   const btns = el("div", "r-btns");
   const map = stayMapsUrl(stay);
-  if (map) btns.append(link("r-map sy-map", "Map ↗", map));
+  if (map) btns.append(link("r-map sy-map", "Map ↗\uFE0E", map));
   const booking = safeHref(stay.link);
-  if (booking) btns.append(link("r-map alt", "Booking ↗", booking));
+  if (booking) btns.append(link("r-map alt", "Booking ↗\uFE0E", booking));
   // Call the stay (#171): its phone as a tel: link, digits and a leading + only.
   const tel = telHref(stay.phone);
   if (tel) {
@@ -380,6 +381,9 @@ export function mountStayCard(root, store, { driver = null, where = null, keep =
     if (!stay || !driver || driver.isOpen()) return;
     mine = true;
     // Done, Escape or the scrim: back to the card's key (as it is drawn then).
+    // The driver's card prints in today's ink as the hotel card does (review of fca2e60, item 6: no near-black).
+    const card = document.getElementById("driver");
+    if (card) paintInk(card, todayInk(store.state, clock ? clock.now() : Date.now()));
     if (!driver.open(driverWhat(stay), () => (isOpen() ? sheet.querySelector(".drv") : null))) mine = false;
   }
   const closeDriver = () => {
@@ -479,6 +483,7 @@ export function mountStayCard(root, store, { driver = null, where = null, keep =
     opener = pg ? { date: pg.dataset.date, eve: !!row.closest(".eve") } : null;
     backTo = row && !pg && row.classList.contains("door-card") ? row : null;
     shown = "";
+    paintInk(sheet, todayInk(store.state, clock ? clock.now() : Date.now())); // the hotel card prints in today's ink
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;

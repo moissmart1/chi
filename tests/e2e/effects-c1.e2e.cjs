@@ -50,7 +50,10 @@ function seed({ photo = PHOTO, lastStop = "15:00" } = {}) {
 const waitRows = (page) => until(() => page.evaluate(() => document.querySelectorAll("#rail .r[data-id]").length > 0), "the stops draw");
 const cls = (page) => page.evaluate(() => [...document.querySelector(".phone").classList]);
 const sunSpan = (page) => page.evaluate(() => {
-  const n = document.querySelector("#vDays .fol-r > span");
+  // Version 13: the sunset is printed in the day's own quiet line (the folio holds the clock): the page in view.
+  const rail = document.getElementById("rail").getBoundingClientRect();
+  const pg = [...document.querySelectorAll("#rail .pg")].sort((a, b) => Math.abs(a.getBoundingClientRect().left - rail.left) - Math.abs(b.getBoundingClientRect().left - rail.left))[0];
+  const n = pg.querySelector(".tk-sun");
   const b = getComputedStyle(n, "::before");
   return { text: n.textContent, bulb: b.content !== "none" && b.content !== "normal" && b.display !== "none" };
 });
@@ -70,19 +73,25 @@ async function readSunset(context) {
   return m;
 }
 const at12 = (m) => ct("2037-12-12T" + hm(m) + ":00");
+// Version 13: a stop opens as a page of its own over Days (#stopPage); its photo and history line are read there.
+const sp = (id) => '#stopPage .sp-in[data-id="' + id + '"]';
 async function opened(page, id) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id)))) await page.click(row(id) + " .r-n");
-  await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id)), "the stop is open");
+  if (!(await page.evaluate((sel) => !!document.querySelector(sel), sp(id)))) {
+    if (await page.evaluate(() => !document.getElementById("stopPage").hidden)) await page.click("#stopPage .sp-x");
+    await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the other stop's page is put away");
+    await page.click(row(id) + " .r-n");
+  }
+  await until(() => page.evaluate((sel) => !!document.querySelector(sel) && !document.getElementById("stopPage").hidden, sp(id)), "the stop's page is up");
 }
 async function closed(page, id) {
-  if (await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id))) await page.click(row(id) + " .r-n");
-  await until(() => page.evaluate((sel) => !document.querySelector(sel).classList.contains("is-open"), row(id)), "the stop is closed");
+  if (await page.evaluate((sel) => !!document.querySelector(sel) && !document.getElementById("stopPage").hidden, sp(id))) await page.click("#stopPage .sp-x");
+  await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the stop's page is put away");
 }
 // The open stop's photo is developing and at least `ms` into it (seen running, not guessed by a wait).
 const midway = (page, ms) => page.evaluate(([s, ms]) => {
   const ht = document.querySelector(s + " .ht");
   return !!ht && ht.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.currentTime >= ms);
-}, [row(SKY), ms]);
+}, [sp(SKY), ms]);
 async function photos(page, count = { n: 0 }) {
   await page.context().route(PHOTO, (route) => { count.n++; return route.fulfill({ status: 200, contentType: "image/svg+xml", body: SKYLINE }); });
   return count;
@@ -235,7 +244,7 @@ cases.push({
 });
 
 cases.push({
-  name: "B1: at 320 px in the evening, with today's bulb, the folio fits on one line each side",
+  name: "B1: at 320 px in the evening, with today's bulb: the folio one line each side, the sunset with its bulb on one line in the day's quiet line",
   viewport: { width: 320, height: 700 },
   async run({ page, context }) {
     const sun = await readSunset(context);
@@ -245,18 +254,19 @@ cases.push({
     const fits = () => page.evaluate(() => {
       const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
       const fol = document.querySelector("#vDays .fol");
-      const sides = [...fol.querySelectorAll(".fol-d, .fol-r > b, .fol-r > span")];
-      return { over: fol.scrollWidth > fol.clientWidth + 0.5, lines: sides.map(lines) };
+      const sun = document.querySelector("#vDays .tk.is-today .tk-sun");
+      const quiet = sun.parentElement;
+      return { over: fol.scrollWidth > fol.clientWidth + 0.5 || quiet.scrollWidth > quiet.clientWidth + 0.5, lines: [...fol.querySelectorAll(".fol-d, .fol-r > b"), sun].map(lines) };
     });
     let fit = await fits();
-    assert.equal(fit.over, false, "the folio does not overflow");
+    assert.equal(fit.over, false, "nothing overflows");
     assert.ok(fit.lines.every((n) => n === 1), "one line each: " + fit.lines);
-    // The widest case: today on home's offset, two clocks and the bulb. No day of the test trip is both today
-    // and on home's offset, so the folio's two-clock words (the form the sunday case reads) are put in here.
-    await page.evaluate(() => { const n = document.querySelector("#vDays .fol-r > span"); n.textContent = "Toronto 22:05 · " + n.textContent; });
+    // The widest case: home's clock beside it too. No day of the test trip is both today and on home's
+    // offset, so the two-clock words are put in here.
+    await page.evaluate(() => { const n = document.querySelector("#vDays .tk.is-today .tk-sun"); n.after(" ", Object.assign(document.createElement("span"), { textContent: "Toronto 22:05" })); });
     fit = await fits();
-    assert.equal(fit.over, false, "two clocks and the bulb: the folio does not overflow");
-    assert.ok(fit.lines.every((n) => n === 1), "two clocks and the bulb: one line each: " + fit.lines);
+    assert.equal(fit.over, false, "with home's clock: nothing overflows");
+    assert.ok(fit.lines.every((n) => n === 1), "with home's clock: one line each: " + fit.lines);
   },
 });
 
@@ -270,22 +280,22 @@ cases.push({
     await open(page, { money: false, seed: seed(), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), row(SKY)), "the picture has loaded");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), sp(SKY)), "the picture has loaded");
     // Opened again, so the development is seen from its start.
     await closed(page, SKY);
     await opened(page, SKY);
-    const names = await page.evaluate((s) => document.querySelector(s + " .ht").getAnimations({ subtree: true }).map((a) => a.animationName), row(SKY));
+    const names = await page.evaluate((s) => document.querySelector(s + " .ht").getAnimations({ subtree: true }).map((a) => a.animationName), sp(SKY));
     assert.ok(names.includes("ht-coarse") && names.includes("ht-ink"), "developing: " + names);
     await page.waitForTimeout(150); // the peak picture only: nothing is asserted until the development has ended
-    await shot(page, "a1-peak", { el: row(SKY) + " .ht-w", settle: false });
+    await shot(page, "a1-peak", { el: sp(SKY) + " .ht-w", settle: false });
     // At rest once the development has ended, however slow the machine (never a fixed wait).
-    await ended(page, row(SKY) + " .ht", "the development");
+    await ended(page, sp(SKY) + " .ht", "the development");
     const rest = await page.evaluate((s) => {
       const ht = document.querySelector(s + " .ht");
       return { running: ht.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length, coarse: getComputedStyle(ht, "::before").opacity, filter: getComputedStyle(ht.querySelector("img")).filter };
-    }, row(SKY));
+    }, sp(SKY));
     assert.deepEqual(rest, { running: 0, coarse: "0", filter: "grayscale(1) contrast(0.62) brightness(1.42) blur(0.3px)" });
-    await shot(page, "a1-rest", { el: row(SKY) + " .ht-w" });
+    await shot(page, "a1-rest", { el: sp(SKY) + " .ht-w" });
   },
 });
 
@@ -297,22 +307,22 @@ cases.push({
     await open(page, { money: false, seed: seed(), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), row(SKY)), "the picture has loaded");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), sp(SKY)), "the picture has loaded");
     await closed(page, SKY);
     await opened(page, SKY);
     // The frame the picture develops in keeps its height (the row's own opening is not this effect's).
-    const frame = () => page.evaluate((s) => document.querySelector(s + " .ht-w").getBoundingClientRect().height, row(SKY));
+    const frame = () => page.evaluate((s) => document.querySelector(s + " .ht-w").getBoundingClientRect().height, sp(SKY));
     const h0 = await frame();
     await until(() => midway(page, 250), "halfway through the development");
     const h1 = await frame();
-    await ended(page, row(SKY) + " .ht", "the development");
+    await ended(page, sp(SKY) + " .ht", "the development");
     const h2 = await frame();
-    assert.deepEqual([h0, h1, h2], [176, 176, 176], "the same height");
+    assert.deepEqual([h0, h1, h2], [200, 200, 200], "the same height (the stop page's 200 px frame)");
     // Opened again: Edit is tapped during the development (seen running) and opens the stop's sheet.
     await closed(page, SKY);
     await opened(page, SKY);
     await until(() => midway(page, 50), "the development under way");
-    await page.click(row(SKY) + " .r-edit");
+    await page.click(sp(SKY) + " .r-edit");
     await atRest(page, "#stop", { message: "Edit answers during the development" });
   },
 });
@@ -324,11 +334,11 @@ cases.push({
     await open(page, { money: false, seed: seed({ photo: "https://example.test/missing.jpg" }), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-no"), row(SKY)), "the frame says the place");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-no"), sp(SKY)), "the frame says the place");
     const got = await page.evaluate((s) => {
       const w = document.querySelector(s + " .ht-w");
       return { ld: w.hasAttribute("data-ld"), anims: w.getAnimations({ subtree: true }).length };
-    }, row(SKY));
+    }, sp(SKY));
     assert.deepEqual(got, { ld: false, anims: 0 });
   },
 });
@@ -341,10 +351,10 @@ cases.push({
     await open(page, { money: false, seed: seed(), tab: "days" });
     await waitRows(page);
     await opened(page, SKY);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), row(SKY)), "the picture has loaded");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), sp(SKY)), "the picture has loaded");
     await closed(page, SKY);
     await opened(page, SKY);
-    await ended(page, row(SKY) + " .ht", "the development");
+    await ended(page, sp(SKY) + " .ht", "the development");
     assert.equal(count.n, 1);
   },
 });
@@ -352,7 +362,9 @@ cases.push({
 // ---------- A2 · the lamp passes to the new day ----------
 
 cases.push({
-  name: "A2: another day tapped: its bulb warms up within 400 ms and the old one goes out; the light is the bulb's own layer, the number has none",
+  // Menu B (the approved picture, 2026-12-22): the bulb stays on today and the day in view wears the ring; the lamp
+  // passes only when today changes, its warm-up still within 400 ms.
+  name: "A2: another day tapped: the ring goes with the rail to it, today keeps its lit bulb (its warm-up within 400 ms); the light is the bulb's own layer, the number has none",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await open(page, { money: false, seed: seed(), tab: "days" });
@@ -360,27 +372,32 @@ cases.push({
     const bulb = (i) => page.evaluate((i) => {
       const s = document.querySelector('#pager .sq[data-i="' + i + '"] span');
       const b = getComputedStyle(s, "::before");
-      return { on: b.opacity, image: b.backgroundImage, own: getComputedStyle(s).backgroundImage, cur: s.parentElement.classList.contains("is-cur") };
+      return { on: b.opacity, fill: b.backgroundColor, image: b.backgroundImage, own: getComputedStyle(s).backgroundImage, cur: s.parentElement.classList.contains("is-cur"), ring: getComputedStyle(s.parentElement, "::before").opacity };
     }, i);
     await until(async () => (await bulb(2)).on === "1", "today's bulb is lit");
     await page.click('#pager .sq[data-i="4"]');
     await page.waitForTimeout(90); // the peak picture only: nothing is asserted until the motion has ended
     await shot(page, "a2-peak", { el: "#vDays .bar", settle: false });
-    await ended(page, '#pager .sq[data-i="4"] span', "the new bulb");
-    await ended(page, '#pager .sq[data-i="2"] span', "the old bulb");
-    // Within 400 ms: the bulb's own transitions (delay + duration) end by then, read from the look itself.
+    await ended(page, '#pager .sq[data-i="4"]', "the new day's square");
+    await ended(page, '#pager .sq[data-i="2"]', "today's square");
+    // Within 400 ms: the lit bulb's own transitions (delay + duration) end by then, read from the look itself.
     const took = await page.evaluate(() => {
-      const c = getComputedStyle(document.querySelector('#pager .sq[data-i="4"] span'), "::before");
+      const c = getComputedStyle(document.querySelector('#pager .sq[data-i="2"] span'), "::before");
       const s = (v) => v.split(",").map((x) => parseFloat(x) * (x.trim().endsWith("ms") ? 1 : 1000));
       const d = s(c.transitionDuration), w = s(c.transitionDelay);
       return Math.max(...d.map((x, i) => x + (w[i % w.length] || 0)));
     });
     assert.ok(took > 0 && took <= 400, "the bulb warms up within 400 ms: " + took);
-    const [was, now] = [await bulb(2), await bulb(4)];
+    // The ring rides the rail (the face's scroll-linked m-ring), so it is on the tapped day once the rail rests there.
+    await until(async () => (await bulb(4)).ring === "1", "the tapped day wears the ring once the rail is at rest");
+    const [today, now] = [await bulb(2), await bulb(4)];
     assert.equal(now.cur, true);
-    assert.equal(now.on, "1", "the new day's bulb is lit");
-    assert.equal(was.on, "0", "the old one is out");
-    assert.ok(now.image.startsWith("radial-gradient(") && now.image.includes(tok("--lamp-lit")), now.image);
+    assert.equal(now.ring, "1", "the tapped day wears the ring");
+    assert.equal(today.ring, "0", "today's ring went with the view");
+    assert.equal(today.on, "1", "today's bulb stays lit");
+    assert.equal(now.on, "0", "the tapped day has no bulb");
+    assert.equal(today.fill, tok("--lamp-lit"), "a flat amber bulb: " + today.fill);
+    assert.equal(today.image, "none", "no gradient");
     assert.equal(now.own, "none", "the number itself has no fill");
     await shot(page, "a2-rest", { el: "#vDays .bar" });
   },
@@ -411,7 +428,7 @@ cases.push({
 // ---------- C1 · four stars, four stories ----------
 
 const STARS = ["First star. Fort Dearborn, 1803.", "Second star. The Great Fire of 1871.", "Third star. The World’s Fair of 1893.", "Fourth star. A Century of Progress, 1933."];
-const todayFoot = '#rail .pg[data-date="2037-12-12"] > .nug.is-fill';
+const todayFoot = '#rail .pg[data-date="2037-12-12"] .d-card > .d-foot > .nug.is-fill';
 
 cases.push({
   name: "C1: the four stars at the foot of Days are a key with no border on purpose (the one exception), 44 px high, named, and nothing anywhere hints at them",
@@ -515,22 +532,22 @@ cases.push({
     await waitRows(page);
     await opened(page, LUNCH);
     await page.waitForTimeout(260); // the peak picture only: nothing is asserted until the rule has ended
-    await shot(page, "c2-peak", { el: row(LUNCH), settle: false });
-    await ended(page, row(LUNCH) + ' .nug[data-nug="river"]', "the river's rule");
+    await shot(page, "c2-peak", { el: sp(LUNCH), settle: false });
+    await ended(page, sp(LUNCH) + ' .nug[data-nug="river"]', "the river's rule");
     const river = await page.evaluate((s) => {
       const n = document.querySelector(s + ' .nug[data-nug="river"]');
       const a = getComputedStyle(n, "::after");
       return { content: a.content, origin: a.transformOrigin, transform: a.transform, w: n.getBoundingClientRect().width };
-    }, row(LUNCH));
+    }, sp(LUNCH));
     assert.equal(river.content, '""');
     assert.ok(Math.abs(parseFloat(river.origin) - river.w) < 1, "origin at the right edge: " + river.origin + " of " + river.w);
     assert.ok(river.transform === "none" || river.transform === "matrix(1, 0, 0, 1, 0, 0)", "fully drawn: " + river.transform);
-    await shot(page, "c2-rest", { el: row(LUNCH) });
+    await shot(page, "c2-rest", { el: sp(LUNCH) });
     await opened(page, MORNING);
     const other = await page.evaluate((s) => {
       const n = document.querySelector(s + " .nug");
       return { id: n && n.dataset.nug, after: n && getComputedStyle(n, "::after").content };
-    }, row(MORNING));
+    }, sp(MORNING));
     assert.deepEqual(other, { id: "lions", after: "none" });
   },
 });
@@ -543,8 +560,8 @@ cases.push({
     await waitRows(page);
     const look = () => page.evaluate((sel) => {
       const pg = document.querySelector(sel);
-      const end = pg.querySelector(":scope > .nug.is-end");
-      const fill = pg.querySelector(":scope > .nug.is-fill:not(.is-end)");
+      const end = pg.querySelector(":scope > .d-card > .d-foot > .nug.is-end");
+      const fill = pg.querySelector(":scope > .d-card > .d-foot > .nug.is-fill:not(.is-end)");
       return {
         on: pg.classList.contains("is-end"),
         mark: end && getComputedStyle(end).display !== "none" ? end.textContent : null,
@@ -556,10 +573,10 @@ cases.push({
     await advance(page, be, 61000);
     await until(async () => (await look()).on, "the mark comes at the last stop's time");
     assert.deepEqual(await look(), { on: true, mark: "– 30 –Reporters ended their copy with 30. Nobody is sure why.", fill: false, others: 0 });
-    await page.locator(pgLast + " > .nug.is-end").scrollIntoViewIfNeeded();
+    await page.locator(pgLast + " .d-card > .d-foot > .nug.is-end").scrollIntoViewIfNeeded();
     await page.waitForTimeout(120); // the peak picture only: nothing is asserted after it
-    await shot(page, "b3-peak", { el: pgLast + " > .nug.is-end", settle: false });
-    await shot(page, "b3-rest", { el: pgLast + " > .nug.is-end" });
+    await shot(page, "b3-peak", { el: pgLast + " .d-card > .d-foot > .nug.is-end", settle: false });
+    await shot(page, "b3-rest", { el: pgLast + " .d-card > .d-foot > .nug.is-end" });
   },
 });
 
@@ -580,7 +597,7 @@ cases.push({
     await open(page, { money: false, seed: seed(), tab: "days" });
     await waitRows(page);
     await opened(page, DINNER);
-    const got = await page.evaluate((s) => [...document.querySelectorAll(s + " .nug")].map((n) => n.dataset.nug + ": " + n.textContent), row(DINNER));
+    const got = await page.evaluate((s) => [...document.querySelectorAll(s + " .nug")].map((n) => n.dataset.nug + ": " + n.textContent), sp(DINNER));
     assert.deepEqual(got, ["navypier: Navy Pier opened in 1916 as Municipal Pier. Its wheel is nearly 200 feet; the first one, in 1893, was 264."]);
   },
 });
@@ -614,14 +631,15 @@ cases.push({
     await shot(page, "reduce-evening", { top: true });
     // A1: the print at once.
     await opened(page, SKY);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), row(SKY)), "the picture has loaded");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), sp(SKY)), "the picture has loaded");
     await closed(page, SKY);
     await opened(page, SKY);
     assert.deepEqual(await long(), []);
-    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .ht img")).filter, row(SKY)), "grayscale(1) contrast(0.62) brightness(1.42) blur(0.3px)");
-    // A2: the new bulb lit at once.
+    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .ht img")).filter, sp(SKY)), "grayscale(1) contrast(0.62) brightness(1.42) blur(0.3px)");
+    await closed(page, SKY); // the stop's page covers the week
+    // A2 (menu B): the tapped day's ring at once.
     await page.click('#pager .sq[data-i="4"]');
-    await until(() => page.evaluate(() => getComputedStyle(document.querySelector('#pager .sq[data-i="4"] span'), "::before").opacity === "1"), "the new bulb is lit");
+    await until(() => page.evaluate(() => getComputedStyle(document.querySelector('#pager .sq[data-i="4"]'), "::before").opacity === "1"), "the ring is on the tapped day");
     assert.deepEqual(await long(), []);
     await page.click('#pager .sq[data-i="2"]');
     await railOn(page, 3);
@@ -633,8 +651,8 @@ cases.push({
     assert.deepEqual(await long(), []);
     // C2: the rule simply there.
     await opened(page, LUNCH);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + ' .nug[data-nug="river"]'), row(LUNCH)), "the river's line");
-    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + ' .nug[data-nug="river"]'), "::after").transform, row(LUNCH)), "none", "the rule simply there");
+    await until(() => page.evaluate((s) => !!document.querySelector(s + ' .nug[data-nug="river"]'), sp(LUNCH)), "the river's line");
+    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + ' .nug[data-nug="river"]'), "::after").transform, sp(LUNCH)), "none", "the rule simply there");
     assert.deepEqual(await long(), []);
     // B3: the end mark's rules simply there.
     const p2 = await context.newPage();
@@ -643,7 +661,7 @@ cases.push({
     await waitRows(p2);
     await until(() => p2.evaluate((sel) => document.querySelector(sel).classList.contains("is-end"), pgLast), "the end mark");
     const rules = await p2.evaluate((sel) => {
-      const b = document.querySelector(sel + " > .nug.is-end b");
+      const b = document.querySelector(sel + " .d-card > .d-foot > .nug.is-end b");
       return [getComputedStyle(b, "::before").transform, getComputedStyle(b, "::after").transform, b.getAnimations({ subtree: true }).length];
     }, pgLast);
     assert.deepEqual(rules, ["none", "none", 0]);
@@ -662,6 +680,7 @@ cases.push({
     await advance(page, be, 75000);
     await until(async () => (await cls(page)).includes("is-eve"), "the lamps come on");
     await opened(page, SKY);
+    await closed(page, SKY); // the stop's page covers the week
     await page.click('#pager .sq[data-i="4"]');
     await page.click('#pager .sq[data-i="2"]');
     await railOn(page, 3);

@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyWindowWords, passCase, tripStarted } from "../js/passcase.js";
+import { earlyWhose } from "../js/views/passcase.js";
 
 const TZ = "Asia/Tokyo";
 const TRIP = { name: "Trip", start: "2037-12-10", end: "2037-12-20", tz: TZ };
@@ -506,4 +507,22 @@ test("the way home: the Eastern connection is next through Japan's midnight and 
   assert.deepEqual(look(et("18:55")), { date: "2037-12-20", next: null, earlier: ["c", "l"], used: ["m"] });
   assert.equal(passCase(s, et("16:35")).next.lead, "In 10 min");
   assert.equal(passCase(s, et("18:55")).earlier[0].ago, 130, "16:45 to 18:55 Eastern");
+});
+
+// A late flight (the seven-day rehearsal): 45 minutes past its time the pass is in Earlier today and may still be
+// needed, so its slot prints whose it is and the seat; 2 hours past (js/plan.js stubUsed) the words are plain again.
+test("an earlier ticket of today prints whose it is and the seat until its stub is used", () => {
+  const s = state({ stops: [stop("fl", "2037-12-12", "16:40", { tkSeat: "22A" })], tickets: [pic("p1", "fl", { who: "Mika", seat: "22A" })] });
+  const t45 = at("2037-12-12T17:25:00+09:00");
+  const c = passCase(s, t45, { have: () => true });
+  assert.deepEqual(ids(c.earlier), ["fl"]);
+  assert.equal(c.earlier[0].ago, 45);
+  assert.equal(earlyWhose(s, c.earlier[0], "earlier", t45), "Yours · 22A");
+  assert.equal(earlyWhose(s, c.earlier[0], "today", t45), "", "only in the Earlier today pocket");
+  const t125 = at("2037-12-12T18:45:00+09:00");
+  const c2 = passCase(s, t125, { have: () => true });
+  assert.deepEqual(ids(c2.earlier), ["fl"], "the sorting is as it was: still Earlier today");
+  assert.equal(earlyWhose(s, c2.earlier[0], "earlier", t125), "", "2 h 5 min after: used");
+  assert.equal(earlyWhose(s, { ...c.earlier[0], whose: { kind: "mine", seat: "", count: 1 } }, "earlier", t45), "Yours", "no seat, the words alone");
+  assert.equal(earlyWhose(s, { ...c.earlier[0], whose: { kind: "none", seat: "" } }, "earlier", t45), "", "no code for you: the slot says so itself");
 });

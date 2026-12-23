@@ -33,7 +33,6 @@ import { mountPassCase } from "./views/passcase.js";
 import { mountPapers } from "./views/papers.js";
 import { mountPaperSheet } from "./views/papersheet.js";
 import { mountMealSheet } from "./views/mealsheet.js";
-import { mountNextTicket } from "./views/nextticket.js";
 import { arrivalFor } from "./board.js";
 import { punchDue, dayList, dayBefore } from "./punch.js";
 import { mountPunch } from "./views/punch.js";
@@ -45,6 +44,7 @@ import { isSunday } from "./look.js";
 import { footNugget } from "./nuggets.js";
 import { setFiller } from "./views/filler.js";
 import { dateline, folioDate } from "./format.js";
+import { dayInk } from "./dayinks.js";
 import { mountToTop } from "./views/totop.js";
 import { mountTips } from "./views/tips.js";
 import { KEY as TIPS_KEY, parseKept, due as dueTip } from "./tips.js";
@@ -744,9 +744,15 @@ function start() {
   // link (css/base.css; in the rail, held sideways or on a computer, the Settings key stands in the
   // rail instead).
   const settingsSeal = (id) => mountSettingsSeal(store, { id, onOpen: (b) => openYou(b) });
-  const sealsOn = () => store.state.status === "ready" && !viewer();
-  phone.classList.toggle("has-seal", sealsOn());
-  store.subscribe(() => phone.classList.toggle("has-seal", sealsOn()));
+  // Version 13 (the plan the owner approved, menu B): Settings lives in the bottom bar. A seal shows only
+  // where it is the one way in: the Photo Desk's key in Settings' place (deskKey, photosKeyOn below; in
+  // the rail, held sideways or on a computer, css/base.css hides the seals and the rail keeps Settings).
+  // A look-only link has no Photos key, so Settings stays in its bar.
+  let deskKey = () => false; // photosKeyOn, once it is defined
+  const sealsOn = () => store.state.status === "ready" && !viewer() && deskKey();
+  const laySeals = () => phone.classList.toggle("has-seal", sealsOn());
+  laySeals();
+  store.subscribe(laySeals);
   // The stamp that comes up on open: stamp zero (the roll call) until it is pressed, each trip
   // day's stamp until pressed or dismissed (js/views/stamppop.js). Never over anything else: while a sheet,
   // the register, the book, the demo or a first-open screen is up, nothing comes up, and it is
@@ -1117,6 +1123,7 @@ function start() {
     if (viewer() || !t || t.photoDesk !== "on") return false;
     return !photoDesk || photoDesk.reachable();
   };
+  deskKey = photosKeyOn;
   const beforeN = document.getElementById("beforeN");
   const ticketsBtn = document.getElementById("ticketsBtn");
   const ticketsN = document.getElementById("ticketsN");
@@ -1163,6 +1170,7 @@ function start() {
     photosBtn.hidden = !deskOn;
     document.getElementById("nav").classList.toggle("has-photos", deskOn);
     phone.classList.toggle("has-photos", deskOn);
+    laySeals(); // the seals follow the Photos key (the desk's word can change with no store change)
     // The You key had focus and went: the key in its place takes it (in the rail You stays).
     if (youHadFocus && !youBtn.getClientRects().length) photosBtn.focus({ preventScroll: true });
     // Five keys: Ring up is the middle one (before Money). Four: it is last. The DOM order is the visual and focus order.
@@ -1372,9 +1380,12 @@ function start() {
   // A look-only link (issue 103): every callback but All days does nothing (the keys are not drawn; this is the guard behind).
   const days = mountDays(document.getElementById("vDays"), store, {
     clock,
-    seal: settingsSeal("sealDays"),
     where,
     storage: raw,
+    // Before you go, on the first day's page before the trip (version 13): the to-do list, as its key opens it.
+    onBefore: () => {
+      if (!viewer() && !beforeBtn.hidden) beforeBtn.click();
+    },
     ready: { slip: () => (viewer() ? null : ready.slip()), subscribe: (fn) => ready.subscribe(fn) },
     // Who paid? under the stop that has just passed (#181 C): the register on that stop's day, its name as the title.
     onPaid: (id) => {
@@ -1734,17 +1745,7 @@ function start() {
     onAddress: () => openYou(null, { to: "mail" }),
     seal: settingsSeal("sealMoney"),
   });
-  // Your next ticket in the slot above the bar, on Days (js/views/nextticket.js):
-  // the same stub the pass case and the stop open.
-  mountNextTicket(phone, store, {
-    clock,
-    keep,
-    where,
-    onTicket: (id, button) => {
-      closeForDays();
-      stub.open(id, button);
-    },
-  });
+  // Your next ticket is a block in the day's page (version 13, js/views/ticket.js .tk-nt), not a slot above the bar.
   mountUndoBar(phone, store);
   mountToTop(phone, tabs);
   const net = mountNet(phone, store, {
@@ -1825,6 +1826,7 @@ function start() {
       rows,
       nugget: nug ? { kicker: nug.kicker, text: nug.text } : null,
       folio: folioDate(c.date),
+      ink: n >= 0 ? dayInk(n + 1) : "", // the new day's ink, for the Extra band (js/dayinks.js)
     };
   };
   const tryExtra = () => {

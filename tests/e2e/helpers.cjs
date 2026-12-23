@@ -114,9 +114,9 @@ async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1
   }
 
   const log = steps.logOf(page);
-  // look: false opens the app without its look layer (css/look-sunday.css answers empty): the transfer
+  // look: false opens the app without its look layer (css/look-sunday.css and css/paper-sheets.css answer empty): the transfer
   // look, for the cases about that look's own forms (the punch, the drawn seals) and the swappable check.
-  if (!look) await page.route("**/css/look-sunday.css", (route) => route.fulfill({ contentType: "text/css", body: "" }));
+  if (!look) await page.route(/\/css\/(look-sunday|paper-sheets)\.css(\?|$)/, (route) => route.fulfill({ contentType: "text/css", body: "" }));
   // Each step is written down for the failure message (tests/e2e/steps.cjs) and has a limit of its own.
   const step = (name, work, ms = steps.STEP_MS) => steps.step(log, name, work, ms);
   if (shell) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_SHELL = true)));
@@ -288,7 +288,9 @@ async function ended(page, selector, message, timeout = 5000) {
   await until(() => page.evaluate((sel) => {
     const el = document.querySelector(sel);
     if (!el) return false;
-    return !el.getAnimations({ subtree: true }).some((a) => (a.playState === "running" || a.pending) && a.effect && a.effect.getTiming().iterations !== Infinity);
+    // Only animations on the document's timeline: a scroll-linked one (animation-timeline, the menu's day
+    // change) is always "running" and rests when the scroll does (as atRest).
+    return !el.getAnimations({ subtree: true }).some((a) => (a.playState === "running" || a.pending) && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity);
   }, selector), (message || selector) + " (its motion ends)", timeout);
 }
 
@@ -303,15 +305,34 @@ async function ended(page, selector, message, timeout = 5000) {
 // 2026-11-28, run 46118348947). A test that means to race the glide does so
 // on purpose, in one page.evaluate (stay.e2e's "a click on the day a square
 // is gliding to").
+// A glide that stops short with no scrollend is finished by Days once the rail has stood still for 150 ms
+// on the page's clock (js/views/days.js armRest): so once the rail has stood still for 300 ms of real time,
+// off the day or on it with no rest from Days yet, the page's clock is moved on 200 ms, as time passes on a
+// phone (v12 gate, 2026-12-22).
 async function railOn(page, day, timeout = 5000) {
-  await until(() => page.evaluate((d) => {
+  const on = () => page.evaluate((d) => {
     const rail = document.getElementById("rail");
     const count = document.getElementById("dayCount");
     const pages = rail ? rail.querySelectorAll(".pg") : [];
     if (!pages[d - 1] || pages.length < 2 || !count || !count.textContent.startsWith("Day " + d + " ")) return false;
+    // Days itself says it has come to rest on this day (js/views/days.js atRest, goDay), and by Days' own measure (2 px).
+    if (rail.dataset.rest !== String(d - 1)) return false;
     const step = pages[1].offsetLeft - pages[0].offsetLeft;
-    return step > 0 && Math.abs(rail.scrollLeft - (d - 1) * step) <= 1;
-  }, day), "the strip comes to rest on day " + day, timeout);
+    return step > 0 && Math.abs(rail.scrollLeft - (d - 1) * step) <= 2;
+  }, day);
+  const at = () => page.evaluate(() => { const r = document.getElementById("rail"); return r ? r.scrollLeft : null; });
+  let was = null;
+  let since = 0;
+  await until(async () => {
+    if (await on()) return true;
+    const now = await at();
+    if (now !== was) [was, since] = [now, Date.now()];
+    else if (Date.now() - since >= 300) {
+      await page.clock.runFor(200).catch(() => {});
+      since = Date.now();
+    }
+    return on();
+  }, "the strip comes to rest on day " + day, timeout);
 }
 
 // The trimmed textContent of the first match, or null when there is none.
@@ -393,4 +414,97 @@ function tok(name, { look = true } = {}) {
   return "rgb(" + n(0) + ", " + n(2) + ", " + n(4) + ")";
 }
 
-module.exports = { tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+// A stop opens as a page of its own over Days (version 13, part 2: #stopPage, js/views/ticket.js stopPageEl):
+// a tap on the stop's row (.r-b) opens it, Close (.sp-x) or Escape puts it away. The row keeps its
+// own words; everything an open stop had (the ticket key, booking slip, keys, note, facts) is now in
+// "#stopPage .sp-in". stopPageOf(id) is that page's selector; openStop waits until the page shows
+// that stop, closeStop until it is put away. openStop's click is dispatched (the undo bar or the next
+// ticket's slot may lie over the row); with the page already open on that stop it does nothing, and a
+// page open on another stop is closed first.
+const stopPageOf = (id) => '#stopPage .sp-in[data-id="' + id + '"]';
+async function openStop(page, id) {
+  const shown = () => page.evaluate(() => { const p = document.getElementById("stopPage"); const n = p && !p.hidden && p.querySelector(".sp-in"); return n ? n.dataset.id : null; });
+  const now = await shown();
+  if (now === id) return;
+  if (now) {
+    await page.dispatchEvent("#stopPage .sp-x", "click");
+    await until(async () => (await shown()) === null, "the stop's page closes");
+  }
+  await page.dispatchEvent('#rail .r[data-id="' + id + '"] .r-b', "click");
+  await until(async () => (await shown()) === id, "the stop's page opens");
+}
+async function closeStop(page) {
+  await page.click("#stopPage .sp-x");
+  await until(() => page.evaluate(() => { const p = document.getElementById("stopPage"); return !p || p.hidden; }), "the stop's page closes");
+}
+// Waits until every live picture of the stops in `stops` is in this phone's keep (IndexedDB chi-tickets).
+// A row's words say it one stop at a time and only while the stop is drawn; this reads the keep itself.
+async function picturesKept(page, stops, timeout = 10000) {
+  await until(() => page.evaluate((stops) => new Promise((resolve) => {
+    const all = ((globalThis.__matTest && globalThis.__matTest.store.state.tickets) || []).filter((t) => !t.gone);
+    if (!stops.every((id) => all.some((t) => t.stop === id))) return resolve(false);
+    const want = all.filter((t) => stops.includes(t.stop)).map((t) => t.id);
+    const r = indexedDB.open("chi-tickets", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("pics");
+    r.onsuccess = () => {
+      const db = r.result;
+      const q = db.transaction("pics", "readonly").objectStore("pics").getAllKeys();
+      q.onsuccess = () => { db.close(); resolve(want.every((id) => q.result.includes(id))); };
+      q.onerror = () => { db.close(); resolve(false); };
+    };
+    r.onerror = () => resolve(false);
+  }), stops), "every picture is on this phone", timeout);
+}
+
+// How a part of a stop's row prints (`sel` inside `row`, or the row itself): `grey`, its text is in the look's
+// colour for what has gone by (var(--done), resolved in the row, never typed here); `opacity`, its own and every
+// ancestor's up to and with the row, multiplied. A past row is grey at opacity 1, never faded. Throws when the
+// part is missing or the look defines no --done.
+const printed = (page, row, sel = "") => page.evaluate(([r, s]) => {
+  const row = document.querySelector(r);
+  const part = s ? row.querySelector(s) : row;
+  if (!getComputedStyle(row).getPropertyValue("--done").trim()) throw new Error("the look defines no --done");
+  const probe = row.appendChild(document.createElement("span"));
+  probe.style.color = "var(--done)";
+  const done = getComputedStyle(probe).color;
+  probe.remove();
+  let opacity = 1;
+  for (let e = part; e; e = e === row ? null : e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+  return { grey: getComputedStyle(part).color === done, opacity };
+}, [row, sel]);
+const GONE = { grey: true, opacity: 1 }; // told by its colour
+const FULL = { grey: false, opacity: 1 }; // at full strength
+
+// The slide to a tapped seal has really ended. Until it has, the ticket finishes going to the person
+// tapped (js/views/stub.js arrived), so a case that moves the pages by script before then is sent back
+// there. Call it before the tap; call what it returns after: const ended = await slideEnds(page, "Mika").
+// The end is the pages' own scrollend on that person's page (one left over from the slide before is not it).
+// With no scrollend in the engine it is no scroll for longer than SLIDE_STILL_MS (200, js/views/stub.js), in
+// real time; then the page's clock, which a case may have stopped, is moved on for the ticket to see it too.
+const SLIDE_STILL_MS = 200;
+async function slideEnds(page, who) {
+  const native = await page.evaluate((who) => {
+    const pp = document.querySelector("#tix .pp");
+    const n = [...pp.querySelectorAll(".pp-pg")].findIndex((p) => p.dataset.who === who);
+    const slide = (globalThis.__slide = { moves: 0, ended: false });
+    pp.addEventListener("scroll", () => slide.moves++, { passive: true });
+    pp.addEventListener("scrollend", () => {
+      if (Math.abs(pp.scrollLeft - n * pp.clientWidth) <= 2) slide.ended = true;
+    });
+    return "onscrollend" in pp;
+  }, who);
+  return async () => {
+    if (native) return until(() => page.evaluate(() => globalThis.__slide.ended), "the slide to " + who + "'s page ends");
+    let moves = 0;
+    let since = Date.now();
+    await until(async () => {
+      const now = await page.evaluate(() => globalThis.__slide.moves);
+      if (now !== moves) since = Date.now();
+      moves = now;
+      return moves > 0 && Date.now() - since > SLIDE_STILL_MS + 50;
+    }, "the slide to " + who + "'s page stands still");
+    await page.clock.runFor(SLIDE_STILL_MS + 50);
+  };
+}
+
+module.exports = { slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };

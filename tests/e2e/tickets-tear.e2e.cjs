@@ -5,12 +5,11 @@
 // Chicago. Every picture is drawn by the test (tests/e2e/pictures.cjs).
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, openStop, stopPageOf } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const KEY = "test-key";
 const SKY = "planstop1203"; // 14:00, the next stop
-const row = '#rail .pg[data-date="2037-12-12"] .r[data-id="' + SKY + '"]';
 
 module.exports = [
   {
@@ -33,32 +32,34 @@ module.exports = [
       await open(page, { tab: "days", backend, storage: { "chi.tixFetch": "open" } });
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the tickets draw");
       await advance(page, backend, 21000);
-      const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row);
-      if (!isOpen) await page.dispatchEvent(row + " .r-b", "click");
-      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .r-tk"), row), "Show ticket shows");
-      await page.dispatchEvent(row + " .r-tk", "click");
+      await openStop(page, SKY); // Show ticket is on the stop's page
+      await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .r-tk"), stopPageOf(SKY)), "Show ticket shows");
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
       await until(() => page.evaluate(() => !!document.querySelector("#tix:not([hidden]) .tstub")), "the stub is up");
-      // Hold the tear a fifth of the way through, slowed so it is still going
-      // whenever the pictures land, however slow this computer is.
+      // Every stub's tear lasts 1000 s here (the redrawn ones too: they are new
+      // elements, so slowing only the first leaves theirs .46 s, which can end
+      // between two pictures). This one is put 200 s in, a mark a tear started
+      // over could never reach by itself while the test runs.
       const tearing = await page.evaluate(() => {
+        const rules = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.selectorText === ".tstub" && /\btear\b/.test(r.style.animation));
+        for (const r of rules) r.style.animationDuration = "1000s";
         const a = document.querySelector("#tix .tstub").getAnimations().find((x) => x.animationName === "tear");
-        if (!a) return false;
-        a.currentTime = 100;
-        a.playbackRate = 0.001;
+        if (rules.length !== 1 || !a) return false;
+        a.currentTime = 200000;
         return true;
       });
       assert.equal(tearing, true, "the stub tears off");
       release();
-      await until(() => page.evaluate(() => document.querySelectorAll("#tix .stub-code img").length === 3), "the three codes arrive");
+      // 20 s: on a phone slowed six times the three take up to 4 s, too near the usual 5.
+      await until(() => page.evaluate(() => document.querySelectorAll("#tix .stub-code img").length === 3), "the three codes arrive", 20000);
       const after = await page.evaluate(() => {
         const s = document.querySelector("#tix .tstub");
         const a = s.getAnimations().find((x) => x.animationName === "tear");
         return { up: s.classList.contains("is-up"), at: a ? a.currentTime : null };
       });
       assert.equal(after.up, false, "the redrawn stub is still tearing");
-      // Read back, an animation's time is rounded (99.97 for the 100 set), so
-      // "from where it was" is near 100 ms, far from a restart at 0.
-      assert.ok(after.at !== null && after.at >= 90, "its tear goes on from where it was, not from the end or the start: " + after.at);
+      // Read back, an animation's time is rounded, hence just under the 200 s set.
+      assert.ok(after.at !== null && after.at >= 199000, "its tear goes on from where it was, not from the end or the start: " + after.at);
     },
   },
 ];

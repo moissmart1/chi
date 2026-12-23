@@ -55,13 +55,14 @@
 
 import { APP_NAME } from "../config.js";
 import { passCase, emptyWindowWords } from "../passcase.js";
-import { span, tripOver, dayBefore } from "../plan.js";
+import { span, tripOver, dayBefore, stubUsed } from "../plan.js";
 import { sealFor, photoSig } from "./nextticket.js";
 import { sameName, letGoUrls } from "../tickets.js";
 import { rideSay } from "./ridecard.js";
 import { dayHead } from "../format.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 // How often the case looks again while the app is on screen: a ticket's time
 // passing moves it to Earlier today, and midnight on Day 1 brings the key.
@@ -92,6 +93,17 @@ const LATER = {
   later: { en: "Ticket", st: "Not in " + APP_NAME + " yet", winEn: "Not yet", aria: "Ticket, not in " + APP_NAME + " yet", where: "It has not come yet", say: "", add: "Add it here ›" },
 };
 export const laterWords = (k) => LATER[k] || LATER.later;
+
+// A ticket in Earlier today that may still be needed (a late flight, a show that starts late): whose it is and the
+// seat, "Yours · 22A", until its stub is used (js/plan.js stubUsed, 2 hours past its time). "" once used, for
+// another day's, or with no one's code; the words alone with no seat.
+export function earlyWhose(s, t, pocket, nowMs) {
+  if (pocket !== "earlier" || !t || !t.whose || (t.whose.kind !== "mine" && t.whose.kind !== "all")) return "";
+  const stop = ((s && s.stops) || []).find((x) => x && x.id === t.id) || { date: t.date, time: t.time };
+  if (stubUsed(s, stop, nowMs)) return "";
+  const who = t.whose.kind === "mine" ? "Yours" : "All of us";
+  return t.whose.seat ? who + " · " + t.whose.seat : who;
+}
 
 // "3 codes · on this phone", "1 code · needs signal once", "Reference only",
 // "Not in MAT. It’s in the airline’s app" (a ticket still to come).
@@ -296,7 +308,12 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const kk = el("span");
     if (t.later) kk.append(el("i", "", laterWords(t.later).en));
     else kk.append(el("i", "", t.status.kind === "ref" ? "Reservation" : "Ticket"));
-    kind.append(kk, el("b", "", when));
+    // The day and the time in their own parts (review of fca2e60): the day prints on a small line of its own,
+    // only the time large, so the name keeps its room. The words read the same ("Tomorrow · 08:10").
+    const tb = el("b");
+    if (day) tb.append(el("small", "pc-day", day), deco("span", "pc-sep", t.time ? " · " : ""));
+    if (t.time) tb.append(el("span", "pc-when", t.time));
+    kind.append(kk, tb);
     main.append(kind, el("span", "pc-title", t.title || "Ticket"));
     if (t.detail) main.append(el("span", "pc-detail", t.detail));
     if (t.lead) {
@@ -374,7 +391,14 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     b.append(time, n);
     if (t.status.kind === "ref" && t.status.ref) {
       b.append(el("span", "pc-refno", t.status.ref));
-    } else if (t.whose && t.whose.kind !== "ref") b.append(whoseCol(t));
+    } else if (t.whose && t.whose.kind !== "ref") {
+      const col = whoseCol(t);
+      // Earlier today and not yet used: the seat beside whose it is (a late flight still boards).
+      const words = earlyWhose(store.state, t, pocket, clock ? clock.now() : Date.now());
+      const lab = col.querySelector("i");
+      if (words && lab) { lab.textContent = words; b.classList.add("is-live"); }
+      b.append(col);
+    }
     else b.append(deco("span", "pc-d", "›"));
     wrap.append(b);
     return wrap;
@@ -483,6 +507,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
   }
 
   function draw(c) {
+    paintInk(root, todayInk(store.state, clock ? clock.now() : Date.now())); // Tickets prints in today's ink (js/views/sheetink.js)
     const spot = (() => {
       const a = document.activeElement;
       if (!a || !section.contains(a)) return null;
