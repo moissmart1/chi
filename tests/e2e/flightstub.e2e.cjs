@@ -67,6 +67,13 @@ async function ready(page, opts) {
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), row(SKY)), "the stop draws");
   return backend;
 }
+// The strip says nothing once every picture is kept and the phone is ready. Never after a fixed wait: while a
+// picture is on its way the strip says so, and on a slow machine that lasts (GitHub, Dec 23).
+async function quietStrip(page, why) {
+  await picturesKept(page, [SKY]);
+  await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved");
+  assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, why);
+}
 async function showTicket(page) {
   await openStop(page, SKY);
   await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
@@ -357,8 +364,7 @@ module.exports = [
       // Opened again later on this phone: still ticked.
       await page.reload();
       await until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.store.state.status === "ready"), "the trip loads");
-      await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => document.getElementById("net").hidden), true);
+      await quietStrip(page, "still ticked: nothing");
     },
   },
   {
@@ -369,9 +375,7 @@ module.exports = [
       await ready(page, { backend: be, me: "Mika" });
       // During the trip the strip also says the pictures being saved (js/ready.js), so the look waits until they
       // are all kept and the phone is ready; a strip still up then is said in the failure.
-      await picturesKept(page, [SKY]);
-      await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved");
-      assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, "at boarding: nothing");
+      await quietStrip(page, "at boarding: nothing");
       await showTicket(page);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .fl-ci").length), 0);
       assert.equal((await band(page)).parts.length, 3, "the stub as before");
@@ -382,8 +386,7 @@ module.exports = [
     async run({ page }) {
       const be = await ticketed({ flight: false });
       await ready(page, { backend: be, me: "Mika" });
-      await page.waitForTimeout(400);
-      assert.equal(await page.evaluate(() => document.getElementById("net").hidden), true);
+      await quietStrip(page, "not a flight: nothing");
     },
   },
   {
