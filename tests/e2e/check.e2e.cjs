@@ -302,7 +302,7 @@ cases.push({
     await page.click("#youBtn");
     await atRest(page, "#you");
     assert.equal(await visible(page, "#setCheck"), true);
-    await expectText(page, "#setCheck", "Trip checkWhat the trip is still missing, and who has opened7 missing");
+    await expectText(page, "#setCheck", "Trip checkWhat’s missing, and who has opened the app7 missing");
     await page.evaluate(() => document.getElementById("setCheck").scrollIntoView({ block: "center" }));
     await shot(page, "1-you-row");
     await page.click("#setCheck");
@@ -603,7 +603,7 @@ cases.push({
     await closeSheet(page);
     await page.click("#youBtn");
     await atRest(page, "#you");
-    await expectText(page, "#setCheckS", "What the trip is still missing, and who has opened");
+    await expectText(page, "#setCheckS", "What’s missing, and who has opened the app");
   },
 });
 

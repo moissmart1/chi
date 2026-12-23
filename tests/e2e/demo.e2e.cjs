@@ -67,7 +67,7 @@ module.exports = [
       assert.equal(await visible(page, "#demo"), false);
       await page.click("#youBtn");
       await waitYou(page);
-      await expectText(page, "#setDemo", /^Try another day\s*See how a day will look before you go/);
+      await expectText(page, "#setDemo", /^Try another day\s*Preview a day before you go/);
       assert.equal(await visible(page, "#setDemoDays"), false, "the days are folded away");
       await page.click("#setDemo");
       const labels = await page.$$eval("#setDemoDays button[data-date]", (bs) => bs.map((b) => b.textContent));

@@ -79,23 +79,22 @@ button.set-r:active,a.set-r:active{background:var(--key-hi);transform:translateY
 .set-where .here{margin-right:7px;vertical-align:2px}
 .set-r b.on{color:var(--text)}
 .set-r b.no{color:var(--warn-lt)}
-/* Your picture: a tap on the row opens the phone's picker. With none, Add
-   on the right like the other rows; with one, its seal on the right and
-   Change / Remove on a line of their own under it, so the words keep the
-   row's width. */
-.set-pic{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* You and your picture, one row: the seal, the name and Edit (Add picture with none). With a picture a tap
+   opens its two keys under the row. */
+.set-pic{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .set-pic:active{background:var(--key-hi)}
 .set-pic.is-off{cursor:default}
 .set-pic.is-off:active{background:var(--key)}
-.set-pic>span:first-child{grid-area:1/1}
-.set-pic .seal{grid-area:1/2;display:grid;place-items:center}
-.set-pic-b{grid-area:1/2;display:flex;justify-content:flex-end;gap:2px;margin-right:-6px}
-.set-pic.has-pic .set-pic-b{grid-area:2/1/3/3;margin-top:2px}
-.set-pic-b button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font-weight:800;font-size:14.5px;white-space:nowrap;
+.set-pic .seal{display:grid;place-items:center}
+.set-pic .seal[hidden]{display:none}
+.set-pic-b{display:flex;justify-content:flex-end;margin-right:-6px}
+.set-pic-b button,.set-pic-m button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font-weight:800;font-size:14.5px;white-space:nowrap;
   transition:transform .12s ease-out}
-.set-pic-b button:active{transform:scale(.97)}
-.set-pic-b #setPicDel{color:var(--dim)}
-.set-pic-b button:disabled{opacity:.35;transform:none}
+.set-pic-b button:active,.set-pic-m button:active{transform:scale(.97)}
+.set-pic-b button:disabled,.set-pic-m button:disabled{opacity:.35;transform:none}
+.set-pic-m{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 8px;background:var(--key)}
+.set-pic-m[hidden]{display:none}
+.set-pic-m #setPicDel{color:var(--dim)}
 .set-mail{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .set-mail input{width:100%;height:46px;padding:0 12px;border:1.5px solid var(--key-hi);border-radius:0;background:var(--ground);color:var(--text);font-size:16px;font-weight:600;outline:none}
 .set-mail input::placeholder{color:var(--dim);font-weight:500}

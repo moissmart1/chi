@@ -3,7 +3,7 @@
 // by the other phones, removed, and put back from History.
 
 const assert = require("node:assert/strict");
-const { tok, SEED, NOON12, open, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { touchBoxes, tok, SEED, NOON12, open, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
@@ -79,7 +79,10 @@ const isGrey = (s) => s.pic && /grayscale\(1\)/.test(s.filter) && s.opacity < 0.
 
 // Chooses the generated picture through the row, as a tap would.
 async function choose(page, file) {
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#setPicPick")]);
+  // With no picture the row opens the phone's picker; with one, its key Choose picture does.
+  const key = (await text(page, "#setPicPick")) === "Edit" ? "#setPicNew" : "#setPicPick";
+  if (key === "#setPicNew" && !(await visible(page, key))) await page.click("#setPicPick");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(key)]);
   assert.equal(chooser.isMultiple(), false);
   await chooser.setFiles(file);
 }
@@ -158,9 +161,9 @@ module.exports = [
       await ready(b, { backend, me: "Aron" });
 
       await openYou(page);
-      assert.equal(await text(page, "#setPic > span"), "Your pictureShows in your seal, on every phone");
-      assert.equal(await text(page, "#setPicPick"), "Add");
-      assert.equal(await visible(page, "#setPicSeal"), false);
+      assert.equal(await text(page, "#setPic > span:not(.seal)"), "MikaThis phone, for now", "the shared link: the person chosen above");
+      assert.equal(await text(page, "#setPicPick"), "Add picture");
+      assert.deepEqual(await sealOf(page, "#setPicSeal").then((s) => [s.pic, s.text]), [false, "MI"], "no picture: the initials");
       assert.equal(await visible(page, "#setPicDel"), false);
       assert.equal(await page.getAttribute("#setPicFile", "accept"), "image/*");
       assert.equal((await sealOf(page, '#setWho [data-me="Mika"] .seal')).text, "MI");
@@ -173,9 +176,14 @@ module.exports = [
       assert.deepEqual(mine.size, [128, 128], "shrunk to 128 x 128");
       assert.equal(mine.src, "data:image/jpeg;base64,");
       assert.ok(isColour(mine), JSON.stringify(mine));
-      await expectText(page, "#setPicPick", "Change");
-      assert.equal(await text(page, "#setPicDel"), "Remove");
-      assert.equal(await visible(page, "#setPicDel"), true);
+      await expectText(page, "#setPicPick", "Edit");
+      assert.equal(await visible(page, "#setPicDel"), false, "its two keys are shut");
+      assert.equal(await page.getAttribute("#setPicPick", "aria-expanded"), "false");
+      await page.click("#setPicPick");
+      assert.deepEqual([await text(page, "#setPicNew"), await text(page, "#setPicDel")], ["Choose picture", "Remove picture"]);
+      assert.deepEqual([await visible(page, "#setPicNew"), await visible(page, "#setPicDel"), await page.getAttribute("#setPicPick", "aria-expanded")], [true, true, "true"]);
+      await page.click("#setPicSeal"); // a tap anywhere on the row shuts them again
+      assert.equal(await visible(page, "#setPicDel"), false);
       // Which one are you: Mika chosen (in colour), and the others keep their initials.
       assert.ok(isColour(await waitSeal(page, '#setWho [data-me="Mika"] .seal', (s) => s.pic, "the who seal")));
       assert.equal((await sealOf(page, '#setWho [data-me="Aron"] .seal')).text, "AR");
@@ -202,18 +210,20 @@ module.exports = [
       await openYou(b);
       await b.click("#setFreshRow");
       await waitSeal(b, '#setWho [data-me="Mika"] .seal', (s) => s.pic && !s.on, "Aron's phone shows Mika's picture, off (Aron is chosen)");
-      assert.equal(await text(b, "#setPicPick"), "Add", "Aron's own row: no picture of his");
+      assert.equal(await text(b, "#setPicPick"), "Add picture", "Aron's own row: no picture of his");
       await b.click("#youDone");
       await waitClosed(b, "you");
       await waitSeal(b, '#rc .rc-row[data-id="seedexp001"] .mini', (s) => s.pic, "and on the receipt");
 
       // Removed: initials come back everywhere.
       await openYou(page);
+      await page.click("#setPicPick");
       await page.click("#setPicDel");
       await until(() => photoOf(backend, "Mika") === "", "the picture is taken away");
       await waitSeal(page, '#setWho [data-me="Mika"] .seal', (s) => !s.pic && s.text === "MI", "initials back in You");
-      await expectText(page, "#setPicPick", "Add");
-      assert.equal(await visible(page, "#setPicSeal"), false);
+      await expectText(page, "#setPicPick", "Add picture");
+      await waitSeal(page, "#setPicSeal", (s) => !s.pic && s.text === "MI", "initials back in the row");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "setPicPick", "focus is on the row's key");
       assert.equal(await visible(page, "#setPicDel"), false);
       assert.equal((await sealOf(page, '#rc .rc-row[data-id="seedexp001"] .mini')).text, "MI");
 
@@ -257,7 +267,7 @@ module.exports = [
       await until(() => page.evaluate(() => !document.getElementById("setPicPick").disabled), "the row is free again");
       assert.equal(setPersonRequests(backend), 0);
       assert.equal(photoOf(backend, "Mika"), "");
-      assert.equal(await text(page, "#setPicPick"), "Add");
+      assert.equal(await text(page, "#setPicPick"), "Add picture");
     },
   },
   {
@@ -275,12 +285,11 @@ module.exports = [
       await choose(page, await makePng(page));
       await until(() => /^data:image\/jpeg/.test(photoOf(backend, "Mika")), "saved");
       await waitSeal(page, "#setPicSeal", (s) => s.pic, "the row shows it");
-      const pick = await page.evaluate(() => {
-        const a = document.getElementById("setPicPick").getBoundingClientRect();
-        const d = document.getElementById("setPicDel").getBoundingClientRect();
-        return [a.height, d.height, a.right <= d.left];
-      });
-      assert.deepEqual(pick, [44, 44, true], "Change and Remove are full-size taps, side by side");
+      await page.click("#setPicPick");
+      await page.evaluate(() => document.getElementById("setPicKeys").scrollIntoView({ block: "center" }));
+      const pick = await page.evaluate(() => ["setPicNew", "setPicDel"].map((id) => document.getElementById(id).getBoundingClientRect()).map((r) => [r.left, r.right, r.top]));
+      assert.ok(pick[0][1] <= pick[1][0] && pick[0][2] === pick[1][2], "Choose picture and Remove picture side by side: " + JSON.stringify(pick));
+      for (const b of await touchBoxes(page, "#setPicNew, #setPicDel, #setPicPick")) assert.ok(b.h >= 44 && b.w >= 44, "44 to touch: " + JSON.stringify(b));
       await page.click("#youDone");
       await waitClosed(page, "you");
       await checkRegister(page);

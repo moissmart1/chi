@@ -257,6 +257,6 @@ test("Tickets: the first label starts below the frame's top lines, and the words
 
 test("Settings: a row's words and leader are centred together, so the dots stay on the words' line in a tall row", () => {
   const rule = ruleIn(css, "#you .set-r,#you .set-col,#you .set-pic");
-  assert.equal(px(rule, "min-height"), "58px");
+  assert.equal(px(rule, "min-height"), "46px"); // version 16 (was 58)
   assert.equal(px(rule, "align-content"), "center");
 });

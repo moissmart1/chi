@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Settings (the "You 設定" sheet): who you are, your e-Transfer address, your
-// picture (it shows in your seal; js/picture.js shrinks it first), the stamp
+// Settings (the "You 設定" sheet): who you are and your picture (it shows in
+// your seal; js/picture.js shrinks it first), your e-Transfer address, the stamp
 // sound, History, when the figures were last fetched, how this works,
 // the invite link, the Claude link, planner payments (the owner only, once a planner
 // sheet is linked), the Google Sheet (the owner only) and "Report a problem".
@@ -32,7 +32,7 @@
 // Text from people or the Sheet goes in with textContent / .value only.
 //
 // Security (2026-11-18): on a phone opened from its own person's link
-// (store.state.personal) the top shows only that person, with no choice;
+// (store.state.personal) the first row is that person, with no choice above it;
 // the Invite link row is not there (it would hand over your own link); the
 // Claude link row is there only for the trip's first person. On the shared
 // link, the e-Transfer field is read-only with a line saying to open your
@@ -85,6 +85,18 @@ const MARKUP = `
 <div class="set">
   <div class="set-h" id="setWhoH">Which one are you?</div>
   <div class="set-who" id="setWho"></div>
+  <div class="set-r set-pic" id="setPic">
+    <span class="seal is-on" id="setPicSeal" hidden></span>
+    <span><span id="setPicName">Your picture</span><small id="setPicS"></small></span>
+    <span class="set-pic-b">
+      <button type="button" id="setPicPick" aria-controls="setPicKeys">Add picture</button>
+    </span>
+    <input type="file" accept="image/*" id="setPicFile" tabindex="-1" aria-hidden="true" hidden>
+  </div>
+  <div class="set-pic-m" id="setPicKeys" hidden>
+    <button type="button" id="setPicNew">Choose picture</button>
+    <button type="button" id="setPicDel">Remove picture</button>
+  </div>
   <div class="set-r set-col" data-money>
     <label for="setMail">Your e-Transfer address<small id="setMailS">The others see it when they owe you money</small></label>
     <div class="set-mail">
@@ -92,37 +104,28 @@ const MARKUP = `
       <button type="button" id="setMailSave">Save</button>
     </div>
   </div>
-  <div class="set-r set-pic" id="setPic">
-    <span>Your picture<small>Shows in your seal, on every phone</small></span>
-    <span class="seal is-on" id="setPicSeal" hidden></span>
-    <span class="set-pic-b">
-      <button type="button" id="setPicPick">Add</button>
-      <button type="button" id="setPicDel" hidden>Remove</button>
-    </span>
-    <input type="file" accept="image/*" id="setPicFile" tabindex="-1" aria-hidden="true" hidden>
-  </div>
   <button type="button" class="set-r" id="setSound"><span>Stamp sound</span><b id="setSoundV">On</b></button>
   <button type="button" class="set-r set-where" id="setWhere" hidden><span><span class="set-where-l">Location</span><small id="setWhereS"></small><small id="setWhereWhy" hidden></small></span><b id="setWhereV" data-w="Phone said no"></b></button>
-  <button type="button" class="set-r" id="setBulk" hidden><span><span class="set-bulk-l">Add tickets</span><small>Many ticket files at once, yours or anyone’s on the trip</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setBulk" hidden><span><span class="set-bulk-l">Add tickets</span><small>Several ticket files at once</small></span><b>Open</b></button>
   <button type="button" class="set-r" id="setPlanTake" aria-expanded="false" aria-controls="plannerReview" hidden><span>Import from planner</span><b>Open</b></button>
   <div id="plannerReview" class="sl" hidden></div>
-  <button type="button" class="set-r" id="setPapers"><span><span class="set-bulk-l">Documents</span><small>insurance, eSIM, transit pass</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setPapers"><span><span class="set-bulk-l">Documents</span><small>Insurance, eSIM, transit pass</small></span><b>Open</b></button>
   <button type="button" class="nt" id="setListNt" hidden><span class="nt-t" id="setListNtT"></span><u>Check ›</u></button>
-  <button type="button" class="set-r" id="setCheck" hidden><span><span class="set-bulk-l">Trip check</span><small id="setCheckS">What the trip is still missing, and who has opened</small></span><b id="setCheckV">Open</b></button>
-  <button type="button" class="set-r" id="setLinks" hidden><span><span class="set-bulk-l">Links</span><small>A new link for someone, or revoke one</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setCheck" hidden><span><span class="set-bulk-l">Trip check</span><small id="setCheckS">What’s missing, and who has opened the app</small></span><b id="setCheckV">Open</b></button>
+  <button type="button" class="set-r" id="setLinks" hidden><span><span class="set-bulk-l">Links</span><small>New link, or revoke one</small></span><b>Open</b></button>
   <button type="button" class="set-r" id="setPhone" hidden><span><span class="set-bulk-l">This phone</span><small id="setPhoneS"></small></span><b id="setPhoneV"></b></button>
   <button type="button" class="set-r" id="setTix" hidden><span>Ticket pictures<small id="setTixS"></small></span><b id="setTixV">On Wi‑Fi and mobile</b></button>
-  <button type="button" class="set-r" id="setHist"><span>History<small>Every change, with undo</small></span><b>Open</b></button>
+  <button type="button" class="set-r" id="setHist"><span>History<small>Every change, with Undo</small></span><b>Open</b></button>
   <button type="button" class="set-r" id="setFreshRow"><span>Last updated<small>Tap to refresh</small></span><b id="setFresh" data-w="Up to date 00:00"></b></button>
   <span class="set-vh" id="setFreshSay" role="status"></span>
-  <button type="button" class="set-r" id="setDemo" aria-expanded="false" aria-controls="setDemoDays"><span>Try another day<small>See how a day will look before you go</small></span><b id="setDemoV">Pick</b></button>
+  <button type="button" class="set-r" id="setDemo" aria-expanded="false" aria-controls="setDemoDays"><span>Try another day<small>Preview a day before you go</small></span><b id="setDemoV">Pick</b></button>
   <div class="set-days" id="setDemoDays" hidden></div>
   <button type="button" class="set-r" id="setHow" data-money aria-expanded="false" aria-controls="setHowLines"><span>How this works</span><b id="setHowV">Show</b></button>
   <div class="how" id="setHowLines" data-money hidden></div>
-  <button type="button" class="set-r" id="setTips"><span>Show the tips again<small>The small paper tags that point things out</small></span><b id="setTipsV">Show</b></button>
-  <button type="button" class="set-r" id="setInstall" aria-expanded="false"><span>Add to Home Screen<small>Opens like an app, full screen</small><span class="set-steps" id="setInstallHow" hidden><span>1. Tap Share, then Add to Home Screen.</span><span>2. If it asks for your trip link, paste: it’s already copied.</span></span></span><b>Set up</b></button>
+  <button type="button" class="set-r" id="setTips"><span>Show the tips again</span><b id="setTipsV">Show</b></button>
+  <button type="button" class="set-r" id="setInstall" aria-expanded="false"><span>Add to Home Screen<small>Opens full screen, like an app</small><span class="set-steps" id="setInstallHow" hidden><span>1. Tap Share, then Add to Home Screen.</span><span>2. If it asks for your trip link, paste: it’s already copied.</span></span></span><b>Set up</b></button>
   <button type="button" class="set-r" id="setInvite"><span>Invite link<small>For the others. Keep it between&nbsp;you.</small></span><b id="setInviteV" aria-live="polite" data-w="Not copied">Copy</b></button>
-  <button type="button" class="set-r" id="setClaude"><span>Claude link<small>Lets your Claude add stops and expenses. Keep it to yourself.</small></span><b id="setClaudeV" aria-live="polite" data-w="Not copied">Copy</b></button>
+  <button type="button" class="set-r" id="setClaude"><span>Claude link<small>Lets your Claude add stops and expenses. Keep it private.</small></span><b id="setClaudeV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setPlanner" data-money hidden><span>Planner payments<small>Brings in what’s been paid from the planner sheet</small></span><b id="setPlannerV" aria-live="polite" data-w="Needs a look">Import</b></button>
   <div class="set-pp" id="setPlannerP" data-money hidden></div>
   <a class="set-r" id="setSheet" target="_blank" rel="noopener" hidden><span>Google Sheet<small>Where all of this is kept</small></span><b>Open ↗\uFE0E</b></a>
@@ -182,7 +185,6 @@ function whenText(ms) {
 const MAIL_FOR = "The others see it when they owe you money";
 const MAIL_OWN_LINK = "Open your own link to change this.";
 const WHO_PICK = "Which one are you?";
-const WHO_IS = "This phone is";
 const FORGET_FOR = "Takes the trip and your link off this phone";
 const FORGET_SURE = "Tap again to take everything off this phone";
 // While another person's lines are held on this phone (js/store.js heldBack), the row says so too.
@@ -217,6 +219,10 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
   const picRow = $("setPic");
   const picSeal = $("setPicSeal");
   const picPick = $("setPicPick");
+  const picName = $("setPicName");
+  const picS = $("setPicS");
+  const picKeys = $("setPicKeys");
+  const picNew = $("setPicNew");
   const picDel = $("setPicDel");
   const picFile = $("setPicFile");
   const soundV = $("setSoundV");
@@ -304,11 +310,12 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
   };
 
   function drawWho(s) {
-    // On its own link the phone is that person: only their seal, no choice.
+    // On its own link the phone is that person: no choice to draw, the first row (drawPic) says who it is.
     const own = s.personal === true && !!mePerson(s);
-    const shown = own ? [mePerson(s)] : s.people;
-    whoH.textContent = own ? WHO_IS : WHO_PICK;
-    const sig = JSON.stringify([own, shown.map((p) => [p.name, p.initials, p.photo || ""])]);
+    const shown = own ? [] : s.people;
+    whoH.hidden = own;
+    who.hidden = own;
+    const sig = JSON.stringify(shown.map((p) => [p.name, p.initials, p.photo || ""]));
     if (sig !== shownWho) {
       shownWho = sig;
       who.replaceChildren(
@@ -316,7 +323,6 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
           const b = el("button");
           b.type = "button";
           b.dataset.me = p.name;
-          if (own) b.disabled = true;
           b.append(fillSeal(el("span", "seal"), p), document.createTextNode(p.name));
           return b;
         }),
@@ -350,25 +356,36 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
     mailSave.disabled = !mayEdit || mail.value.trim() === shownMail;
   }
 
-  // Your picture: Add with none; with one, its seal and Change / Remove.
+  // Who this phone is, in one row: the seal (the picture, or the initials with none), the name and Edit.
+  // With a picture the row opens two keys under it, Choose picture and Remove picture; with none it opens the
+  // phone's picker, and its word is Add picture. On a shared link it follows the person chosen above it.
+  function showPicKeys(on) {
+    picKeys.hidden = !on;
+    if (picRow.classList.contains("has-pic") || on) picPick.setAttribute("aria-expanded", on ? "true" : "false");
+    else picPick.removeAttribute("aria-expanded");
+  }
+
   function drawPic(s) {
     const p = mePerson(s);
     const has = !!p && isPicture(p.photo);
-    const pic = has ? p.photo : "";
-    if (pic !== shownPic) {
-      shownPic = pic;
-      if (has) fillSeal(picSeal, p);
+    const seal = p ? JSON.stringify([p.name, p.initials, has ? p.photo : ""]) : "";
+    if (seal !== shownPic) {
+      shownPic = seal;
+      if (p) fillSeal(picSeal, p);
       else picSeal.replaceChildren();
     }
-    picSeal.hidden = !has;
-    picDel.hidden = !has;
-    picPick.textContent = picBusy ? "Saving…" : has ? "Change" : "Add";
-    picPick.setAttribute("aria-label", picBusy ? "Saving your picture" : has ? "Change your picture" : "Add your picture");
+    picSeal.hidden = !p;
+    picName.textContent = p ? p.name : "Your picture";
+    picS.textContent = !p ? "Choose who you are first" : s.personal === true ? "This phone" : "This phone, for now";
+    if (!has || picBusy) picKeys.hidden = true;
+    picPick.textContent = picBusy ? "Saving…" : has ? "Edit" : "Add picture";
+    picPick.setAttribute("aria-label", picBusy ? "Saving your picture" : has ? "Edit your picture" : "Add your picture");
     picDel.setAttribute("aria-label", "Remove your picture");
     picPick.disabled = !s.me || picBusy;
-    picDel.disabled = !s.me || picBusy;
+    picNew.disabled = picDel.disabled = !s.me || picBusy;
     picRow.classList.toggle("is-off", !s.me);
     picRow.classList.toggle("has-pic", has);
+    showPicKeys(!picKeys.hidden);
   }
 
   // The payments the last pull could not bring in, under the Planner payments
@@ -465,7 +482,7 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
     demoV.textContent = show ? "Hide" : demo && demo.demoDay() ? "On" : "Pick";
   }
 
-  const WHERE_FOR = "For leave-by, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark the others can see.";
+  const WHERE_FOR = "For leave-by times and distances. Your location stays on this phone; a stamp only shows the others that you were there.";
   const WHERE_NO = "To change it: iPhone Settings, Apps, Safari, Location. Then tap here to try again.";
   // The Home Screen app: iPhone will not ask again from there, so the way out is Safari.
   const WHERE_NO_APP = "On the Home Screen app, iPhone won’t ask again here. Open your own link in Safari, go to You and tap Location. If Safari doesn’t ask, tap the page menu beside the address (aA), then Website Settings, Location, Allow. Then come back here and tap Location.";
@@ -508,6 +525,7 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
     sheet.inert = false;
     scrim.hidden = false;
     root.classList.add("you-open");
+    showPicKeys(false);
     sheet.scrollTop = 0;
     if (to === "mail" && !mail.disabled) {
       mail.scrollIntoView({ block: "center" });
@@ -572,21 +590,26 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
   });
 
   // ---- your picture ----
-  // A tap anywhere on the row but Remove opens the phone's own picker.
+  // A tap anywhere on the row: with a picture, its two keys open and shut; with none, the phone's own picker.
   picRow.addEventListener("click", (ev) => {
-    if (ev.target === picFile || picDel.contains(ev.target) || !store.state.me || picBusy) return;
-    picFile.click();
+    if (ev.target === picFile || !store.state.me || picBusy) return;
+    if (picRow.classList.contains("has-pic")) showPicKeys(picKeys.hidden);
+    else picFile.click();
+  });
+  picNew.addEventListener("click", () => {
+    if (store.state.me && !picBusy) picFile.click();
   });
   picDel.addEventListener("click", async () => {
     const me = store.state.me;
     if (!me || picBusy) return;
     picBusy = true;
-    drawPic(store.state);
+    drawPic(store.state); // the two keys shut
     try {
       await store.setPerson(me, { photo: "" });
     } finally {
       picBusy = false;
       drawPic(store.state);
+      picPick.focus({ preventScroll: true }); // the key tapped has gone
     }
   });
   picFile.addEventListener("change", async () => {

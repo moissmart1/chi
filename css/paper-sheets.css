@@ -491,51 +491,69 @@
    on an ivory sheet inside it, each a name with a dotted leader to its value, the value an underlined word.
    The whole row is still the button; the markup is unchanged (the name's span is laid out as grid cells). */
 #you.sheet{background:var(--ps-ground)}
-#you .set{gap:0;margin:0;padding:6px 6px 12px;background:var(--ps-cover);
+#you .set{gap:0;margin:0;padding:5px 5px 8px;background:var(--ps-cover);
   box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar)}
-#you .set-h{margin:12px 13px 8px;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
-#you .set-who{gap:8px;margin:0 13px 14px}
-#you .set-who button{height:86px;border:1px solid var(--ps-line);border-radius:0;background:var(--ps-sheet);box-shadow:none;color:var(--ps-text);font:var(--t-name);font-size:16px}
+/* Which one are you? (a shared link only; on a person's own link the first row says who it is): a row of small keys. */
+#you .set-h{margin:9px 13px 6px;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ps-muted)}
+#you .set-who{display:flex;flex-wrap:wrap;gap:6px;margin:0 13px 10px}
+#you :is(.set-h,.set-who)[hidden]{display:none}
+#you .set-who button{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 7px;border:1px solid var(--ps-line);border-radius:var(--rad);background:var(--ps-sheet);box-shadow:none;color:var(--ps-text);font:600 15px/1 var(--f)}
 #you .set-who button.is-on{border:1.5px solid var(--ps-key);background:var(--ps-tint);box-shadow:none}
 #you .set-who button:active{transform:none;opacity:.8}
-/* A person's seal: initials as a printed label, no heavier than the labels. */
-#you .seal,.lk .seal{font:700 12px/1 var(--narrow);letter-spacing:.04em}
+#you .set-who .seal{width:30px;height:30px}
+#you .seal,.lk .seal{font:700 11px/1 var(--narrow);letter-spacing:.04em}
 #you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;align-content:center;column-gap:0;
-  min-height:58px;margin:0;padding:12px 14px;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:var(--ps-sheet);box-shadow:none;
-  color:var(--ps-text);font:var(--t-name);text-align:left;transform:none}
-#you .set-r:not(.set-col) > span:first-child{display:contents}
+  min-height:46px;row-gap:1px;margin:0;padding:9px 13px;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:var(--ps-sheet);box-shadow:none;
+  color:var(--ps-text);font:600 15px/1.3 var(--f);text-align:left;transform:none}
+#you .set-r:not(.set-col) > span:first-child:not(.seal){display:contents}
 #you .set-col > label{display:block}
-#you .set-r small,#you .set-col small{grid-column:1 / -1;margin-top:2px;font:var(--t-body);color:var(--ps-text2)}
+#you .set-r small,#you .set-col small{grid-column:1 / -1;margin-top:1px;font:var(--t-detail);color:var(--ps-text2)}
 #you .set-r .set-steps{grid-column:1 / -1}
 /* the leader: round dots on the name's baseline (an empty box's baseline is its bottom edge), running to the value, the text's colour at half strength (decoration only).
    Not on .set-col (the payment address, money only): it is a block, a label over its field, with no value to lead to. */
-#you .set-r:not(.set-col)::before{content:"";grid-row:1;grid-column:2;align-self:end;height:4px;margin:0 .45em 5px;opacity:.5;
+#you .set-r:not(.set-col)::before{content:"";grid-row:1;grid-column:2;align-self:baseline;height:4px;margin:0 .5em;opacity:.5;
   background:currentColor;-webkit-mask:var(--ps-dots) 0 100%/6px 4px repeat-x;mask:var(--ps-dots) 0 100%/6px 4px repeat-x}
 #you .set-r > b{grid-row:1;grid-column:3;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+/* The value is as wide as its word: the room its longest word would take (css/sheet.css data-w) left a gap between the dots
+   and a short one. The row keeps its height: the dots give way. */
+#you .set-r b[data-w]{display:inline;text-align:left}
+#you .set-r b[data-w]::after{content:none}
 #you .set-r b.on{color:var(--ps-text)}
 #you .set-r b.no{color:var(--ps-warn)}
 #you .set-r b:empty{text-decoration:none}
 #you .set-r:active,#you .set-pic:active{background:var(--ps-block);transform:none;box-shadow:none}
-#you .set-pic{grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto auto}
-#you .set-pic .seal{grid-row:1;grid-column:3;margin-right:8px;align-self:center}
-#you .set-pic .set-pic-b{grid-row:1;grid-column:4}
-#you .set-pic .set-pic-b button{min-height:44px;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
-#you .set-pic .set-pic-b #setPicDel{color:var(--ps-text2)}
+/* Who this phone is: the picture or the initials, the name, Edit. The two keys under it once Edit is tapped. */
+#you .set-pic{grid-template-columns:auto minmax(0,max-content) minmax(18px,1fr) auto;min-height:60px;padding-block:8px}
+#you .set-pic .seal{grid-row:1 / span 2;grid-column:1;align-self:center;width:44px;height:44px;margin:0 12px 0 0;font-size:13px}
+#you .set-pic .seal[hidden]{display:none}
+#you .set-pic > span:nth-child(2){display:contents}
+#you .set-pic #setPicName{grid-row:1;grid-column:2;overflow-wrap:anywhere;font:var(--t-name)}
+#you .set-pic #setPicS{grid-row:2;grid-column:2 / -1;align-self:start;margin-top:0}
+#you .set-pic.set-r::before{grid-column:3}
+#you .set-pic .set-pic-b{grid-row:1;grid-column:4;margin:0}
+#you .set-pic .set-pic-b button{position:relative;min-height:0;margin:0;padding:0;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#you .set-pic .set-pic-b button::before{content:"";position:absolute;inset:-14px -13px -14px -10px} /* one line drawn, 44 to touch */
+#you .set-pic-m{gap:6px 6px;padding:2px 13px 12px 69px;background:var(--ps-sheet)}
+#you .set-pic-m[hidden]{display:none}
+#you .set-pic-m button{position:relative;min-height:38px;padding:0 11px;border:1px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key)}
+#you .set-pic-m button::before{content:"";position:absolute;inset:-4px 0}
+#you .set-pic-m #setPicDel{border-color:var(--ps-warn);color:var(--ps-warn)}
 #you .set-col{display:block}
 #you .set-mail input{border:1px solid var(--ps-line);background:var(--ps-sheet);color:var(--ps-text);font:400 16px/1.3 var(--f)}
 #you .set-mail input::placeholder{font-style:italic;color:var(--ps-muted)}
 #you .set-mail button{border:1.5px solid var(--ps-line);border-radius:var(--rad);background:transparent;color:var(--ps-text);font:var(--t-key);box-shadow:none}
 #you :is(.set-days,.set-pp,.how,#plannerReview,.nt){background:var(--ps-sheet)}
 #you .set-days{gap:8px;padding:4px 14px 12px}
-#you .set-days button{height:48px;border:1px solid var(--ps-line);border-radius:var(--rad);background:transparent;box-shadow:none;color:var(--ps-text);font:var(--t-key);font-size:14px}
+#you .set-days button{position:relative;height:38px;border:1px solid var(--ps-line);border-radius:var(--rad);background:transparent;box-shadow:none;color:var(--ps-text);font:var(--t-key)}
+#you .set-days button::before{content:"";position:absolute;inset:-4px 0}
 #you .set-days button:active{transform:none;opacity:.8}
 #you .set-pp{border-radius:0;color:var(--ps-text)}
-#you .set-pp-h{font:var(--t-name);font-size:16px}
-#you .set-pp-h small,#you .set-pp-m,#you .set-pp-more{font:var(--t-body);font-size:14px;color:var(--ps-text2)}
+#you .set-pp-h{font:var(--t-name);font-size:15px}
+#you .set-pp-h small,#you .set-pp-m,#you .set-pp-more{font:var(--t-detail);color:var(--ps-text2)}
 #you .set-steps span{font:var(--t-body);color:var(--ps-text)}
 #you .how{margin:0;padding:0 14px 12px;border-radius:0;color:var(--ps-text)}
 #you .how-l{border-bottom-color:var(--ps-rule);font:var(--t-body);color:var(--ps-text)}
-#you .how-l::before{border:1.5px solid var(--ps-line);color:var(--ps-text);font:600 14px/1 var(--head)}
+#you .how-l::before{border:1.5px solid var(--ps-line);color:var(--ps-text);font:600 13px/1 var(--head)}
 #you .nt{border-radius:0}
 @media (max-width:359px){ #you .set{padding:5px 5px 10px} #you .set-r,#you .set-col,#you .set-pic{padding-left:11px;padding-right:11px} }
 

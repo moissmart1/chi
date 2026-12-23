@@ -179,7 +179,7 @@ cases.push({
     const be = await owner(page);
     await page.click("#youBtn");
     await atRest(page, "#you");
-    assert.equal(await text(page, "#setLinks"), "LinksA new link for someone, or revoke oneOpen");
+    assert.equal(await text(page, "#setLinks"), "LinksNew link, or revoke oneOpen");
     await page.keyboard.press("Escape");
     await atRest(page, "#you", { open: false });
     await openSheet(page);

@@ -227,7 +227,7 @@ module.exports = [
       await until(() => page.evaluate(() => !!document.querySelector('#rail .pg[data-date="2037-12-13"] .r-hereoff')), "the next day asks too", 10000);
       await openYou(page);
       assert.equal(await text(page, "#setWhereV"), "Not now");
-      assert.equal(await text(page, "#setWhere > span"), "Location" + "For leave-by, distances and the stamp. Your position stays on this phone. A stamp pressed in the day’s place gets a small mark the others can see.");
+      assert.equal(await text(page, "#setWhere > span"), "Location" + "For leave-by times and distances. Your location stays on this phone; a stamp only shows the others that you were there.");
       await shot(page, "6-you-notnow");
       await page.click("#setWhere");
       await until(async () => (await text(page, "#setWhereV")) === "On", "On");
