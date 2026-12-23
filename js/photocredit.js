@@ -1,14 +1,15 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Who took a stop's Commons photo, and under what licence, for the line under it on the stop's page.
+// Who took a stop's photo (from Wikimedia Commons, Unsplash or Pexels), for the line under it on the stop's page.
 // The repository is public, so the list is keyed by a short hash of the photo's address, never the
 // address or the file's name (a list of photos would spell out the trip). Each entry holds only the
-// author and the licence, as the photo's own Commons page gives them. scripts/photo-credits.mjs fills
-// it from the live trip; a photo not in it keeps the plain line.
+// author and the licence, as the photo's own page gives them. scripts/photo-credits.mjs fills it from
+// the live trip; a Commons photo not in it keeps the plain line, any other photo has none.
 // Pure: no DOM.
 
-// FNV-1a, 32 bits, over the address as the Sheet holds it (trimmed): 8 hex figures.
+// FNV-1a, 32 bits, over the address as the Sheet holds it (trimmed, and without its fragment, which says only
+// how the photo is cropped: js/photofocus.js): 8 hex figures.
 export function photoKey(url) {
-  const s = typeof url === "string" ? url.trim() : "";
+  const s = typeof url === "string" ? url.trim().split("#")[0] : "";
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -61,10 +62,20 @@ export const CREDITS = {
 
 export const COMMONS = /^https:\/\/upload\.wikimedia\.org\//i;
 
+// The other two sites, and the licence each gives its photos.
+export const SITES = [
+  { at: /^https:\/\/images\.unsplash\.com\//i, name: "Unsplash", licence: "Unsplash License" },
+  { at: /^https:\/\/images\.pexels\.com\//i, name: "Pexels", licence: "Pexels License" },
+];
+export const siteOf = (url) => SITES.find((s) => s.at.test(typeof url === "string" ? url.trim() : "")) || null;
+
 // The line under a stop's photo: "Photo: <author>, <licence> (Wikimedia Commons)" when the list has it,
-// "Photo: Wikimedia Commons" for any other Commons photo, "" for a photo from anywhere else.
+// "Photo: Wikimedia Commons" for any other Commons photo; "Photo: <author>, Unsplash" (or Pexels) when the
+// list has it; "" for any other photo.
 export function photoCredit(url) {
-  if (!COMMONS.test(typeof url === "string" ? url.trim() : "")) return "";
-  const c = Object.prototype.hasOwnProperty.call(CREDITS, photoKey(url)) ? CREDITS[photoKey(url)] : null;
-  return c ? "Photo: " + c[0] + ", " + c[1] + " (Wikimedia Commons)" : "Photo: Wikimedia Commons";
+  const k = photoKey(url);
+  const c = Object.prototype.hasOwnProperty.call(CREDITS, k) ? CREDITS[k] : null;
+  if (COMMONS.test(typeof url === "string" ? url.trim() : "")) return c ? "Photo: " + c[0] + ", " + c[1] + " (Wikimedia Commons)" : "Photo: Wikimedia Commons";
+  const site = siteOf(url);
+  return c && site ? "Photo: " + c[0] + ", " + site.name : "";
 }
