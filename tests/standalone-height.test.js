@@ -7,8 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../css/base.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const block = (css.match(/@media\s*\(display-mode:\s*standalone\)\s*\{([\s\S]*?)\}\s*\}/) || [])[1] || "";
-const heights = [...block.matchAll(/height:\s*([^;}]+)/g)].map((m) => m[1].trim());
+const heights = [...css.matchAll(/(?:^|[}\s,])html(?:,body)?\s*\{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/height:\s*([^;}]+)/g)].map((h) => h[1].trim()));
 
 // The rule's own sum, worked out for one phone.
 function height(rule, { page, dvh, lvh, inset }) {
@@ -27,8 +26,11 @@ const PHONES = [
   ["an icon added since version 11, solid status bar", { page: 793, dvh: 793, lvh: 852, inset: 0 }, 793],
   ["an icon added before it, dvh short by the status bar", { page: 793, dvh: 793, lvh: 852, inset: 59 }, 852],
   ["an icon added before it, dvh already the whole screen", { page: 793, dvh: 852, lvh: 852, inset: 59 }, 852],
+  ["a browser tab whose toolbar is showing", { page: 714, dvh: 714, lvh: 754, inset: 0 }, 714],
   ["a phone with no inset, all sizes equal", { page: 740, dvh: 740, lvh: 740, inset: 0 }, 740],
 ];
 
 test("a phone that knows none of the newer sizes keeps 100%", () => assert.equal(heights[0], "100%"));
 for (const [name, phone, want] of PHONES) test("the app fills the window: " + name, () => assert.equal(height(heights.at(-1), phone), want));
+// An old icon opens as an app and still answers "not standalone" (iOS 26.5): a rule behind that question never reached it.
+test("the height does not wait for display-mode", () => assert.doesNotMatch(css, /display-mode/));
