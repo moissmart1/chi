@@ -912,6 +912,13 @@ cases.push({
     assert.deepEqual(r, { lines: 2, w: 84, h: 84, key: true, refWhole: true });
     assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
     await shot(page, "125-320.png");
+    // The whole booking ref on the key at the next narrow widths too.
+    for (const width of [344, 360, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      const ref = await page.evaluate(() => { const n = document.querySelector("#pcShow .pc-ref"); return [innerWidth, n.scrollWidth, n.clientWidth]; });
+      assert.ok(ref[0] === width && ref[1] <= ref[2] + 1, "the whole ref at " + width + ": " + ref);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
     await page.click("#pcWin .pc-tk");
     await stubUp(page);
     await torn(page);
