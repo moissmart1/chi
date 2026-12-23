@@ -28,7 +28,8 @@ const model = (over = {}) => ({
   rate: "$1 USD = C$1.39",
   ...over,
 });
-const text = (n) => (n ? n.textContent : null);
+// Without the marks that hold words together on a line (js/format.js held, tests/held.test.js).
+const text = (n) => (n ? n.textContent.replace(/\u00a0/g, " ").replace(/\u2060/g, "") : null);
 const kids = (n) => n.children.map((c) => c.className.split(" ")[0]);
 // A ticket mark's words, without its seal's letters.
 const words = (m) => (m ? text(m.querySelector(".wh-w") || m) : null);

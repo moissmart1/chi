@@ -274,3 +274,27 @@ export function changeText(c, who = null) {
     default: return "Undone.";
   }
 }
+
+// Words as they are printed, with what must not part at a line's end held together; the kept words are never
+// changed (a form shows them as typed).
+//   a train line's name: "Blue Line";
+//   an arrow, never broken inside, with the words either side of it when the three are short enough to stand on one
+//   line ("YTZ<->ORD", "Toronto → Chicago"), else with the word before it;
+//   a plus, which stays with the word before it and never starts a line.
+const HARD = "\u00a0"; // a space no line ends at
+const GLUE = "\u2060"; // no space, and no line ends at it
+const TOGETHER = 24; // letters: a name's line on the narrowest phone
+const TRAIN = /\b(Blue|Red|Green|Brown|Orange|Pink|Purple|Yellow) (Line)\b/g;
+const ARROW = /(\S*?)( ?)(<-+>|<-+|-+>|[\u2190-\u2194])( ?)([^\s<>]*)/g;
+export function held(words) {
+  return String(words === null || words === undefined ? "" : words)
+    .replace(TRAIN, "$1" + HARD + "$2")
+    .replace(ARROW, (all, a, s, arrow, t, b) => {
+      const space = (x) => (x ? HARD : GLUE);
+      const whole = arrow.split("").join(GLUE);
+      const near = a ? a + space(s) : s;
+      if (!b) return near + whole + t;
+      return near + whole + (all.length <= TOGETHER ? space(t) : t) + b;
+    })
+    .replace(/(\S) \+(?=\s|$)/g, "$1" + HARD + "+");
+}

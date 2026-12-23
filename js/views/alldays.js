@@ -19,7 +19,7 @@
 // onPick with that day's index. Text from the Sheet goes in with textContent.
 
 import { dayState, tripNow, header, dayMain } from "../plan.js";
-import { dayHead, weekdayOf } from "../format.js";
+import { dayHead, weekdayOf, held } from "../format.js";
 import { findStops, MAX_HITS } from "../find.js";
 import { paintInk, todayInk } from "./sheetink.js";
 import { dayInk } from "../dayinks.js";
@@ -95,7 +95,7 @@ function marked(tag, text, range) {
   if (range && range[1] > range[0]) {
     const m = el("mark", "", text.slice(range[0], range[1]));
     n.append(text.slice(0, range[0]), m, text.slice(range[1]));
-  } else n.textContent = text;
+  } else n.textContent = held(text);
   return n;
 }
 

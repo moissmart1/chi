@@ -32,7 +32,8 @@ const model = (over = {}) => ({
   ...over,
 });
 const mine = { kind: "one", label: "1 code", saved: true, bk: null, later: "", whose: { kind: "mine", seat: "", count: 1 } };
-const text = (n) => (n ? n.textContent : null);
+// Without the marks that hold words together on a line (js/format.js held, tests/held.test.js).
+const text = (n) => (n ? n.textContent.replace(/\u00a0/g, " ").replace(/\u2060/g, "") : null);
 const kids = (n) => n.children.map((c) => c.className.split(" ")[0]);
 const keys = (p) => { const b = p.querySelector(".sp-btns"); return b ? b.children.map(text) : []; };
 

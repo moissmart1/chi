@@ -59,7 +59,7 @@ import { doneMarkSVG } from "../stamp.js";
 import { wetInk, rollingCount } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { tapOnRelease } from "./tap.js";
-import { clock as hhmm, localDay, dayHead } from "../format.js";
+import { clock as hhmm, localDay, dayHead, held } from "../format.js";
 import { homeToday, slipNo, dueLine, eventDay, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
 import { paintInk, todayInk } from "./sheetink.js";
 import { daysKey } from "../shape.js";
@@ -264,7 +264,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const label = el("span", "rv-l");
     label.append(el("span", "bw-no", slipNo(t.id, position)), " · Booking");
     label.setAttribute("aria-hidden", "true");
-    head.append(label, el("span", "bw-n", t.item));
+    head.append(label, el("span", "bw-n", held(t.item)));
     const due = dueEl(t, today);
     if (due) head.append(due);
     const w = waitsOn(t, people);
@@ -283,7 +283,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const more = el("div", "bw-more");
     more.id = moreId;
     const inner = el("div");
-    if (t.note) inner.append(el("p", "bw-note", t.note));
+    if (t.note) inner.append(el("p", "bw-note", held(t.note)));
     const ctl = el("div", "bw-ctl");
     // On the phone only a plain https address becomes a link.
     const safe = safeHref(t.link);
@@ -323,7 +323,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const r = el("div", "bw-r is-open is-landed");
     r.dataset.id = t.id;
     const head = el("div", "bw-b");
-    head.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
+    head.append(el("span", "bw-n", held(t.item)), el("span", "bw-due", tickedLine(t)));
     const more = el("div", "bw-more");
     const inner = el("div");
     const ctl = el("div", "bw-ctl");
@@ -354,7 +354,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const r = el("div", "bw-d");
     r.dataset.id = t.id;
     const main = el("div", "bw-dm");
-    main.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
+    main.append(el("span", "bw-n", held(t.item)), el("span", "bw-due", tickedLine(t)));
     if (plannerPending(t)) main.append(el("p", "bw-pl", PENDING));
     // Any tick made in the app, by either person, on any visit, can be taken
     // back (store.untickTodo, the Chicago app's Not booked after all); one the

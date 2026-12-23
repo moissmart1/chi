@@ -108,7 +108,7 @@
 //   on a map (js/plan.js viewMapsUrl), never directions from the phone.
 
 import { minutesOf, isPast, nextLine, mapsUrl, viewMapsUrl, safeHref } from "../plan.js";
-import { tripMoney, weekdayOf, dayHead, folioDate } from "../format.js";
+import { tripMoney, weekdayOf, dayHead, folioDate, held } from "../format.js";
 import { TRIP_PLACE } from "../trip.js";
 import { sealFor } from "./nextticket.js";
 import { halftone } from "./halftone.js";
@@ -193,7 +193,7 @@ export function stopPageEl(stop, model) {
   else if (stop.fixed === true) when.append(el("span", "tk-lab", "Fixed time"));
   box.append(when);
   const title = str(stop.title);
-  box.append(el("h2", "sp-name", title || "Stop"));
+  box.append(el("h2", "sp-name", held(title) || "Stop"));
   const place = str(stop.place);
   if (place && !/^[a-z][a-z0-9+.-]*:/i.test(place) && place.toLowerCase() !== title.toLowerCase()) box.append(el("p", "sp-where", place));
   const img = stopPhoto(stop);
@@ -243,7 +243,7 @@ export function stopPageEl(stop, model) {
   // What the Sheet says, as a list of facts.
   const facts = el("dl", "sp-facts");
   const fact = (k, v) => {
-    if (v) facts.append(el("dt", "", k), el("dd", "", v));
+    if (v) facts.append(el("dt", "", k), el("dd", "", held(v)));
   };
   fact("The plan", detailShown(stop, tix ? tix.whose : null, model.today));
   fact("Getting there", str(stop.gettingThere));
@@ -520,16 +520,16 @@ function row(stop, model) {
       n.append(tm);
     }
     if (!next && near && near.near) n.append(el("span", "tag near", "Near"));
-    n.append(title);
+    n.append(held(title));
     body.append(n);
   }
   // The way there, on the next stop only (every stop's open part has it).
   const go = next ? str(stop.gettingThere) : "";
-  if (go) body.append(el("div", "r-way", go));
+  if (go) body.append(el("div", "r-way", held(go)));
   if (here) body.append(hereRow(here.dist));
   else if (near) body.append(hereRow(near.dist));
   const detail = detailShown(stop, tix ? tix.whose : null, model.today);
-  if (detail) body.append(el("div", "r-s", detail));
+  if (detail) body.append(el("div", "r-s", held(detail)));
   // The history line, printed on the next stop without a tap.
   const nug = next ? nextNug(stop, model.stops) : null;
   if (nug) body.append(nugLine(nug));
@@ -739,11 +739,12 @@ function mealRowEl(entry, mealNow) {
     k.setAttribute("aria-hidden", "true");
     name.append(k);
     // Its last word goes with the leader (.r-ml-z), so only the last line leaves the count its room.
-    const cut = w.name.lastIndexOf(" ") + 1;
-    name.append(w.name.slice(0, cut), el("span", "r-ml-z", w.name.slice(cut)));
-  } else name.append(w.name);
+    const words = held(w.name);
+    const cut = words.lastIndexOf(" ") + 1;
+    name.append(words.slice(0, cut), el("span", "r-ml-z", words.slice(cut)));
+  } else name.append(held(w.name));
   body.append(el("small", "r-ml-l", w.label), name);
-  if (w.line) body.append(el("span", "r-ml-s", w.line));
+  if (w.line) body.append(el("span", "r-ml-s", held(w.line)));
   b.append(body);
   if (open) {
     const chev = el("i", "chev", "›");
@@ -804,7 +805,7 @@ export function ticketEl(model, live = {}) {
   // Your next ticket, a block in the page and not a bar over it.
   const nt = !viewer && model.nt ? model.nt : null;
   if (nt) {
-    const b = block("tk-nt", nt.label || "Your next ticket", nt.title, nt.line, "Show", !!nt.warn);
+    const b = block("tk-nt", nt.label || "Your next ticket", held(nt.title), nt.line, "Show", !!nt.warn);
     b.dataset.stop = nt.id;
     if (nt.aria) b.setAttribute("aria-label", nt.aria);
     secNext.append(b);

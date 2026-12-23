@@ -333,6 +333,7 @@
 .pc-show{min-height:44px;margin:8px 0 12px;padding:0 20px;border:0;border-radius:var(--rad);background:var(--ps-key);color:var(--ps-on-ink);-webkit-mask:none;mask:none;box-shadow:none}
 .pc-show:active{transform:none;opacity:.8}
 .pc-show span{font:var(--t-key)}
+.pc-show > span:only-child{margin-inline:auto}
 .pc-show i{font:var(--t-key);font-style:normal;opacity:1}
 .pc-show.is-ref0 > span{font:var(--t-key)}
 .pc-show.is-ref0 > span b{font:600 13px/1.2 var(--narrow);opacity:1}
@@ -620,7 +621,7 @@ button.bw-b:active{background:var(--ps-block)}
 .bw-seal.is-booked{border-color:var(--ps-muted);color:var(--ps-muted);font:600 11px/1 var(--narrow)}
 .bw-dm .r-edit{justify-self:start;margin-top:8px;min-height:44px;font:var(--t-key)}
 .bw-foot{padding:10px 0;border-top:1px solid var(--ps-rule);font:var(--t-detail);color:var(--ps-text2)}
-.bw-fetch{color:var(--ps-text);font:var(--t-key);border:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.bw-fetch{padding:0;text-align:right;color:var(--ps-text);font:var(--t-key);border:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .bw-pp{margin:0;padding:10px 0 12px;border-top:1px solid var(--ps-rule)}
 .bw-pp-h{font:var(--t-name);font-size:15px;color:var(--ps-text)}
 .bw-pp-h small,.bw-pp-w,.bw-pp-m,.bw-pp-more{font:var(--t-detail);color:var(--ps-text2);opacity:1}

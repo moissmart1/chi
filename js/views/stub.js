@@ -79,7 +79,7 @@ import { APP_NAME } from "../config.js";
 import { header, nightOf, staySpan, stubUsed, tripNow } from "../plan.js";
 import { bagsFor, hasBags, cutoffs, ladderAt, ladderNow, flightNoOf as flightNo } from "../flightbags.js";
 import { fillSeal } from "../picture.js";
-import { dayHead, codeForAll } from "../format.js";
+import { dayHead, codeForAll, held } from "../format.js";
 import { WORDS } from "../checkin.js";
 import { manageUrl, ticketKinds, openOrder, lineSeatFor, hasStayFacts, stayPictures, paperPictures, sniff, fromBase64, sameName, isBooking, distinctPictures, pictureNumbers, byPageThenId, ticketMark, isFlightStub, flightTime, whoseOf, detailShown, letGoUrls } from "../tickets.js";
 import { copyText } from "../clip.js";
@@ -806,7 +806,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       if (!ci) band.append(el("span", "fl-say", "Your boarding pass is in the airline app after check-in."));
       const sh = el("div", "stub-h");
       const l = el("div", "fl-l");
-      l.append(el("div", "stub-t", str(stop.title)));
+      l.append(el("div", "stub-t", held(str(stop.title))));
       if (detail) l.append(el("div", "stub-w", detail));
       sh.append(l);
       const t = flightTime(stop);
@@ -828,7 +828,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const kind = el("div", "stub-k");
     const kk = el("span", "", kindEn);
     kind.append(kk, el("span", "", /^\d{2}:\d{2}$/.test(stop.time || "") ? stop.time : ""));
-    sh.append(kind, el("div", "stub-t", str(stop.title)));
+    sh.append(kind, el("div", "stub-t", held(str(stop.title))));
     if (detail) sh.append(el("div", "stub-w", detail));
     return [band, sh];
   }

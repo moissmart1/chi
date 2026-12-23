@@ -64,7 +64,7 @@ import { sealFor, photoSig } from "./nextticket.js";
 import { sameName, letGoUrls } from "../tickets.js";
 import { rideSay } from "./ridecard.js";
 import { otherSay } from "./ticket.js";
-import { dayHead } from "../format.js";
+import { dayHead, held } from "../format.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
 import { paintInk, todayInk } from "./sheetink.js";
@@ -321,8 +321,8 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     if (day) tb.append(el("small", "pc-day", day), deco("span", "pc-sep", t.time ? " · " : ""));
     if (t.time) tb.append(el("span", "pc-when", t.time));
     kind.append(kk, tb);
-    main.append(kind, el("span", "pc-title", t.title || "Ticket"));
-    if (t.detail) main.append(el("span", "pc-detail", t.detail));
+    main.append(kind, el("span", "pc-title", held(t.title) || "Ticket"));
+    if (t.detail) main.append(el("span", "pc-detail", held(t.detail)));
     if (t.lead) {
       const lv = el("span", "pc-lv");
       // "Next" only on the day's next stop (version 12, as Days and the slot); a later ticket keeps its leave line.
@@ -387,7 +387,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     // A later (or earlier) day's date under the time: the right is whose it is.
     if (other) time.append(el("small", "", wd + " " + dn));
     const n = el("span", "pc-n");
-    n.append(el("span", "pc-nt", t.ride ? t.ride.board : t.title || "Ticket"));
+    n.append(el("span", "pc-nt", t.ride ? t.ride.board : held(t.title) || "Ticket"));
     // A ride: its line in place of the status line (it is type, always on this phone).
     if (t.ride && t.ride.line) n.append(el("small", "pc-st pc-rd-ln", t.ride.line));
     if (pocket === "earlier" && t.ago !== null) {
@@ -505,7 +505,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const day = dayHead(k.date, []).en;
     const win = el("div", "pc-win");
     const box = el("div", "pc-none");
-    box.append(el("b", "", k.title), el("span", "", [day, k.time].filter(Boolean).join(" · ")));
+    box.append(el("b", "", held(k.title)), el("span", "", [day, k.time].filter(Boolean).join(" · ")));
     const whose = k.other ? k.other + "’s booking" : "";
     const ref = (whose ? [whose, k.ref] : [k.ref ? "Booking ref " + k.ref : "", k.name ? "under " + k.name : ""]).filter(Boolean).join(" · ");
     if (ref) box.append(el("span", "", ref));
