@@ -180,7 +180,7 @@ try {
   // The check key's phone has no one chosen (me is "") and shows the trip read-only.
   await page.goto(SITE + "#k=" + encodeURIComponent(KEY), { waitUntil: "load", timeout: 45000 });
   await page.waitForSelector("#phone", { timeout: 20000 });
-  await page.waitForSelector("#dayCount", { state: "visible", timeout: 30000 });
+  await page.waitForSelector("#pager .sq", { state: "visible", timeout: 30000 }); // the week over the stops: version 16 no longer shows #dayCount
   await sleep(2000);
 } catch (e) {
   errors.push("the page did not start: " + withoutKeys(String(e.message || e).split("\n")[0], env));
