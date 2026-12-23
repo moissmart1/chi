@@ -195,7 +195,7 @@ input.un-val:focus{box-shadow:inset 0 2px 5px rgba(0,0,0,.3),0 0 0 2px var(--pri
 .rc-row small.rc-wait{opacity:1;font-weight:600}
 
 /* ---------- undo bar ---------- */
-.ubar{position:absolute;left:var(--gl);right:var(--gr);bottom:calc(86px + env(safe-area-inset-bottom, 0px));z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;
+.ubar{position:absolute;left:var(--gl);right:var(--gr);bottom:calc(var(--nav-h) + 4px + env(safe-area-inset-bottom, 0px));z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;
   min-height:52px;padding:8px 6px 8px 16px;border-radius:0;background:var(--paper);color:var(--print);font-weight:600;font-size:14.5px;
   box-shadow:0 14px 28px -8px #000;animation:roll .22s ease-out}
 .ubar span{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

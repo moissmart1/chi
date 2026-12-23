@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { photoKey, photoCredit, CREDITS } from "../js/photocredit.js";
-import { fileOf, plain } from "../scripts/photo-credits.mjs";
+import { fileOf, plain, nameOf, authorsFrom, creditsFor } from "../scripts/photo-credits.mjs";
 import "./stand-in-dom.mjs";
 import { stopPageEl } from "../js/views/ticket.js";
 
@@ -41,13 +41,52 @@ test("a photo in the list: Photo: author, licence (Wikimedia Commons), on the st
   }
 });
 
+test("a photo's credit is found with the crop or without it", () => {
+  const url = "https://upload.wikimedia.org/wikipedia/commons/0/0a/Made_up_tall.jpg";
+  assert.equal(photoKey(url + "#y=14"), photoKey(url));
+  CREDITS[photoKey(url)] = ["A. Maker", "CC0"];
+  try {
+    assert.equal(photoCredit(url + "#y=14"), "Photo: A. Maker, CC0 (Wikimedia Commons)");
+  } finally {
+    delete CREDITS[photoKey(url)];
+  }
+});
+
+const UNSPLASH = "https://images.unsplash.com/photo-0000000000000-made0up0test?w=1280&q=80&fm=jpg";
+const SOON = "https://upload.wikimedia.org/wikipedia/commons/0/0b/Made_up_soon.jpg";
+const PEXELS = "https://images.pexels.com/photos/1/made-up-photo-1.jpeg?auto=compress&w=1280";
+
+test("Unsplash and Pexels: the author and the site when the list has the photo, no line when it does not", () => {
+  for (const [url, licence, line] of [[UNSPLASH, "Unsplash License", "Photo: A. Maker, Unsplash"], [PEXELS, "Pexels License", "Photo: A. Maker, Pexels"]]) {
+    assert.equal(photoCredit(url), "", "not in the list: no line, as before");
+    CREDITS[photoKey(url)] = ["A. Maker", licence];
+    try {
+      assert.equal(photoCredit(url), line);
+      assert.equal(photoCredit(url + "#y=12"), line);
+    } finally {
+      delete CREDITS[photoKey(url)];
+    }
+  }
+});
+
+test("only those three hosts have a credit: another address has none even with an entry", () => {
+  for (const url of ["https://example.test/a.jpg", "http://images.unsplash.com/a", "https://images.unsplash.com.example.test/a", "https://unsplash.com/a", "https://example.test/images.pexels.com/a.jpg"]) {
+    CREDITS[photoKey(url)] = ["A. Maker", "Unsplash License"];
+    try {
+      assert.equal(photoCredit(url), "", url);
+    } finally {
+      delete CREDITS[photoKey(url)];
+    }
+  }
+});
+
 test("every entry is a hash key and two short plain strings, an author and a known licence; no address, file or host in them", () => {
   for (const [k, v] of Object.entries(CREDITS)) {
     assert.match(k, /^[0-9a-f]{8}$/);
     assert.ok(Array.isArray(v) && v.length === 2, "two strings");
     const [author, licence] = v;
     assert.ok(typeof author === "string" && author.length > 0 && author.length <= 60, "an author");
-    assert.match(licence, /^(CC BY(-SA)? \d\.\d|CC0|Public domain)$/);
+    assert.match(licence, /^(CC BY(-SA)? \d\.\d|CC0|Public domain|Unsplash License|Pexels License)$/);
     for (const s of v) assert.doesNotMatch(s, /https?:|www\.|\.(jpe?g|png|gif|tiff?|svg|webp)\b|upload\.|\/|<|>/i);
   }
 });
@@ -59,6 +98,24 @@ test("the generator's helpers: a file's name from either address form, the autho
   assert.equal(plain('<a href="//commons.wikimedia.org/wiki/User:Someone" title="User:Someone">Some&nbsp;One</a>'), "Some One");
   assert.equal(plain("User:Someone"), "Someone");
   assert.equal(plain("x".repeat(61)), "", "too long: no credit");
+});
+
+test("the generator: Commons from its own pages or the private list with its licence, the other two from the private list, the crop never in a key", () => {
+  assert.equal(nameOf(UNSPLASH), "photo-0000000000000-made0up0test");
+  assert.equal(nameOf(PEXELS + "#y=12"), "made-up-photo-1.jpeg");
+  assert.equal(nameOf(MADE_UP), "Made up test square.jpg");
+  assert.equal(nameOf("https://example.com/x.jpg"), "");
+  const list = authorsFrom([
+    { url: UNSPLASH + "#y=12", author: " <b>Una</b> Maker ", licence: "anything", focus: "12%" },
+    { url: PEXELS, author: "" },
+    { url: MADE_UP, author: "Not Read", licence: "All rights reserved" },
+    { url: SOON + "#y=14", author: "B. Maker", licence: "CC BY 2.0" },
+    null,
+  ]);
+  const { credits, missing } = creditsFor([MADE_UP + "#y=14", SOON, UNSPLASH, PEXELS, "https://example.com/x.jpg"], new Map([["Made up test square.jpg", { author: "A. Maker", licence: "CC0" }]]), list);
+  assert.deepEqual(credits, { [photoKey(MADE_UP)]: ["A. Maker", "CC0"], [photoKey(SOON)]: ["B. Maker", "CC BY 2.0"], [photoKey(UNSPLASH)]: ["Una Maker", "Unsplash License"] });
+  assert.equal(missing, 1, "the Pexels photo with no author");
+  assert.deepEqual([...authorsFrom({})], [], "a file that is not a list gives none");
 });
 
 // Held against the live trip: scripts/photo-credits.mjs writes the trip's photo addresses, their files' names

@@ -23,9 +23,13 @@ const WEBKIT_FILES = [
   "days", // the Days pages and their glide
   "flightbags", // a flight's cut-off ladder and bags on its stub
   "frames", // the photo frames on the stop and ride cards
+  "netinset", // the no-signal strip below the clock of a Home Screen app
+  "papers", // the documents (WebKit drops a tap whose key is drawn again under it)
   "passcase", // the pass case friends open at the ticket gate
+  "photo", // a place's photo in its own colours
   "photodesk", // Photos
   "slip", // the settlement slip
+  "slimtop", // the head of Days, its day keys, the neighbours' edges and the foot
   "stamp", // the PAID stamp on a payment
   "tickets", // the Tickets tab
   "tickets-seal", // a tapped seal slides to that person's code (WebKit can drop a slide)

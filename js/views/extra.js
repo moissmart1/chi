@@ -66,9 +66,11 @@ export function mountExtra(phone, { onEnd = () => {} } = {}) {
       head.setAttribute("aria-hidden", "true");
       head.inert = true;
       head.classList.add("ed-head", "is-extra");
-      // The folio carries the new day (the page under it may still be on New Year's Eve).
-      const d = head.querySelector(".fol-d");
+      // The running head carries the new day (the page under it may still be on New Year's Eve).
+      const d = head.querySelector(".dh-d");
       if (d && m.folio) d.textContent = m.folio;
+      const t = head.querySelector(".dh-t");
+      if (t) t.textContent = "";
       lay.append(head);
     }
     const x = el("div", "x-bar");

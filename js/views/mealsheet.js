@@ -18,6 +18,7 @@
 
 import { mealsFor, mapsUrl, LABEL } from "../meals.js";
 import { dayHead } from "../format.js";
+import { placePhoto } from "../photofocus.js";
 import { paintInk, dateInk } from "./sheetink.js";
 
 function el(tag, cls, text) {
@@ -89,7 +90,7 @@ export function mountMealSheet(phone, store) {
         if (credit) credit.remove();
         top.classList.remove("has-ph");
       }, { once: true });
-      img.src = pick.img;
+      placePhoto(img, pick.img);
       top.classList.add("has-ph");
       top.append(img);
       if (pick.credit) credit = el("small", "mls-cr", pick.credit);
@@ -128,7 +129,7 @@ export function mountMealSheet(phone, store) {
     const hadFocus = sheet.contains(document.activeElement);
     const en = LABEL[e.meal];
     which.textContent = en;
-    day.textContent = dayHead(at.date).en + " · " + (e.picks.length === 2 ? "2 picks" : "1 pick");
+    day.textContent = dayHead(at.date).en + " · " + (e.picks.length === 2 ? "2 suggestions" : "1 suggestion");
     sheet.setAttribute("aria-label", en + ", " + dayHead(at.date).en);
     body.replaceChildren(...e.picks.map(pickEl));
     if (hadFocus && opened && !sheet.contains(document.activeElement)) done.focus({ preventScroll: true });

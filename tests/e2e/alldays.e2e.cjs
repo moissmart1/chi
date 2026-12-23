@@ -70,7 +70,7 @@ module.exports = [
         return { hd: px(r.querySelector(".ad-hd")), time: px(r.querySelector(".ad-hd small")), sub: px(r.querySelector(".ad-sub")), weight: getComputedStyle(r.querySelector(".ad-hd")).fontWeight, hdTop: r.querySelector(".ad-hd").getBoundingClientRect().top, subTop: r.querySelector(".ad-sub").getBoundingClientRect().top };
       });
       // Version 13 (the newspaper): a name at 18 px in 600, its time in a figure at 15.5, the city in running words at 15.5; no heavy type.
-      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [18.5, 18.5, 16, "600"]); // the menu card (menu-b still 8): the time at the end of the leader, as large as the name
+      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [17, 17, 15, "600"]); // the menu card (menu-b still 8): the time at the end of the leader, as large as the name
       assert.ok(look.hdTop < look.subTop, "the main thing is above the date");
       const rows = await page.$$eval("#allDaysList .ad-row", (rs) => rs.map((r) => r.textContent));
       assert.equal(rows.length, 11);

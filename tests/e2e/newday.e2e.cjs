@@ -122,8 +122,7 @@ const copy = (page) => page.evaluate(([y, t]) => {
   const v = document.getElementById("vDays").getBoundingClientRect();
   return {
     hidden: layer.getAttribute("aria-hidden") === "true" && layer.inert === true,
-    band: clone.querySelector(".tk-band").textContent === real.querySelector(".tk-band").textContent,
-    date: clone.querySelector(".tk-title").textContent === real.querySelector(".tk-title").textContent,
+    date: !!real.querySelector(".tk-day").textContent && clone.querySelector(".tk-day").textContent === real.querySelector(".tk-day").textContent,
     ids: clone.querySelectorAll("[id]").length + (clone.id ? 1 : 0),
     punchDot: clone.querySelectorAll(".punch").length,
     focusable: [...clone.querySelectorAll("button, a, input, [tabindex]")].some((n) => n === document.activeElement),
@@ -200,7 +199,7 @@ module.exports = [
       await run(page, 1);
       assert.equal(await pn(page), 1, "the layer is up");
       const c = await copy(page);
-      assert.deepEqual({ ...c, clip: !!c.clip }, { hidden: true, band: true, date: true, ids: 0, punchDot: 0, focusable: false, clip: false, left: true, width: true });
+      assert.deepEqual({ ...c, clip: !!c.clip }, { hidden: true, date: true, ids: 0, punchDot: 0, focusable: false, clip: false, left: true, width: true });
       assert.equal(await mark(page), D11, "written when it starts");
       await run(page, 299);
       await shot(page, "2B-390x844-0-yesterday", 300);
@@ -298,8 +297,8 @@ module.exports = [
       const at = jp("2037-12-12T23:30:00");
       const be = await phone(page, { nowMs: at, tab: "money", storage: { "chi.punch": D12 } });
       assert.equal(await onTab(page), "money");
-      await awayFor(page, be, 40 * MIN);
-      // 00:10 on Dec 13.
+      await awayFor(page, be, 330 * MIN);
+      // 05:00 on Dec 13.
       await until(async () => (await onTab(page)) === "days", "Days shows");
       await expectText(page, "#dayCount", /^Day 4 of 11 ?today$/);
       await until(async () => (await inView(page)) === D13, "Dec 13 is in view");
@@ -307,7 +306,7 @@ module.exports = [
       assert.equal(await pn(page), 1, "the punch plays");
       TODAY_OF.set(page, D13);
       const c = await copy(page);
-      assert.equal(c.band && c.left && c.width, true, "Dec 12's ticket over Dec 13's");
+      assert.equal(c.date && c.left && c.width, true, "Dec 12's ticket over Dec 13's");
       assert.equal(await mark(page), D13);
     },
   },
@@ -315,7 +314,7 @@ module.exports = [
     name: "a return to a new day before the screen has drawn it: the punch waits for today's ticket to stand still, then lies exactly on it",
     async run({ page }) {
       const be = await phone(page, { nowMs: jp("2037-12-12T23:30:00"), storage: { "chi.punch": D12 } });
-      await awayFor(page, be, 40 * MIN);
+      await awayFor(page, be, 330 * MIN); // 05:00
       await until(async () => (await inView(page)) === D13, "Dec 13 is in view");
       await steady(page);
       // As the fan leaves today's ticket until the next frame is drawn: still tilted (rotate, a property
@@ -334,7 +333,7 @@ module.exports = [
       }, "the punch plays once today's ticket stands still");
       TODAY_OF.set(page, D13);
       const c = await copy(page);
-      assert.equal(c.band && c.left && c.width, true, "Dec 12's ticket exactly over Dec 13's");
+      assert.equal(c.date && c.left && c.width, true, "Dec 12's ticket exactly over Dec 13's");
       assert.equal(await mark(page), D13);
     },
   },
@@ -353,7 +352,28 @@ module.exports = [
       await run(page, 1000);
       await expectText(page, "#dayCount", /^Day 2 of 11/);
       assert.equal(await pn(page), 0, "no punch at midnight");
+      // Nor at 04:00, when the new day may be punched in.
+      await advance(page, be, 230 * MIN);
+      await run(page, 1000);
+      assert.equal(await pn(page), 0, "no punch at 04:10 with the app left open");
       assert.equal(await mark(page), D11);
+    },
+  },
+  {
+    name: "an open after midnight, before 04:00: no punch and the day not used up, the way back to the hotel at the head; the first open after 04:00 plays it",
+    async run({ page }) {
+      const be = await phone(page, { nowMs: jp("2037-12-11T23:40:00"), storage: { "chi.punch": D11 } });
+      await awayFor(page, be, 40 * MIN);
+      // 00:20 on Dec 12.
+      await until(async () => (await inView(page)) === D12, "Dec 12 is in view");
+      await run(page, 1000);
+      assert.equal(await pn(page), 0, "00:20: nothing over Days");
+      assert.equal(await mark(page), D11, "not written");
+      assert.equal(await page.evaluate(() => !!document.querySelector(".door-slip:not([hidden])")), true, "the hotel's slip shows");
+      await awayFor(page, be, 230 * MIN);
+      await run(page, 1);
+      assert.equal(await pn(page), 1, "04:10: it plays");
+      assert.equal(await mark(page), D12);
     },
   },
   {
@@ -509,8 +529,8 @@ module.exports = [
       await atRest(page, "#reg", { message: "the register opens" });
       for (const k of ["1", "2", "0", "0"]) await page.click('#pad .key[data-k="' + k + '"]');
       await expectText(page, "#xAmt", "US$1,200");
-      // 00:21 on Dec 12: a new trip day and 31 minutes away, with the receipt kept.
-      await awayFor(page, be, 31 * MIN);
+      // 04:50 on Dec 12: a new trip day (the punch may play from 04:00) and 5 hours away, with the receipt kept.
+      await awayFor(page, be, 300 * MIN);
       await run(page, 1);
       assert.equal(await page.evaluate(() => document.getElementById("reg").classList.contains("is-open")), true, "the receipt stays up");
       assert.equal(await onTab(page), "tickets", "still on Tickets");

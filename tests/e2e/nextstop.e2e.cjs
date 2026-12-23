@@ -49,7 +49,7 @@ const scrollTop = (page) => page.evaluate(() => document.getElementById("vDays")
 const setScroll = (page, y) => page.evaluate((v) => { document.getElementById("vDays").scrollTop = v; }, y);
 // A day picked from the list (All days): a jump that names the day.
 async function pickDay(page, i) {
-  await page.click("#dayCount");
+  await page.click("#allDaysKey");
   await atRest(page, "#allDays", { message: "the list opens" });
   await page.click('#allDays .ad-row[data-i="' + i + '"]');
 }

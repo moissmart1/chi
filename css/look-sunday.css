@@ -35,20 +35,23 @@
   --hair:#BDB6AB;    /* thin rules between rows (never the only sign of anything) */
   --warn:#8A3B00;    /* late, still to come                      6.9:1 */
   --ok:#1F5B33;      /* saved, paid, used                        7.4:1 */
-  --photo-ink:#241F1A;
   --sheet-paper:#FDFAF1;   /* the plain ivory sheets on a card, and an opened page */
   --done:#6A6156;    /* a row gone by, on a sheet only                 5.8:1 */
-  /* The text styles (version 13): every piece of type on a day's page is one of these. */
-  --t-plate:italic 600 29px/1 var(--head);
-  --t-title:italic 500 40px/1.04 var(--head);
-  --t-big:500 26px/1.14 var(--head);
-  --t-fig:600 18.5px/1.28 var(--f);       /* a time is set as its name is, as a price would be */
-  --t-name:600 18.5px/1.28 var(--f);
-  --t-body:400 16px/1.4 var(--f);
-  --t-deck:italic 400 16px/1.4 var(--f);
-  --t-key:600 15.5px/1.2 var(--narrow);
-  --t-part:italic 500 23px/1.1 var(--head); /* a sheet's head: Morning, Afternoon, Evening */
-  --t-lab:700 12.5px/1.25 var(--narrow);
+  /* The text styles: every piece of type is one of these, and each size has one job (version 16; the owner,
+     2026-12-23: "these fonts are enormous"). Display 22, name 17, body 15, key 14.5, detail 13, label 11.5; the
+     nameplate is 21 and the bottom bar 11. Nothing else: tests/type-scale.test.js holds the set and its few
+     exceptions (codes and booking numbers, read at arm's length; a field you type in, 16, so iOS does not zoom). */
+  --t-plate:italic 600 21px/1 var(--head);
+  --t-title:italic 500 22px/1.12 var(--head);  /* the day's title, a sheet's title */
+  --t-big:500 22px/1.14 var(--head);           /* the Next stop's name and time; a stop's name on its own page */
+  --t-fig:600 17px/1.25 var(--f);              /* a time is set as its name is, as a price would be */
+  --t-name:600 17px/1.25 var(--f);             /* a stop, a meal, a stay, a person */
+  --t-body:400 15px/1.38 var(--f);             /* running words */
+  --t-deck:italic 400 15px/1.38 var(--f);
+  --t-key:600 14.5px/1.2 var(--narrow);        /* every pill and every underlined action */
+  --t-detail:500 13px/1.35 var(--narrow);      /* times left, due dates, a row's explanation, a ticket's line */
+  --t-part:700 11.5px/1.2 var(--narrow);       /* a sheet's head: Morning, Afternoon, Evening (caps) */
+  --t-lab:700 11.5px/1.2 var(--narrow);        /* labels (caps, tracked) */
   --rad:999px;       /* keys */
   --rad-m:2px;       /* panels */
   --rad-k2:14px;     /* a key that holds two lines: a pill would crowd them */
@@ -60,9 +63,10 @@
   --head-bg:var(--bg);     /* the Days head under its lamp (--head is the title face) */
   --bar:var(--bg);         /* the bottom bar, under its lit top edge */
   --next-ink:var(--ink);   /* the next stop's words (its ground and its rule are the day's: see .pg below) */
-  --sec-gap:10px;          /* the cover showing between two sheets */
+  --nav-h:56px; --nav-key:48px; --nav-ring:52px; /* the bottom bar (css/base.css) */
+  --sec-gap:8px;           /* the cover showing between two sheets */
   /* The day's card (lane D, 2026-12-22: the structure both menu designs share; today's values draw nothing). */
-  --card-m:10px 8px 0;     /* the table showing round the card */
+  --card-m:8px 8px 0;      /* the table showing round the card */
   --card-rule-in:0px;      /* the card's double rule: the thick one on the cut edge */
   --card-rule-gap:4px;     /*   the thin one 2px inside it */
   --next-bleed:1px;        /* how far the Next block reaches past its sheet on each side */
@@ -111,7 +115,6 @@
   --next-bg:var(--day-tint);                 /* the one strong block: the next stop */
   --next-rule:var(--ink-day);                /*   its strip, its frame and its filled key */
   --sec-head:var(--ink-day);                 /* a small coloured label: Your next ticket, Tonight */
-  --sp-photo-ink:var(--ink-day);             /* a stop's photo prints in its day's ink */
   --surf:var(--cover);                       /* what is behind a row's time (the leader stops under it) */
 }
 #vDays{--ink-day:var(--spot-now, var(--accent))}
@@ -120,7 +123,7 @@
 }
 
 /* ---------- the page ---------- */
-body{font-weight:400;font-size:16px;line-height:1.42}
+body{font-weight:400;font-size:15px;line-height:1.38}
 .phone{box-shadow:none}
 :focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 /* One focus colour everywhere (brief 4.1): the transfer look's own rings per panel (--print, --text, --go-lt)
@@ -129,71 +132,61 @@ body{font-weight:400;font-size:16px;line-height:1.42}
 /* The drawn marks that remain (DONE, the gate stamp): small and muted, never a tilted stamp at size. */
 .st-svg{color:var(--muted)}
 /* The kicker: Libre Franklin 700 caps, tracked. */
-.c1-k,.tk-kind,.slip-t,.pc-band,.pc-kb,.cf-cols,.rc-day,.eve-h{font-family:var(--narrow);font-weight:700;font-size:12.5px;line-height:1.2;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.c1-k,.tk-kind,.slip-t,.pc-band,.pc-kb,.cf-cols,.rc-day,.eve-h{font-family:var(--narrow);font-weight:700;font-size:11.5px;line-height:1.2;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 
 /* ---------- keys ---------- */
 /* Outlined pills; the primary is filled with ink. Pressed: a short fade, nothing moves. */
 .r-map,.r-edit,.r-msg,.hist-btn,.tk-add,.s-row button.remind,button.s-addb,.s-send button,.s-rm button,.simp-b button,.pc-show,.bar-today span,.demo-stop{
-  border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font-family:var(--narrow);font-weight:600;font-size:13px;letter-spacing:.01em;box-shadow:none}
+  border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font-family:var(--narrow);font-weight:600;font-size:14.5px;letter-spacing:.01em;box-shadow:none}
 .r-map,.pc-show,.s-send button{background:var(--ink);color:var(--bg)}
 .r-map.alt{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .r-map:active,.r-edit:active,.r-msg:active,.hist-btn:active,.tk-add:active,.pc-show:active,.s-row button:active,button.s-addb:active,.simp-b button:active{transform:none;opacity:.8;transition:opacity 80ms}
 .r-msg.is-done{border-color:var(--ink-day, var(--ink));background:var(--ink-day, var(--ink));color:var(--bg)}
 
-/* ---------- the head of Days: two short lines that stay on screen (version 13) ---------- */
+/* ---------- the head of Days: the week and the running head, both on screen all day (version 16) ---------- */
 /* The same head is drawn in the moments' copies of it (js/views/edition.js, extra.js: a clone without ids).
-   Line 1: the date and the trip's clock (the counter laid over them opens All days, #190), Wendy's in the
-   middle, the Placemat key on the right. Line 2: the week's bulbs, Today (away from today) and All days.
+   Line 1: the week's bulbs, Today (away from today) and All days. Line 2, the running head: the day on screen
+   between the day before and the day after, each a key in its own ink: they say there is more to either side.
    On Days the head is sticky under the status bar, the no-signal strip (the view’s own top padding) and a demo banner. */
+/* The base sheets' day counter is not drawn: the running head says the day, All days opens the list. */
+:is(#vDays,.ed-lay,.x-lay) .bar > .bar-l{display:none}
 /* One rule closes the head, in the ink of the day on screen (--spot-now, set when the day changes). */
-:is(#vDays,.ed-lay,.x-lay) .bar{display:block;padding:8px var(--gr) 4px var(--gl);border-bottom:3px solid var(--ink-day)}
+:is(#vDays,.ed-lay,.x-lay) .bar{display:block;padding:3px var(--gr) 0 var(--gl);border-bottom:3px solid var(--ink-day)}
 /* The view is already padded by the top inset and the top line (css/base.css .view), and a sticky offset counts from inside that padding: only the demo banner's height is added. */
 #vDays > .bar{position:sticky;top:var(--demo-h, 0px);z-index:5;
   /* By day the head is plain paper; the lamp lies over it only from sunset (B1, below). */
   background:var(--head-bg)}
 /* What the keyboard brings into view stops below the head and the demo banner (js/views/days.js sets both heights). */
-#vDays{scroll-padding-top:calc(var(--head-h, 0px) + var(--demo-h, 0px) + 8px)}
+#vDays{--roof:calc(var(--head-h, 0px) + var(--demo-h, 0px) + 8px);scroll-padding-top:var(--roof)}
+/* The head's own keys stand in the room kept clear above: counted as below it, or a key that gets the focus
+   (a keyboard, VoiceOver) would scroll the page up to show itself and lose the reader's place. */
+#vDays > .bar :is(button,a){scroll-margin:calc(-1 * var(--roof)) 0 var(--roof)}
 .phone.is-eve #vDays > .bar{background:radial-gradient(170% 885px at 30% 0%, rgba(236,160,70,.105), rgba(236,160,70,.06) 45%, transparent 78%), var(--head-bg)}
 :is(#vDays,.ed-lay,.x-lay) .bar::after{display:none}
-:is(#vDays,.ed-lay,.x-lay) .bar-1{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-height:50px}
-:is(#vDays,.ed-lay,.x-lay) .bar-clk{position:relative;display:block;min-width:0}
-.fol{display:grid;gap:1px;margin:0;padding:0;border:0;font:600 14px/1.25 var(--narrow);color:var(--ink2);white-space:nowrap}
-.fol-d{font:700 14px/1.25 var(--narrow);text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
-.fol-r{min-width:0}
-.fol-r b{display:block;font:inherit;color:var(--ink2)}
-.fol-r .fol-t{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
-.fol-r b i{font-style:normal}
-/* The counter ("Day 3 of 7 today"): laid over the date and the clock, its words for a screen reader only. */
-:is(#vDays,.ed-lay,.x-lay) .bar-clk .bar-l{position:absolute;inset:-4px 0;display:block}
-:is(#vDays,.ed-lay,.x-lay) .bar-clk .bar-t{display:block;position:absolute;inset:0;z-index:1;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;overflow:hidden;color:transparent;font-size:1px;line-height:1;text-align:left;white-space:nowrap}
-:is(#vDays,.ed-lay,.x-lay) .bar-clk .bar-t *{color:transparent}
-:is(#vDays,.ed-lay,.x-lay) .bar-clk .bar-t .bar-all{display:none}
-.plate{display:block;min-width:0;text-align:center;font:var(--t-plate);letter-spacing:0;color:var(--ink);white-space:nowrap}
-.plate::after{content:attr(data-sub);display:block;margin-top:3px;font:italic 400 12.5px/1.2 var(--f);color:var(--muted);white-space:nowrap}
-/* Placemat: the bulb and the word in an outlined pill; the bulb lights while today's stamp is open (in place
-   of a line on the day's page, 2026-12-22). The count is on the placemat itself. */
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp{position:relative;display:inline-flex;justify-self:end;align-items:center;gap:5px;height:36px;min-height:0;margin:4px 0;padding:0 11px 0 8px;
-  border:1px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:var(--t-key);font-size:14px;box-shadow:none;transform:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::before{content:"";position:absolute;inset:-5px -1px}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp::after{content:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp[hidden]{display:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:1.6}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp .bar-stamp-n{display:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp .bar-stamp-w{display:inline}
-/* The lamp is drawn only when today's stamp is waiting to be pressed; otherwise the key is its word alone. */
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp:not(.is-lit){padding:0 12px}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp:not(.is-lit) svg{display:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp.is-lit svg{stroke:var(--ink);filter:none}
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp.is-lit svg circle:last-child{fill:var(--lamp-lit)}
-.set-seal{flex-direction:row;gap:6px;position:relative;padding:6px 12px;font:600 12.5px/1 var(--narrow);color:var(--ink);letter-spacing:.01em}
+/* The running head: 44 px, three columns of its own, laid out apart from everything round it (contain), so its
+   words can change while the rail glides and nothing else is measured again. */
+:is(#vDays,.ed-lay,.x-lay) .bar-3{display:grid;grid-template-columns:60px minmax(0,1fr) 60px;align-items:center;height:47px;margin:0 -6px;border-top:1px solid var(--hair);contain:layout paint}
+.rh-k{grid-row:1;display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:0;padding:0 6px;border:0;border-radius:0;background:none;color:var(--spot, var(--ink));font:600 13px/1 var(--narrow);letter-spacing:.01em;white-space:nowrap}
+.rh-k[hidden]{display:none}
+.rh-prev{grid-column:1;justify-content:flex-start}
+.rh-next{grid-column:3;justify-content:flex-end}
+.rh-k i{font:400 22px/1 var(--f)}
+.rh-k:active{opacity:.7;transition:opacity 80ms}
+.rh-m{grid-column:2;grid-row:1;display:grid;gap:1px;min-width:0;text-align:center;font-size:0}
+/* A long name is cut at its side only: cut above and below too, the box shaved the tails of a g and a y. */
+.rh-m > *{display:block;min-width:0;overflow:hidden;overflow:clip visible;text-overflow:ellipsis;white-space:nowrap}
+.dh-d{font:var(--t-lab);letter-spacing:.07em;text-transform:uppercase;font-variant-numeric:lining-nums tabular-nums;color:var(--ink-day)}
+.dh-t{margin-bottom:3px;font:var(--t-title);line-height:1.2;color:var(--ink)} /* 3 px: the tails stand clear of the rule under the head */
+.dh-t:empty{display:none}
+.set-seal{flex-direction:row;gap:6px;position:relative;padding:6px 12px;font:600 13px/1 var(--narrow);color:var(--ink);letter-spacing:.01em}
 .set-seal::after{content:"";position:absolute;inset:6px 0;border:1px solid var(--muted);border-radius:var(--rad);pointer-events:none}
 .set-seal .seal-r,.set-seal .seal-r.is-none{width:16px;height:16px;border:1px solid var(--muted);font-size:0;box-shadow:none}
 /* The seal shows only where css/base.css shows it (a portrait phone with a seal; never the rail or a view-only link). */
 @media (orientation:portrait) and (max-width:999px), (orientation:portrait) and (max-height:520px), (min-height:521px) and (max-width:999px){
   .phone.has-seal .set-seal{display:inline-flex}
 }
-/* Line 2: the week, then Today (only away from today) and All days. */
-:is(#vDays,.ed-lay,.x-lay) .bar-2{display:flex;align-items:center;gap:6px;min-height:48px;margin-top:2px}
+/* Line 1: the week, then Today (only away from today) and All days. */
+:is(#vDays,.ed-lay,.x-lay) .bar-2{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:0}
 /* More days than fit (a longer trip): the week scrolls sideways, the day on screen kept in view (js/views/days.js).
    A scroll box clips what passes its edge: the padding (taken back by the margin) is room for the lit day's light,
    its 3 px ring and 10 px glow (the iPhone check of version 12 found it cut by a hard edge). */
@@ -202,22 +195,22 @@ body{font-weight:400;font-size:16px;line-height:1.42}
 :is(#vDays,.ed-lay,.x-lay) .sq{position:relative;display:grid;flex:1 1 0;place-items:center;width:auto;min-width:0;height:auto;min-height:44px;margin:0;padding:0;border:0;background:none}
 :is(#vDays,.ed-lay,.x-lay) .sq small{display:none}
 /* A day's number, the same on every day: nothing about it changes with the day on screen. */
-:is(#vDays,.ed-lay,.x-lay) .sq span{position:relative;z-index:0;display:block;width:30px;height:30px;border-radius:50%;font:600 17px/30px var(--narrow);text-align:center;color:var(--ink2);font-variant-numeric:lining-nums tabular-nums}
+:is(#vDays,.ed-lay,.x-lay) .sq span{position:relative;z-index:0;display:block;width:26px;height:26px;border-radius:50%;font:600 15px/26px var(--narrow);text-align:center;color:var(--ink2);font-variant-numeric:lining-nums tabular-nums}
 :is(#vDays,.ed-lay,.x-lay) .sq.is-done span{color:var(--muted)}
-/* Today is the lit bulb (MAT's lamp): amber, flat and centred on its number, 30px. Before the trip no day is lit.
+/* Today is the lit bulb (MAT's lamp): amber, flat and centred on its number, 26px. Before the trip no day is lit.
    A2, the lamp passes to the new day: the light is the number's own layer (::before), so only its opacity and
    scale move: the old bulb goes out in 160 ms, the new one warms up in 260 ms and swells a touch before it settles. */
 :is(#vDays,.ed-lay,.x-lay) .sq span::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--lamp-lit);opacity:0;transform:scale(.8);transition:opacity 160ms ease-out, transform 160ms ease-out}
 :is(#vDays,.ed-lay,.x-lay) .sq.is-today span,:is(#vDays,.ed-lay,.x-lay) .sq.is-today.is-done span{color:var(--ink);font-weight:700}
 :is(#vDays,.ed-lay,.x-lay) .sq.is-today span::before{opacity:1;transform:none;transition:opacity 260ms ease-out, transform 260ms cubic-bezier(.3,1.6,.5,1)}
-/* The day on screen wears the ring: 38px, so 2.5px of paper shows between it and the bulb. The ring is the
+/* The day on screen wears the ring: 33px, so 2px of paper shows between it and the bulb. The ring is the
    day's own: a layer the size of the day's key with the circle drawn at its centre, so at rest it is centred
    on the number by layout, exactly, at every width. (A ring placed by arithmetic drifts: a percentage of a
-   38px box is rounded to device pixels, and a share of the week's width goes stale when the Today key comes
+   33px box is rounded to device pixels, and a share of the week's width goes stale when the Today key comes
    and goes. Both were tried and measured.) Where the browser links animation to the rail's scroll, the same
    layers hand the ring along the week (the movement, at the foot of this file). */
 :is(#vDays,.ed-lay,.x-lay) .sq::before{content:"";display:block;position:absolute;inset:0 -24px;width:auto;height:auto;border:0;border-radius:0;box-shadow:none;transform:none;transition:none;opacity:0;pointer-events:none;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Ccircle cx='19' cy='19' r='18.25' fill='none' stroke='%23241F1A' stroke-width='1.5'/%3E%3C/svg%3E") center/38px 38px no-repeat}
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Ccircle cx='19' cy='19' r='18.25' fill='none' stroke='%23241F1A' stroke-width='1.5'/%3E%3C/svg%3E") center/33px 33px no-repeat}
 :is(#vDays,.ed-lay,.x-lay) .sq.is-cur::before{opacity:1;transform:none;box-shadow:none;background-color:transparent;border:0}
 :is(#vDays,.ed-lay,.x-lay) .sq.is-done::before{background-color:transparent;border:0}
 :is(#vDays,.ed-lay,.x-lay) .bar .bar-today{flex:none;margin:0;min-width:0;min-height:44px;padding:0;border:0;background:none}
@@ -226,22 +219,16 @@ body{font-weight:400;font-size:16px;line-height:1.42}
 :is(#vDays,.ed-lay,.x-lay) .bar .sq span{justify-self:center;margin-inline:-8px}
 /* With the Today key in the row the slots are narrower: a smaller ring, so it never touches the numbers beside it. */
 @media (max-width:409px){
-  :is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) .sq::before{background-size:32px 32px}
+  :is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) .sq::before{background-size:31px 31px}
   /* Both keys give up padding while the Today key shows, so each day keeps a slot a thumb can find. */
   :is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])){gap:4px}
-  :is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) :is(.bar-today,.bar-all-k) span{padding:0 6px;font-size:13.5px}
+  :is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) :is(.bar-today,.bar-all-k) span{padding:0 7px}
 }
-:is(#vDays,.ed-lay,.x-lay) .bar .bar-today span{position:static;display:inline-flex;align-items:center;height:32px;padding:0 11px;border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font:var(--t-key);font-size:14px;box-shadow:none;transform:none}
+:is(#vDays,.ed-lay,.x-lay) .bar .bar-today span{position:static;display:inline-flex;align-items:center;height:30px;padding:0 11px;border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font:var(--t-key);font-size:13px;box-shadow:none;transform:none}
 :is(#vDays,.ed-lay,.x-lay) .bar .bar-today span::before,:is(#vDays,.ed-lay,.x-lay) .bar .bar-today span::after{display:none}
-.bar-all-k{display:inline-flex;flex:none;align-items:center;min-height:44px;margin:0 0 0 auto;padding:0;border:0;background:none;color:var(--ink);font:var(--t-key);font-size:14px}
-.bar-all-k span{display:inline-flex;align-items:center;height:32px;padding:0 11px;border:1px solid var(--ink);border-radius:var(--rad);white-space:nowrap}
-/* With the Today key on the line the bulbs give it room. */
-@media (max-width:379px){
-  :is(#vDays,.ed-lay,.x-lay) .sq span{width:28px;height:28px;font-size:16px;line-height:28px}
-  :is(#vDays,.ed-lay,.x-lay) .sq::before{background-size:34px 34px}
-}
-/* A narrow phone: the week takes its own line, Today and All days a line under it; the Placemat key keeps
-   its word and the line under the name goes. */
+.bar-all-k{display:inline-flex;flex:none;align-items:center;min-height:44px;margin:0 0 0 auto;padding:0;border:0;background:none;color:var(--ink);font:var(--t-key);font-size:13px}
+.bar-all-k span{display:inline-flex;align-items:center;height:30px;padding:0 11px;border:1px solid var(--ink);border-radius:var(--rad);white-space:nowrap}
+/* A narrow phone: the week takes its own line, Today and All days a line under it. */
 @media (max-width:349px){
   :is(#vDays,.ed-lay,.x-lay) .bar-2{flex-wrap:wrap;padding-top:4px}
   /* 12 px of room on the right: the last day's ring layer reaches 11 px past its slot, and must not make the strip scroll. */
@@ -249,11 +236,6 @@ body{font-weight:400;font-size:16px;line-height:1.42}
   /* Eleven days or more on a line of their own: smaller bulbs, so every day still shows. */
   :is(#vDays,.ed-lay,.x-lay) .bar .pager:has(.sq:nth-child(11)) .sq span{width:24px;height:24px;font-size:13px;line-height:24px}
   :is(#vDays,.ed-lay,.x-lay) .bar .pager:has(.sq:nth-child(11)) .sq::before{background-size:30px 30px}
-  :is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp,:is(#vDays,.ed-lay,.x-lay) .bar .bar-stamp:not(.is-lit){padding:0 9px}
-  .plate{font-size:25px}
-  .plate::after{display:none}
-  .fol{font-size:13px}
-  .fol-d{font-size:13px}
 }
 /* The strip under the head: in this look the trip's clock is on the head's first line, the time at home on
    each day's quiet line and the hotel's card behind Tonight, so the strip shows only when the trip is over. */
@@ -268,96 +250,67 @@ body{font-weight:400;font-size:16px;line-height:1.42}
 .net::before{border-color:var(--warn)}
 
 /* ---------- Days: the day's card ---------- */
-.rail{padding:0 0 30px;gap:0}
+/* A phone: 11 px of the card on either side shows at the edge, in that day's own ink: there is a day there to
+   swipe to (version 16). The first day has only a right neighbour, the last only a left one. */
+.rail{--peek:11px;padding:0 calc(var(--peek) + 6px) 30px;gap:6px}
+.rail .d-card{margin-inline:0}
 /* On a computer the neighbouring days stay in sight at the rail's edges, to be clicked to (as in the transfer look). */
-@media (min-width:1000px) and (any-pointer:fine){ .rail{padding:0 22px 30px;gap:10px} }
-/* Two panes, a mouse: the neighbouring day's exposed edge is paper to its end (a click on it changes day), so the
-   card has no side margin here; the table still shows in the rail's own gap. */
-@media (min-width:1000px) and (any-pointer:fine){ .rail .d-card{margin-inline:0} }
+@media (min-width:1000px) and (any-pointer:fine){ .rail{--peek:12px;padding:0 22px 30px;gap:10px} }
 /* The card on the table (lane D): the rail measures .pg, never the card. The cover is the day's ink at 15% on
    ivory; its double rule (2px, 2px of cover, 1px) is printed on the cut edge and lets taps through. Square, no shadow. */
 .d-card{position:relative;margin:var(--card-m);background:var(--card-bg)}
 .d-card::before,.d-card::after{content:"";position:absolute;inset:var(--card-rule-in);z-index:2;border:var(--card-rule);pointer-events:none}
 .d-card::after{inset:calc(var(--card-rule-in) + var(--card-rule-gap));border:var(--card-rule-2)}
-.tk{background:var(--page);box-shadow:none;color:var(--ink);font-weight:400;padding:5px 5px 0;animation:none !important;transform:none !important}
+.tk{background:var(--page);box-shadow:none;color:var(--ink);font-weight:400;padding:0 4px;animation:none !important;transform:none !important}
 .punch,.r-hole,.holes{display:none}
 .vh{position:absolute !important;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-/* The labels: Libre Franklin 700 caps, tracked, never under 12.5px and never the only place a fact appears. */
-.tk-band,.tk-facts,.tk-lab,.tk-stay-l,.r-ml-l,.r-fixed,.tk-title .dl{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+/* The labels: Libre Franklin 700 caps, tracked, never under 11px and never the only place a fact appears. */
+.tk-lab,.tk-stay-l,.r-ml-l,.r-fixed{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 .tk-lab,.tk-stay-l,.r-ml-l{color:var(--sec-head)}
 .r-ml-l{color:var(--muted)}
 
-/* The card's head, printed on the cover and centred: the band, the title, the day's ornament, the welcome on
-   the first day, the dateline and the day's sentence, the facts over a rule in the day's ink, the quiet line. */
-.d-head{padding:11px 19px 14px;text-align:center}
-.tk-band{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:0;padding:0;background:none}
-.tk-band .tk-kick,.tk-lab.is-red{color:var(--ink-day)}
-/* The transfer look's mark before the band's first words (css/days.css) is not printed here. */
-.tk-band > .tk-kick:first-child::before{display:none}
-.tk-band .num{font:inherit;color:var(--muted);letter-spacing:inherit;text-transform:uppercase;white-space:nowrap}
-.tk-head{padding:0}
-.tk-route{display:block;margin:14px 0 0;font:var(--t-title);letter-spacing:-.005em;color:var(--ink);overflow-wrap:break-word;text-wrap:balance}
-.tk-arr{font:inherit;font-style:normal;font-weight:400;color:var(--ink-day)}
-/* The ornament: one small figure of rules, dots and lozenges under the title, a different one each trip day
-   (--orn, by the day's place in the week), printed through a mask in the day's ink. Once a card. */
-.tk-route::after{content:"";display:block;width:132px;height:14px;margin:10px auto 0;background:var(--ink-day);-webkit-mask:var(--orn) center/contain no-repeat;mask:var(--orn) center/contain no-repeat}
-.pg:nth-child(7n+1){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath d='M2 7Q30 5.2 56 6.6L56 7.4Q30 8.8 2 7Z'/%3E%3Cpath d='M130 7Q102 5.2 76 6.6L76 7.4Q102 8.8 130 7Z'/%3E%3Cpath d='M66 3L70 7L66 11L62 7Z'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+2){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath stroke='%23000' stroke-width='1' d='M4 7H46'/%3E%3Cpath stroke='%23000' stroke-width='1' d='M86 7H128'/%3E%3Cpath d='M54 4L57 7L54 10L51 7Z'/%3E%3Cpath d='M66 3L70 7L66 11L62 7Z'/%3E%3Cpath d='M78 4L81 7L78 10L75 7Z'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+3){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath stroke='%23000' stroke-width='1' d='M4 7H44'/%3E%3Cpath stroke='%23000' stroke-width='1' d='M88 7H128'/%3E%3Ccircle cx='53' cy='7' r='3.2' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Ccircle cx='66' cy='7' r='2'/%3E%3Ccircle cx='79' cy='7' r='3.2' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+4){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.3' d='M8 7q7-6 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+5){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath stroke='%23000' stroke-width='2.4' d='M26 3H106'/%3E%3Cpath stroke='%23000' stroke-width='1' d='M26 7.6H106'/%3E%3Cpath stroke='%23000' stroke-width='.6' d='M26 11H106'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+6){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath stroke='%23000' stroke-width='1' d='M4 7H50'/%3E%3Cpath stroke='%23000' stroke-width='1' d='M82 7H128'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M68.20 7.00L72.60 7.00'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M67.91 8.10L71.72 10.30'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M67.10 8.91L69.30 12.72'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M66.00 9.20L66.00 13.60'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M64.90 8.91L62.70 12.72'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M64.09 8.10L60.28 10.30'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M63.80 7.00L59.40 7.00'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M64.09 5.90L60.28 3.70'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M64.90 5.09L62.70 1.28'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M66.00 4.80L66.00 0.40'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M67.10 5.09L69.30 1.28'/%3E%3Cpath stroke='%23000' stroke-width='1.1' d='M67.91 5.90L71.72 3.70'/%3E%3C/svg%3E")}
-.pg:nth-child(7n+7){--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 14'%3E%3Cpath stroke='%23000' stroke-width='1' d='M4 7H46'/%3E%3Cpath stroke='%23000' stroke-width='1' d='M86 7H128'/%3E%3Ccircle cx='56' cy='7' r='1.7'/%3E%3Ccircle cx='66' cy='7' r='1.7'/%3E%3Ccircle cx='76' cy='7' r='1.7'/%3E%3C/svg%3E")}
-.d-welcome{display:block;margin:10px 0 0;font:var(--t-deck);color:var(--ink-day)}
-.tk-title{margin:calc(var(--sec-gap) + 1px) 0 0;padding:0;border:0;font:var(--t-deck);color:var(--ink2);text-wrap:balance}
-.tk-title .dl{display:inline;margin-right:5px;color:var(--ink);font-style:normal}
-.tk-facts{display:flex;flex-wrap:wrap;justify-content:center;gap:0;margin:13px 0 0;padding:11px 0 0;border-top:1px solid var(--ink-day);color:var(--ink)}
-.tk-facts span + span::before,.tk-quiet span + span::before{content:"·";padding:0 .45em}
-.tk-facts span + span::before{color:var(--ink-day)}
-.tk-quiet{display:flex;flex-wrap:wrap;justify-content:center;gap:0;margin:5px 0 0;padding:0;border:0;font:500 13.5px/1.35 var(--narrow);font-variant-numeric:lining-nums tabular-nums;color:var(--muted)}
+/* The day's heading is the running head's (.bar-3): the card's own is for a screen reader. */
+.d-head{height:0;margin:0;padding:0;overflow:hidden;overflow:clip}
+.tk-head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tk-lab.is-red{color:var(--ink-day)}
+/* The facts nobody needs at once: one quiet line at the end of the day, under Tonight. They wrap, so a gap
+   parts them and not a dot, which would start a line. */
+.d-facts{padding:0 18px}
+.tk-quiet{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.1em;margin:0;padding:9px 0 0;border:0;font:var(--t-detail);font-variant-numeric:lining-nums tabular-nums;color:var(--muted)}
 .tk-quiet:empty{display:none}
-/* Where the facts wrap (a narrow phone), a gap parts them in place of the dot, so no line starts with one. */
-@media (max-width:349px){
-  .tk-facts,.tk-quiet{column-gap:1.1em}
-  .tk-facts span + span::before,.tk-quiet span + span::before{content:none}
-}
 .tk-bagline{margin:10px 0 0;padding:9px 0 0;border:0;border-top:1px solid var(--hair);font:600 13px/1.4 var(--narrow);color:var(--ink2);text-align:left}
 .tk-bagline b{border:1px solid var(--warn);border-radius:0;padding:2px 8px}
 /* The day's own clocks (a stop on another zone): a hairline box of two columns, no drawn faces. */
 .zs{margin:12px 0 0;padding:10px 12px;border:1px solid var(--hair);border-radius:var(--rad-m)}
 .zc+.zc{border-left:1px solid var(--hair)}
 .zc-face,.zc svg{display:none}
-.zc small{font:700 12.5px/1.4 var(--narrow);letter-spacing:.09em;color:var(--muted)}
-.zc b{font:700 19px/1.2 var(--narrow);font-variant-numeric:tabular-nums;color:var(--ink)}
-.zs-say{font:italic 400 14px/1.4 var(--f);color:var(--muted)}
+.zc small{font:var(--t-lab);letter-spacing:.09em;color:var(--muted)}
+.zc b{font:700 17px/1.2 var(--narrow);font-variant-numeric:tabular-nums;color:var(--ink)}
+.zs-say{font:var(--t-deck);color:var(--muted)}
 
-/* Keys: pills, 46px. Outlined in ink; the one filled key of a block is in the day's ink. */
-.r-k{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:1.5px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font:var(--t-key);text-decoration:none;white-space:nowrap;box-shadow:none}
+/* Keys: pills, 38px drawn and 44 to touch (::before reaches 3 px past the pill). Outlined in ink; the one filled key of a block is in the day's ink. */
+.r-k{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 16px;border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font:var(--t-key);text-decoration:none;white-space:nowrap;box-shadow:none}
+.r-k::before{content:"";position:absolute;inset:-5px 0}
+.r-msg.r-k::after{content:none} /* days.css's own, larger room took the foot of the key above it */
 .r-k.is-fill{background:var(--ink-day, var(--ink));border-color:var(--ink-day, var(--ink));color:var(--sheet-paper)}
 a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity 80ms}
 
 /* Your next ticket: one line at the head of the card, between two rules in the day's ink, with its key. */
 .d-next:empty,.d-tonight:empty{display:none}
-.tk-blk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;width:calc(100% - 38px);margin:0 19px 2px;padding:9px 0;border:0;border-top:1px solid var(--ink-day);border-bottom:1px solid var(--ink-day);border-radius:0;background:none;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.tk-blk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;width:calc(100% - 36px);margin:0 18px 2px;padding:8px 0;border:0;border-top:1px solid var(--ink-day);border-bottom:1px solid var(--ink-day);border-radius:0;background:none;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .tk-blk .tk-lab{grid-column:1 / -1}
 .tk-blk > b{grid-column:1;font:var(--t-name)}
 .tk-blk .tk-blk-s{grid-column:1;font:var(--t-body);color:var(--ink2)}
-.tk-blk .r-k{grid-column:2;grid-row:2 / span 2;min-height:44px;padding:0 15px;font-size:14.5px}
+.tk-blk .r-k{grid-column:2;grid-row:2 / span 2}
 .tk-nt .r-k.is-fill{background:transparent;border:1px solid var(--ink);color:var(--ink)}
 .tk-blk + .tk-blk{margin-top:10px}
-/* Under the boxed Before you go, the next ticket needs no rule of its own on top: the box's frame is the line. */
-.tk-pre + .tk-nt{border-top:0;margin-top:0}
-/* A route (Toronto → Chicago) is two names and an arrow: a size smaller, so it keeps to one line where it can. */
-.tk-route:has(.tk-arr){font-size:34px;text-wrap:balance}
-/* Before you go: the boxed special before the trip. Its label is the strip. */
-.tk-pre{grid-template-columns:minmax(0,1fr);width:calc(100% - 8px);margin:5px 4px 10px;padding:0 13px 15px;border:var(--next-frame) solid var(--next-rule);background:var(--next-bg)}
-.tk-pre .tk-lab{display:flex;align-items:center;min-height:38px;margin:0 -13px 13px;padding:7px 14px;background:var(--next-rule);color:var(--sheet-paper);font:700 13.5px/1.2 var(--narrow)}
-.tk-pre > b{font:var(--t-big)}
-.tk-pre .tk-blk-s{margin-top:4px;color:var(--ink)}
-.tk-pre .r-k{grid-column:1;grid-row:auto;justify-self:start;min-height:46px;margin-top:14px;padding:0 20px;font-size:15.5px}
+/* Before you go: one line after the first sheet of stops, on the day's tint between two rules in its ink. The
+   whole line is the button; the "›" says so. */
+.tk-pre{display:flex;align-items:baseline;gap:0 9px;width:calc(100% - 8px);height:46px;margin:var(--sec-gap) 4px 0;padding:0 14px;background:var(--next-bg)}
+.tk-pre > b{flex:none;font:600 15px/44px var(--f);white-space:nowrap}
+.tk-pre .tk-blk-s{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font:var(--t-detail);color:var(--ink2);white-space:nowrap}
+.tk-pre .tk-blk-c{flex:none;margin-left:auto;font:400 22px/1 var(--f);color:var(--ink-day)}
 @media (max-width:359px){
-  .d-head{padding-left:10px;padding-right:10px}
-  .tk-route{font-size:34px}
   .tk-nt{grid-template-columns:minmax(0,1fr)}
   .tk-nt .r-k{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
 }
@@ -366,20 +319,20 @@ a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity
 /* A sheet: plain ivory on the cover, no border; the cover shows between two of them. Its head is one word in
    the day's ink between two hairlines. Whatever slides inside the card is cut at the card's inner rule. */
 .d-later{overflow:hidden;overflow:clip}
-.d-part{margin:var(--sec-gap) 5px 0;padding:4px 14px 6px;background:var(--sheet-paper);--surf:var(--sheet-paper)}
-.d-part-h{display:flex;align-items:center;gap:12px;margin:0;padding:10px 0 4px;font:var(--t-part);color:var(--ink-day)}
+.d-part{margin:var(--sec-gap) 4px 0;padding:1px 14px 3px;background:var(--sheet-paper);--surf:var(--sheet-paper)}
+.d-part-h{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0 2px;font:var(--t-part);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-day)}
 .d-part-h::before,.d-part-h::after{content:"";flex:1;height:1px;background:var(--ink-day);opacity:.55}
 .rows{margin:0;padding:0}
 /* A row: the name, a dotted leader, the time where the price would be; then its line, then its ticket line.
    The time is read once, from .r-t (kept for a screen reader, not drawn); .r-tm at the right is the drawn one. */
-.r,.r-ml{position:relative;display:block;padding:11px 0 12px;border:0;border-top:1px solid var(--hair)}
+.r,.r-ml{position:relative;display:block;padding:8px 0 9px;border:0;border-top:1px solid var(--hair)}
 .rows>:first-child{border-top:0}
 .r::after{content:none}
 .r > .r-t,.r-ml > .r-t{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .r-b{display:block;min-width:0}
 /* A row of one short line (a stop with no time and no note) is 24 px of words: its tap area reaches into the row's own padding, 44 px at least. Nothing moves. */
-.r:not(.is-next) > .r-b{box-sizing:border-box;min-height:44px;margin-block:-10px;padding-block:10px}
-.r-n{position:relative;display:block;overflow:hidden;padding-right:4.2em;font:var(--t-name);color:var(--ink)}
+.r:not(.is-next) > .r-b{box-sizing:border-box;min-height:44px;margin-block:-8px;padding-block:8px}
+.r-n{position:relative;display:block;overflow:hidden;padding-right:3.6em;text-wrap:balance;font:var(--t-name);color:var(--ink)}
 /* The leader: round dots on the baseline after the name's last line, running under the time. */
 .r-n::after{content:"";display:inline-block;width:100%;margin-right:-100%;margin-left:.45em;height:4px;vertical-align:baseline;opacity:.5;
   background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x}
@@ -387,31 +340,31 @@ a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity
 /* A stop with no time: its name alone, no leader to nowhere. */
 .r-n:not(:has(> .r-tm)){padding-right:0}
 .r-n:not(:has(> .r-tm))::after{content:none}
-.r-s,.r-note,.r-go{margin-top:2px;font:var(--t-body);color:var(--ink2)}
+.r-s,.r-note,.r-go{margin-top:1px;text-wrap:pretty;font:var(--t-body);color:var(--ink2)}
 .r-why{font:var(--t-body);color:var(--ink2)}
-.r-j{font:500 12.5px/1.4 var(--narrow);color:var(--muted)}
-.r-fixed{margin:10px 0 0}
-.r-none{padding:14px 19px 12px;font:var(--t-deck);color:var(--ink2);text-align:center}
-.tag{font:600 12.5px/1 var(--narrow);background:none;color:var(--muted);box-shadow:none;border:1px solid var(--muted);border-radius:0;padding:3px 8px;letter-spacing:.02em}
+.r-j{font:var(--t-detail);color:var(--muted)}
+.r-fixed{margin:6px 0 0}
+.r-none{padding:12px 16px 10px;font:var(--t-deck);color:var(--ink2);text-align:center}
+.tag{font:600 13px/1 var(--narrow);background:none;color:var(--muted);box-shadow:none;border:1px solid var(--muted);border-radius:0;padding:3px 8px;letter-spacing:.02em}
 .r-n > .tag{margin-right:8px;vertical-align:3px}
 .tag.near{color:var(--ok);border-color:var(--ok);box-shadow:none}
 .dist,.fare{font-family:var(--narrow)}
-.here{background:none;color:var(--ink);border:1px solid var(--ink);border-radius:0;height:20px;padding:0 7px;font-size:12.5px}
+.here{background:none;color:var(--ink);border:1px solid var(--ink);border-radius:0;height:20px;padding:0 7px;font-size:13px}
 .here::after{display:none}
-.r-fx{font:600 12.5px/1.2 var(--narrow);color:var(--ink2);margin-top:8px}
+.r-fx{font:600 13px/1.2 var(--narrow);color:var(--ink2);margin-top:8px}
 .r-fx b{border:1px solid var(--ok);color:var(--ok);border-radius:0;padding:3px 8px;font-weight:600}
 .r-fx.bag b{border-color:var(--warn);color:var(--warn)}
 /* A ticket's line under a stop: whose it is and how it stands, quick to find. The seal (your picture or
    initials in a ring), then Yours or All of us in bold, then its state. On this phone: ink. Needs signal
    once: a broken rule under the words. Used: the grey of a row gone by. A booking keeps a small ruled box. */
-.r-fx.tk-mark{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;width:auto;margin-top:8px;padding:0;border:0;border-radius:0;font:500 14.5px/1.25 var(--narrow);letter-spacing:0;text-transform:none;color:var(--ink);white-space:normal}
+.r-fx.tk-mark{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;width:auto;margin-top:6px;padding:0;border:0;border-radius:0;font:500 13px/1.25 var(--narrow);letter-spacing:0;text-transform:none;color:var(--ink);white-space:normal}
 .r-fx.tk-mark.is-tk{border:0;color:var(--ink)}
 .tk-mark .wh-l{display:inline-flex;align-items:center;gap:8px;min-width:0}
-.tk-mark .wh-s.s20{width:28px;height:28px;border:1.5px solid currentColor;background:var(--surf);font:700 12.5px/1 var(--narrow);letter-spacing:0}
+.tk-mark .wh-s.s20{width:24px;height:24px;border:1.5px solid currentColor;background:var(--surf);font:700 11px/1 var(--narrow);letter-spacing:0}
 .tk-mark u{text-decoration:none;font-weight:700}
 .r-fx.tk-mark[data-state="signal"] .wh-w,.r-fx.tk-mark[data-state="signal"]:not(.is-whose) > span{padding-bottom:2px;border-bottom:1.5px dashed var(--ink)}
 .r-fx.tk-mark[data-state="used"],.r-fx.tk-mark[data-whose="none"]{color:var(--done)}
-.r-fx.tk-mark:not([data-state]),.r-fx.tk-mark.bk-mark{display:inline-block;padding:4px 9px 3px;border:1px solid var(--ink);font:600 12.5px/1.2 var(--narrow);letter-spacing:.02em}
+.r-fx.tk-mark:not([data-state]),.r-fx.tk-mark.bk-mark{display:inline-block;padding:3px 8px 2px;border:1px solid var(--ink);font:600 13px/1.2 var(--narrow);letter-spacing:.02em}
 /* A booking number in this face is wider than in Archivo Narrow: 14 digits stay on one line at 320. */
 @media (max-width:360px){ .bk-g b{font-size:18px;font-weight:700;letter-spacing:-.01em} #tix .tstub.is-stay .ref-big b{font-size:28px;font-weight:700;letter-spacing:-.035em} #tix .tstub.is-stay .ref-big b.is-long{font-size:21px;letter-spacing:0} }
 /* A row gone by: the same row in a quieter ink. Only on a sheet, where it still reads at 5.8:1. */
@@ -420,9 +373,9 @@ a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity
 .r.is-done.has-lost:not(.is-ask) > :not(.r-lost),.r.is-done.has-fr > :not(.r-fr):not(.r-lost),.r.is-done.has-fr > .r-fr.is-done,.r-fr.is-done{opacity:1}
 /* Lost? under a row that is not Next (the last stop, once it has passed): the same plain lines as in Next. */
 .r:not(.is-next) > .r-lost{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:0;border:0;background:none;text-align:left;font:var(--t-body);color:var(--ink)}
-.r:not(.is-next) > .r-lost strong{font:600 16px/1.35 var(--f)}
+.r:not(.is-next) > .r-lost strong{font:600 15px/1.35 var(--f)}
 .r:not(.is-next) > .r-lost small{display:block;font:var(--t-body)}
-.r:not(.is-next) > .r-lost u{font:600 15.5px/1.35 var(--narrow);text-underline-offset:4px;text-decoration-thickness:1px}
+.r:not(.is-next) > .r-lost u{font:var(--t-key);text-underline-offset:4px;text-decoration-thickness:1px}
 .r.is-done :is(.r-n,.r-s,.r-note),.r-ml.is-done :is(.r-ml-n,.r-ml-s,.r-ml-l){color:var(--done)}
 .r.is-done .r-fx.tk-mark{color:var(--done)}
 /* A finished row is --done at full opacity, nothing faded: the booking box's border, the dashed "needs signal"
@@ -436,20 +389,24 @@ a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity
 .r-ml{width:100%;background:none;text-align:left;color:var(--ink);font:inherit;cursor:default}
 button.r-ml{cursor:pointer}
 .r-ml-b{display:block;min-width:0}
-.r-ml-l{display:block;margin-bottom:2px}
-.r-ml-n{display:block;font:var(--t-name);color:var(--ink)}
-.r-ml-n:has(> .r-ml-k){position:relative;overflow:hidden;padding-right:4.6em}
-.r-ml-n:has(> .r-ml-k)::after{content:"";display:inline-block;width:100%;height:4px;margin:0 -100% 0 .55em;vertical-align:baseline;opacity:.5;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x}
-.r-ml-k{position:absolute;right:0;bottom:0;z-index:1;padding-left:.5em;background:var(--surf);font:italic 400 16px/1.42 var(--f);color:var(--ink2)}
-.r-ml-s{display:block;margin-top:2px;font:var(--t-body);color:var(--ink2)}
+.r-ml-l{display:block;margin-bottom:1px}
+.r-ml-n{display:block;text-wrap:balance;font:var(--t-name);color:var(--ink)}
+.r-ml-n:has(> .r-ml-k){position:relative;overflow:hidden}
+/* The name's last word, its leader and the room for "2 suggestions" (5em, clear of the word) are one piece:
+   the lines above it have the row's whole width. */
+.r-ml-z{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.r-ml-z::after{content:"";display:inline-block;width:30em;height:4px;margin:0 -25em 0 .55em;vertical-align:baseline;opacity:.5;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Ccircle cx='3' cy='2' r='.9'/%3E%3C/svg%3E") 0 100%/6px 4px repeat-x}
+.r-ml-k{position:absolute;right:0;bottom:2.5px;z-index:1;padding-left:.5em;background:var(--surf);font:var(--t-detail);color:var(--ink2)}
+.r-ml-s{display:block;margin-top:1px;text-wrap:pretty;font:var(--t-body);color:var(--ink2)}
 .chev{display:none}
 
 /* Today's next stop: the featured item, boxed like the special. A strip in the day's ink carries Next and
    the leave-by time on the left and how long that is on the right; under it, on the day's tint, the name set
    large with its leader and time, the way there, its line, its history note, its ticket line and its keys. */
-.r.is-next{display:block;margin:6px calc(-1 * (14px + var(--next-bleed))) 8px calc(-1 * (14px + var(--next-bleed)));padding:0 calc(13px + var(--next-bleed)) 15px calc(13px + var(--next-bleed));border:0;border-inline:var(--next-frame) solid var(--next-rule);border-block:var(--next-frame) solid var(--next-rule);border-radius:0;background:var(--next-bg);color:var(--next-ink);--surf:var(--next-bg)}
+.r.is-next{display:block;margin:4px calc(-1 * (14px + var(--next-bleed))) 6px calc(-1 * (14px + var(--next-bleed)));padding:0 calc(13px + var(--next-bleed)) 12px calc(13px + var(--next-bleed));border:0;border-inline:var(--next-frame) solid var(--next-rule);border-block:var(--next-frame) solid var(--next-rule);border-radius:0;background:var(--next-bg);color:var(--next-ink);--surf:var(--next-bg)}
+.r.is-next:last-child{border-bottom:var(--next-frame) solid var(--next-rule)} /* over days.css, whose last row had a line in black */
 .r.is-next + *{border-top:0}
-.r-nx{display:flex;align-items:center;gap:0;flex-wrap:wrap;min-height:38px;margin:0 calc(-13px - var(--next-bleed)) 13px;padding:7px 14px;background:var(--next-rule);color:var(--sheet-paper);font:700 14px/1.25 var(--narrow);letter-spacing:.08em;text-transform:uppercase}
+.r-nx{display:flex;align-items:center;gap:0;flex-wrap:wrap;min-height:30px;margin:0 calc(-13px - var(--next-bleed)) 9px;padding:5px 13px;background:var(--next-rule);color:var(--sheet-paper);font:var(--t-lab);letter-spacing:.08em;text-transform:uppercase}
 .r-nx .r-lv{display:inline;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
 .r-nx .r-lv:not(:empty)::before{content:"\00a0·\00a0"}
 /* Cutting it close, or late: the words leave the strip's reversed type for a paper chip in the warning ink
@@ -459,27 +416,27 @@ button.r-ml{cursor:pointer}
 /* Cutting it close (.is-close, once the row carries it: request 10): the same chip in outline, paper on the strip. */
 .r-nx .r-lv.is-close{display:inline-block;margin-left:8px;padding:1px 8px 2px;border:1.5px solid var(--sheet-paper);border-radius:var(--rad)}
 .r-nx .r-lv.is-close::before{content:none}
-.r-nx .r-in{margin-left:auto;padding-left:10px;font:600 14px/1.25 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;color:inherit}
-.r.is-next .r-n{margin-top:0;padding-right:3.1em;font:var(--t-big);letter-spacing:-.005em;color:var(--next-ink)}
+.r-nx .r-in{margin-left:auto;padding-left:10px;font:600 13px/1.2 var(--narrow);font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;color:inherit}
+.r.is-next .r-n{margin:0 0 -4px;padding:0 3.1em 4px 0;font:var(--t-big);letter-spacing:-.005em;color:var(--next-ink)}
 .r.is-next .r-n::after{opacity:.6}
-.r.is-next .r-n > .r-tm{font:var(--t-big)}
-.r-way{display:block;margin-top:9px;font:600 15.5px/1.38 var(--narrow);color:var(--ink)}
-.r.is-next .r-s{margin-top:6px;color:var(--ink)}
-.r.is-next .nug{margin:10px 0 0;font:var(--t-deck);color:var(--ink);align-items:baseline}
+.r.is-next .r-n > .r-tm{bottom:4px;font:var(--t-big)} /* 4 px of room under the line: the row cuts what passes its box, and a g is deep */
+.r-way{display:block;margin-top:6px;text-wrap:pretty;font:600 13px/1.35 var(--narrow);color:var(--ink)}
+.r.is-next .r-s{margin-top:4px;color:var(--ink)}
+.r.is-next .nug{margin:7px 0 0;font:var(--t-deck);color:var(--ink);align-items:baseline}
 .r.is-next .nug::before{width:13px;height:13px;transform:translateY(1px)}
-.r.is-next .r-fx.tk-mark{margin-top:12px;padding:9px 0;border-top:1px solid var(--next-rule);border-bottom:1px solid var(--next-rule)}
-.r-keys{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.r.is-next .r-fx.tk-mark{margin-top:9px;padding:7px 0;border-top:1px solid var(--next-rule);border-bottom:1px solid var(--next-rule)}
+/* A booking's own box keeps its room at the sides. */
+.r.is-next .r-fx.tk-mark:is(:not([data-state]),.bk-mark){padding:3px 8px 2px;border:1px solid var(--ink)}
+.r-keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .r.is-next > .r-lost{display:block;width:100%;min-height:44px;margin:12px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--next-rule);background:none;text-align:left;font:var(--t-body);color:var(--ink)}
 /* The meeting spot keeps the base sheet's two-line clamp (display:-webkit-box): no display here. */
-.r.is-next > .r-lost strong{font:600 16px/1.35 var(--f)}
+.r.is-next > .r-lost strong{font:600 15px/1.35 var(--f)}
 .r.is-next > .r-lost small{display:block;font:var(--t-body)}
-.r.is-next > .r-lost u{font:600 15.5px/1.35 var(--narrow);text-underline-offset:4px;text-decoration-thickness:1px}
+.r.is-next > .r-lost u{font:var(--t-key);text-underline-offset:4px;text-decoration-thickness:1px}
 @media (max-width:359px){
   .d-part{padding-left:11px;padding-right:11px}
   .r.is-next{margin-inline:calc(-1 * (11px + var(--next-bleed)));padding-inline:calc(10px + var(--next-bleed))}
-  .r-nx{margin-inline:calc(-10px - var(--next-bleed));padding-inline:11px;font-size:14px;letter-spacing:.03em}
-  .r-nx .r-in{font-size:13px}
-  .r.is-next .r-n,.r.is-next .r-n > .r-tm{font-size:24px}
+  .r-nx{margin-inline:calc(-10px - var(--next-bleed));padding-inline:11px;letter-spacing:.03em}
   .r-k{padding:0 15px}
 }
 
@@ -489,95 +446,89 @@ button.r-ml{cursor:pointer}
    the photo printed in the day's ink, its history note, the ticket in a boxed tint, what the Sheet says as a
    list of facts, four keys and Lost?. */
 #stopPage{background:var(--sheet-paper);color:var(--ink);--surf:var(--sheet-paper)}
-.sp-top{padding:10px var(--gr) 10px var(--gl);background:var(--bg);border-bottom:3px solid var(--ink-day)}
+.sp-top{padding:6px var(--gr) 6px var(--gl);background:var(--bg);border-bottom:3px solid var(--ink-day)}
 .sp-day{color:var(--ink)}
 .sp-day i{font-style:normal;color:var(--muted);margin-left:8px}
-.sp-x{min-width:84px;min-height:44px;border-width:1px}
-.sp-in{padding:18px var(--gr) 28px var(--gl)}
-.sp-time > b{font:600 19px/1.2 var(--f);font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
-.sp-nx{font:700 13px/1.3 var(--narrow);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-day)}
+.sp-x{min-width:72px;min-height:36px}
+.sp-x::before{inset:-5px 0}
+.sp-in{padding:14px var(--gr) 24px var(--gl)}
+.sp-time > b{font:var(--t-fig);font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
+.sp-nx{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-day)}
 .sp-nx .r-lv{font:inherit;color:inherit}
 .sp-nx .r-lv:not(:empty)::before{content:" · "}
 .sp-nx .r-lv.is-late{color:var(--warn)}
-.sp-name{margin:7px 0 0;font:500 34px/1.08 var(--head);letter-spacing:-.008em;color:var(--ink);overflow-wrap:break-word}
-.sp-where{margin:8px 0 0;font:var(--t-deck);color:var(--ink2)}
-.sp-ph{margin:16px 0 0}
-.sp-ph .ht-w{margin-top:0;height:200px;background:var(--sp-photo-ink)}
+.sp-name{margin:4px 0 0;font:var(--t-big);letter-spacing:-.008em;color:var(--ink);overflow-wrap:break-word}
+.sp-where{margin:4px 0 0;font:var(--t-deck);color:var(--ink2)}
+.sp-ph{margin:12px 0 0}
+.sp-ph .ht-w{margin-top:0;height:200px}
 .sp-ph .ht,.sp-ph .ht img{height:200px}
-.sp-ph figcaption{margin-top:6px;font:500 12.5px/1.3 var(--narrow);letter-spacing:.05em;text-transform:none;color:var(--muted)}
-.sp-in > .nug{margin:14px 0 0}
-.sp-tk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:16px 0 0;padding:13px 14px;background:var(--next-bg);border:var(--next-frame) solid var(--next-rule)}
+.sp-ph figcaption{margin-top:6px;font:var(--t-detail);letter-spacing:.05em;text-transform:none;color:var(--muted)}
+.sp-in > .nug{margin:11px 0 0}
+.sp-tk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:12px 0 0;padding:10px 13px;background:var(--next-bg);border:var(--next-frame) solid var(--next-rule)}
 .sp-tk .tk-lab{grid-column:1 / -1}
 .sp-tk > b{grid-column:1;font:var(--t-name)}
 .sp-tk .sp-tk-s{grid-column:1;font:var(--t-body);color:var(--ink)}
 /* Show ticket is a plain filled key here: no stub notches (css/tickets.css cuts them with a mask). */
 .r-tk{-webkit-mask:none;mask:none;justify-content:center;border-radius:var(--rad);background:var(--ink-day, var(--ink));color:var(--sheet-paper);font:var(--t-key)}
 .r-tk span{font:inherit}
-.r-tk i{font:400 12.5px/1 var(--narrow);opacity:1}
+.r-tk i{font:400 13px/1 var(--narrow);opacity:1}
 .sp-tk .r-tk{grid-column:2;grid-row:2 / span 2;min-height:50px;margin:0}
 .sp-facts{grid-template-columns:96px minmax(0,1fr);gap:0;margin:8px 0 0}
-.sp-facts dt{padding:17px 0 13px;border-bottom:1px solid var(--hair);font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.sp-facts dd{padding:13px 0;border-bottom:1px solid var(--hair);font:var(--t-body);color:var(--ink)}
-.sp-in .sp-btns{grid-template-columns:1fr 1fr;grid-auto-rows:auto;margin:18px 0}
+.sp-facts dt{padding:12px 0 9px;border-bottom:1px solid var(--hair);font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sp-facts dd{padding:9px 0;border-bottom:1px solid var(--hair);font:var(--t-body);color:var(--ink)}
+.sp-in .sp-btns{grid-template-columns:1fr 1fr;grid-auto-rows:auto;gap:8px;margin:14px 0}
 /* Four keys in two columns (the .r-btns rules below give each its room); Directions does not span here. */
-.sp-in .sp-btns > .r-k{min-height:46px;white-space:normal;text-align:center}
+.sp-in .sp-btns > .r-k{min-height:38px;white-space:normal;text-align:center}
 .sp-in .sp-btns > .r-map:not(.alt){grid-column:auto}
-.sp-in .r-why{margin:-8px 0 14px;font:italic 400 14px/1.4 var(--f);color:var(--muted)}
-.sp-lost{padding:13px 14px;border:1px solid var(--ink);background:none;font:var(--t-body);color:var(--ink);cursor:pointer}
+.sp-in .r-why{margin:-6px 0 14px;text-wrap:balance;font:var(--t-deck);color:var(--muted)}
+.sp-lost{padding:10px 13px;border:1px solid var(--ink);background:none;font:var(--t-body);color:var(--ink);cursor:pointer}
 .sp-lost b{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-day);margin-right:6px}
 .sp-lost u{text-underline-offset:3px;text-decoration-thickness:1px}
 .sp-in .r-bk,.sp-in .r-tk0{margin-top:10px}
 /* Lost? on the stop page: a plain ruled box, its label in small capitals (the base sheet draws a chip). */
-.sp-lost.r-lost{display:block;width:100%;margin:16px 0 0;text-align:left}
+.sp-lost.r-lost{display:block;width:100%;margin:12px 0 0;text-align:left}
 .sp-lost.r-lost b{border:0;padding:0;font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-day)}
-.sp-lost.r-lost u{font:600 15.5px/1.35 var(--narrow)}
+.sp-lost.r-lost u{font:var(--t-key)}
 /* A booking reference and a ticket still to come: flat ruled slips, no card and no shadow. */
 .r-bk{border:1px solid var(--hair);border-radius:0;background:none;box-shadow:none;color:var(--ink)}
 .r-bk-m{padding:8px 6px 9px 13px;gap:2px}
 .r-bk-m small{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.r-bk-m b{font:600 16px/1.2 var(--narrow);letter-spacing:.02em}
-.r-bk > i{color:var(--ink2);font:400 15.5px/1 var(--narrow)}
+.r-bk-m b{font:600 17px/1.2 var(--narrow);letter-spacing:.02em}
+.r-bk > i{color:var(--ink2);font:400 14.5px/1 var(--narrow)}
 .r-tk0{border:1px dashed var(--ink-day, var(--ink));color:var(--ink);padding:0 13px}
-.r-tk0 span{font:600 15.5px/1.2 var(--narrow)}
-.r-tk0 i{font:italic 400 15.5px/1.2 var(--f);color:var(--ink2)}
-.r-tk0n{font:400 13.5px/1.4 var(--narrow);color:var(--ink2)}
+.r-tk0 span{font:var(--t-key)}
+.r-tk0 i{font:italic 400 15px/1.2 var(--f);color:var(--ink2)}
+.r-tk0n{font:var(--t-detail);color:var(--ink2)}
 /* The line at the very top (no signal, a picture not downloaded): the look's label type and a plain key. */
-.net,.net.is-led,.net.is-amber{font:600 14px/1.3 var(--narrow);text-shadow:none;color:var(--ink)}
+.net,.net.is-led,.net.is-amber{font:600 13px/1.3 var(--narrow);text-shadow:none;color:var(--ink)}
 .net.is-led::before,.net.is-led.is-amber::before{box-shadow:none}
-.net{min-height:44px}
+/* It starts below the clock of a Home Screen icon with a top inset (its ground is .phone::before), and has no inset in its
+   own height: the screens add the inset themselves (css/base.css .view), so they meet its foot. */
+.net{top:var(--inset-t);min-height:44px}
+.net > span{padding-block:6px} /* plain words can take three lines on a narrow phone */
 .net-w{min-height:44px;padding-block:6px}
 /* The words are a 44 px key: the strip adds no padding of its own over and under it (one line is 45 px, not 61). */
 .net:has(> .net-w){padding-block:0}
-#dayCount.bar-t i{font-size:12.5px}
-.net-key{height:32px;padding:0 12px;border:1px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:600 13.5px/1 var(--narrow)}
+#dayCount.bar-t i{font-size:13px}
+.net-key{height:32px;padding:0 12px;border:1px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:600 13px/1 var(--narrow)}
 @media (max-width:359px){
-  .sp-name{font-size:30px}
   .sp-facts{grid-template-columns:84px minmax(0,1fr)}
   .sp-tk{grid-template-columns:minmax(0,1fr)}
   .sp-tk .r-tk{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
 }
-/* An opened stop: the photo full width in the halftone, the keys in two columns. */
+/* An opened stop: the photo full width, in its own colours (the owner, 2026-12-23: the dots made it hard to make out);
+   the keys in two columns. While it loads, and if it does not (then with the place's name), the frame is a plain tint. */
 .r-ph,.ht img{height:176px}
-.ht-w{display:block;position:relative;overflow:hidden;margin-top:12px;height:176px;background:var(--photo-ink);mix-blend-mode:multiply}
-.ht{display:block;position:relative;overflow:hidden;height:176px;background:#fff;filter:contrast(7);mix-blend-mode:lighten}
-.ht img{display:block;width:100%;margin:0;object-fit:cover;filter:grayscale(1) contrast(.62) brightness(1.42) blur(.3px)}
-.ht::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle at 50% 50%,#5a5a5a 0,#fff 82%) 0 0/3px 3px;transform:rotate(33deg);mix-blend-mode:multiply;pointer-events:none}
-/* A1, the picture develops (Mo 2026-12-21): an opened stop's photo, once loaded (data-ld, js/views/halftone.js),
-   starts as coarse pale dots and settles into the fine print in 0.6 s, each time the stop is opened. Only
-   opacity and the image's filter move, inside the frame; at rest it is the print above, exactly. */
-.ht::before{content:"";position:absolute;inset:-60%;z-index:1;background:radial-gradient(circle at 50% 50%,#2a2a2a 0,#fff 80%) 0 0/9px 9px;transform:rotate(33deg);mix-blend-mode:multiply;pointer-events:none;opacity:0}
-.sp .ht-w[data-ld] .ht::before{animation:ht-coarse 600ms ease-out both}
-.sp .ht-w[data-ld] .ht::after{animation:ed-fade 600ms ease-out both}
-.sp .ht-w[data-ld] .ht img{animation:ht-ink 600ms ease-out both}
-@keyframes ht-coarse{from{opacity:1}to{opacity:0}}
-@keyframes ht-ink{from{filter:grayscale(1) contrast(.62) brightness(1.9) blur(.3px)}to{filter:grayscale(1) contrast(.62) brightness(1.42) blur(.3px)}}
-/* The fallback, if the dots stutter on a phone: the print wipes on from the left in 0.45 s instead.
-.sp .ht-w[data-ld]{animation:ht-wipe 450ms var(--ease) both}
-@keyframes ht-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}} */
-/* A photo that did not load: the frame keeps its room, a tint panel with the place's name. */
-.ht-w:has(>.ht-no){mix-blend-mode:normal;background:var(--tint)}
-.ht-no{display:grid;place-items:center;height:100%;padding:0 16px;text-align:center;font:italic 500 16px/1.3 var(--f);color:var(--muted)}
-/* The stay card's photo: the same print, its own height. */
+.ht-w{display:block;position:relative;overflow:hidden;margin-top:12px;height:176px;background:var(--tint)}
+.ht{display:block;position:relative;overflow:hidden;height:176px}
+.ht img{display:block;width:100%;margin:0;object-fit:cover}
+/* A1, the picture develops (Mo 2026-12-21): an opened stop's photo, once loaded (data-ld, js/views/halftone.js), goes
+   from pale and slightly soft to its full self in 0.6 s, each time the stop is opened. Only the image's opacity and
+   filter move, inside the frame; at rest it has neither. */
+.sp .ht-w[data-ld] .ht img{animation:ht-ink 600ms ease-out}
+@keyframes ht-ink{from{opacity:.25;filter:saturate(.5) blur(2px)}to{opacity:1;filter:saturate(1) blur(0)}}
+.ht-no{display:grid;place-items:center;height:100%;padding:0 16px;text-align:center;font:italic 500 15px/1.3 var(--f);color:var(--muted)}
+/* The stay card's photo: the same frame. */
 .sy .ht-w{margin:0 0 14px}
 /* Held sideways a photo is capped as in css/days.css (.sy-ph 38vh): the hotel's address and an open stop stay on screen. */
 @media (orientation:landscape) and (max-height:520px){ .ht-w,.ht,.ht img,.r-ph{height:38vh} }
@@ -589,10 +540,10 @@ button.r-ml{cursor:pointer}
 /* Copy meeting details keeps its hit area 5 px past the key (css/days.css .r-msg::after, 7.5 px): room under the keys for it. */
 .r .r-btns{padding-bottom:8px}
 .r-who,.r-lost,.r-hereoff,.r-fr{color:var(--ink);font-family:var(--f)}
-.r-who b,.r-lost b{border:1px solid var(--muted);border-radius:0;padding:2px 8px;font:600 12.5px/1.2 var(--narrow)}
+.r-who b,.r-lost b{border:1px solid var(--muted);border-radius:0;padding:2px 8px;font:600 13px/1.2 var(--narrow)}
 .r-memo{transform:none;border:1px solid var(--hair);border-radius:var(--rad-m);background:transparent;box-shadow:none;color:var(--ink)}
 .r-memo::before{display:none}
-.r-memo pre{font:400 16px/1.45 var(--f)}
+.r-memo pre{font:var(--t-body)}
 
 /* ---------- the house notes: a history line, its star, and the foot of the card ---------- */
 /* The star is the city's: six points, in the day's ink. One before a history line; four in a row at the foot. */
@@ -600,14 +551,28 @@ button.r-ml{cursor:pointer}
 .nug::before{content:"";flex:none;width:13px;height:13px;background:var(--ink-day, var(--accent));clip-path:polygon(50% 0%,60.5% 31.8%,93.3% 25%,71% 50%,93.3% 75%,60.5% 68.2%,50% 100%,39.5% 68.2%,6.7% 75%,29% 50%,6.7% 25%,39.5% 31.8%)}
 /* The foot of the card, on the cover and centred: the four stars, the kicker, the house note; then the house's
    closing line and the card's date, as the old cards date themselves at the foot. */
-.d-foot{padding:0 19px 18px;text-align:center}
-.nug.is-fill{display:block;margin:22px 0 0;padding:0;border:0;text-align:center;color:var(--ink);text-wrap:balance}
+.d-foot{padding:0 16px 14px;text-align:center}
+.view > .nug.is-fill{padding-inline:var(--gl) var(--gr)}
+.nug.is-fill{display:block;margin:16px 0 0;padding:0;border:0;text-align:center;color:var(--ink);text-wrap:balance}
 .nug.is-fill::before{display:none}
 .nug.is-fill b{display:block;margin-bottom:5px;font:var(--t-lab);font-style:normal;text-transform:uppercase;letter-spacing:.09em;color:var(--ink)}
 .stars{display:flex;justify-content:center;gap:15px;margin:0 0 10px}
 .stars i{display:block;width:14px;height:14px;background:var(--ink-day, var(--accent));clip-path:polygon(50% 0%,60.5% 31.8%,93.3% 25%,71% 50%,93.3% 75%,60.5% 68.2%,50% 100%,39.5% 68.2%,6.7% 75%,29% 50%,6.7% 25%,39.5% 31.8%)}
-.d-close{display:block;margin:18px 0 0;font:var(--t-deck);color:var(--ink-day)}
-.d-dated{display:block;margin:5px 0 0;font:500 12.5px/1.3 var(--narrow);letter-spacing:.04em;color:var(--muted)}
+.d-close{display:block;margin:12px 0 0;font:var(--t-deck);color:var(--ink-day)}
+.d-dated{display:block;margin:3px 0 0;font:var(--t-detail);letter-spacing:.04em;color:var(--muted)}
+/* The house's name closes the day, on the card's centre line, and the Placemat key stands under it on the same
+   line: the last thing on every page, in the same place. Its bulb is drawn only while today's stamp waits to be
+   pressed; the count is on the placemat itself. */
+.d-plate{display:block;margin:12px 0 0;font:var(--t-plate);letter-spacing:0;color:var(--ink);white-space:nowrap}
+.d-mat{display:block;margin:12px 0 0}
+.d-mat[hidden]{display:none}
+.d-mat .bar-stamp{position:relative;display:inline-flex;justify-content:center;align-items:center;gap:6px;height:38px;min-height:0;margin:0;padding:0 16px;border:1px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:var(--t-key);box-shadow:none;transform:none}
+.d-mat .bar-stamp::before{content:"";position:absolute;inset:-4px 0}
+.d-mat .bar-stamp .bar-stamp-n{display:none}
+.d-mat .bar-stamp .bar-stamp-w{display:inline}
+.d-mat .bar-stamp svg{flex:none;width:18px;height:18px;margin-left:-3px;fill:none;stroke:var(--ink);stroke-width:1.6}
+.d-mat .bar-stamp:not(.is-lit) svg{display:none}
+.d-mat .bar-stamp.is-lit svg circle:last-child{fill:var(--lamp-lit)}
 /* C2, the river runs backwards (Mo 2026-12-21): only the river's line has a hairline under it, and it draws
    from the right when the stop opens. Every other rule in the app draws left to right. */
 :is(.r,.sp) .nug[data-nug="river"]{position:relative;padding-bottom:11px}
@@ -619,7 +584,7 @@ button.r-ml{cursor:pointer}
 .pg.is-end .d-card > .d-foot > .nug.is-end{display:block;position:relative;margin:22px 0 0;padding:0;text-align:center;color:var(--ink2)}
 .pg.is-end .d-card > .d-foot > .nug.is-fill:not(.is-end){display:none}
 .nug.is-end::before{display:none}
-.nug.is-end b{position:relative;display:block;margin:0 24%;padding:13px 0 12px;font:500 30px/1 var(--head);font-style:normal;font-variant-numeric:lining-nums;letter-spacing:.06em;color:var(--ink)}
+.nug.is-end b{position:relative;display:block;margin:0 24%;padding:9px 0 8px;font:500 22px/1 var(--head);font-style:normal;font-variant-numeric:lining-nums;letter-spacing:.06em;color:var(--ink)}
 .nug.is-end b::before,.nug.is-end b::after{content:"";position:absolute;left:0;right:0;height:1px;background:var(--ink-day);transform-origin:center}
 .nug.is-end b::before{top:0}
 .nug.is-end b::after{bottom:0}
@@ -638,15 +603,15 @@ button.r-ml{cursor:pointer}
 .stars-k[data-on="0"] .st:nth-child(1) i,.stars-k[data-on="1"] .st:nth-child(2) i,.stars-k[data-on="2"] .st:nth-child(3) i,.stars-k[data-on="3"] .st:nth-child(4) i{background:#E39A36;transform:scale(1.6)}
 /* The caption stands in the kicker's line at its height (16 px line + 5 px below = 21 px), so the foot never moves. */
 .nug.is-fill b.nug-k{line-height:16px}
-.nug.is-fill .star-say{display:block;font:400 16px/21px var(--f);font-style:normal;color:var(--ink)}
+.nug.is-fill .star-say{display:block;font:400 15px/21px var(--f);font-style:normal;color:var(--ink)}
 .nug.is-fill .star-say[hidden],.nug.is-fill b.nug-k[hidden]{display:none}
-.nug.is-fill .star-say b{display:inline;font:700 12.5px/17px var(--narrow);text-transform:uppercase;letter-spacing:.09em;color:var(--ink-day);margin-right:4px}
+.nug.is-fill .star-say b{display:inline;font:700 11.5px/17px var(--narrow);text-transform:uppercase;letter-spacing:.09em;color:var(--ink-day);margin-right:4px}
 .stars-k:focus-visible{outline:2px solid var(--accent2);outline-offset:-4px}
 /* Add a stop: a quiet underlined line on the cover, after the last sheet. */
-.tk-add{display:inline-block;width:auto;min-height:44px;margin:12px 19px 0;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font:var(--t-key);text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.tk-add{display:inline-block;width:auto;min-height:44px;margin:6px 18px 0;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font:var(--t-key);text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 /* Tonight: the foot of the card, on the cover between two rules in the day's ink. It opens the hotel's card. */
-.tk-stay{display:block;width:calc(100% - 38px);margin:12px 19px 0;padding:12px 0 12px;border:0;border-top:1px solid var(--ink-day);border-bottom:1px solid var(--ink-day);border-radius:0;background:none;color:var(--ink2);box-shadow:none;text-align:left;font:var(--t-body)}
-.tk-stay-l{display:block;margin-bottom:3px}
+.tk-stay{display:block;width:calc(100% - 36px);margin:8px 18px 0;padding:9px 0;border:0;border-top:1px solid var(--ink-day);border-bottom:1px solid var(--ink-day);border-radius:0;background:none;color:var(--ink2);box-shadow:none;text-align:left;font:var(--t-body)}
+.tk-stay-l{display:block;margin-bottom:2px}
 .tk-stay-w{display:block;min-width:0;font:var(--t-body);color:var(--ink2)}
 .tk-stay-n{font:var(--t-name);color:var(--ink)}
 .tk-stay:active{background:color-mix(in srgb, var(--ink-day) 7%, transparent)}
@@ -655,17 +620,23 @@ button.r-ml{cursor:pointer}
 /* The arrival-night slip's keys are the menu's: Show to driver filled in the day's ink, the rest outlined. The name is said once, over the address. */
 .door-h{grid-template-columns:minmax(0,1fr) auto}
 .door-h strong{display:none}
-.door-ad b{font:var(--t-name);font-size:21px}
-.door-keys>*,.door-in{border:1.5px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:var(--t-key)}
+.door-h span,.door-h span b,.door-h i{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-day)}
+.door-h span b{padding:0;border:0}
+.door-h i{color:var(--muted)}
+.door-ad b{font:var(--t-name);letter-spacing:0}
+.door-ad span{font:var(--t-body)}
+.door-foot,.door-card{font:var(--t-detail);color:var(--ink2)}
+.door-card u{font:var(--t-key);color:var(--ink);text-decoration-thickness:1px;text-underline-offset:4px}
+.door-keys>*,.door-in{min-height:44px;border:1px solid var(--ink);border-radius:var(--rad);background:none;color:var(--ink);font:var(--t-key)}
 .door-keys>.door-k1{border-color:var(--ink-day);background:var(--ink-day);color:var(--sheet-paper)}
 .door-in{padding:0 16px}
 /* How to get in, on the slip: the head in the day's ink, a thin frame of the same. The code keeps its size and weight
    (css/tickets.css): it is read in the dark at a door. With no code yet, the head is words on the paper. */
 .door-paper .en-box{border:1px solid var(--ink-day);background:none}
 .door-paper .en-box .en-k{padding:7px 10px;background:var(--ink-day);color:var(--sheet-paper);font:var(--t-lab);letter-spacing:.09em}
-.door-paper .en-box .en-k i{font:600 12.5px/1.25 var(--narrow);letter-spacing:0}
+.door-paper .en-box .en-k i{font:600 13px/1.25 var(--narrow);letter-spacing:0}
 .door-paper .en-box.is-none .en-k{border-bottom:1px solid var(--ink-day);background:none;color:var(--ink-day)}
-.door-paper .en-box.is-none button{padding:0 16px;border:1.5px solid var(--ink);border-radius:var(--rad);color:var(--ink);font:var(--t-key);font-size:14.5px}
+.door-paper .en-box.is-none button{padding:0 16px;border:1.5px solid var(--ink);border-radius:var(--rad);color:var(--ink);font:var(--t-key)}
 .d-next > .eve{margin:10px 5px 0}
 .fr-band,.bw-perf{display:none}
 
@@ -673,9 +644,11 @@ button.r-ml{cursor:pointer}
 .sheet{background:var(--bg);border-top:1px solid var(--ink);border-radius:0}
 .sheet.is-open{box-shadow:none}
 .scrim{background:rgba(36,28,22,.45)}
-.sheet-top{padding:4px 0 10px;border-bottom:1px solid var(--ink);font:700 12.5px/1 var(--narrow);text-transform:uppercase;letter-spacing:.1em;color:var(--ink)}
-.sheet-top i{color:var(--muted);font-weight:700;font-size:12.5px}
-.sheet-top button{height:32px;min-width:44px;padding:0 12px;border:1px solid var(--muted);border-radius:var(--rad);color:var(--ink);font:600 12.5px/1 var(--narrow);text-transform:none;letter-spacing:.01em}
+.sheet-top{padding:4px 0 10px;border-bottom:1px solid var(--ink);font:700 11.5px/1 var(--narrow);text-transform:uppercase;letter-spacing:.1em;color:var(--ink)}
+.sheet-top i{color:var(--muted);font-weight:700;font-size:11.5px}
+/* 36 px drawn, 44 to touch, on every sheet (the class sheets set 44 px drawn in their own files). */
+.sheet-top button,.sheet:is(.stop,.ck,.bks,.tkp) .sheet-top button,#rdy .sheet-top button,#bulk .sheet-top button,#staySheet .sheet-top button{position:relative;height:36px;min-width:72px;padding:0 16px;border:1px solid var(--ink);border-radius:var(--rad);color:var(--ink);font:var(--t-key);text-transform:none;letter-spacing:0}
+.sheet-top button::before{content:"";position:absolute;inset:-5px 0}
 /* The keys on the forms (a stop's, a stay's, a document's), Documents, History and Add tickets: the menu's. The one main
    key and the chosen pill are filled in the ink, the rest outlined. The stop's form prints in its day's ink, the stay's and
    Add tickets in today's (js/views/sheetink.js); a document's form, Documents and History in the house's sepia. */
@@ -686,7 +659,7 @@ button.r-ml{cursor:pointer}
 /* Taking away: the warning ink, on its line and its word. */
 #stDel,#stDiscard,#ppDel{border-color:var(--warn);color:var(--warn)}
 .tkp-add{padding:6px 16px;text-align:center}
-.tkp .file-rm{height:44px;padding:0 16px;font-size:14px}
+.tkp .file-rm{height:44px;padding:0 16px}
 .tkp .file-x{width:44px;height:44px}
 /* The small pills (This is, For, Real ticket still to come): 30 px drawn, 44 to touch (css/tickets.css; it counts on the 1.5 px edge). */
 .tkp .file-for button,#paperSheet .pp-kinds button{border-color:var(--ink);color:var(--ink);font:600 13px/1.2 var(--narrow)}
@@ -696,9 +669,48 @@ button.r-ml{cursor:pointer}
 .st-sw input:checked{border-color:var(--ink-day);background:var(--ink-day)}
 input[type="text"],input[type="number"],input[type="search"],input:not([type]),textarea,select{font-family:var(--f);font-size:16px;border-color:var(--muted)}
 
+/* ---------- The working sheets in the same six sizes (tests/type-scale.test.js): a stop's, a stay's and a
+   document's form, a booking, Trip check, This phone, History, Add tickets. Their own files hold the older sizes.
+   Not here: the page held up to a driver (css/register.css), read from the front seat. ---------- */
+.sheet:is(.ck,.bks,.stop) .sheet-top :is(span,i,.ck-h){font:inherit;letter-spacing:inherit;margin-left:0}
+.st-day{padding-bottom:7px;border-bottom:1px solid var(--hair);font:var(--t-body)}
+:is(.st-day,.st-at-h) b,.st-sw,.st-msg{font:600 15px/1.38 var(--f)}
+:is(.st-day,.st-at-h) i,.st-f,.st-sw i{font:var(--t-detail)}
+.st-f #stWhat{font-size:17px;font-weight:600}
+.st-f :is(input,textarea){font-family:var(--f);font-weight:400;border-width:1px}
+.st-btns button,#stDiscard{height:44px;font:var(--t-key)}
+.bks-hk,.bks-slip .rv-no{font:600 15px/1.38 var(--f)}
+.bks-t{font:var(--t-name)}
+.bks-f dt,.bks-say span,.bks-cap,.bks-cap span,.bks-kept,.bks-kept b{font:var(--t-detail)}
+.bks-f dd{font:var(--t-name)}
+.bks-f > div:first-child dd{font:600 22px/1.14 var(--f)} /* the booking number, shown at a counter */
+.bks-say b{font:600 15px/1.38 var(--f)}
+.ck-sec,.ck-rh,.ck-rh .ck-rt,.ck-sec em,.ck-w,.ck-n small,.ck-foot,.ck-rf,.ck-d small{font:var(--t-detail)}
+.ck-n small.is-not{font:var(--t-detail);font-weight:700} /* "Not opened yet" stands out by its weight alone */
+.ck-l{font:var(--t-lab);letter-spacing:.06em}
+.ck-b b,.ck-none,.ck-fl p + p{font:600 15px/1.38 var(--f)}
+/* Documents: the kind (the longest is "Transit pass") clear of the line beside it. */
+.pp-r{grid-template-columns:104px minmax(0,1fr) auto}
+.ck-n b,.ck-go,.ck-ok,.ck-no{font:var(--t-name)}
+.ck-foot a{font:var(--t-key)}
+.rdy-v{font:var(--t-name)}
+.rdy-row .rdy-l,p.rdy-note-r{font:var(--t-body)}
+.rdy-row b{font:var(--t-detail)}
+.tp-row time,.tp-s small,.tp-day i,.tp-msg{font:var(--t-detail)}
+.tp-s{font:var(--t-body)}
+.tp-s b{font-weight:600}
+.tp-day{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase}
+#bulk :is(.ba-empty > b,.ba-ask,.ba-done-h,.sl-hd b){font:var(--t-name)}
+#bulk :is(.ba-empty > span,.ba-two small,.ba-say,.ba-say b,.ba-prog,.ba-prog small,.ba-bundle .ba-s,.ba-lh,.ba-lb small,.ba-hint,.ba-cap,.ba-fn,.ba-opts small,.ba-opts i,.ba-aside,.ba-done-s,.ba-h,.sl-hd span,.sl-key,.sl-h i,.sl-c small,.sl-qt small,.sl-o small,.sl-ft,.sl-by,.sl-add small,.ba-punch small){font:var(--t-detail)}
+#bulk :is(.ba-bundle .ba-n,.ba-band > b,.ba-lb > b,.ba-lb > span,.ba-opts b,.ba-opts button > span,.sl-h,.sl-c b,.sl-qt b,.sl-o,.sl-none){font:600 15px/1.3 var(--f)}
+#bulk :is(.ba-two button,.ba-for button,.ba-link,.sl-add,.ba-punch > span:nth-child(2)){font:var(--t-key)}
+:is(.tkp,.en-edit) .st-sec{border-top:1px solid var(--hair);font:var(--t-name)}
+:is(.tkp,.en-edit) .st-sec :is(b,i){font:var(--t-detail)}
+.tkp .st-none{font:var(--t-body)}
+
 /* ---------- Money ---------- */
-.say h1{font:italic 500 32px/1.1 var(--head);color:var(--ink)}
-.say p{font:500 12.5px/1.4 var(--narrow);color:var(--muted)}
+.say h1{font:var(--t-title);color:var(--ink)}
+.say p{font:var(--t-detail);color:var(--muted)}
 .slip,.slip.cf{background:var(--tint);border-radius:var(--rad-m);box-shadow:none;color:var(--ink)}
 .slip,.slip.cf,.rc,.rcc-page{background:var(--tint);box-shadow:none}
 .slip.cf::before,.slip.cf::after,.tp.top .tp-p::before,.rc::before,.rc::after,.bars{display:none}
@@ -708,18 +720,18 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .cf-cols{background:none;border-bottom:1px solid var(--hair)}
 .cf-cols span+span,.cf .s-row>.spot{border-left:1px solid var(--hair)}
 .cf .s-row,.cf .s-row:last-child,.s-row{border-bottom:1px solid var(--hair)}
-.s-who{font:500 21px/1.2 var(--head);color:var(--ink)}
-.s-amt{font:500 40px/1.05 var(--head);font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
-.s-sub,.s-route{font:400 15px/1.4 var(--f);color:var(--ink2)}
+.s-who{font:var(--t-big);color:var(--ink)}
+.s-amt{font:var(--t-big);font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
+.s-sub,.s-route{font:var(--t-body);color:var(--ink2)}
 .s-lines{border-left:1px solid var(--hair)}
-.s-lines li{font:400 15px/1.36 var(--f);color:var(--ink2)}
-.s-lines li b{font:600 14px/1.5 var(--narrow);color:var(--ink)}
+.s-lines li{font:var(--t-body);color:var(--ink2)}
+.s-lines li b{font:600 13px/1.5 var(--narrow);color:var(--ink)}
 .s-row.is-paid .s-amt{color:var(--ok)}
 /* Typing an amount with the currency key beside it: the figure at the transfer look's size, so the key stays beside it at 390. */
-.s-amt.has-key,.s-amt.has-key #stampAmt{font-size:min(31px,8.8vw)}
+.s-amt.has-key,.s-amt.has-key #stampAmt{font-size:22px}
 .s-curk{font:600 13px/1 var(--narrow);padding:0 8px}
 .s-work{border-top:1px solid var(--hair)}
-.rc-h b,.rc-hd b{font:italic 500 24px/1.1 var(--head)}
+.rc-h b,.rc-hd b{font:var(--t-title)}
 .rc-amt,.rc-tot b{font-family:var(--narrow);font-variant-numeric:tabular-nums}
 .hist-btn{width:100%;justify-content:center}
 .hist-n{background:var(--tint);color:var(--ink);border-radius:var(--rad)}
@@ -728,15 +740,18 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .hist{border-top:1px solid var(--ink)}
 .hist.is-open{box-shadow:none}
 .hist-top{padding-top:10px;padding-bottom:4px} /* the same height; Done's focus ring clears the line under it */
-.hist-top button{min-width:84px;padding:0 18px;border:1.5px solid var(--ink);border-radius:var(--rad);color:var(--ink);font:var(--t-key)}
-.tp-undo{padding:0 14px;font-size:14px}
+.hist-top button{position:relative;height:36px;min-width:72px;padding:0 16px;border:1px solid var(--ink);border-radius:var(--rad);color:var(--ink);font:var(--t-key)}
+.hist-top button::before{content:"";position:absolute;inset:-5px 0}
+.hist-top{font:var(--t-lab);letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
+.hist-p{font:var(--t-detail)}
+.tp-undo{padding:0 14px}
 
 /* ---------- Tickets ---------- */
-.pc-h{font:italic 500 32px/1.1 var(--head);color:var(--ink);letter-spacing:0;text-transform:none}
+.pc-h{font:var(--t-title);color:var(--ink);letter-spacing:0;text-transform:none}
 .pc-case,.pc-foil,.pc-win{background:transparent;box-shadow:none;border:0}
 .pc-case::before,.pc-win::after{display:none}
 .pc-tk{background:transparent;border:1px solid var(--hair);border-radius:var(--rad-m);box-shadow:none;color:var(--ink)}
-.pc-title,.pc-th{font:600 19.5px/1.22 var(--f);color:var(--ink)}
+.pc-title,.pc-th{font:var(--t-name);color:var(--ink)}
 .pc-come{color:var(--warn);font-weight:600}
 /* The ticket page stands over the top strip (it is under every sheet of #tix), so it keeps no room for it:
    no empty band over "Your ticket" when the strip shows behind. */
@@ -744,10 +759,12 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* A tip: a separate small card with an edge in the day's ink, flat and straight (the tilt and the deep shadow
    were the Japan look's paper tag). Got it stays a 44 px key. */
 .tip{padding:10px 6px 10px 14px;border:1.5px solid var(--spot, var(--accent));background:var(--sheet-paper);color:var(--ink);box-shadow:none;transform:none;animation:ed-fade 160ms ease-out both}
+/* The dates' tag is as tall as the running head it hangs over, no more (js/views/tips.js). */
+.tip[data-tip="squares"]{padding-block:0}
 .tip::before{width:12px;height:12px;background:var(--sheet-paper);border:solid var(--spot, var(--accent));border-width:1.5px 0 0 1.5px}
 .tip.is-up::before{top:-7.5px}
 .tip.is-down::before{bottom:-7.5px;transform:translateX(-50%) rotate(225deg)}
-.tip p{font:500 15.5px/1.35 var(--f);color:var(--ink)}
+.tip p{font:500 15px/1.35 var(--f);color:var(--ink)}
 .tip button{min-width:64px;min-height:44px;border-left:1px solid var(--hair);color:var(--ink);font:600 14.5px/1 var(--narrow);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 /* Add tickets: the drop zone. The base sheet prints it in --stock (cream, for the old dark sheet); in this look
    --stock is the paper itself, so the words and the dashed edge are given ink (words 14:1, edge 9:1 on the sheet). */
@@ -757,7 +774,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* Its keys. Two lines in one key (a stop and its time; Choose files and what it takes): a small radius, not a full pill. */
 .ba-two button,.ba-opts>button{border:1.5px solid var(--ink);border-radius:var(--rad-k2);background:none;color:var(--ink);box-shadow:none}
 .ba-two button{font:var(--t-key)}
-.ba-two button small{margin-top:2px;font:500 12.5px/1.25 var(--narrow);color:inherit}
+.ba-two button small{margin-top:2px;font:500 13px/1.25 var(--narrow);color:inherit}
 .ba-two button.is-p{border-color:var(--ink-day);background:var(--ink-day);color:var(--sheet-paper)}
 .ba-two button.is-p small{color:inherit}
 .ba-opts>button.is-soft{padding:6px 18px;border-radius:var(--rad)}
@@ -803,17 +820,18 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* The bar catches the table's lamp on its top edge; each key keeps its round bulb (css/money.css), lit on the current one. */
 /* Tickets' head: when its count wraps under the title (320 px), the two boxes stand clear of each other. */
 #vTickets .pc-bar{row-gap:9px}
-.nav{background:var(--bar);border-top:1px solid var(--hair);box-shadow:none;min-height:66px}
-.nav button{font:600 14px/1 var(--narrow);letter-spacing:.01em;color:var(--muted);background:none}
+.nav{background:var(--bar);border-top:1px solid var(--hair);box-shadow:none}
+.nav button{padding-top:9px;font:700 11px/1 var(--narrow);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:none}
+.nav #ticketsBtn{letter-spacing:.07em}
 .nav button.is-active{color:var(--ink);font-weight:700}
-/* Money on (up to five keys): the labels a size smaller, so each word sits whole in its key at 320. */
-.phone:not(.no-money) .nav button{font-size:12.5px;letter-spacing:0}
-@media (max-width:340px){ .phone:not(.no-money) .nav button{letter-spacing:-.3px} }
+/* Money on (up to five keys): no tracking, so each word sits whole in its key at 320. */
+.phone:not(.no-money) .nav button,.phone:not(.no-money) .nav #ticketsBtn{letter-spacing:0}
+@media (max-width:359px){ .phone:not(.no-money) .nav button{text-transform:none} }
 .nav button.is-active::before{box-shadow:0 0 0 2px rgba(237,169,74,.16),0 0 8px var(--glow)}
 .nav button:active{transform:none;background:none;opacity:.8}
 .nav .ring,.nav .ring:active{background:none;box-shadow:none;color:var(--bg)}
 /* Ring up lit from inside: the lake green brighter at its heart, a warm rim and its light round it. */
-.nav .ring-p{display:grid;place-items:center;width:46px;height:46px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 38%, #2D7A86, var(--accent2) 72%);color:var(--bg);font-size:24px;line-height:1;
+.nav .ring-p{display:grid;place-items:center;width:46px;height:46px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 38%, #2D7A86, var(--accent2) 72%);color:var(--bg);font-size:22px;line-height:1;
   text-shadow:0 0 6px rgba(255,236,200,.75);box-shadow:inset 0 0 0 1.5px rgba(255,226,180,.45), inset 0 0 12px rgba(255,214,160,.22), 0 0 14px -1px rgba(30,90,99,.5)}
 /* The key's name is its aria-label ("Add expense"); the drawn word is aria-hidden, so in this look it is simply not drawn. */
 .nav .ring small.ring-w{display:none}
@@ -822,7 +840,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .no-money .nav button:has(.pill:not([hidden])){display:flex;align-items:center;justify-content:center;gap:6px}
 .no-money .nav .sub{display:flex;align-items:center}
 .no-money .nav .pill{position:static}
-.nav .pill,.nav button.is-active .pill{background:var(--ground);color:var(--ink);border-radius:var(--rad);font:700 12.5px/18px var(--narrow)}
+.nav .pill,.nav button.is-active .pill{background:var(--ground);color:var(--ink);border-radius:var(--rad);font:700 11px/16px var(--narrow)}
 
 /* ---------- the next ticket above the bar ---------- */
 /* One left edge (version 12): on a phone held upright the slot's box starts on the page's gutter, as the head,
@@ -842,7 +860,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
   /* The effects (Mo 2026-12-21): each at its end state at once. */
   .sq span::before,.sq span::after,.sq::before{transition:none !important}
   .eve-lamp,.tk-sun::before{transition:none !important;animation:none !important}
-  .ht::before,.ht::after,.ht img,.ht-w{animation:none !important}
+  .ht img{animation:none !important}
   .stars-k .st,.stars-k .st i{transition:none !important}
   :is(.r,.sp) .nug[data-nug="river"]::after,.nug.is-end b::before,.nug.is-end b::after{animation:none !important}
 }
@@ -854,24 +872,23 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* The paper is opaque (yesterday's words at 70%, not the page under them showing through). */
 .ed-old{position:absolute;left:0;right:0;top:0;padding:calc(var(--inset-t) + 10px) var(--gr) 8px var(--gl);color:var(--muted);background:var(--bg)}
 .ed-old > *{opacity:.7}
-.ed-old b{display:block;font:italic 500 22px/1.1 var(--head)}
-.ed-old span{font:600 12.5px/1.5 var(--narrow);text-transform:uppercase;letter-spacing:.09em}
+.ed-old b{display:block;font:var(--t-title)}
+.ed-old span{font:600 11.5px/1.5 var(--narrow);text-transform:uppercase;letter-spacing:.09em}
 .ed-page{position:absolute;left:0;right:0;top:calc(var(--inset-t) + 64px);bottom:0;overflow:auto;background:var(--bg);border-top:1px solid var(--ink);
   animation:ed-down 520ms var(--ease) both}
 .ed-head{pointer-events:none}
-.ed-head.is-extra .pager,.ed-head.is-extra .bar-today,.ed-head.is-extra .bar-all-k{display:none}
+.ed-head.is-extra :is(.bar-2,.rh-k){display:none}
 .ed-b{padding:20px var(--gr) 26px var(--gl)}
-.ed-k,.x-k{margin:0;font:700 12.5px/1.2 var(--narrow);text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
+.ed-k,.x-k{margin:0;font:var(--t-lab);text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
 .ed-k{animation:ed-fade 160ms ease-out 520ms both}
-.ed-h{margin:10px 0;font:italic 500 36px/1.08 var(--head);color:var(--ink)}
+.ed-h{margin:10px 0;font:var(--t-title);color:var(--ink)}
 .ed-h span{display:block;animation:ed-set 220ms var(--ease) both;animation-delay:calc(640ms + var(--n) * 120ms)}
-.ed-d{margin:0;font:italic 400 17px/1.42 var(--f);color:var(--ink2);animation:ed-fade 200ms ease-out 1100ms both}
 .ed-l{list-style:none;margin:16px 0 18px;padding:0}
-.ed-l li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 10px;padding:10px 0;border-top:1px solid var(--hair);font:400 15px/1.42 var(--f);color:var(--ink);
+.ed-l li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 10px;padding:10px 0;border-top:1px solid var(--hair);font:var(--t-body);color:var(--ink);
   animation:ed-fade 160ms ease-out both;animation-delay:calc(1300ms + var(--n) * 60ms)}
 .ed-l li:last-child{border-bottom:1px solid var(--hair)}
-.ed-l b{font:700 12.5px/1.8 var(--narrow);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
-.ed-go,.x-done{display:block;width:100%;min-height:48px;border:1px solid var(--ink);border-radius:var(--rad);font:600 14px/1 var(--narrow);letter-spacing:.01em}
+.ed-l b{font:700 11.5px/1.8 var(--narrow);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.ed-go,.x-done{display:block;width:100%;min-height:48px;border:1px solid var(--ink);border-radius:var(--rad);font:var(--t-key);letter-spacing:.01em}
 .ed-go{background:var(--ink);color:var(--bg);animation:ed-fade 160ms ease-out 1460ms both}
 .ed-lay.is-lift .ed-page{animation:ed-up 260ms var(--ease) both}
 .ed-lay.is-lift .ed-old{animation:ed-out 260ms ease-out both}
@@ -879,7 +896,8 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 @keyframes ed-up{from{transform:none}to{transform:translateY(-100%)}}
 @keyframes ed-fade{from{opacity:0}to{opacity:1}}
 @keyframes ed-out{from{opacity:.7}to{opacity:0}}
-@keyframes ed-set{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+/* It stays on when it is done, so it reaches past the line on every side: the tails of a g and a y hang below it. */
+@keyframes ed-set{from{clip-path:inset(-.4em 100% -.4em -.4em)}to{clip-path:inset(-.4em)}}
 
 /* The New Year's Extra (js/views/extra.js): over whatever screen is open. */
 /* It starts below the top strip (--net-h, 0 with no strip: js/views/net.js), which stands over every screen. */
@@ -887,12 +905,12 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .x-lay.is-out{animation:ed-out-full 200ms ease-out both}
 /* The band is the day's ink, never a near-black area (the owner); every day's ink carries paper type at 4.5:1 or better. */
 .x-bar{margin:6px var(--gr) 0 var(--gl);padding:9px 0 8px;background:var(--ink-day);color:var(--bg);text-align:center;animation:x-wipe 420ms var(--ease) both}
-.x-bar span{display:inline-block;font:700 30px/1 var(--narrow);text-transform:uppercase;letter-spacing:.5em;margin-right:-.5em;animation:x-open 600ms var(--ease) both}
+.x-bar span{display:inline-block;font:700 22px/1 var(--narrow);text-transform:uppercase;letter-spacing:.5em;margin-right:-.5em;animation:x-open 600ms var(--ease) both}
 .x-b{padding:20px var(--gr) 26px var(--gl);text-align:center}
-.x-h{margin:10px 0;font:italic 500 40px/1.08 var(--head);color:var(--ink);text-wrap:balance;animation:ed-set 320ms var(--ease) 700ms both}
+.x-h{margin:10px 0;font:var(--t-title);color:var(--ink);text-wrap:balance;animation:ed-set 320ms var(--ease) 700ms both}
 .x-b>.stars{gap:16px;margin:16px 0}
 .x-b>.stars i{width:20px;height:20px;animation:x-star 140ms ease-out both;animation-delay:calc(1020ms + var(--n) * 120ms)}
-.x-d{margin:0;font:italic 400 17px/1.42 var(--f);color:var(--ink2);animation:ed-fade 200ms ease-out 1500ms both}
+.x-d{margin:0;font:var(--t-deck);color:var(--ink2);animation:ed-fade 200ms ease-out 1500ms both}
 .x-b .ed-l{text-align:left}
 .x-b .ed-l li{animation-delay:calc(1700ms + var(--n) * 160ms)}
 .x-b .nug.is-fill{margin:6px 0 18px}
@@ -906,14 +924,14 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .slip .big.full,.slip #seal,.slip .holes{display:none}
 .slip.is-tear .tp,.slip.is-tear .tp-p,.slip.is-press{animation:none !important;transform:none !important}
 .sq-all{display:block !important;padding:18px 6px 6px;text-align:center}
-.sq-all .sq-k{font:700 12.5px/1 var(--narrow);text-transform:uppercase;letter-spacing:.11em;color:var(--accent)}
-.sq-all .sq-w{position:relative;margin:14px 0 6px;padding:12px 0 10px;font:italic 500 50px/1 var(--head);color:var(--ink)}
+.sq-all .sq-k{font:700 11.5px/1 var(--narrow);text-transform:uppercase;letter-spacing:.11em;color:var(--accent)}
+.sq-all .sq-w{position:relative;margin:14px 0 6px;padding:12px 0 10px;font:italic 500 22px/1 var(--head);color:var(--ink)}
 .sq-all .sq-w::before,.sq-all .sq-w::after{content:"";position:absolute;left:0;right:0;height:1px;background:var(--ink);transform-origin:left}
 .sq-all .sq-w::before{top:0}
 .sq-all .sq-w::after{bottom:0}
 .sq-all .sq-w i{display:inline-block;font-style:inherit;white-space:pre}
-.sq-all .sq-f{margin:10px 0 6px;font:500 64px/1.02 var(--head);font-variant-numeric:lining-nums tabular-nums;color:var(--ok)}
-.sq-all .sq-s{margin:0 0 10px;font:italic 400 15.5px/1.42 var(--f);color:var(--ink2)}
+.sq-all .sq-f{margin:10px 0 6px;font:var(--t-big);font-variant-numeric:lining-nums tabular-nums;color:var(--ok)}
+.sq-all .sq-s{margin:0 0 10px;font:var(--t-deck);color:var(--ink2)}
 .sq-all .stars{gap:16px;margin:12px 0 6px}
 .sq-all .stars i{width:20px;height:20px}
 .sq-all.is-land .sq-w::before{animation:sq-rule 320ms var(--ease) 300ms both}
@@ -950,7 +968,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .arv-b{box-shadow:inset 0 0 0 1px var(--hair), inset 0 0 14px rgba(226,140,40,.08), 0 0 22px 0 rgba(226,140,40,.14)}
 .led-in::after,.arv-in::after,.rdy-gboard::after{background:none}
 /* SETTING UP on one line in the glass, its words sharp: Libre Franklin is wider than the board's own face (the iPhone check of version 12). */
-.rdy-gboard b{white-space:nowrap;font-size:19px;text-shadow:none}
+.rdy-gboard b{white-space:nowrap;font-size:17px;text-shadow:none}
 .rdy-gboard span,.rdy-gboard span i{text-shadow:none}
 .net.is-led{border-bottom-color:var(--hair)}
 .brd.led.is-over{box-shadow:inset 0 0 0 1px var(--hair), inset 0 0 14px rgba(226,140,40,.1)}
@@ -965,20 +983,19 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* ---------- the movement: the cover arrives and its sheets square up ---------- */
 /* Nothing here runs on scroll: the rail, its snapping and its positions are untouched (js/views/days.js).
    Each day's page is its own view timeline along the rail; while a day slides in, its three sheets trail by
-   8, 32 and 56 px and close up as it centres, its title leads by 34 px and its ornament draws out, and the
-   ring is handed along the week. Every figure is zero when a day is at rest, so nothing
+   8, 32 and 56 px and close up as it centres, and the ring is handed along the week. Every figure is zero when a day is at rest, so nothing
    waits: a time, a ticket and a key are where they will be the moment the day lands. Only transforms move.
    Where the browser has no scroll-linked animation, and under Reduce Motion, days slide plainly and the ring
    is the day's own (above). */
 @supports (animation-timeline: view()) and (timeline-scope: --x){
   @media (prefers-reduced-motion: no-preference){
     #vDays{timeline-scope:--d1,--d2,--d3,--d4,--d5,--d6,--d7,--d8,--d9,--d10,--d11,--d12,--d13,--d14}
-    #vDays .pg{view-timeline:--day inline}
+    /* The rail shows a little of both neighbours: that much is taken off each end, so a day's timeline runs from
+       one day's rest to the next one's exactly, and the ring changes hands half way. */
+    #vDays .pg{view-timeline:--day inline;view-timeline-inset:var(--peek)}
     #vDays .pg .d-part{animation:m-sheet linear both;animation-timeline:--day;--k:32}
     #vDays .pg .d-part[data-part="morning"]{--k:8}
     #vDays .pg .d-part[data-part="evening"]{--k:56}
-    #vDays .pg .tk-route{animation:m-title linear both;animation-timeline:--day}
-    #vDays .pg .tk-route::after{animation:m-orn linear both;animation-timeline:--day}
     /* The ring travels. Each day's ring follows its own page: while the page is within half a step of centre
        the ring shows, moved by that share of its own key's width, and at half way the next day's ring takes
        over from the same spot, so one circle is seen to move along the week under the finger. At rest the
@@ -1000,8 +1017,6 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
     #vDays .pg:nth-child(13){view-timeline-name:--day,--d13} #vDays .bar .sq:nth-child(13)::before{animation-timeline:--d13}
     #vDays .pg:nth-child(14){view-timeline-name:--day,--d14} #vDays .bar .sq:nth-child(14)::before{animation-timeline:--d14}
     @keyframes m-sheet{from{transform:translateX(calc(var(--k) * 1px))}50%{transform:none}to{transform:translateX(calc(var(--k) * -1px))}}
-    @keyframes m-title{from{transform:translateX(34px)}50%{transform:none}to{transform:translateX(-34px)}}
-    @keyframes m-orn{from{transform:scaleX(.4)}50%{transform:none}to{transform:scaleX(.4)}}
     /* The ring's layer is its slot plus 24px either side (a narrow slot would cut the ring), so half a slot is 50% less 24px. */
     @keyframes m-ring{0%,24.99%{opacity:0;transform:translateX(calc(-50% + 24px))}25%{opacity:1;transform:translateX(calc(-50% + 24px))}50%{opacity:1;transform:none}75%{opacity:1;transform:translateX(calc(50% - 24px))}75.01%,100%{opacity:0;transform:translateX(calc(50% - 24px))}}
   }
@@ -1010,16 +1025,13 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 /* Text at 200% (Safari's page zoom leaves a page about 195 px wide). Nothing may overlap or break inside a word:
    the name gives way in the head, a stop's time takes its own line under the name, and the week's numbers shrink. */
 @media (max-width:260px){
-  :is(#vDays,.ed-lay,.x-lay) .bar-1{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
-  :is(#vDays,.ed-lay,.x-lay) .bar-1 .plate{display:none}
-  :is(#vDays,.ed-lay,.x-lay) .bar .sq span{width:24px;height:24px;font-size:13.5px;line-height:24px}
+  :is(#vDays,.ed-lay,.x-lay) .bar .sq span{width:24px;height:24px;font-size:13px;line-height:24px}
   :is(#vDays,.ed-lay,.x-lay) .bar .sq::before,:is(#vDays,.ed-lay,.x-lay) .bar .bar-2:has(.bar-today:not([hidden])) .sq::before{background-size:28px 28px}
   .r-n,.r-ml-n:has(> .r-ml-k){padding-right:0;overflow:visible;overflow-wrap:normal}
-  .r-n::after,.r-ml-n:has(> .r-ml-k)::after{content:none}
+  .r-n::after,.r-ml-z::after{content:none}
   .r-n > .r-tm,.r-ml-k{position:static;display:block;padding-left:0}
   .r.is-next .r-n{overflow-wrap:normal}
-  .tk-route{font-size:30px}
-  .d-part-h{font-size:21px;gap:6px}
+  .d-part-h{gap:6px}
   .door-keys{grid-template-columns:minmax(0,1fr)} /* Show to driver over Map: side by side its words ran out of the pill */
   /* The door code stays on one line, its head's words wrap; Remove goes under the picture's name; Add tickets' two keys stack. */
   .door-paper .en-box .en-k{flex-wrap:wrap}
@@ -1028,12 +1040,9 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
   .tkp .file-rm{grid-column:2 / span 2;grid-row:auto;justify-self:start}
   .ba-two{grid-template-columns:minmax(0,1fr)}
   .ba-punch{border-radius:var(--rad-k2)} /* four lines: a pill's ends would cut the last */
-  .nav button{font-size:13px}
   /* The head scrolls away with the page here (with the top line and the bar it would leave two lines of the day);
      back-to-top brings the week's numbers back. */
   #vDays > .bar{position:static}
-  .tk-band{flex-wrap:wrap;gap:2px 8px}
-  .tk-band .tk-kick{white-space:normal;overflow:visible}
   /* The count goes back under its word: beside it, it ran into the next key and read as that key's. */
   .no-money .nav button:has(.pill:not([hidden])){display:grid}
   .no-money .nav .pill{position:static}

@@ -265,7 +265,7 @@ cases.push({
     await back();
     assert.equal(await isOpen(page, "stay"), false, "the hotel card is shut");
     assert.equal(await page.evaluate(() => /stay-open/.test(document.getElementById("phone").className)), false, "the phone is not left marked");
-    await page.click("#dayCount");
+    await page.click("#allDaysKey");
     await waitOpen(page, "allDays");
     await back();
     assert.equal(await isOpen(page, "allDays"), false, "the list is shut");
@@ -661,11 +661,7 @@ async function trouble(page) {
       const fs = parseFloat(getComputedStyle(l.el).fontSize);
       // The placemat's map captions are chi main's own look, kept exactly as it is (Mo, 2026-12-21): 9 px at 320, as printed on main.
       const placematCaption = !!l.el.closest("#book .bk-cap");
-      // The day counter ("Day 3 of 11") is laid unseen over the date and clock, 1 px on purpose (css/look-sunday.css):
-      // it is the #dayCount button's words for a screen reader, and the date and week show the day. Only that one,
-      // and only while it is unseen.
-      const unseenCounter = l.el.matches("#dayCount > .bar-n") && fs === 1 && getComputedStyle(l.el).color === "rgba(0, 0, 0, 0)";
-      if (fs < smallest && !(placematCaption && fs >= 9) && !unseenCounter) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
+      if (fs < smallest && !(placematCaption && fs >= 9)) out.push("set at " + fs + " px: " + desc(l.el) + " " + JSON.stringify(l.text));
       const chips = l.el.closest(".chips");
       const scrollableChips = chips && ["auto", "scroll"].includes(getComputedStyle(chips).overflowX) && chips.scrollWidth > chips.clientWidth;
       if (!scrollableChips && l.rs.some((r) => r.right > innerWidth + 0.5 || r.left < -0.5)) out.push("off the screen's side: " + desc(l.el) + " " + JSON.stringify(l.text));
@@ -731,7 +727,7 @@ const walk = {
   },
   async "all-days"(page) {
     await days(page);
-    await page.click("#dayCount");
+    await page.click("#allDaysKey");
     await waitOpen(page, "allDays");
   },
   async lodging(page) {

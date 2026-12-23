@@ -188,7 +188,7 @@
 .pp-new:active{transform:scale(.98)}
 .phone.pp-open .ubar{top:calc(12px + env(safe-area-inset-top, 0px));bottom:auto}
 /* A paper held up over the sheet: the bar goes back down, off its Put it back. */
-.phone.pp-open.stub-open .ubar{top:auto;bottom:calc(86px + env(safe-area-inset-bottom, 0px))}
+.phone.pp-open.stub-open .ubar{top:auto;bottom:calc(var(--nav-h) + 4px + env(safe-area-inset-bottom, 0px))}
 @media (max-width:350px){
   .pp-r{grid-template-columns:52px minmax(0,1fr) auto}
   .pp-r .wh-col{padding-right:8px}

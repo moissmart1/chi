@@ -3,14 +3,16 @@
 // new-day punch of the transfer look, js/views/punch.js). On the first open of
 // a new trip day the new page comes down over Days from the top: the head of
 // the paper, "This morning's edition", the date set as a headline one line at
-// a time, the day's deck, two facts (yesterday; the first thing today) and one
+// a time, two facts (yesterday; the first thing today) and one
 // key, Open today's page. Yesterday's head is greyed at the very top. About
 // 1.6 s, then it stays until the key (or any tap, or Escape): it lifts away
-// and Days is on the new day at its top. No sound. Whether it plays, and its
+// and Days is on the new day: at its top before the first stop, on Next once
+// something is over (rest). No sound. Whether it plays, and its
 // once-only mark, are js/app.js's (js/punch.js punchDue), as for the punch.
 //
-// mountEdition(root, { ticketAt, onEnd }) -> { play(i, { today, yesterday, nowMs }), cancel(), isPlaying(), turning(i) }
+// mountEdition(root, { ticketAt, rest, onEnd }) -> { play(i, { today, yesterday, nowMs }), cancel(), isPlaying(), turning(i) }
 // The same contract as mountPunch:
+// - rest(): places today's page under it (js/views/days.js); without it, the top.
 // - onEnd(): called once each time an edition that played is gone, however it ended.
 // - ticketAt(i): the .tk of day i on the rail, read only (its words are copied).
 // - play: false (nothing drawn) when either day's page is missing or not the day it should be.
@@ -57,9 +59,8 @@ const words = (node, drop = "") => {
 // Yesterday's facts and today's first stop, from the two pages.
 export function factsOf(prev, now) {
   const stops = prev ? prev.querySelectorAll(".rows > .r:not(.is-pack)").length : 0;
-  // The day's spending, on its facts line (version 13: "US$12.00 spent"; none while Money is hidden).
-  const spentAt = prev ? [...prev.querySelectorAll(".tk-facts > span")].map((n) => words(n)).find((t) => / spent$/.test(t)) : "";
-  const spent = spentAt ? spentAt.replace(/ spent$/, "") : "";
+  // The day's spending, on its line of facts ("US$12.00 spent"; none while Money is hidden).
+  const spent = (prev ? words(prev.querySelector(".tk-spent")) : "").replace(/ spent$/, "");
   const y = [stops === 1 ? "1 stop" : stops + " stops"];
   if (spent) y.push(spent + " spent");
   const first = now ? now.querySelector(".rows > .r:not(.is-pack)") : null;
@@ -68,7 +69,7 @@ export function factsOf(prev, now) {
   return { yesterday: y.join(" · "), first: first ? (time ? time + " " : "") + name : "Nothing planned yet." };
 }
 
-export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => new Date().getHours() } = {}) {
+export function mountEdition(root, { ticketAt, rest = null, onEnd = () => {}, hourOf = () => new Date().getHours() } = {}) {
   let layer = null;
   let timers = [];
   let off = null;
@@ -82,7 +83,8 @@ export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => 
     const gone = layer;
     layer = null;
     root.classList.remove("ed-under");
-    root.scrollTop = 0;
+    if (rest) rest();
+    else root.scrollTop = 0;
     // The lift is drawn by the layer on its way out; it is no longer the edition (isPlaying is false at once).
     gone.inert = true;
     gone.classList.add("is-lift");
@@ -114,8 +116,11 @@ export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => 
     // Yesterday's head, greyed, at the very top.
     const old = el("div", "ed-old");
     old.setAttribute("aria-hidden", "true");
-    const oldNo = words(prev.querySelector(".tk-band .num"));
-    old.append(el("b", "", words(prev.querySelector(".tk-route")) || yesterday), el("span", "", [headlineOf(yesterday).join(" "), oldNo].filter(Boolean).join(" · ")));
+    // Its name (the owner's words for it, Days.main) over its date; with none, the date alone.
+    const oldName = words(prev.querySelector(".tk-day > b"));
+    const oldDate = headlineOf(yesterday).join(" ");
+    old.append(el("b", "", oldName || oldDate));
+    if (oldName) old.append(el("span", "", oldDate));
 
     // The new page: the head of the paper as it stands (the new day is chosen), then the edition.
     const page = el("div", "ed-page");
@@ -138,8 +143,6 @@ export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => 
       h.append(s);
     });
     body.append(k, h);
-    const deck = words(now.querySelector(".tk-title"), ".dl");
-    if (deck) body.append(el("p", "ed-d", deck));
     const f = factsOf(prev, now);
     const list = el("ul", "ed-l");
     [["Yesterday", f.yesterday], ["First today", f.first]].forEach(([label, text], n) => {

@@ -82,8 +82,8 @@ import { TRIP_TZ, TRIP_PLACE, TRIP_CENTRE, HOME_PLACE, HOME_TZ } from "../trip.j
 import { sunsetAt } from "../sun.js";
 import { fillerEl, endMarkEl } from "./filler.js";
 import { endMarkDue } from "../effects.js";
-import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, nightOf, stubUsed, NIGHT_ENDS_MIN, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
-import { issuer, dayShort, dayHead, folioDate, weekLetter, plateLine } from "../format.js";
+import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, stubUsed, outId, paidAskId, oneAsk, minutesOf, stopMin, isPast, NIGHT_ENDS_MIN } from "../plan.js";
+import { issuer, dayShort, dayHead, folioDate, weekLetter } from "../format.js";
 import { tripClock } from "../extra.js";
 import { ticketEl, stopPageEl, sectionEl } from "./ticket.js";
 import { dayInk } from "../dayinks.js";
@@ -93,14 +93,14 @@ const tkOf = (pg) => (pg ? pg.querySelector(":scope > .d-card > .tk") : null);
 import { meetText, hasSpot, spotWords } from "../meet.js";
 import { copyText } from "../clip.js";
 import { summary as bookSummary, countText } from "../stampbook.js";
-import { isPhone, isWide } from "../shape.js";
+import { isPhone, isWide, daysKey } from "../shape.js";
 import { mountBoard } from "./board.js";
 import { mountArrival } from "./arrival.js";
 import { stripFor } from "../board.js";
 import { settleState } from "./slip.js";
 import { pinOn } from "./compass.js";
 import { doorPaper } from "./staycard.js";
-import { doorNow, nightsShort, nightsLong } from "../staywords.js";
+import { doorNow, nightsShort, withHotelBreakfast } from "../staywords.js";
 import { ownerOf } from "../check.js";
 import { mealsFor, mealNow } from "../meals.js";
 import { rateLine, houseLine, datedLine } from "../daypage.js";
@@ -151,8 +151,9 @@ const withoutLead = (html) => html.replace(LEAD, "$1$2$3").replace(LEFT, "$1$2")
 // node, and only those words change, so
 // focus, its photo, a height change under way and a screen reader are left
 // alone. Only rows that changed otherwise, or moved, are touched.
-// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same.
-const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.dataset.meal : "");
+// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same. Breakfast may have
+// two: the hotel's own (a div) and the picks (a button).
+const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.tagName + ":" + r.dataset.meal : "");
 function patchRows(rows, fresh) {
   const old = new Map();
   for (const r of rows.children) if (rowKey(r)) old.set(rowKey(r), r);
@@ -216,36 +217,31 @@ function patchEve(old, fresh) {
   else if (st) st.remove();
 }
 
-// A head that differs only in its two clocks (T1, every minute): only the
-// clocks change, as a leave-by line does, so the rest of the head (the gate
-// stamp, the stamp line, focus) is left alone. Returns whether it did so.
-function onlyClocks(head, fresh) {
-  const zs = head.querySelector(":scope > .zs");
-  const nz = fresh.querySelector(":scope > .zs");
-  if (!zs !== !nz) return false;
-  // The time at home on the quiet line is written in place each minute too (showHome): not a reason to redraw.
-  const home = (n) => n.querySelector(".tk-home");
+// A line of facts that differs only in its clocks (.tk-here, .tk-home): the Days view writes both in place each
+// minute (showHome), so they are no reason to draw it again. Returns whether that is all that differs; the
+// fresh words are then put in.
+const CLOCKS = [".tk-here", ".tk-home"];
+function onlyClocks(line, fresh) {
   const bare = (n) => {
     const c = n.cloneNode(true);
-    const z = c.querySelector(":scope > .zs");
-    if (z) z.remove();
-    const h = home(c);
-    if (h) h.textContent = "";
+    for (const q of CLOCKS) { const h = c.querySelector(q); if (h) h.textContent = ""; }
     return c.outerHTML;
   };
-  if (bare(head) !== bare(fresh)) return false;
-  if (zs && zs.outerHTML !== nz.outerHTML) zs.replaceWith(nz);
-  const h = home(head);
-  const nh = home(fresh);
-  if (h && nh && h.textContent !== nh.textContent) h.textContent = nh.textContent;
+  if (bare(line) !== bare(fresh)) return false;
+  for (const q of CLOCKS) {
+    const h = line.querySelector(q);
+    const nh = fresh.querySelector(q);
+    if (h && nh && h.textContent !== nh.textContent) h.textContent = nh.textContent;
+  }
   return true;
 }
 
 // Brings the ticket on screen (`old`) in line with a freshly drawn one,
-// part by part, section by section (version 13: head, next, later, tonight).
+// part by part, section by section (head, next, later, tonight, facts).
 // Returns the ticket now on screen. The blocks that come and go (your next
 // ticket, Before you go) are handled as a stay row is: replaced when changed,
 // added when new, gone when gone, so an open stop and the scroll place are kept.
+// Your next ticket goes first in its section; Before you go after the first sheet of stops.
 const COMES = ["tk-pre", "tk-nt"];
 const comes = (n) => COMES.some((c) => n.classList.contains(c));
 const shape = (list) => list.map((n) => n.tagName + "." + n.className).join(" ");
@@ -263,7 +259,6 @@ function patchPart(old, fresh) {
     else if (n.classList.contains("d-part") && n.dataset.part === b[i].dataset.part) patchPart(n, b[i]);
     else if (n.outerHTML !== b[i].outerHTML && !onlyClocks(n, b[i])) n.replaceWith(b[i]);
   });
-  let after = null;
   for (const c of COMES) {
     const was = old.querySelector(":scope > ." + c);
     const now = fresh.querySelector(":scope > ." + c);
@@ -278,11 +273,13 @@ function patchPart(old, fresh) {
         } else was.replaceWith(now);
       }
     } else if (now) {
-      if (after) after.after(now);
-      else old.prepend(now);
+      old.prepend(now); // Before you go is put after the first sheet below
     } else if (was) was.remove();
-    after = old.querySelector(":scope > ." + c) || after;
   }
+  // The first sheet may have been drawn again (another part of the day in its place): Before you go stays after it.
+  const pre = old.querySelector(":scope > .tk-pre");
+  const first = [...old.children].find((n) => !comes(n));
+  if (pre && first && first.nextElementSibling !== pre) first.after(pre);
 }
 function patchTicket(old, fresh) {
   const a = [...old.children];
@@ -317,49 +314,55 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   todayKey.append(el("span", "", "Today"));
   const pager = el("div", "pager");
   pager.id = "pager";
-  // The stamp book's way in: a small ring and how many stamps this person has.
-  // Only while the book has stamps (the Sheet's definitions); see showStamps.
-  const stampBtn = el("button", "bar-stamp");
-  stampBtn.type = "button";
-  stampBtn.id = "stampBtn";
-  stampBtn.hidden = true;
-  const stampN = el("span", "bar-stamp-n");
-  stampBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="d" cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.2"/></svg>';
-  // Its word (version 13): the newspaper prints "Placemat" by the bulb, which lights while today's stamp is open.
-  const stampW = el("span", "bar-stamp-w", "Placemat");
-  stampW.setAttribute("aria-hidden", "true");
-  stampBtn.append(stampW, stampN);
+  // The stamp book's way in: the Placemat key at the foot of each day's page, under the house's name
+  // (version 16; it stood in the head). A small bulb, lit while today's stamp is open, and how many stamps
+  // this person has. Only while the book has stamps (the Sheet's definitions); see showStamps. The one on
+  // the day in view has the id #stampBtn, for whoever gives focus back to it.
+  const matKeyEl = () => {
+    const b = el("button", "bar-stamp");
+    b.type = "button";
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="d" cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.2"/></svg>';
+    const w = el("span", "bar-stamp-w", "Placemat");
+    w.setAttribute("aria-hidden", "true");
+    b.append(w, el("span", "bar-stamp-n"));
+    return b;
+  };
   const left = el("div", "bar-l");
   left.append(count);
-  // The parts only a look layer draws (css/look-sunday.css, the three tiers): the nameplate,
-  // the folio line (the date on screen; the trip's clock and sunset) and the All days key.
-  // The transfer look hides them (css/days.css); the counter and the squares stay as they were.
-  const plate = el("b", "plate", APP_NAME);
-  const fol = el("div", "fol");
-  fol.setAttribute("aria-hidden", "true"); // the counter and the strip's own reading say the same to a screen reader
-  const folD = el("span", "fol-d");
-  const folR = el("span", "fol-r");
-  const folClock = el("b");
-  folR.append(folClock);
-  fol.append(folD, folR);
+  // The All days key: only a look layer draws it (css/look-sunday.css); the base sheets have the counter.
   const allKey = el("button", "bar-all-k");
   allKey.type = "button";
   allKey.id = "allDaysKey";
   allKey.setAttribute("aria-haspopup", "dialog");
   allKey.append(el("span", "", "All days"));
   allKey.addEventListener("click", () => onAllDays());
-  // The head in two short lines that stay on screen (version 13, the newspaper): the date and the
-  // trip's clock (the counter laid over them, opening All days), the nameplate and the Placemat key;
-  // then the week's bulbs, the Today key and All days. The transfer look reads the two lines as one
-  // (css/days.css: display: contents). Settings is the bottom bar's (version 13: no seal on Days).
-  const clk = el("div", "bar-clk");
-  clk.append(fol, left);
-  const line1 = el("div", "bar-1");
-  line1.append(clk, plate, stampBtn);
+  // The head stays on screen (version 16, the owner's pick): the week's bulbs, the Today key and All days;
+  // under them the running head, the day in view between the day before and the day after it, each a key.
+  // Settings is the bottom bar's. The counter (.bar-l) is the base sheets' own; the look does not draw it.
   const line2 = el("div", "bar-2");
   line2.append(pager, todayKey, allKey);
+  const rh = el("div", "bar-3");
+  const rhPrev = el("button", "rh-k rh-prev");
+  const rhNext = el("button", "rh-k rh-next");
+  const rhMid = el("div", "rh-m");
+  const rhDay = el("span", "dh-d");
+  const rhName = el("b", "dh-t");
+  rhMid.append(rhDay, " ", rhName);
+  for (const [b, by] of [[rhPrev, -1], [rhNext, 1]]) {
+    b.type = "button";
+    b.hidden = true;
+    const c = el("i", "", by < 0 ? "‹" : "›");
+    c.setAttribute("aria-hidden", "true");
+    const w = el("span");
+    if (by < 0) b.append(c, w);
+    else b.append(w, c);
+    // From the day a glide is going to, so two quick taps move two days; the reader's place is kept, as
+    // for a date in the week.
+    b.addEventListener("click", () => jump((aim === null ? cur : aim) + by, true, false));
+  }
+  rh.append(rhPrev, rhMid, rhNext);
   const bar = el("div", "bar");
-  bar.append(line1, line2);
+  bar.append(left, line2, rh);
 
   const rail = el("div", "rail");
   rail.id = "rail";
@@ -422,13 +425,14 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   const slipC = el("div", "here-c");
   slip.append(slipP, slipC);
   // The door (#183 L2 C): a slip at the head of Days on arrival night, with the
-  // code, the address, Show to driver and Map. When both are due the door is
+  // code, the address, Show to driver and Map; after midnight on the later nights
+  // the same slip is the way back to the hotel. When both are due the door is
   // drawn and the notice waits (it is drawn again once the door is put away).
   const door = el("div", "door-slip");
   door.setAttribute("role", "group");
-  door.setAttribute("aria-label", "Tonight’s stay: how to get in");
   door.hidden = true;
   let doorId = ""; // the stay the door is drawn for
+  let doorKey = ""; // what Done keeps: that stay on its first evening, that night after midnight (doorNow's key)
   let doorSig = "";
   const DOOR_KEY = STORAGE_PREFIX + "doorIn";
   const doorKept = () => {
@@ -438,47 +442,49 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       return "";
     }
   };
-  const doorWrite = (id) => {
+  const doorWrite = (key) => {
     try {
       if (!storage) return;
-      if (id) storage.setItem(DOOR_KEY, id);
+      if (key) storage.setItem(DOOR_KEY, key);
       else storage.removeItem(DOOR_KEY);
     } catch {
       // private mode: the slip comes back at the next open; We're in is not kept
     }
   };
   function drawDoor(s, nowMs) {
-    // This phone's We're in is kept for the stay it was tapped on; another stay clears it.
+    // This phone's Done is kept for the slip it was tapped on; another slip (a stay, a night) clears it.
     // Never on a look-only link (issue 103): it has no way in to show.
     const d = s.viewer === true ? null : doorNow(s, nowMs, { have: (x) => !!(tickets && tickets.have && tickets.have(x)), doorIn: "" });
     const kept = doorKept();
-    const shown = d && kept !== d.stay.id ? d : null;
-    if (kept && d && kept !== d.stay.id) doorWrite("");
+    const shown = d && kept !== d.key ? d : null;
+    if (kept && shown) doorWrite("");
     const owner = shown ? ownerOf(s) : false;
     const sig = shown ? JSON.stringify([shown, owner]) : "";
     if (sig === doorSig) return;
     doorSig = sig;
     doorId = shown ? shown.stay.id : "";
-    door.hidden = !shown;
-    if (!shown) {
-      door.replaceChildren();
-    } else {
+    doorKey = shown ? shown.key : "";
+    // It comes on a minute's tick too: the rows someone is reading stay where they are.
+    keepRail(() => {
+      door.hidden = !shown;
+      if (!shown) return door.replaceChildren();
       const head = el("div", "door-h");
       const lead = el("span");
-      lead.append("Tonight");
+      lead.append(shown.back ? "Back to the hotel" : "Tonight");
+      door.setAttribute("aria-label", shown.back ? "Back to the hotel: address and map" : "Tonight’s stay: how to get in");
       const nm = typeof shown.stay.name === "string" ? shown.stay.name.trim() : "";
       head.append(lead, el("strong", "", nm));
       const nights = nightsShort(shown.night);
       if (nights) head.append(el("i", "", nights));
       door.replaceChildren(head, doorPaper(shown.stay, shown.entry, owner));
-    }
+    });
     drawSlip();
   }
   door.addEventListener("click", (ev) => {
     if (!doorId) return;
     const t = ev.target;
     if (t.closest(".door-in")) {
-      doorWrite(doorId);
+      doorWrite(doorKey);
       drawDoor(store.state, clock.now());
     } else if (t.closest(".door-card")) onStay(doorId, t.closest(".door-card"));
     else if (t.closest(".door-k1")) onDoorDriver(doorId, t.closest(".door-k1"));
@@ -596,7 +602,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (ev.target.closest(".fr-no")) {
       onFrameNo(n);
       frameSlip(null);
-      count.focus({ preventScroll: true });
+      focusHead();
     }
   });
   root.replaceChildren(demo, bar, board.el, door, fr, slip, rail);
@@ -655,7 +661,17 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // Where today's page rests (version 13): when the next stop's block is not all on screen, the row
   // before it just under the head, so the page reads on from what was just done; then the block's
   // foot (its keys) is made to show, and its top kept below the head whatever else.
+  // After midnight, while the slip at the head of Days shows (the way back to the hotel), the page rests at its
+  // top, on it: gone past, nothing would say it is there. In the evening what is still to come goes first; with
+  // nothing left today, the page rests on tonight's stay: that slip, or the Tonight line at the day's foot.
   function revealNext() {
+    if (seen && dates[cur] === seen.date && (!door.hidden || !autoId)) {
+      if (!door.hidden && (seen.minutes < NIGHT_ENDS_MIN || !autoId)) {
+        root.scrollTop = 0;
+        return;
+      }
+      if (!autoId) return revealStay();
+    }
     if (cur < 0 || !autoId || (chosen && openId !== autoId)) return;
     const pg = rail.children[cur];
     const r = pg ? pg.querySelector('.r[data-id="' + CSS.escape(autoId) + '"]') : null;
@@ -663,12 +679,44 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const y = offsetIn(r);
     const h = r.offsetHeight;
     const w = readable();
-    if (y >= w.top && y + h <= w.bottom) return;
+    if (y >= w.top && y + h <= w.bottom) return wholeHeads(pg, y, h);
     const prev = r.previousElementSibling;
     let by = (prev ? offsetIn(prev) : y) - w.top;
     if (y + h - by > w.bottom) by = y + h - w.bottom;
     if (y - by < w.top) by = y - w.top;
     if (by) root.scrollTop += by;
+    wholeHeads(pg, y, h);
+  }
+
+  function revealStay() {
+    const pg = rail.children[cur];
+    const b = pg ? pg.querySelector(".tk-stay") : null;
+    if (!b || !b.offsetHeight) return;
+    const y = offsetIn(b);
+    const h = b.offsetHeight;
+    const w = readable();
+    if (y + h > w.bottom) root.scrollTop += Math.min(y + h - w.bottom, y - w.top);
+    else if (y < w.top) root.scrollTop += y - w.top;
+    wholeHeads(pg, y, h);
+  }
+
+  // Never half a heading under the head (version 16): the one the head's edge cuts (Morning, Afternoon,
+  // Evening) is brought down whole, unless that would push the foot of the next stop (at y, h tall) off the
+  // screen; then it goes up out of sight, whole.
+  function wholeHeads(pg, y, h) {
+    const w = readable();
+    const edge = w.top - 8; // the head's own lower edge
+    for (const part of pg.querySelectorAll(".d-part")) {
+      const head = part.querySelector(":scope > .d-part-h");
+      if (!head || !head.offsetHeight) continue;
+      const a = offsetIn(part); // the sheet's own top, so its edge shows with its heading
+      const b = offsetIn(head) + head.offsetHeight;
+      if (a >= edge - 0.5 || b <= edge + 0.5) continue;
+      const down = Math.min(edge - a + 4, root.scrollTop);
+      if (y + h + down <= w.bottom) root.scrollTop -= down;
+      else if (y >= b) root.scrollTop += b - edge;
+      return;
+    }
   }
 
   // Scrolled down past the end of the ticket in view (blank ground below
@@ -709,6 +757,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // still stands there may something arriving later (the slot, the strip)
   // bring the next stop clear: the reader's place is theirs (v48).
   let placedAt = null;
+  let placedOn = ""; // the day that was
   function noteReader(i = cur) {
     if (placedAt !== null && Math.abs(root.scrollTop - placedAt) > 1) placedAt = null;
     steerLeft = null;
@@ -747,7 +796,11 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (steer !== null) steered();
   });
   root.addEventListener("touchstart", () => { finger = true; steerFrom = null; }, { passive: true });
-  const fingerUp = (ev) => { if (!ev.touches || !ev.touches.length) finger = false; };
+  const fingerUp = (ev) => {
+    if (ev.touches && ev.touches.length) return;
+    finger = false;
+    settleOwed();
+  };
   root.addEventListener("touchend", fingerUp, { passive: true });
   root.addEventListener("touchcancel", fingerUp, { passive: true });
   root.addEventListener("wheel", (ev) => { if (ev.deltaY) steerFrom = null; }, { passive: true });
@@ -773,10 +826,12 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // that day's top or today's next stop); otherwise a move through the days
   // (a swipe at rest, a square, an arrow key), which keeps the reader's place.
   let settledOn = -1;
+  let placedTop = false; // the last placing was the edition's (place, below)
   function settle(named, smooth) {
     settledOn = cur;
     recheck = !named;
     if (named) {
+      placedTop = false;
       steerFrom = null; // a glide still under way for the day left is not made again on this one
       unblank();
       revealNext();
@@ -784,7 +839,167 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       // when it did not have to move.
       noteReader();
       placedAt = root.scrollTop;
-    } else keepPlace(smooth);
+      placedOn = dates[cur];
+    } else {
+      back();
+      keepPlace(smooth);
+    }
+    if (owed === dates[cur]) owed = null;
+  }
+
+  // Today's page placed as an opening places it, from its top (js/views/edition.js, when the new day's edition
+  // is gone). fromTop: before the day's first stop it stays at the top, once something is over it goes to Next.
+  function place(fromTop) {
+    clearTimeout(steerTimer);
+    steer = null;
+    root.scrollTop = 0;
+    if (!rail.children[cur]) return;
+    const m = judged.get(dates[cur]);
+    const begun = !!m && m.state === "today" && m.stops.some((st) => isPast(st, m.minutes, m.nextId));
+    if (!fromTop || begun) settle(true);
+    else {
+      settledOn = cur;
+      recheck = false;
+      noteReader();
+      placedAt = root.scrollTop;
+      placedOn = dates[cur];
+    }
+    placedTop = fromTop;
+  }
+
+  // The plan as the Sheet has it now lands a moment after the page was placed from the saved one, and may be
+  // another plan: a stop gone above Next left Next half under the head. The first load after an opening (the
+  // page's start, or the app back on screen) places the page again when nobody has touched it since. Any other
+  // time a load changes the day in view, the first row being read stays where it was, and Next is never left
+  // half under the head. Never while a finger is on the page or it is still moving, and never on a minute's tick.
+  let awaiting = false; // the first load since the opening has not come
+  let used = false; // the page was touched since then
+  let loadsSeen = 0;
+  let checkedSeen = null;
+  let moving = false; // the view is being scrolled, or still glides from it
+  let movingTimer = null;
+  // A plan that changed under a finger, or while another day was in view, is not acted on there: the day whose
+  // Next may then stand half under the head is kept (its date) until the page is at rest again, or that day is
+  // come back to.
+  let owed = null;
+  let owedTimer = null;
+  // The finger is off and the page has come to rest: Next is brought down whole, no more. A moment later, so that
+  // a tap's own click still finds what was under it.
+  const settleOwed = () => {
+    clearTimeout(owedTimer);
+    if (owed) owedTimer = setTimeout(payOwed, 350);
+  };
+  function payOwed() {
+    if (!owed || finger || touching) return; // the lift comes back here
+    if (moving || steering || steer !== null || aim !== null) return settleOwed();
+    if (owed !== dates[cur]) return; // another day: when it is come back to (back)
+    owed = null;
+    const stood = root.scrollTop;
+    wholeNext(nextRow(rail.children[cur]));
+    if (root.scrollTop !== stood) noteReader();
+  }
+  // The day come back to by a move through the days: where the reader's place there would cut Next, the place is
+  // moved up to Next's top first; a page nobody had scrolled is placed as an opening places it.
+  function back() {
+    if (!owed || owed !== dates[cur]) return;
+    if (placedAt !== null && placedOn === dates[cur] && Math.abs(want - placedAt) <= 1) {
+      const to = root.scrollTop;
+      root.scrollTop = 0;
+      revealNext();
+      want = root.scrollTop;
+      placedAt = want;
+      root.scrollTop = to; // keepPlace takes it there, alongside the rail
+    } else {
+      const next = nextRow(rail.children[cur]);
+      if (!next) return;
+      const w = readable();
+      const at = atEnd ? most() : Math.min(want, most());
+      const y = offsetIn(next);
+      const top = w.top - root.scrollTop + at;
+      if (y < top - 8 && y + next.offsetHeight > top - 8) want = at + y - top;
+      else return;
+    }
+    atEnd = false;
+  }
+  // Next, half under the head, brought down whole.
+  function wholeNext(next) {
+    if (!next) return;
+    const w = readable();
+    const y = offsetIn(next);
+    if (y < w.top - 8 && y + next.offsetHeight > w.top - 8) root.scrollTop += y - w.top;
+  }
+  const awaitLoad = (s, on) => {
+    awaiting = on;
+    used = false;
+    loadsSeen = s.loads;
+    checkedSeen = s.checkedAt;
+  };
+  for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) root.addEventListener(type, () => { used = true; }, { capture: true, passive: true });
+  root.addEventListener("scroll", () => {
+    moving = true;
+    clearTimeout(movingTimer);
+    movingTimer = setTimeout(() => { moving = false; settleOwed(); }, 200);
+  }, { passive: true });
+  root.addEventListener("scrollend", () => { moving = false; });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") awaitLoad(store.state, true);
+  });
+  const rowsOf = (pg) => [...pg.querySelectorAll(".r, .r-ml")].filter((r) => rowKey(r) && r.offsetHeight);
+  const nextRow = (pg) => (autoId ? pg.querySelector('.r[data-id="' + CSS.escape(autoId) + '"]') : null);
+  const planOf = (stops, date) => JSON.stringify(list(stops).filter((x) => x && x.date === date));
+  let drawnStops = []; // the plan as last drawn
+  const topOf = (n) => (n ? n.getBoundingClientRect().top : null);
+  // Read before a redraw: how the day in view stands. null: no load has landed, or there is nothing to keep.
+  function standing(s) {
+    if (awaiting && s.loads === loadsSeen && s.checkedAt !== checkedSeen) awaiting = false; // asked, and nothing was new
+    const pg = rail.children[cur];
+    if (!opened || s.loads === loadsSeen || s.status !== "ready") return null;
+    const first = awaiting;
+    awaiting = false;
+    loadsSeen = s.loads;
+    // With another screen up Days is only unseen (css/base.css .view: it keeps its size), so it is placed all the
+    // same, and stands right when it is come back to.
+    if (!pg || !root.clientHeight) return null;
+    const still = steer === null && placedAt !== null && Math.abs(root.scrollTop - placedAt) <= 1;
+    const busy = finger || touching || steering || aim !== null || steer !== null || (moving && !still);
+    const edge = readable().top - 8;
+    const top = topOf(root);
+    const next = nextRow(pg);
+    return {
+      date: dates[cur], plan: planOf(drawnStops, dates[cur]), today: seen ? [seen.date, planOf(drawnStops, seen.date)] : null, busy, still, down: root.scrollTop > 1,
+      // The rail's own rest after the opening's jump does not count: it goes sideways.
+      again: first && still && !used && !chosen && states[cur] === "today" && !finger && !touching && aim === null,
+      next: next ? autoId : null, nextTop: topOf(next),
+      rows: rowsOf(pg).filter((r) => offsetIn(r) + r.offsetHeight > edge + 1).map((r) => [rowKey(r), topOf(r) - top]),
+    };
+  }
+  // After it.
+  function stand(was, s) {
+    if (!was) return;
+    if (seen && was.today && was.today[0] === seen.date && was.today[1] !== planOf(s.stops, seen.date) && (dates[cur] !== seen.date || (was.busy && !was.again))) {
+      owed = seen.date;
+      settleOwed();
+    }
+    if ((was.busy && !was.again) || was.date !== dates[cur]) return;
+    const pg = rail.children[cur];
+    const next = nextRow(pg);
+    const changed = was.plan !== planOf(s.stops, dates[cur]);
+    if (was.again) {
+      if (changed || (next ? autoId : null) !== was.next || (next && Math.abs(topOf(next) - was.nextTop) > 1)) place(placedTop);
+      return;
+    }
+    const stood = root.scrollTop;
+    const now = new Map(rowsOf(pg).map((r) => [rowKey(r), r]));
+    const kept = was.rows.find(([k]) => now.has(k));
+    const by = kept ? topOf(now.get(kept[0])) - topOf(root) - kept[1] : 0;
+    // At the page's top the top is what is being read (the slip, the day's first lines): it stays there.
+    if (by && was.down) root.scrollTop += by;
+    if (changed) wholeNext(next);
+    // A shorter day: no further down than it goes, never back to its top.
+    if (changed && root.scrollTop > most()) root.scrollTop = most();
+    if (root.scrollTop === stood) return;
+    noteReader();
+    if (was.still) placedAt = root.scrollTop;
   }
 
   // A jump to a day: named (the default) for one that names it, false for a
@@ -930,6 +1145,11 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     }
   }
 
+  const focusHead = () => {
+    const k = daysKey();
+    if (k) k.focus({ preventScroll: true });
+  };
+
   // The Today key (Mo, 2026-12-12, look A): only while some day is today and another day is in view.
   // It changes the head's layout, so while the rail is being swiped or glides (follow) it is left as it was
   // and put right when the rail comes to rest: a reflow in the head mid-glide made WebKit's snap re-aim
@@ -942,7 +1162,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (away) todayKey.dataset.dir = t < cur ? "back" : "on";
     count.classList.toggle("with-key", away);
     count.classList.toggle("has-word", away && !!(count.querySelector("i")));
-    if (!away && hadFocus) count.focus({ preventScroll: true });
+    if (!away && hadFocus) focusHead();
   }
 
   function showDay(holdKey = false) {
@@ -965,7 +1185,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     rail.querySelectorAll(".pg[data-date]").forEach(page => {
       page.classList.toggle("is-neighbor", page.dataset.date === dates[cur - 1] || page.dataset.date === dates[cur + 1]);
     });
-    showFolio();
+    showRunning();
+    markMat();
     // A week too long for its row (a look that lets it scroll): the day on screen kept in view.
     const sq = pager.children[cur];
     if (sq && pager.scrollWidth > pager.clientWidth + 1) {
@@ -987,27 +1208,38 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     else document.documentElement.style.removeProperty("--spot-today");
   }
 
-  // The folio line (look C1; version 13 the head's first line): the date on screen, or before the
-  // trip how far off that day is ("In 4 days", "Tomorrow"); the trip's clock now. Sunset and the
-  // time at home are on each day's page (its quiet line).
-  let folioAt = { strip: null, nowMs: 0, tz: TRIP_TZ };
-  function showFolio() {
+  // The running head: "Today · Mon Dec 28", or before the trip "Sat Dec 26, in 3 days", and under it the owner's
+  // name for the day (Days.main), nothing when there is none; on either side the day before and the day after,
+  // each a key in that day's own ink. Only words change here and the line has a fixed height and columns of its
+  // own (css/look-sunday.css .bar-3), so nothing around it is laid out again while the rail glides.
+  let themes = []; // each day's name
+  const say = (n, w) => { if (n.textContent !== w) n.textContent = w; };
+  function showRunning() {
     const date = dates[cur];
-    const off = !states.includes("today") && ahead[cur] > 0 ? (ahead[cur] === 1 ? "Tomorrow" : "In " + ahead[cur] + " days") : "";
-    folD.textContent = off || (date ? folioDate(date) : "");
-    const { nowMs, tz } = folioAt;
-    if (!nowMs) {
-      folClock.replaceChildren();
-      return;
+    const here = document.activeElement;
+    for (const [b, i, words] of [[rhPrev, cur - 1, "Day before, "], [rhNext, cur + 1, "Next day, "]]) {
+      const there = !!date && i >= 0 && i < dates.length;
+      if (b.hidden === there) b.hidden = !there;
+      if (!there) continue;
+      const short = dayShort(dates[i]);
+      say(b.querySelector("span"), short.split(" ")[0]);
+      b.style.setProperty("--spot", dayInk(i + 1));
+      if (b.getAttribute("aria-label") !== words + short) b.setAttribute("aria-label", words + short);
     }
-    const c = tripClock(nowMs, tz);
-    folClock.replaceChildren(el("span", "fol-t", hm(c.minutes)), " ", el("i", "", TRIP_PLACE));
+    // At either end the key that brought the reader there is gone: focus goes to the other one.
+    if (here === rhPrev && rhPrev.hidden && !rhNext.hidden) rhNext.focus({ preventScroll: true });
+    if (here === rhNext && rhNext.hidden && !rhPrev.hidden) rhPrev.focus({ preventScroll: true });
+    const n = states.includes("today") ? 0 : ahead[cur] || 0;
+    say(rhDay, !date ? "" : (states[cur] === "today" ? "Today · " : "") + folioDate(date) + (n === 1 ? ", tomorrow" : n > 1 ? ", in " + n + " days" : ""));
+    say(rhName, (date && themes[cur]) || "");
   }
-  // The time at home on every page's quiet line ("Toronto 14:10"), written each minute outside the page's drawing.
+  // The trip's time and the time at home on every page's line of facts ("Chicago 13:10", "Toronto 14:10"),
+  // written each minute outside the page's drawing.
+  let clockTz = TRIP_TZ;
+  const hereWords = (nowMs) => (nowMs ? TRIP_PLACE + " " + hm(tripClock(nowMs, clockTz).minutes) : "");
   const homeWords = (nowMs) => (nowMs ? HOME_PLACE + " " + hm(tripClock(nowMs, HOME_TZ).minutes) : "");
   function showHome(nowMs) {
-    const w = homeWords(nowMs);
-    for (const n of rail.querySelectorAll(".tk-home")) if (n.textContent !== w) n.textContent = w;
+    for (const [q, w] of [[".tk-here", hereWords(nowMs)], [".tk-home", homeWords(nowMs)]]) for (const n of rail.querySelectorAll(q)) say(n, w);
   }
 
   function goDay(index, smooth = false) {
@@ -1195,7 +1427,6 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   });
   count.addEventListener("click", () => onAllDays());
   todayKey.addEventListener("click", () => { const t = states.indexOf("today"); if (t >= 0) jump(t, true, false); });
-  stampBtn.addEventListener("click", () => onStampBook());
   root.addEventListener("keydown", (ev) => {
     if (ev.target.closest("input, textarea, select")) return;
     if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList.contains("r-b")) {
@@ -1334,7 +1565,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // stay row or a stop only selected the day it was already going to (CI
   // 2026-11-27, stay.e2e).
   const neighborPaper = (ev) => {
-    const paper = ev.target.closest(".pg.is-neighbor .tk");
+    const paper = ev.target.closest(".pg.is-neighbor .d-card");
     return paper && !(aim !== null && paper.closest(".pg").dataset.date === dates[aim]) ? paper : null;
   };
   rail.addEventListener("pointerdown", (ev) => {
@@ -1343,9 +1574,9 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // A stop's row on the rail, or the open stop's page: the keys inside either are the same.
   const rowOf = (n) => n.closest(".r[data-id], .sp-in[data-id]");
   const onTap = (ev) => {
-    // Older browsers deliver clicks as MouseEvents, without a pointer type.
-    const mouse = ev.detail > 0 && (ev.pointerType ? ev.pointerType === "mouse" : matchMedia("(hover: hover) and (pointer: fine)").matches);
-    const paper = mouse && neighborPaper(ev);
+    // A finger too since version 16: on a phone 11 px of each neighbouring card shows, and a tap on that edge
+    // goes to its day, never to the stop or key under it. (detail is 0 for a keyboard's press.)
+    const paper = ev.detail > 0 && neighborPaper(ev);
     if (paper) {
       ev.preventDefault();
       jump(dates.indexOf(paper.closest(".pg").dataset.date), true, false);
@@ -1374,6 +1605,10 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     }
     if (ev.target.closest(".tk-pre")) {
       onBefore();
+      return;
+    }
+    if (ev.target.closest(".bar-stamp")) {
+      onStampBook();
       return;
     }
     const stay = ev.target.closest(".tk-stay");
@@ -1541,23 +1776,36 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (root.style.getPropertyValue("--demo-h") !== tall) root.style.setProperty("--demo-h", tall);
   }
 
-  // The stamp button and its count; the date of today's open stamp for the ticket's line.
+  // The Placemat keys and their count; the date of today's open stamp for the ticket's line.
+  let mat = null; // { n, total, lit } while the book has stamps
   function showStamps(s) {
     // The real time (never the demo's), and the Days clock's day at it.
     const real = Date.now();
     const b = bookSummary(s, real, tripNow(s, real).date);
-    const on = s.status === "ready" && b.total > 0 && s.viewer !== true;
-    stampBtn.hidden = !on;
-    bar.classList.toggle("has-stamp", on);
-    // Today's stamp open and not yet pressed (version 13): the Placemat key lights, in place of a line on the day.
-    const lit = on && !!b.openToday;
-    stampBtn.classList.toggle("is-lit", lit);
-    if (on) {
-      const text = countText(b.n, b.total);
-      stampN.textContent = b.n + "/" + b.total;
-      stampBtn.setAttribute("aria-label", "Placemat, " + text + (lit ? ". Today’s stamp is open" : ""));
+    // Lit while today's stamp is open and not yet pressed (version 13), in place of a line on the day.
+    mat = s.status === "ready" && b.total > 0 && s.viewer !== true ? { n: b.n, total: b.total, lit: !!b.openToday } : null;
+    drawMat();
+    return mat ? b.openToday : "";
+  }
+  function drawMat() {
+    for (const b of rail.querySelectorAll(".bar-stamp")) {
+      b.parentElement.hidden = b.hidden = !mat;
+      b.classList.toggle("is-lit", !!mat && mat.lit);
+      say(b.querySelector(".bar-stamp-n"), mat ? mat.n + "/" + mat.total : "");
+      const aria = mat ? "Placemat, " + countText(mat.n, mat.total) + (mat.lit ? ". Today’s stamp is open" : "") : "";
+      if (!aria) b.removeAttribute("aria-label");
+      else if (b.getAttribute("aria-label") !== aria) b.setAttribute("aria-label", aria);
     }
-    return on ? b.openToday : "";
+    markMat();
+  }
+  // The key on the day in view is #stampBtn (js/views/stampbook.js gives focus back to it).
+  function markMat() {
+    [...rail.children].forEach((pg, i) => {
+      const b = pg.querySelector(".bar-stamp");
+      if (!b || (b.id === "stampBtn") === (i === cur)) return;
+      if (i === cur) b.id = "stampBtn";
+      else b.removeAttribute("id");
+    });
   }
 
   // The trip was taken off this phone (a refused key, Forget this phone: the
@@ -1584,14 +1832,13 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     count.replaceChildren();
     count.hidden = true;
     todayKey.hidden = true;
-    stampBtn.hidden = true;
-    stampN.textContent = "";
-    bar.classList.remove("has-stamp");
-    stampBtn.removeAttribute("aria-label");
-    stampBtn.classList.remove("is-lit");
+    themes = [];
+    mat = null;
+    showRunning();
   }
 
   function render(s) {
+    const was = standing(s);
     showDemo();
     drawDoor(s, clock.now());
     if (s.status === "nokey") {
@@ -1634,9 +1881,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const strip = stripFor(s, nowMs, { here, pinOf: (id) => pinOn(storage, id), owed: () => (moneyOn() ? settleState(s) : null) });
     if (strip && viewer) strip.key = null;
     board.update(strip);
-    folioAt = { strip, nowMs, tz: tzOf(s) };
-    plate.dataset.sub = plateLine(TRIP_PLACE, s.trip.start);
-    showFolio();
+    clockTz = tzOf(s);
     const left = rail.scrollLeft;
     const spot = focusSpot();
 
@@ -1662,13 +1907,19 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         // B3: the last page also carries the "– 30 –" end mark; the look shows it (.pg.is-end) from the last stop.
         const end = i === days.length - 1 ? endMarkEl() : null;
         if (end) foot.append(end);
-        // The menu's foot (lane D): the house line, then the card's date printed in full.
-        foot.append(el("p", "d-close", houseLine(date, i, days.length)), el("p", "d-dated", datedLine(date)));
+        // The menu's foot (lane D): the house line, the card's date printed in full, the house's name, and the
+        // Placemat key.
+        const mat1 = el("div", "d-mat");
+        mat1.hidden = true;
+        mat1.append(matKeyEl());
+        foot.append(el("p", "d-close", houseLine(date, i, days.length)), el("p", "d-dated", datedLine(date)), el("p", "d-plate", APP_NAME), mat1);
         card.append(foot);
         return pg;
       }));
       drawPager();
+      drawMat();
     }
+    themes = days.map((d) => (typeof d.main === "string" ? d.main.trim() : ""));
     states = days.map((d) => dayState(d.date, now.date));
     ahead = days.map((d) => (toGo > 0 ? daysToGo({ start: d.date, tz }, nowMs, now.date) : 0));
 
@@ -1712,8 +1963,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         outSpot: outStop && hasSpot(outStop) ? spotWords(outStop) : "",
         // Only today's ticket changes with the minute.
         minutes: state === "today" ? now.minutes : null,
-        tripName: s.trip.name,
-        // The quiet line (version 13): the day's sunset and the dollar (only with the backend's rate).
+        // The line of facts at the foot: the day's sunset and the dollar (only with the backend's rate).
         sunset: sunsetAt(day.date, TRIP_CENTRE, tz) || "",
         rate: viewer ? "" : rateLine(s.rateToday),
       };
@@ -1731,8 +1981,9 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         model.me = s.me;
       }
       // The meal line (option B): the day's three meals from the Meals tab, and
-      // which is next on today's ticket (moves twice a day at most).
-      const meals = viewer ? null : mealsFor(s.meals, day.date);
+      // which is next on today's ticket (moves twice a day at most). The hotel's free
+      // breakfast stands first, read from the note of the stay slept in the night before.
+      const meals = viewer ? null : withHotelBreakfast(mealsFor(s.meals, day.date), stays, day.date);
       if (meals) {
         model.meals = meals;
         model.mealNow = mealNow(state, now.minutes);
@@ -1781,15 +2032,12 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         }
         if (Object.keys(tix).length) model.tix = tix;
         // The night's stay with a booking: how it stands and the key-tag chip on its line,
-        // with that ticket's own night (today's, before 04:00, last night's).
+        // (what its line on the day says; its nights are the hotel card's).
         const m = model.stay && tickets.stayMark ? tickets.stayMark(model.stay, s) : null;
-        if (m) model.stayTag = { ...m, ...nightOf(model.stay, { today: day.date, minutes: day.date === now.date ? now.minutes : NIGHT_ENDS_MIN }) };
+        if (m) model.stayTag = m;
         const em = model.eve && model.eve.stay && tickets.stayMark ? tickets.stayMark(model.eve.stay, s) : null;
-        if (em) model.eve.stayTag = { ...em, ...nightOf(model.eve.stay, { today: model.eve.date, minutes: model.eve.state === "today" ? now.minutes : NIGHT_ENDS_MIN }) };
+        if (em) model.eve.stayTag = em;
       }
-      // The night, on the facts line and the Tonight row: the stay's own night, else home on the last night.
-      const nightOn = model.stay ? (model.stayTag ? model.stayTag : nightOf(model.stay, { today: day.date, minutes: NIGHT_ENDS_MIN })) : null;
-      model.night = nightOn ? nightsLong(nightOn) : i === days.length - 1 ? "Home tonight" : "";
       // Your next ticket as a block in the page (version 13): on today's page during the trip, on the
       // first day's page before it; never where the next stop already holds that ticket with its key.
       if (!viewer && nt && (state === "today" || (model.eve && model.eve.state === "today") || (toGo > 0 && i === 0))) {
@@ -1825,7 +2073,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       const sig = JSON.stringify(model);
       if (sigs.get(day.date) === sig) return;
       sigs.set(day.date, sig);
-      const fresh = ticketEl(model, { home: homeWords(nowMs) });
+      const fresh = ticketEl(model, { here: hereWords(nowMs), home: homeWords(nowMs) });
       for (const r of fresh.querySelectorAll(".r[data-id]")) drawn.set(r, r.outerHTML);
       const pg = rail.children[i];
       const old = tkOf(pg);
@@ -1850,6 +2098,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       // coming to it on a later day moves the rail on (R32).
       if (!timer) leftOn = now.date;
       jump(openDayIndex({ ...s.trip, tz }, days, nowMs, now.date));
+      awaitLoad(s, !s.loads);
+      drawnStops = s.stops;
       return;
     }
     // Keep the day in view where it was, without animation.
@@ -1860,6 +2110,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // glide there, between two days, with no snap and no scrollend).
     else if (rail.scrollLeft !== left) goDay(cur);
     else showDay();
+    stand(was, s);
+    drawnStops = s.stops;
   }
 
   const tzOf = (s) => s.trip.tz || TRIP_TZ;
@@ -2016,6 +2268,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       if (same) keptDay = true;
     },
     arrival,
+    // The new day's edition is gone: today's page, placed (js/views/edition.js).
+    rest: () => place(true),
     goStop,
     // The frame prompt: js/app.js draws it (a frame) or takes it away (null), only at an open.
     frameSlip: (f) => frameSlip(f || null),

@@ -68,9 +68,11 @@ const who = (page, n) => page.evaluate((i) => {
 const stampsDrawn = (page) => page.locator("#bookGrid .bk-st").count();
 
 // The Placemat key's tap target, in px: how far a tap above and below the drawn pill still lands on it
-// (version 13: a 36 px outlined pill whose ::before reaches 5 px past it, css/look-sunday.css).
+// (a 38 px outlined pill whose ::before reaches past it, css/look-sunday.css).
+// Brought to the middle first: it is at the day's foot (version 16).
 const target = (page) => page.evaluate(() => {
   const b = document.getElementById("stampBtn");
+  b.scrollIntoView({ block: "center" });
   const r = b.getBoundingClientRect();
   const x = r.left + r.width / 2;
   const on = (y) => b.contains(document.elementFromPoint(x, y));
@@ -88,7 +90,7 @@ module.exports = [
       await ready(page, { defs: [] });
       assert.equal(await visible(page, "#stampBtn"), false);
       assert.equal(await page.locator(".tk-stampline, #stampBtn.is-lit").count(), 0);
-      assert.equal(await visible(page, "#dayCount"), true);
+      assert.equal(await visible(page, "#allDaysKey"), true);
       assert.ok((await page.locator("#rail .tk").count()) > 0);
     },
   },
@@ -460,7 +462,7 @@ module.exports = [
         const btn = document.getElementById("stampBtn").getBoundingClientRect();
         const sq = [...document.querySelectorAll("#pager .sq")].map((e) => e.getBoundingClientRect());
         const tk = document.querySelector('#rail .pg[data-date="2037-12-12"] .tk').getBoundingClientRect();
-        const count = document.getElementById("dayCount").getBoundingClientRect();
+        const day = document.querySelector("#vDays .bar-3").getBoundingClientRect();
         return {
           docScroll: document.documentElement.scrollWidth > innerWidth,
           daysScroll: days.scrollWidth > days.clientWidth,
@@ -468,7 +470,7 @@ module.exports = [
           btnIn: btn.left >= 0 && btn.right <= innerWidth,
           squares: sq.length,
           squaresIn: sq.every((r) => r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight),
-          countIn: count.left >= 0 && count.right <= innerWidth,
+          dayIn: day.left >= 0 && day.right <= innerWidth,
           ticketTop: Math.round(tk.top),
           ticketIn: tk.top >= 0 && tk.top < innerHeight - 150,
         };
@@ -477,7 +479,7 @@ module.exports = [
       assert.equal(m.daysScroll, false, JSON.stringify(m));
       const t = await target(page);
       assert.ok(t.w >= 44 && t.h >= 44, "a 44 px tap target: " + JSON.stringify(t));
-      assert.equal(m.btnIn && m.countIn, true, JSON.stringify(m));
+      assert.equal(m.btnIn && m.dayIn, true, JSON.stringify(m));
       assert.equal(m.squares, 11);
       assert.equal(m.squaresIn, true, JSON.stringify(m));
       assert.equal(m.ticketIn, true, JSON.stringify(m));

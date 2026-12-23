@@ -364,7 +364,9 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // checkedAt (#146): when this phone last knew it had the trip's latest:
     // a load, a rev check that found nothing new, or our own write moving rev
     // on by exactly one. What "Up to date HH:MM" says. loadedAt stays the last
-    // full load (the rate's day and ready for no signal read it).
+    // full load (the rate's day and ready for no signal read it). loads: how many loads have landed since the
+    // page started (0: what is shown is the saved trip).
+    loads: 0,
     loadedAt: null, checkedAt: null, seenAt: null, lastChange: null, notice: null, setAside: [], noRate: [], keyRefused: false, tripProblem: null,
     // linkKept: a key is stored but no trip has loaded in this storage yet, and
     // the load got no answer (a link pasted with no signal, or a relaunch still
@@ -1484,6 +1486,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     for (const s of settled) if (s.seq > startSeq) putBase(s.kind, copy(s.item));
     settled = settled.filter((s) => s.seq > startSeq);
     state.rev = r.rev;
+    state.loads += 1;
     state.loadedAt = now();
     state.checkedAt = state.loadedAt;
     state.status = "ready";

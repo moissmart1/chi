@@ -171,15 +171,32 @@ module.exports = [
       if (still) await page.emulateMedia({ reducedMotion: "reduce" });
       const { release } = await ticketUp(page, { hold: true });
       await tapStopped(page, 3, 0.05, { quiet: true });
+      await page.evaluate(() => {
+        const plain = globalThis.requestAnimationFrame, held = [];
+        globalThis.requestAnimationFrame = (f) => held.push(f);
+        globalThis.__letFrames = () => {
+          globalThis.requestAnimationFrame = plain;
+          for (const f of held.splice(0)) f(performance.now());
+        };
+      });
       release();
       await threeCodes(page);
-      // The clock stands, so the redraw's frame has not run.
-      await page.evaluate(() => document.querySelector("#tix .who3 button:nth-child(2)").click());
+      // The tap, and the redraw's frame straight after it, as on a phone: before the browser's slide has moved.
+      // The page's clock stands but the browser's slide does not. Let through from here, the frame came whenever this
+      // process got to it, part of the way through the slide; Chrome adds the rest of a slide to a place written then,
+      // and the code stood up to 50 px out (GitHub, Dec 23). A phone's own frames never come so.
+      await page.evaluate((still) => {
+        document.querySelector("#tix .who3 button:nth-child(2)").click();
+        if (!still) globalThis.__letFrames();
+      }, still);
       if (still) { // there at once, its scrollend too, before that frame
         await flush(page, 1);
-        await page.evaluate(() => document.querySelector("#tix [data-pp]").dispatchEvent(new Event("scrollend")));
+        await page.evaluate(() => {
+          document.querySelector("#tix [data-pp]").dispatchEvent(new Event("scrollend"));
+          globalThis.__letFrames(); // now the frame
+        });
       }
-      await page.clock.runFor(1000); // now the frame
+      await page.clock.runFor(1000); // the stillness timer, where no scrollend comes
       await flush(page, 1);
       await endsOn(page, 1);
     },

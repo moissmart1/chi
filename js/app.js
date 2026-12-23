@@ -53,9 +53,9 @@ import { tabName } from "./todos.js";
 import { rollingCount } from "./fx.js";
 import { createUpdater, otherVersionIn } from "./update.js";
 import { APP_VERSION } from "./config.js";
-import { isWide, onWide } from "./shape.js";
+import { isWide, onWide, daysKey } from "./shape.js";
 import { createWhere } from "./where.js";
-import { createKeep, fetchMissing, isFetching, ticketMark, stayMark, whoseOf, sameName, fetchesAll, pruneKeep, readKept } from "./tickets.js";
+import { createKeep, fetchMissing, isFetching, ticketMark, stayMark, whoseOf, bookingOnly, sameName, fetchesAll, pruneKeep, readKept } from "./tickets.js";
 import { createPhotoKeep } from "./photokeep.js";
 import { createPhotoDesk, INDEX_STALE_MS, PHOTO_BACKGROUND_ACTIONS } from "./photos.js";
 import { mountPhotoDesk } from "./views/photodesk.js";
@@ -776,7 +776,7 @@ function start() {
     ready: { model: () => ready.model(), subscribe: (fn) => ready.subscribe(fn) },
     isBusy: popBusy,
     // Never at the door (js/stamppop.js popQuiet, #183): the person's next ticket within 3 hours; for a day
-    // stamp also the hour after one, and arrival night from the trip's first day on.
+    // stamp also the hour after one, arrival night from the trip's first day on, and every night before 04:00.
     quiet: (due) => popQuiet(store.state, Date.now(), (x) => !!keep && keep.have(x), due.kind),
     owner: () => tripCheck.owner(),
     // Put down: a board that waited for it is tried now (moments, below).
@@ -797,7 +797,7 @@ function start() {
       if (viewer()) return;
       stub.close(false);
       const back = document.querySelector('#rail .r-fr[data-frame="' + n + '"]');
-      openPhotoDesk(back || document.getElementById("dayCount"), { frame: n });
+      openPhotoDesk(back || daysKey(), { frame: n });
     },
     onAdd: (id) => {
       closeForDays();
@@ -1367,7 +1367,11 @@ function start() {
     const people = (s.people || []).filter((p) => p && typeof p.name === "string");
     const me = typeof s.me === "string" ? s.me : "";
     const w = whoseOf(stop, (s.tickets || []).filter((t) => t && t.stop === stop.id), me, people.map((p) => p.name));
-    if (!w) return m;
+    if (!w) {
+      // A booking for one traveller, seen on another's phone: whose it is.
+      const only = m.kind === "bk" ? bookingOnly(stop, people.map((p) => p.name)) : "";
+      return only && me && !sameName(only, me) ? { ...m, other: only } : m;
+    }
     const out = { ...m, whose: { kind: w.kind, seat: w.seat, count: w.count } };
     if (w.kind === "mine") {
       const p = people.find((x) => sameName(x.name, me));
@@ -1522,7 +1526,7 @@ function start() {
   const sunday = isSunday();
   const vDays = document.getElementById("vDays");
   const punch = sunday
-    ? mountEdition(vDays, { ticketAt: days.ticketAt, onEnd: () => frameAfter(), hourOf: (ms) => Math.floor(tripClock(ms, store.state.trip && store.state.trip.tz ? store.state.trip.tz : TRIP_TZ).minutes / 60) })
+    ? mountEdition(vDays, { ticketAt: days.ticketAt, rest: days.rest, onEnd: () => frameAfter(), hourOf: (ms) => Math.floor(tripClock(ms, store.state.trip && store.state.trip.tz ? store.state.trip.tz : TRIP_TZ).minutes / 60) })
     : mountPunch(vDays, { ticketAt: days.ticketAt, onEnd: () => frameAfter() });
   let punchWaits = false; // tried while a stamp was up: tried again when it is put down
   let punchTimer = 0;
@@ -1895,8 +1899,9 @@ function start() {
       if (!still(1000)) return squaresSoon();
       const pager = document.getElementById("pager");
       if (pager && pager.querySelectorAll(".sq").length >= 2) tip("squares", pager, "below");
-      // The day-number tag (#190) takes its turn once the squares tag is spent (one tag at a time).
-      if (!tipsOff && !tipDue("squares")) tip("dayCount", document.getElementById("dayCount"), "below");
+      // The day-number tag (#190) takes its turn once the squares tag is spent (one tag at a time), or where that
+      // one has no room (js/views/tips.js place).
+      if (!tipsOff && (!tipDue("squares") || !tips.current())) tip("dayCount", daysKey(), "below");
     }, 1500);
   };
   // The receipt's Find tag: Money shown, six lines or more, the Find line whole inside the phone. Looked at on a tab change,
@@ -1947,8 +1952,8 @@ function start() {
     findItemSoon();
   });
   phone.addEventListener("click", (ev) => {
-    if (ev.target.closest("#pager .sq, #dayCount")) tips.used("squares");
-    if (ev.target.closest("#dayCount")) tips.used("dayCount");
+    if (ev.target.closest("#pager .sq, #dayCount, #allDaysKey")) tips.used("squares");
+    if (ev.target.closest("#dayCount, #allDaysKey")) tips.used("dayCount");
     // Got it on the squares tag: the day-number tag may follow.
     else if (ev.target.closest(".tip button")) squaresSoon();
   });

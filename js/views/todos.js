@@ -59,9 +59,10 @@ import { doneMarkSVG } from "../stamp.js";
 import { wetInk, rollingCount } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { tapOnRelease } from "./tap.js";
-import { clock as hhmm, localDay, dayHead } from "../format.js";
-import { homeToday, slipNo, dueLine, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
+import { clock as hhmm, localDay, dayHead, held } from "../format.js";
+import { homeToday, slipNo, dueLine, eventDay, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
 import { paintInk, todayInk } from "./sheetink.js";
+import { daysKey } from "../shape.js";
 
 // How long a just-ticked row stays stamped in place, at the least.
 const HOLD_MS = 1600;
@@ -228,12 +229,19 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     return v ? v.length + v.slice(-24) : "";
   };
 
+  // The thing itself is over: the day its words name has gone, or the trip has.
+  function passed(t, today) {
+    const trip = store.state.trip;
+    const day = eventDay(t, trip);
+    return (!!day && today > day) || (!!trip && !!trip.end && today > trip.end);
+  }
+
   function dueEl(t, today) {
-    const d = dueLine(t.bookBy, today);
+    const d = dueLine(t.bookBy, today, passed(t, today));
     if (!d) return null;
     const line = el("span", "bw-due" + (d.state === "late" ? " is-late" : ""));
     line.dataset.due = d.state;
-    line.append(d.lead + " ", d.strong ? el("b", "", d.date) : d.date, " · " + d.tail);
+    line.append(d.lead + " ", d.strong ? el("b", "", d.date) : d.date, d.tail ? " · " + d.tail : "");
     return line;
   }
 
@@ -256,7 +264,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const label = el("span", "rv-l");
     label.append(el("span", "bw-no", slipNo(t.id, position)), " · Booking");
     label.setAttribute("aria-hidden", "true");
-    head.append(label, el("span", "bw-n", t.item));
+    head.append(label, el("span", "bw-n", held(t.item)));
     const due = dueEl(t, today);
     if (due) head.append(due);
     const w = waitsOn(t, people);
@@ -275,7 +283,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const more = el("div", "bw-more");
     more.id = moreId;
     const inner = el("div");
-    if (t.note) inner.append(el("p", "bw-note", t.note));
+    if (t.note) inner.append(el("p", "bw-note", held(t.note)));
     const ctl = el("div", "bw-ctl");
     // On the phone only a plain https address becomes a link.
     const safe = safeHref(t.link);
@@ -306,7 +314,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     inner.append(ctl);
     more.append(inner);
     r.append(stub(t.id, position, ...stubMarks(t, w)), head, more);
-    drawn.set(r, JSON.stringify(["o", t.id, slipNo(t.id, position), t.item, t.bookBy, today, t.note, href, t.claimedBy, me, personal, picKey(t.claimedBy), !!t.pending, t.who, w, w.names.map(picKey)]));
+    drawn.set(r, JSON.stringify(["o", t.id, slipNo(t.id, position), t.item, t.bookBy, today, t.note, href, t.claimedBy, me, personal, picKey(t.claimedBy), !!t.pending, t.who, w, w.names.map(picKey), passed(t, today)]));
     return r;
   }
 
@@ -315,7 +323,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const r = el("div", "bw-r is-open is-landed");
     r.dataset.id = t.id;
     const head = el("div", "bw-b");
-    head.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
+    head.append(el("span", "bw-n", held(t.item)), el("span", "bw-due", tickedLine(t)));
     const more = el("div", "bw-more");
     const inner = el("div");
     const ctl = el("div", "bw-ctl");
@@ -346,7 +354,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     const r = el("div", "bw-d");
     r.dataset.id = t.id;
     const main = el("div", "bw-dm");
-    main.append(el("span", "bw-n", t.item), el("span", "bw-due", tickedLine(t)));
+    main.append(el("span", "bw-n", held(t.item)), el("span", "bw-due", tickedLine(t)));
     if (plannerPending(t)) main.append(el("p", "bw-pl", PENDING));
     // Any tick made in the app, by either person, on any visit, can be taken
     // back (store.untickTodo, the Chicago app's Not booked after all); one the
@@ -502,7 +510,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     if (!show) {
       // Focus in the list goes to the day counter before the list goes.
       if (!section.hidden && section.contains(document.activeElement)) {
-        const head = document.getElementById("dayCount");
+        const head = daysKey();
         if (head) head.focus({ preventScroll: true });
       }
       section.hidden = true;

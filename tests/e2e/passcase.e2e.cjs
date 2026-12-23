@@ -9,7 +9,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept } = require("./helpers.cjs");
+const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept, touchBoxes, inset } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Pictures of the case are taken only when MAT_TAB_SHOTS names an output folder.
@@ -55,7 +55,8 @@ function seed({ items = ITEMS, stops = true, stay = false } = {}) {
 
 // A backend with every kind of ticket, its Before list pulled five minutes ago.
 // The picture on the tea ceremony is refused when this phone asks for it, so it stays "needs signal once".
-async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay = false } = {}) {
+// refused: false: that one comes too, and no line about it stands over the tab.
+async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay = false, refused = true } = {}) {
   const backend = makeBackend(seed({ items, stay }), { now: nowMs - 300000 });
   const as = (action, args, actor = "Aron") => backend.fake({ key: KEY, actor, action, args });
   if (items) assert.equal((await as("syncTodos", {}, "Mika")).ok, true);
@@ -74,7 +75,8 @@ async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay
     await add(SKY, "Mika", "Car 7 · 10A", 1, png(300, 300, 11));
     await add(SKY, "Aron", "Car 7 · 10B", 1, png(300, 300, 23));
     await add(SKY, "Tess", "Car 7 · 10C", 1, png(300, 300, 37));
-    tea = (await add(TEA, "", "", 1, png(300, 300, 71))).id;
+    const picture = (await add(TEA, "", "", 1, png(300, 300, 71))).id;
+    if (refused) tea = picture;
     await as("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "MIKA", tkPeople: "3" } });
     await add(EXPRESS, "", "", 1, png(300, 300, 81));
   }
@@ -89,7 +91,7 @@ async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay
 // Opens the app on Days and waits for the trip; on a trip day, for the Tickets key.
 async function ready(page, opts = {}) {
   const backend = opts.backend || (await caseBackend(opts));
-  await open(page, { backend, nowMs: opts.nowMs || NOON12, tab: "days", ...(opts.look === false ? { look: false } : {}) });
+  await open(page, { backend, nowMs: opts.nowMs || NOON12, tab: "days", ...(opts.look === false ? { look: false } : {}), ...(opts.own ? { own: opts.own } : {}) });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
@@ -433,13 +435,183 @@ cases.push({
   async run({ page }) {
     await ready(page, { tickets: false, items: null });
     await goTickets(page);
-    await expectText(page, "#pcWin .pc-none", "No tickets on any stop yet.Open a stop, tap Edit, then add it under Ticket.");
+    await expectText(page, "#pcWin .pc-none", "No tickets yet.To add a ticket picture, open a stop, tap Edit, then add it under Ticket.");
     assert.equal(await page.$("#pcShow"), null);
     assert.equal(await page.$(".pc-slots"), null);
     assert.equal(await page.$("#pcSlip"), null, "nothing open in Before: no slip");
     assert.equal(await visible(page, "#ticketsN"), false);
     assert.equal(await page.$(".pc-come"), null, "nothing to come: no count");
     await shot(page, "phone-empty.png");
+  },
+});
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  cases.push({
+    name: "a booking and no ticket picture, at " + viewport.width + ": Tickets names the booking and Show booking opens it in one tap, with no signal",
+    viewport,
+    async run({ page }) {
+      const backend = await caseBackend({ tickets: false, items: null });
+      assert.equal((await backend.call("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "MIKA" } })).ok, true);
+      await ready(page, { backend });
+      backend.failWith = "network";
+      await page.context().setOffline(true);
+      await goTickets(page);
+      await expectText(page, ".pc-case > .pc-foil", "Next bookingToday");
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#pcWin .pc-none > *")].map((n) => n.textContent)), ["Dinner", "Sat Dec 12 · 19:00", "Booking ref TEST-0412 · under MIKA"]);
+      await expectText(page, ".pc-say", "To add a ticket picture, open a stop, tap Edit, then add it under Ticket.");
+      assert.equal(await page.$("#pcShow"), null, "no Show ticket");
+      assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
+      assert.deepEqual((await tapTargets(page, "#vTickets button")).small, [], "every control at least 44 px each way");
+      await shot(page, "next-booking-" + viewport.width + ".png");
+      await page.click('.pc-show[data-act="booking"]');
+      await atRest(page, "#bks", { message: "the booking sheet opens" });
+      assert.match(await text(page, "#bks"), /TEST-0412/);
+      await page.click("#bksDone");
+      await atRest(page, "#bks", { open: false });
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "booking", "focus back on Show booking");
+      await page.context().setOffline(false);
+    },
+  });
+}
+
+cases.push({
+  name: "tonight's booking stands over a ticket for a later day; two hours after its time it goes",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const at = Date.parse("2037-12-12T18:30:00-06:00"); // the day's tickets are behind; Dinner is a booking at 19:00
+    const backend = await ready(page, { nowMs: at });
+    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await goTickets(page);
+    const foils = () => page.evaluate(() => [...document.querySelectorAll(".pc-case > .pc-foil")].slice(0, 2).map((f) => f.textContent));
+    assert.deepEqual(await foils(), ["Next bookingToday", "Next ticketSun Dec 13"]);
+    assert.equal(await page.evaluate(() => document.querySelector(".pc-case > .pc-win .pc-none b").textContent), "Dinner");
+    await expectText(page, "#pcWin .pc-title", "Limited express to Nara");
+    await shot(page, "booking-first.png");
+    await advance(page, backend, 150 * 60 * 1000); // 21:00
+    await until(async () => (await foils())[0] === "Next ticketNothing left today", "the booking is over");
+  },
+});
+
+cases.push({
+  name: "another traveller's booking says whose and where yours is, at 320; on their own phone it reads as theirs",
+  viewport: { width: 320, height: 568 },
+  async run({ page, newPhone }) {
+    const backend = await caseBackend({ tickets: false, items: null });
+    assert.equal((await backend.call("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "ARON", tkPeople: "Aron" } })).ok, true);
+    const lines = (p) => p.evaluate(() => [...document.querySelectorAll("#pcWin .pc-none > *")].map((n) => n.textContent));
+    await ready(page, { backend, own: "Mika" });
+    await goTickets(page);
+    assert.deepEqual(await lines(page), ["Dinner", "Sat Dec 12 · 19:00", "Aron’s booking · TEST-0412", "This is Aron’s booking. Yours is in your own email."]);
+    assert.equal(await page.getAttribute('.pc-show[data-act="booking"]', "aria-label"), "Show booking: Dinner, Aron’s booking");
+    assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
+    await shot(page, "next-booking-other.png");
+    const own = await newPhone();
+    await ready(own, { backend, own: "Aron" });
+    await goTickets(own);
+    assert.deepEqual(await lines(own), ["Dinner", "Sat Dec 12 · 19:00", "Booking ref TEST-0412 · under ARON"]);
+  },
+});
+
+cases.push({
+  name: "a booking that has begun gives way to the next one 30 minutes before it, with the tab open",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const at = Date.parse("2037-12-12T18:00:00-06:00");
+    const backend = await caseBackend({ nowMs: at, tickets: false, items: null });
+    const patch = async (id, p) => assert.equal((await backend.call("updateStop", { id, patch: p })).ok, true);
+    await patch(TEA, { tkRef: "TEST-0417" }); // 17:00, begun
+    await patch(DINNER, { tkRef: "TEST-0412" }); // 19:00
+    await ready(page, { backend, nowMs: at });
+    await goTickets(page);
+    const name = () => page.evaluate(() => document.querySelector(".pc-case .pc-none b").textContent);
+    assert.equal(await name(), "Tea ceremony", "18:00: the two hours are not up");
+    await advance(page, backend, 31 * 60 * 1000);
+    await until(async () => (await name()) === "Dinner", "18:31: dinner is near");
+  },
+});
+
+cases.push({
+  name: "a booking today with no time stands over today's timed ticket, both on the first screen",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    // Every picture comes: the 45 px line about one that could not is not part of what this measures.
+    const backend = await caseBackend({ refused: false });
+    assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { tkRef: "TEST-0418" } })).ok, true); // Buy gloves
+    await ready(page, { backend });
+    await kept(page, [MEIJI, LUNCH, SKY, TEA, EXPRESS]);
+    await goTickets(page);
+    await until(() => page.evaluate(() => !document.getElementById("phone").classList.contains("net-on")), "no line over the tab");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".pc-case .pc-none")].map((b) => b.textContent)), ["Buy glovesSat Dec 12Booking ref TEST-0418"]);
+    await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+    const [show, nav] = await page.evaluate(() => [document.getElementById("pcShow").getBoundingClientRect().bottom, document.getElementById("nav").getBoundingClientRect().top]);
+    assert.ok(show <= nav, "Show ticket is above the bar: " + show + " of " + nav);
+  },
+});
+
+// The same with the line about a missing picture up: the tab starts 45 px lower, and Show ticket still stands
+// whole above the bar, on both sizes of phone the owner's trip is on.
+for (const viewport of [{ width: 390, height: 844 }, { width: 393, height: 852 }]) {
+  cases.push({
+    name: "a booking today with no time over today's timed ticket, the status line up, at " + viewport.width + " × " + viewport.height + ": Show ticket stands whole above the bar",
+    viewport,
+    async run({ page }) {
+      const backend = await caseBackend();
+      assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { tkRef: "TEST-0418" } })).ok, true); // Buy gloves
+      await ready(page, { backend });
+      await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+      await goTickets(page);
+      await picturesIn(page);
+      await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+      assert.equal(await page.evaluate(() => document.querySelectorAll(".pc-case .pc-none").length), 1, "the booking stands over it");
+      const g = await page.evaluate(() => {
+        const r = document.getElementById("pcShow").getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
+        return { bottom: r.bottom, nav: document.getElementById("nav").getBoundingClientRect().top, own: !!at && !!at.closest("#pcShow"), scrolled: document.getElementById("vTickets").scrollTop };
+      });
+      assert.equal(g.scrolled, 0, "read from the top of the tab");
+      assert.ok(g.bottom <= g.nav && g.own, "Show ticket is above the bar: " + JSON.stringify(g));
+    },
+  });
+}
+
+// The same on the owner's phone (a Home Screen icon, 59 and 34 points of inset), the booking's name, reference and
+// the name it is under all long: only that last one is cut, on one line, and the booking's own card has it whole.
+cases.push({
+  name: "a long booking today over today's timed ticket, the status line up, at 393 × 852 with the phone's insets: Show ticket stands whole above the bar, only the name it is under is cut",
+  viewport: { width: 393, height: 852 },
+  async run({ page }) {
+    const TITLE = "Made-up winter lantern show, late entry";
+    const REF = "TEST-0418-7731-QX";
+    const UNDER = "Mika Example-Samplewood, a party of two at the late door"; // three lines with its reference, were it whole
+    const backend = await caseBackend();
+    assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { title: TITLE, tkRef: REF, tkName: UNDER } })).ok, true);
+    await inset(page, 59);
+    await ready(page, { backend });
+    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await goTickets(page);
+    await picturesIn(page);
+    await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+    const g = await page.evaluate(() => {
+      const r = document.getElementById("pcShow").getBoundingClientRect();
+      const box = document.querySelector(".pc-case .pc-none"), under = box.querySelector(".pc-under");
+      const lines = (n) => { const g = document.createRange(); g.selectNodeContents(n); return new Set([...g.getClientRects()].map((c) => Math.round(c.top))).size; };
+      const cut = [...box.querySelectorAll("b, span")].filter((n) => getComputedStyle(n).display !== "inline" && n.scrollWidth > n.clientWidth + 1).map((n) => n.className);
+      const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
+      return { bottom: r.bottom, nav: document.getElementById("nav").getBoundingClientRect().top, own: !!at && !!at.closest("#pcShow"),
+        text: [...box.children].map((n) => n.textContent), under: under ? lines(under.lastChild) : 0, cut, dot: under && under.querySelector("i") ? Math.round(under.querySelector("i").getBoundingClientRect().right - box.getBoundingClientRect().left) : null, net: document.getElementById("net").getBoundingClientRect().height };
+    });
+    assert.deepEqual(g.text, [TITLE, "Sat Dec 12", "Booking ref " + REF + " · under " + UNDER]);
+    assert.ok(g.net >= 44, "the status line is up: " + g.net);
+    assert.ok(g.bottom <= g.nav && g.own, "Show ticket is above the bar: " + JSON.stringify(g));
+    assert.equal(g.under, 1, "whom it is under is one line");
+    assert.equal(g.dot, 0, "the dot between them is out of the box, where it is cut off: the name starts a line of its own");
+    assert.deepEqual(g.cut.filter((c) => c !== "pc-under"), [], "nothing else is cut");
+    // Its own card has the whole of it, uncut.
+    await page.click('.pc-case .pc-show[data-act="booking"]');
+    await until(() => page.evaluate((u) => {
+      const n = [...document.querySelectorAll("body *")].reverse().find((x) => !x.closest(".pc-case") && x.getClientRects().length && x.textContent.includes(u));
+      return !!n && (getComputedStyle(n).display === "inline" || n.scrollWidth <= n.clientWidth + 1);
+    }, UNDER), "the booking's own card has the whole name");
   },
 });
 
@@ -810,12 +982,20 @@ cases.push({
     assert.deepEqual(r, { lines: 2, w: 84, h: 84, key: true, refWhole: true });
     assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
     await shot(page, "125-320.png");
+    // The whole booking ref on the key at the next narrow widths too.
+    for (const width of [344, 360, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      const ref = await page.evaluate(() => { const n = document.querySelector("#pcShow .pc-ref"); return [innerWidth, n.scrollWidth, n.clientWidth]; });
+      assert.ok(ref[0] === width && ref[1] <= ref[2] + 1, "the whole ref at " + width + ": " + ref);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
     await page.click("#pcWin .pc-tk");
     await stubUp(page);
     await torn(page);
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
-    const b = await page.evaluate(() => [...document.querySelectorAll("#tix button")].filter((x) => x.getClientRects().length > 0).map((x) => x.getBoundingClientRect()).filter((x) => x.height < 44).length);
-    assert.equal(b, 0, "every key in the stub at least 44 px tall");
+    // What a finger can hit, not what is drawn: the pills are 36 and 38 px (version 16).
+    const b = (await touchBoxes(page, "#tix button")).filter((x) => x.h < 44);
+    assert.deepEqual(b, [], "every key in the stub at least 44 px to touch");
     await closeStub(page);
   },
 });

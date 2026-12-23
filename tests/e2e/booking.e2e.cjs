@@ -326,8 +326,17 @@ cases.push({
     assert.equal(await page.getAttribute("#ticketsBtn", "aria-label"), "Tickets, 1 still to come today");
     await page.click("#ticketsBtn");
     await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active")), "the Tickets tab");
-    const words = await page.evaluate(() => document.getElementById("vTickets").innerText);
-    assert.equal(/Lunch in Harajuku|TEST6K/.test(words), false, "no booking in the pass case");
+    // Version 15 names the next booking over the ticket: lunch at 12:30, begun and not two hours old. It is that block
+    // alone, never a ticket: in no pocket, not the window, not counted; dinner (TEST6K) waits its turn.
+    const r = await page.evaluate(() => {
+      const c = document.querySelector("#vTickets .pc-case");
+      return { foils: [...c.querySelectorAll(":scope > .pc-foil")].slice(0, 2).map((f) => f.textContent), booking: [...c.querySelectorAll(".pc-none b")].map((b) => b.textContent),
+        tickets: document.querySelector("#pcWin").innerText + [...c.querySelectorAll(".pc-slots")].map((n) => n.innerText).join(" "), words: c.innerText };
+    });
+    assert.deepEqual(r.foils, ["Next bookingToday", "Next ticketToday · 1 left"]);
+    assert.deepEqual(r.booking, ["Lunch in Harajuku"]);
+    assert.equal(/Lunch in Harajuku|TEST-1230/.test(r.tickets), false, "no booking among the tickets");
+    assert.equal(/TEST6K/.test(r.words), false, "one booking at a time");
   },
 });
 
@@ -482,6 +491,32 @@ cases.push({
     await until(() => page.evaluate((s) => !!document.querySelector(s + " .r-tk"), sp(DINNER)), "Show ticket");
     assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk0, " + s + " .r-tk0n").length, sp(DINNER)), 0, "no empty place");
     assert.equal(dinnerRow().tk_later, "later", "kept, not cleared");
+  },
+});
+
+cases.push({
+  name: "a booking for one traveller says whose on another's phone, on the row, the stop's page and the sheet; on their own it reads Booked",
+  viewport: SIZES[1].viewport,
+  async run({ page, newPhone }) {
+    const backend = await booked();
+    await as(backend, "updateStop", { id: DINNER, patch: { tkPeople: "Aron" } });
+    await ready(page, { backend, own: "Mika" });
+    await expectText(page, row(DINNER) + " .tk-mark", "Aron’s booking · TEST6K");
+    await openStop(page, DINNER);
+    await expectText(page, sp(DINNER) + " .r-bk", "Aron’s bookingTEST6K›");
+    assert.equal(await page.getAttribute(sp(DINNER) + " .r-bk", "aria-label"), "Aron’s booking, reference TEST6K. Open");
+    await expectText(page, sp(DINNER) + " .r-tk0n", "This is Aron’s booking. Yours is in your own email.");
+    await page.click(sp(DINNER) + " .r-bk");
+    await sheetUp(page);
+    await expectText(page, "#bks .r-tk0n", "This is Aron’s booking. Yours is in your own email.");
+    assert.deepEqual(await noSideways(page), { doc: true, rail: true, sheet: [] });
+
+    const own = await newPhone();
+    await ready(own, { backend, own: "Aron" });
+    await expectText(own, row(DINNER) + " .tk-mark", "Booked · TEST6K");
+    await openStop(own, DINNER);
+    await expectText(own, sp(DINNER) + " .r-bk", "BookingTEST6K›");
+    assert.equal(await own.evaluate((s) => document.querySelectorAll(s + " .r-tk0n").length, sp(DINNER)), 0);
   },
 });
 

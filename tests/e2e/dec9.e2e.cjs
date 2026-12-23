@@ -127,10 +127,10 @@ async function day0700(page) {
     const right = document.querySelector(s + " .zs").getBoundingClientRect().right;
     return [...document.querySelectorAll(s + " .zc *")].every((n) => n.getBoundingClientRect().right <= right + 0.5);
   }, D1), true, "the clocks fit");
-  // The clocks sit at the end of the head, after the date row.
-  assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-head").lastElementChild.className, D1), "zs");
+  // The clocks sit at the end of the page, after its line of facts (version 16).
+  assert.equal(await page.evaluate((s) => document.querySelector(s + " .d-facts").lastElementChild.className, D1), "zs");
   // The evening before: in the page's next section, under the head (version 13's sections), two past rows, Local time on the right.
-  assert.deepEqual(await page.evaluate((s) => [...document.querySelector(s + " .tk .d-head").children].map((n) => n.className), D1), ["tk-band", "tk-head"]);
+  assert.deepEqual(await page.evaluate((s) => [...document.querySelector(s + " .tk .d-head").children].map((n) => n.className), D1), ["tk-head"]);
   assert.equal(await count(page, D1 + " .tk .d-next > .eve"), 1, "the eve strip is in the next section");
   assert.equal(await text(page, D1 + " .eve-h"), "The evening before · Tue Dec 8Local time");
   assert.equal(await count(page, D1 + " .eve .r"), 2);
@@ -171,11 +171,11 @@ const cases = [
       assert.equal(await count(page, '#pager .sq.is-done'), 0, "nothing used yet");
       await shot(page, "day-1145.png", { top: true });
       // The minute timer moves the clocks without redrawing the ticket.
-      await page.evaluate((s) => { document.querySelector(s + " .tk-head").__kept = true; }, D1);
+      await page.evaluate((s) => { document.querySelector(s + " .tk-day").__kept = true; }, D1);
       await page.clock.fastForward(60000);
       await until(async () => (await clocks(page, D1))[0] === "11:46", "the clock moves");
       assert.deepEqual(await clocks(page, D1), ["11:46", "10:46Wed"]);
-      assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-head").__kept === true, D1), true, "the head was not redrawn");
+      assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-day").__kept === true, D1), true, "the ticket was not redrawn");
       // Tickets: the first flight in Used, the second in the window.
       await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
       await page.click("#ticketsBtn");
@@ -219,8 +219,7 @@ const cases = [
       await ready(page, et("2037-12-08T17:00"), { backend: await ticketedTwelve(et("2037-12-08T17:00")) });
       await expectText(page, "#dayCount", /^Day 1 of 12 ?tomorrow$/);
       await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
-      // Version 13: "tomorrow" is the counter's word (above); the page's kicker names the day.
-      assert.equal(await text(page, D1 + " .tk-kick"), "Arrival day · Wednesday");
+      assert.equal(await text(page, D1 + " .tk-day"), "Wed Dec 9");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks: Day 1 is not today");
       assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
       // The eve's rows judged by its own clock: the train next with its line, the inn to come.
@@ -464,17 +463,16 @@ cases.push(
     },
   },
   {
-    name: "the eve's stay with a booking carries Reference only and 1 night",
+    name: "the eve's stay with a booking says so to a reader; its nights are the hotel card's to say (version 16)",
     timezoneId: ET,
     async run({ page }) {
       await ready(page, et("2037-12-08T21:00"), { seed: withStay({ tkRef: "LK-20418" }) });
       const n = await stayRowShape(page);
       assert.equal(n.last, true);
       assert.equal(n.bk, true);
-      assert.match(n.text, /Reference only/);
-      assert.match(n.text, /1 night/);
+      assert.doesNotMatch(n.text, /Reference only|\bnight\b/i);
       // Version 13: the row says it opens (the hotel card).
-      assert.equal(n.label, "Tonight: Lakeside Airport Inn. Booking, 1 night. Open");
+      assert.equal(n.label, "Tonight: Lakeside Airport Inn. Booking. Open");
       await shot(page, "eve-stay-booked-390.png", { top: true });
       await stayOpens(page);
       await stayClosesToStrip(page);

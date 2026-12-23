@@ -321,7 +321,7 @@ module.exports = [
       await quiet(page);
       await page.reload();
       await quiet(page);
-      await page.getByRole("button", { name: /Today’s stamp is open/ }).click();
+      await page.locator("#stampBtn.is-lit").click();
       await atRest(page, "#book");
       assert.equal(await page.locator('#bookGrid .bk-cell[data-def="' + TODAY + '"].is-have').count(), 0);
       await page.click("#bookDone");
@@ -538,7 +538,22 @@ module.exports = [
     },
   },
   {
-    name: "never over the tickets: the Tickets tab showing at a 31-minute return, nothing; back on Days at the next, the stamp",
+    name: "after midnight on a later night of a stay nothing comes up over the way back to the hotel; at the next open after 04:00, that day's stamp",
+    async run({ page }) {
+      const late = Date.parse("2037-12-12T00:20:00-06:00");
+      const be = backendWith({ nowMs: late });
+      await phone(page, be, { who: "Aron", nowMs: late });
+      await quiet(page);
+      await until(() => page.evaluate(() => !!document.querySelector(".door-slip:not([hidden])")), "the way back shows");
+      await awayFor(page, be, 31 * MIN);
+      await quiet(page);
+      await awayFor(page, be, 4 * HOUR);
+      await up(page);
+      assert.equal(await page.getAttribute("#spopPress", "aria-label"), "Press the stamp for Dec 12");
+    },
+  },
+  {
+    name: "never over the tickets: the Tickets tab showing at a return, nothing; back on Days at the next, the stamp",
     async run({ page }) {
       // Dec 11 at 23:50: Not now puts off Dec 11's stamp; the returns are on Dec 12, whose stamp is due
       // (on the trip stamp zero no longer comes up, #183, so the day's stamp is what is tried).
@@ -550,7 +565,7 @@ module.exports = [
       await shut(page);
       await until(() => visible(page, "#ticketsBtn"), "the Tickets key shows");
       await page.click("#ticketsBtn");
-      await awayFor(page, be, 31 * MIN);
+      await awayFor(page, be, 5 * HOUR); // 04:50: past the night, when no day's stamp comes up
       await quiet(page);
       await page.click('#nav button[data-tab="days"]');
       await awayFor(page, be, 31 * MIN);

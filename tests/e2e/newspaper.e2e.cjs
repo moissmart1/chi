@@ -14,8 +14,7 @@ const atOpen = (page) => page.evaluate((id) => {
   const seen = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.top >= v.top - 1 && r.bottom <= bottom + 1; };
   const r = document.querySelector('#rail .r[data-id="' + id + '"]');
   return {
-    date: seen(document.querySelector("#vDays .fol-d")) && document.querySelector("#vDays .fol-d").textContent,
-    time: seen(document.querySelector("#vDays .fol-t")) && document.querySelector("#vDays .fol-t").textContent,
+    date: seen(document.querySelector("#vDays .dh-d")) && document.querySelector("#vDays .dh-d").textContent,
     next: !!r && r.classList.contains("is-next"),
     open: !!r && r.classList.contains("is-open"),
     lead: seen(r && r.querySelector(".r-nx")) && r.querySelector(".r-nx").textContent,
@@ -34,13 +33,13 @@ const nextWords = (page) => page.evaluate(() => [...document.querySelectorAll("#
 const cases = [];
 
 cases.push({
-  name: "opened at 13:10 on a trip day: the date and the time, the next stop with Next and its leave-by time, its history line and its two keys, all on screen without scrolling",
+  name: "opened at 13:10 on a trip day: the date, the next stop with Next and its leave-by time, its history line and its two keys, all on screen without scrolling",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const g = await atOpen(page);
     // Version 12: the next stop opened itself and its leave-by line and keys fell below the fold.
-    assert.equal(g.date, "Mon Dec 28");
-    assert.equal(g.time, "13:10");
+    // Version 16: no clock in the head (the phone has one); the time at home is on the day's line of facts.
+    assert.equal(g.date, "Today · Mon Dec 28");
     assert.ok(g.next, "the next stop is marked");
     assert.equal(g.open, false, "the next stop does not open by itself");
     // The " · " after Next is the look's (css/look-sunday.css .r-lv::before), not a word.
@@ -66,8 +65,8 @@ cases.push({
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const rows = await page.evaluate((date) => [...document.querySelectorAll('#rail .pg[data-date="' + date + '"] .tk .rows > *')].map((n) => n.dataset.meal || n.querySelector(".r-t").textContent), D[2]);
-    // Version 12 had a strip of three boxes over the stops.
-    assert.deepEqual(rows, ["breakfast", "09:30", "11:00", "lunch", "14:00", "16:00", "dinner", "19:00"]);
+    // Version 12 had a strip of three boxes over the stops. "Breakfast walk" is breakfast's own stop: the suggestions follow it.
+    assert.deepEqual(rows, ["09:30", "breakfast", "11:00", "lunch", "14:00", "16:00", "dinner", "19:00"]);
     await page.click('#rail .pg[data-date="' + D[2] + '"] button.r-ml[data-meal="lunch"]');
     await until(() => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open, [role=dialog]")].some((n) => /Test Soup/.test(n.textContent))), "the lunch picks open");
   },
@@ -106,8 +105,11 @@ cases.push({
   async run({ page }) {
     const backend = await ready(page, "2026-12-28T13:10:00", { width: 390, height: 640 });
     const still = async () => { let last = -1; await until(async () => { const t = await page.evaluate(() => document.getElementById("vDays").scrollTop); const same = t === last; last = t; return same; }, "the view stands still"); return last; };
+    // While the ticket's picture is on its way the strip says so, rightly, and on a slow machine that lasts: it is
+    // looked at once the picture is kept and the phone is ready.
+    await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved", 15000);
     await still();
-    assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("net-on")), false, "no strip yet");
+    assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, "no strip yet");
     // The reader goes to a place of their own on the day.
     for (const place of [0, 60]) {
       await page.evaluate((y) => document.getElementById("vDays").scrollTo(0, y), place);
@@ -164,7 +166,7 @@ cases.push({
             const r = n.getBoundingClientRect();
             if (!r.width || !r.height) continue;
             const fs = parseFloat(getComputedStyle(n).fontSize);
-            if (fs < 12) out.push("small " + fs + "px: " + t.textContent.trim().slice(0, 24));
+            if (fs < 11) out.push("small " + fs + "px: " + t.textContent.trim().slice(0, 24));
             if (r.right > pg.getBoundingClientRect().right + 1 || r.left < pg.getBoundingClientRect().left - 1) out.push("past the edge: " + t.textContent.trim().slice(0, 24));
           }
         }
@@ -173,8 +175,8 @@ cases.push({
         // The week's days: its scroll box less its padding (the room kept for the lit day's light).
         const inner = (s) => { const n = document.querySelector(s); const r = box(s); if (!r) return null; const c = getComputedStyle(n); return { l: r.l + parseFloat(c.paddingLeft), r: r.r - parseFloat(c.paddingRight), t: r.t + parseFloat(c.paddingTop), b: r.b - parseFloat(c.paddingBottom) }; };
         const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
-        const parts = { clock: box("#vDays .fol"), plate: box("#vDays .plate"), placemat: box("#stampBtn"), week: inner("#pager"), all: box("#allDaysKey") };
-        for (const [a, b] of [["clock", "plate"], ["plate", "placemat"], ["week", "all"]]) if (hit(parts[a], parts[b])) out.push(a + " meets " + b);
+        const parts = { before: box("#vDays .rh-prev"), day: box("#vDays .rh-m"), after: box("#vDays .rh-next"), plate: box("#rail .pg:has(#stampBtn) .d-plate"), placemat: box("#stampBtn"), week: inner("#pager"), all: box("#allDaysKey") };
+        for (const [a, b] of [["before", "day"], ["day", "after"], ["plate", "placemat"], ["week", "all"]]) if (hit(parts[a], parts[b])) out.push(a + " meets " + b);
         if (!parts.placemat) out.push("no Placemat key");
         return out;
       });
@@ -247,7 +249,7 @@ cases.push({
       const b = getComputedStyle(pg.querySelector(".d-card"), "::before");
       return { w: document.querySelector("#rail .pg").offsetWidth, inset: Math.round(c.left - p.left), rule: b.borderTopWidth + " " + b.borderTopStyle, events: b.pointerEvents };
     });
-    assert.deepEqual(g, { w: w0, inset: 8, rule: "2px solid", events: "none" });
+    assert.deepEqual(g, { w: w0, inset: 0, rule: "2px solid", events: "none" });
   },
 });
 

@@ -1,7 +1,6 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 /* Days: the day counter, the squares and a rail of day tickets.
-   Ported from the mockup; the day title (.tk-title), the neutral band, the
-   one-name route (.tk-route.is-one), the empty day (.r-none), the fixed-time
+   Ported from the mockup; the day's heading (.tk-day), the empty day (.r-none), the fixed-time
    mark (.r-fx), the leave-by line (.r-lv), Edit (.r-edit), ＋ Add a stop
    (.tk-add), the stay row (.tk-stay), the
    hotel card (#stay) and the day stubs of the all-days list (#allDays) are
@@ -9,7 +8,7 @@
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px var(--gr) 6px var(--gl)}
 /* Version 13: the head is drawn in two lines for the newspaper (css/look-sunday.css); this look reads them as one row. */
-.bar-1,.bar-2,.bar-clk{display:contents}
+.bar-2{display:contents}
 .bar-stamp-w{display:none}
 .bar-t{font-family:var(--narrow);font-weight:700;font-size:24px;line-height:1.05;letter-spacing:.01em}
 .bar-t i{font-family:var(--f);color:var(--dim);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
@@ -63,7 +62,7 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 /* Lane D, the menu's structure (menu B, the owner's pick, 2026-12-22): the sheets' heads, the time at a row's
    right, the first day's welcome, the house line and the card's date at its foot. The looks so far keep their own
    time column and show none of them; the menu's face shows them. */
-.d-part-h,.r-n > .r-tm,.d-welcome,.d-close,.d-dated{display:none}
+.d-part-h,.r-n > .r-tm,.d-close,.d-dated,.d-plate{display:none}
 .pg{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
 @media (any-pointer:fine){.pg.is-neighbor .tk{cursor:pointer}}
 /* The fan below swings a tall ticket's edges sideways by over 100 px; a later neighbour would paint over the current ticket's right edge. The current ticket stays above its neighbours. */
@@ -88,32 +87,14 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
     @keyframes fan{0%{transform:rotate(5deg) translateY(18px) scale(.95)}50%{transform:none}100%{transform:rotate(-5deg) translateY(18px) scale(.95)}}
   }
 }
-/* The top line: the line or city in capitals after a route square printed half in the line's colour, and "No. 3 of 7". */
-.tk-band{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:8px 12px 0 12px;border-radius:0;
-  background:none;color:var(--print);font-family:var(--narrow);font-size:13.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.tk-band>span:first-child:not(.num){display:flex;align-items:center;gap:7px}
-.tk-band>span:first-child:not(.num)::before{content:"";flex:none;width:13px;height:13px;border:1.5px solid var(--print);background:linear-gradient(135deg, var(--line) 50%, transparent 50%)}
-.tk-band>span:first-child:not(.num){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tk-band i{font-weight:600;font-size:12.5px;margin-left:6px}
 .num{display:flex;align-items:baseline;gap:3px;margin-left:auto;background:none;color:var(--print);border-radius:0;padding:0;font-family:var(--f);font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;white-space:nowrap}
 .num small{font-size:12.5px}
 .tk-head{position:relative;padding:8px 12px 12px}
 .tk-kind{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-family:var(--narrow);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
 .tk-kind i{font-weight:500;margin-left:4px}
 .fare{font-family:var(--narrow);font-size:18px;font-weight:700;letter-spacing:.02em;text-transform:none;font-variant-numeric:tabular-nums}
-.tk-route{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:12px}
-.stn{display:flex;flex-direction:column;min-width:0}
-.stn b{font-family:var(--narrow);font-weight:700;line-height:1;letter-spacing:.07em;white-space:nowrap;color:var(--print-deep)}
-.stn span{font-size:12.5px;margin-top:7px}
-.stn.to{align-items:flex-end;text-align:right}
-.stn.to b{letter-spacing:.07em;margin-right:-.07em}
-.tk-route:not(.is-one) .stn{flex:1 1 min(var(--station-width),65%);container-type:inline-size}
-.tk-route:not(.is-one) .stn>*{width:100%;margin-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* One name across the whole ticket (no route): it may wrap rather than run off. */
-.tk-route.is-one .stn b{white-space:normal;overflow-wrap:anywhere;line-height:1.05;letter-spacing:.02em}
-.arr{width:40px;height:20px;flex:none;margin-bottom:22px;fill:var(--print)}
-/* The day's own name, printed under the route like a service name. */
-.tk-title{margin-top:12px;padding-top:9px;border-top:1px solid rgba(47,74,30,.3);font-size:16px;font-weight:800;line-height:1.25;color:var(--print-deep)}
+.tk-day{margin:0;font-family:var(--narrow);font-size:22px;font-weight:700;line-height:1.1;color:var(--print-deep)}
+.tk-day b{display:block;margin-top:6px;font-family:var(--f);font-size:16px;font-weight:800;line-height:1.25}
 .tk-date{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;margin-top:12px;font-family:var(--narrow);font-size:14px;font-weight:600;letter-spacing:.04em}
 .tk-date i{font-weight:500;margin-left:4px}
 .tk-perf{position:relative;margin:0 9px;border-top:var(--perf)}
@@ -224,7 +205,9 @@ button.bar-t{border:0;background:none;padding:0;min-height:36px;min-width:0;colo
 .r-ml{display:grid;grid-template-columns:3.7em minmax(0,1fr) auto;column-gap:8px;width:100%;padding:9px 0;border:0;border-bottom:1px dotted rgba(47,74,30,.45);background:none;color:var(--print);font:inherit;text-align:left}
 .r-ml-l,.r-ml-n,.r-ml-s,.r-nx,.r-way{display:block}
 .tk-blk{display:grid;width:calc(100% - 24px);margin:10px 12px 0;padding:10px 12px;border:1.5px solid var(--print);background:none;color:var(--print);font:inherit;text-align:left}
-.tk-facts,.tk-quiet{display:flex;flex-wrap:wrap;gap:2px 12px}
+.d-facts{padding:0 12px 10px}
+.d-mat{padding:0 12px 10px}
+.tk-quiet{display:flex;flex-wrap:wrap;gap:2px 12px}
 .r-go{font-size:13.5px;font-weight:500;padding-top:8px;overflow-wrap:anywhere}
 .r-map{display:inline-block;max-width:100%;margin:9px 0 2px;background:var(--print);color:var(--stock);font-size:13px;font-weight:600;padding:8px 13px;border-radius:0;text-decoration:none;text-wrap:balance}
 .r-map:active{transform:scale(.97)}
@@ -431,7 +414,8 @@ button.bw-b:active{background:rgba(47,74,30,.06)}
 .bw-tick{display:flex;align-items:center;gap:9px;margin:4px 0 0 auto;min-height:60px;border:0;background:none;padding:0 0 0 6px;color:var(--shu);
   font-size:17px;font-weight:800;letter-spacing:.01em;border-radius:4px}
 .bw-spot{position:relative;flex:none;width:56px;height:56px;display:grid;place-items:center}
-.bw-spot .ghost{width:52px;height:52px;font-size:27px;border:2px solid var(--shu);color:rgba(47,74,30,.62)}
+/* The word at the size the landed stamp prints it (js/stamp.js doneMarkSVG), clear of the ring. */
+.bw-spot .ghost{width:52px;height:52px;font-size:11px;font-weight:700;border:2px solid var(--shu);color:rgba(47,74,30,.62)}
 .bw-tick:active .ghost{transform:scale(.97)}
 .bw-tick.is-stamped{cursor:default}
 /* The stamp lands from above the paper: never clipped by the row. */
@@ -619,11 +603,11 @@ button.bw-b:active{background:rgba(47,74,30,.06)}
 .r-fx.bgB-d{white-space:normal;align-items:flex-start;line-height:1.3}
 .r-fx.bgB-d b{flex:none}
 
-/* The parts a look layer may draw (css/look-sunday.css): the nameplate, the folio line, the All days key,
+/* The parts a look layer may draw (css/look-sunday.css): the running head, the All days key,
    the week squares' letters and numbers, the dateline, the history lines and All square on the slip.
    This look (the transfer) draws none of them; without a look layer the page is as it always was.
-   A photo's halftone frame is a plain box here. */
-.plate,.fol,.bar-all-k,.sq>small,.sq>span,.nug,.ht-no,.sq-all{display:none}
+   A photo's frame is a plain box here. */
+.bar-3,.bar-all-k,.sq>small,.sq>span,.nug,.ht-no,.sq-all{display:none}
 .ht-w,.ht{display:contents}
 
 /* ---------- a stop's own page (version 13, part 2: js/views/days.js #stopPage) ---------- */

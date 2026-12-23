@@ -244,7 +244,7 @@ cases.push({
 });
 
 cases.push({
-  name: "B1: at 320 px in the evening, with today's bulb: the folio one line each side, the sunset with its bulb on one line in the day's quiet line",
+  name: "B1: at 320 px in the evening, with today's bulb: the running head one line each part, the sunset with its bulb on one line in the day's quiet line",
   viewport: { width: 320, height: 700 },
   async run({ page, context }) {
     const sun = await readSunset(context);
@@ -253,10 +253,10 @@ cases.push({
     assert.equal((await sunSpan(page)).bulb, true);
     const fits = () => page.evaluate(() => {
       const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
-      const fol = document.querySelector("#vDays .fol");
+      const head = document.querySelector("#vDays .bar-3");
       const sun = document.querySelector("#vDays .tk.is-today .tk-sun");
       const quiet = sun.parentElement;
-      return { over: fol.scrollWidth > fol.clientWidth + 0.5 || quiet.scrollWidth > quiet.clientWidth + 0.5, lines: [...fol.querySelectorAll(".fol-d, .fol-r > b"), sun].map(lines) };
+      return { over: head.scrollWidth > head.clientWidth + 0.5 || quiet.scrollWidth > quiet.clientWidth + 0.5, lines: [...head.querySelectorAll(".dh-d, .rh-k > span"), sun].map(lines) };
     });
     let fit = await fits();
     assert.equal(fit.over, false, "nothing overflows");
@@ -273,7 +273,7 @@ cases.push({
 // ---------- A1 · the picture develops ----------
 
 cases.push({
-  name: "A1: an opened stop's photo develops from coarse pale dots to the print in 0.6 s, then rests exactly as before",
+  name: "A1: an opened stop's photo develops from pale and soft to its full self in 0.6 s, then rests with nothing on it",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await photos(page);
@@ -285,16 +285,17 @@ cases.push({
     await closed(page, SKY);
     await opened(page, SKY);
     const names = await page.evaluate((s) => document.querySelector(s + " .ht").getAnimations({ subtree: true }).map((a) => a.animationName), sp(SKY));
-    assert.ok(names.includes("ht-coarse") && names.includes("ht-ink"), "developing: " + names);
+    assert.deepEqual(names, ["ht-ink"], "developing");
     await page.waitForTimeout(150); // the peak picture only: nothing is asserted until the development has ended
     await shot(page, "a1-peak", { el: sp(SKY) + " .ht-w", settle: false });
     // At rest once the development has ended, however slow the machine (never a fixed wait).
     await ended(page, sp(SKY) + " .ht", "the development");
     const rest = await page.evaluate((s) => {
       const ht = document.querySelector(s + " .ht");
-      return { running: ht.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length, coarse: getComputedStyle(ht, "::before").opacity, filter: getComputedStyle(ht.querySelector("img")).filter };
+      const c = getComputedStyle(ht.querySelector("img"));
+      return { running: ht.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length, opacity: c.opacity, filter: c.filter };
     }, sp(SKY));
-    assert.deepEqual(rest, { running: 0, coarse: "0", filter: "grayscale(1) contrast(0.62) brightness(1.42) blur(0.3px)" });
+    assert.deepEqual(rest, { running: 0, opacity: "1", filter: "none" });
     await shot(page, "a1-rest", { el: sp(SKY) + " .ht-w" });
   },
 });
@@ -629,13 +630,13 @@ cases.push({
     ]);
     assert.deepEqual(durations, ["0s", "0s", "0s"]);
     await shot(page, "reduce-evening", { top: true });
-    // A1: the print at once.
+    // A1: the photo at once.
     await opened(page, SKY);
     await until(() => page.evaluate((s) => !!document.querySelector(s + " .ht-w[data-ld]"), sp(SKY)), "the picture has loaded");
     await closed(page, SKY);
     await opened(page, SKY);
     assert.deepEqual(await long(), []);
-    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .ht img")).filter, sp(SKY)), "grayscale(1) contrast(0.62) brightness(1.42) blur(0.3px)");
+    assert.equal(await page.evaluate((s) => getComputedStyle(document.querySelector(s + " .ht img")).filter, sp(SKY)), "none");
     await closed(page, SKY); // the stop's page covers the week
     // A2 (menu B): the tapped day's ring at once.
     await page.click('#pager .sq[data-i="4"]');

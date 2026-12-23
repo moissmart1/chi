@@ -10,7 +10,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { tok, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { tok, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Pictures are taken only when MAT_TAB_SHOTS names an output folder.
@@ -413,7 +413,7 @@ cases.push({
     }, BLK);
     assert.equal(look.colour, look.ink, "the day's ink");
     assert.notEqual(look.colour, tok("--muted"));
-    assert.ok(look.size >= 12);
+    assert.ok(look.size >= 11.5);
     await shot(page, "block-warn.jpg");
     // One tap opens your ticket, not the lift pass.
     await page.click(BLK);
@@ -538,7 +538,9 @@ for (const vp of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { wi
         };
       }, BLK);
       assert.deepEqual([g.inside, g.off, g.words, g.doc], [true, [], true, true], JSON.stringify(g));
-      assert.ok(g.key >= 44, "the key " + g.key);
+      // Drawn 38 px (version 16); the whole block is the button, so what a finger can hit is the block.
+      const hit = (await touchBoxes(page, BLK))[0];
+      assert.ok(g.key >= 38 && hit.h >= 44 && hit.w >= 44, "the key " + g.key + " " + JSON.stringify(hit));
       await shot(page, "block-" + vp.width + ".jpg");
     },
   });

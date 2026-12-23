@@ -94,7 +94,7 @@ async function fixedMarkOnOneLine(page) {
   assert.equal(mark.all, "Fixed time", "the mark is the words alone");
   assert.equal(mark.sky, "14:00Fixed time");
   assert.equal(mark.lines, 1, "the time and Fixed time are on one line");
-  assert.ok(mark.size >= 12, "12 px or more: " + mark.size);
+  assert.ok(mark.size >= 11.5, "the label size: " + mark.size); // version 16: a label is 11.5
 }
 
 async function seedWithSky(patch) {
@@ -341,10 +341,10 @@ module.exports = [
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await ready(page);
-      // Version 13: the day's spending is one of the facts under the headline.
+      // Version 13: the day's spending is one of the facts at the page's foot.
       const m = await page.evaluate((sel) => {
         const pg = document.querySelector(sel);
-        const f = [...pg.querySelectorAll(".tk-facts > span")].find((n) => / spent$/.test(n.textContent));
+        const f = [...pg.querySelectorAll(".tk-quiet > span")].find((n) => / spent$/.test(n.textContent));
         const pr = pg.getBoundingClientRect();
         const fr = f ? f.getBoundingClientRect() : null;
         return { text: f ? f.textContent : null, over: !fr || fr.right > pr.right + 0.5 || fr.left < pr.left - 0.5 };
@@ -366,7 +366,7 @@ module.exports = [
       const { tripMoney } = await import(pathToFileURL(path.join(__dirname, "..", "..", "js", "format.js")).href);
       const total = SEED.expenses.filter((e) => e.day === "2037-12-11" && !e.deleted).reduce((a, e) => a + tripCents(e), 0);
       assert.ok(total > 0);
-      const facts = await page.evaluate((sel) => [...document.querySelectorAll(sel + " .tk-facts > span")].map((n) => n.textContent), d11);
+      const facts = await page.evaluate((sel) => [...document.querySelectorAll(sel + " .tk-quiet > span")].map((n) => n.textContent), d11);
       assert.ok(facts.includes(tripMoney(total) + " spent"), JSON.stringify(facts));
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
       await page.click("#pager .sq:nth-child(2)");
@@ -400,9 +400,9 @@ module.exports = [
       const backend = await ready(page);
       const other = await newPhone();
       await ready(other, { backend });
-      const head = (p) => p.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .tk-head').textContent);
+      const head = (p) => p.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-11"] .tk').textContent.replace(/Chicago \d\d:\d\d|Toronto \d\d:\d\d/g, ""));
       const a = await head(page);
-      assert.ok(a.includes("Dec. 11"), a.slice(0, 200));
+      assert.ok(a.includes("Dec 11"), a.slice(0, 200));
       assert.equal(await head(other), a);
     },
   },
@@ -438,15 +438,15 @@ module.exports = [
     async run({ page, newPhone }) {
       await ready(page, { nowMs: ct("2037-11-15T12:00:00") });
       await expectText(page, "#dayCount", /^Day 1 of 11 ?in 25 days$/);
-      // Version 13: the countdown is the head's date line.
-      await expectText(page, "#vDays .fol-d", "In 25 days");
+      // Version 16: the countdown follows the date in the running head.
+      await expectText(page, "#vDays .dh-d", "Thu Dec 10, in 25 days");
       assert.equal(await count(page, "#rail .is-done"), 0);
       assert.equal(await count(page, "#rail .r-nw"), 0, "no Next before the trip");
 
       const eve = await newPhone();
       await ready(eve, { nowMs: ct("2037-12-09T12:00:00") });
       await expectText(eve, "#dayCount", /^Day 1 of 11 ?tomorrow$/);
-      await expectText(eve, "#vDays .fol-d", "Tomorrow");
+      await expectText(eve, "#vDays .dh-d", "Thu Dec 10, tomorrow");
     },
   },
   {

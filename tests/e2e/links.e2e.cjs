@@ -7,7 +7,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN, ORIGIN, makeBackend, ownKey, open, advance, until, atRest, text, expectText, visible, NOON12, refusedAMinuteAgo } = require("./helpers.cjs");
+const { WITH_PLAN, ORIGIN, makeBackend, ownKey, open, advance, until, atRest, text, expectText, visible, NOON12, refusedAMinuteAgo, touchBoxes } = require("./helpers.cjs");
 
 const SHOTS = process.env.MAT_LINKS_SHOTS || "";
 async function shot(page, name) {
@@ -179,7 +179,7 @@ cases.push({
     const be = await owner(page);
     await page.click("#youBtn");
     await atRest(page, "#you");
-    assert.equal(await text(page, "#setLinks"), "LinksA new link for someone, or revoke oneOpen");
+    assert.equal(await text(page, "#setLinks"), "LinksNew link, or revoke oneOpen");
     await page.keyboard.press("Escape");
     await atRest(page, "#you", { open: false });
     await openSheet(page);
@@ -650,7 +650,7 @@ for (const [w, big] of [[320, false], [320, true], [390, false], [390, true]]) {
             if (r.left < box.left - 1 || r.right > box.right + 1) out.push("outside: " + n.className + " " + n.textContent.slice(0, 30));
             if (n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline") out.push("clipped: " + n.className + " " + n.textContent.slice(0, 30));
           }
-          for (const b of sheet.querySelectorAll("button")) {
+          for (const b of sheet.querySelectorAll("button:not(.sheet-top button)")) {
             const r = b.getBoundingClientRect();
             if (r.height < 43.5) out.push("small button: " + b.textContent + " " + r.height);
           }
@@ -658,6 +658,9 @@ for (const [w, big] of [[320, false], [320, true], [390, false], [390, true]]) {
         });
         assert.deepEqual(bad, [], label);
         await shot(page, label + "-" + w + (big ? "-big" : ""));
+        // The sheet's own Done is drawn smaller than it is to touch (version 16); a long question at 200% scrolls it off.
+        await page.evaluate(() => document.querySelector("#links .sheet-top").scrollIntoView({ block: "start" }));
+        assert.deepEqual((await touchBoxes(page, "#links .sheet-top button")).filter((b) => b.h < 44), [], label);
       };
       await look("list");
       await tap(page, "Aron", "New link");

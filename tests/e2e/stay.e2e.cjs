@@ -167,10 +167,10 @@ module.exports = [
       await ready(page);
       await openCard(page, "2037-12-12");
       await expectFullCard(page);
-      assert.ok((await size(page, "#stay .sy-name")) >= 28, "the name is large: " + (await size(page, "#stay .sy-name")));
+      assert.ok((await size(page, "#stay .sy-name")) >= 22, "the name is the title: " + (await size(page, "#stay .sy-name")));
       assert.equal(await text(page, "#stay .sy-name"), "Asakusa hotel");
       assert.equal(await text(page, "#stay .sy-ad"), ADDRESS);
-      assert.ok((await size(page, "#stay .sy-ad")) >= 20, "the address is large: " + (await size(page, "#stay .sy-ad")));
+      assert.ok((await size(page, "#stay .sy-ad")) >= 17, "the address is a name's size (version 16): " + (await size(page, "#stay .sy-ad")));
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "stayDone", "focus on Done");
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "Done closes it" });
@@ -189,13 +189,13 @@ module.exports = [
         const imgs = [...document.querySelectorAll("#stay .sy-ph")];
         const body = document.getElementById("stayBody");
         const i = imgs[0];
-        return { n: imgs.length, first: body.firstElementChild === i || (body.firstElementChild.classList.contains("ht-w") && body.firstElementChild.contains(i)) /* in its halftone frame (js/views/halftone.js) */, tag: i.tagName, src: i.getAttribute("src"), alt: i.getAttribute("alt"), ref: i.referrerPolicy, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, bw: body.getBoundingClientRect().width };
+        return { n: imgs.length, first: body.firstElementChild === i || (body.firstElementChild.classList.contains("ht-w") && body.firstElementChild.contains(i)) /* in its frame (js/views/halftone.js) */, tag: i.tagName, src: i.getAttribute("src"), alt: i.getAttribute("alt"), ref: i.referrerPolicy, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, bw: body.getBoundingClientRect().width };
       });
       assert.equal(got.n, 1);
       assert.equal(got.first, true, "the first thing on the card");
       assert.deepEqual([got.tag, got.src, got.alt, got.ref], ["IMG", PHOTO, "", "no-referrer"]);
       assert.ok(Math.abs(got.w - got.bw) < 1.5, "full width of the card: " + got.w + " of " + got.bw);
-      // 16:9 in the transfer look; look C1 prints every stop and stay photo in halftone, 176 px high (brief 5).
+      // 16:9 in the transfer look; look C1 frames every stop and stay photo, 176 px high (brief 5).
       const c1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday");
       assert.ok(c1 ? Math.round(got.h) === 176 : Math.abs(got.h - (got.w * 9) / 16) < 2, "16:9: " + got.w + "x" + got.h);
       await expectFullCard(page);
@@ -269,7 +269,7 @@ module.exports = [
       await railOn(page, 4);
       await openCard(page, "2037-12-13");
       assert.equal(await text(page, "#stay .sy-name"), "Niseko lodge");
-      assert.ok((await size(page, "#stay .sy-name")) >= 28);
+      assert.ok((await size(page, "#stay .sy-name")) >= 22);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-ad").length), 0, "no empty address line");
       assert.equal(await page.evaluate(() => [...document.querySelectorAll("#stay *")].filter((n) => !n.children.length && n.textContent.trim() === "Niseko lodge").length), 1, "the name is not printed twice");
       const t = await cardText(page);
@@ -324,7 +324,7 @@ module.exports = [
     name: "the shape of the trip",
     async run({ page }) {
       await ready(page);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const rows = await dayRows(page);
       assert.equal(rows.length, 11);
@@ -342,7 +342,7 @@ module.exports = [
     name: "the list's today and used follow the clock when it opens",
     async run({ page }) {
       const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00-06:00") });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       assert.ok((await dayRows(page))[2].includes("today"));
       await page.click("#allDaysDone");
@@ -360,7 +360,7 @@ module.exports = [
     name: "the open list is only redrawn when it changes",
     async run({ page }) {
       const backend = await ready(page);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await page.evaluate(() => { document.querySelector("#allDays .ad-row:nth-child(3)").__kept = 1; });
       const kept = () => page.evaluate(() => document.querySelector("#allDays .ad-row:nth-child(3)").__kept === 1);
@@ -393,7 +393,7 @@ module.exports = [
       await ready(page);
       // Settings is under the list's and the card's dimmed area: a person
       // closes the sheet first, then taps it.
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await page.click("#allDaysDone");
       await atRest(page, "#allDays", { open: false, message: "the list closed" });
@@ -444,7 +444,7 @@ module.exports = [
       await expectReach(page, "#stay .sy-map", true);
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "the card closed" });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await expectReach(page, "#allDaysDone");
       await expectReach(page, "#allDays .ad-row:last-child", true);

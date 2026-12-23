@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { WITH_PLAN, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
+const { touchBoxes, WITH_PLAN, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("stayforms");
 const shot = async (page, name) => {
@@ -128,6 +128,25 @@ module.exports = [
     },
   },
   {
+    name: "the Call key at 393 and 320: Call whole on its own line, the number under it, on one line at 393",
+    viewport: { width: 393, height: 852 },
+    async run({ page }) {
+      await ready(page, { seed: seedWith({ addressEn: ADDRESS, phone: "+1-312-555-0100" }) });
+      await openCard(page);
+      for (const width of [393, 320]) {
+        await page.setViewportSize({ width, height: 852 });
+        const k = await page.evaluate(() => {
+          const a = document.querySelector("#stay a.sy-tel"), box = a.getBoundingClientRect();
+          const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; };
+          const r = document.createRange(); r.selectNodeContents(a.firstChild);
+          const word = r.getBoundingClientRect(), no = a.querySelector(".sy-telno").getBoundingClientRect();
+          return { word: lines(a.firstChild), no: lines(a.querySelector(".sy-telno")), under: no.top >= word.bottom - 4, inside: no.left >= box.left && no.right <= box.right && no.bottom <= box.bottom && word.top >= box.top };
+        });
+        assert.deepEqual({ ...k, no: width === 393 ? k.no : 1 }, { word: 1, no: 1, under: true, inside: true }, width + ": " + JSON.stringify(k));
+      }
+    },
+  },
+  {
     name: "#171 at 320 × 568: the Call key sits in the row with Map and Booking, whole on screen, nothing wider than the screen",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
@@ -181,10 +200,10 @@ module.exports = [
       const m = await page.evaluate(() => {
         const stay = document.getElementById("stay");
         const over = [...stay.querySelectorAll(".sy-ff *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className || e.tagName);
-        const keys = [...stay.querySelectorAll(".sy-box button")].map((b) => Math.round(b.getBoundingClientRect().height));
-        return { doc: document.scrollingElement.scrollWidth <= innerWidth, sheet: stay.scrollWidth <= stay.clientWidth + 0.5, over, keys };
+        return { doc: document.scrollingElement.scrollWidth <= innerWidth, sheet: stay.scrollWidth <= stay.clientWidth + 0.5, over };
       });
-      assert.deepEqual(m, { doc: true, sheet: true, over: [], keys: [44, 44] });
+      assert.deepEqual(m, { doc: true, sheet: true, over: [] });
+      assert.deepEqual((await touchBoxes(page, "#stay .sy-box button")).map((b) => b.h >= 44), [true, true], "44 px to touch");
       await shot(page, "88A-320");
     },
   },

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../css/look-sunday.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const TOKENS = ["--ground", "--page", "--head-bg", "--bar", "--next-bg", "--next-ink", "--next-rule", "--sec-head", "--sec-gap",
-  "--card-m", "--card-bg", "--card-rule", "--card-rule-2", "--card-rule-in", "--card-rule-gap", "--next-bleed", "--next-frame", "--sp-photo-ink"];
+  "--card-m", "--card-bg", "--card-rule", "--card-rule-2", "--card-rule-in", "--card-rule-gap", "--next-bleed", "--next-frame"];
 const rule = (sel) => {
   const at = css.indexOf("\n" + sel + "{");
   assert.ok(at >= 0, sel + " is in the sheet");
@@ -17,7 +17,7 @@ const rule = (sel) => {
 // The tokens that take the day's ink (menu B): they read --spot, so they are set where it is (each day's page, the
 // stop's page, the Days view, the edition and the transfer layers), in one day-scoped block; the rest in :root.
 const DAY_SCOPE = ".pg,#stopPage,#vDays,.ed-lay,.x-lay{";
-const DAY_TOKENS = ["--card-bg", "--card-rule", "--card-rule-2", "--next-bg", "--next-rule", "--sec-head", "--sp-photo-ink"];
+const DAY_TOKENS = ["--card-bg", "--card-rule", "--card-rule-2", "--next-bg", "--next-rule", "--sec-head"];
 const block = (head) => {
   const at = css.indexOf(head);
   assert.ok(at >= 0, head + " is in the sheet");
@@ -47,8 +47,8 @@ test("the rules that paint them read the tokens, not the ink, the red or the tin
   assert.ok(rule(".tk").includes("background:var(--page)"));
   assert.ok(rule(".tk-lab,.tk-stay-l,.r-ml-l").includes("var(--sec-head)"));
   // The space above the day's sections. Menu B's block of the next ticket (.tk-blk) is drawn with its own margin, a ruled
-  // block inside its section, so only the title reads it now (the face's first cut, chi-g-face 7ea0fa6).
-  assert.ok(rule(".tk-title").includes("var(--sec-gap)"));
+  // block inside its section; the sheets of stops and Before you go read it (version 16: the day has no title over them).
+  assert.ok(rule(".d-part").includes("var(--sec-gap)"));
 });
 
 test("the day's card reads its tokens and prints in its day's ink: a stock and a double rule (lane D: the menu's card on its ground)", () => {
@@ -71,7 +71,9 @@ test("the Next block reaches past the rows by --next-bleed and has its side fram
   assert.ok(next.indexOf("border-inline:var(--next-frame)") > next.indexOf("border:0"), "the side frame comes after the reset");
 });
 
-test("a stop's photo prints in --sp-photo-ink, the day's ink", () => {
-  assert.ok(rule(".sp-ph .ht-w").includes("background:var(--sp-photo-ink)"));
-  assert.match(block("\n" + DAY_SCOPE), /--sp-photo-ink:var\(--ink-day\)/);
+test("a place's photo is shown as it is: no rule of its frame or picture blends, filters or draws over it (its 0.6 s development aside)", () => {
+  assert.ok(!css.includes("photo-ink"), "no ink behind a photo");
+  const rules = css.match(/[^{}]*\.ht(-w)?\b[^{}]*\{[^{}]*\}/g).filter((r) => !/\.ht-no\{/.test(r));
+  assert.ok(rules.length >= 5);
+  for (const r of rules) assert.doesNotMatch(r, /filter:|blend|gradient|::before|::after/, r.trim());
 });

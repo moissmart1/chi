@@ -594,9 +594,10 @@ cases.push(
 );
 
 // The two phone shapes compute what they did before this task (the views' end
-// padding since raised to stand above the back-to-top circle, iPhone audit Dec 12).
+// padding since raised to stand above the back-to-top circle, iPhone audit Dec 12;
+// version 16: the bottom bar 56 px, was 82, and the padding with it).
 for (const [size, want] of [
-  [PHONE, { phone: [0, 0, 390, 844], radius: "0px", shadow: "none", views: [0, 0, 390, 844], nav: [0, 762, 390, 82], pad: "150px" }],
+  [PHONE, { phone: [0, 0, 390, 844], radius: "0px", shadow: "none", views: [0, 0, 390, 844], nav: [0, 788, 390, 56], pad: "124px" }],
   [SIDEWAYS, { phone: [90, 0, 664, 390], radius: "0px", shadow: "none", views: [90, 0, 560, 390], nav: [650, 0, 104, 390], pad: "70px" }],
 ]) {
   cases.push({

@@ -47,6 +47,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { KEY_NAMES, PRIVATE_DIR, call, checkKey, ownerKey, privateEnv, readConfig, tripLoaded } from "./release-lib.mjs";
+import { photoAt } from "../js/photofocus.js";
 
 // The strings to keep private, from a live load's data and the env file's
 // keys. Pure, so a test can hold it to what it must list.
@@ -80,7 +81,7 @@ export function privateStrings(d, env = {}) {
     add(s.addressEn, 8);
     add(s.phone, 6);
     addLink(s.link);
-    add(s.photo, 20);
+    add(photoAt(s.photo).src, 20);
     // The booking on a stay: its reference, the name on it and the room (same rules as a stop's).
     add(s.tkRef, 4);
     if (typeof s.tkName === "string" && !first.has(s.tkName.trim().toLowerCase())) add(s.tkName, 4);
@@ -102,7 +103,7 @@ export function privateStrings(d, env = {}) {
   }
   for (const s of d.stops || []) {
     addLink(s.link);
-    add(s.photo, 20);
+    add(photoAt(s.photo).src, 20);
     // The ticket's booking reference and the name on the booking (tickets, fix round 1, I4).
     add(s.tkRef, 4);
     if (typeof s.tkName === "string" && !first.has(s.tkName.trim().toLowerCase())) add(s.tkName, 4);

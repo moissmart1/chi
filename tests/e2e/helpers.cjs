@@ -364,14 +364,14 @@ function visible(page, selector) {
   }, selector);
 }
 
-// Whether the day's clocks are on screen: in look C1 (css/look-sunday.css) they are on the folio line of the
-// head (.fol, its time filled in); in the transfer look on the board strip (the given selector).
+// Whether the day's clocks are on screen: in the look (css/look-sunday.css) they are on the line of
+// facts at the foot of the day's page (.tk-here, .tk-home, their times filled in; version 16); in the transfer look on the board strip (the given selector).
 function clocksShown(page, strip = "#vDays .brd.clk") {
   return page.evaluate((sel) => {
     const drawn = (el) => !!el && !el.closest("[hidden]") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden";
     if (getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday") {
-      const t = document.querySelector("#vDays .fol .fol-t");
-      return drawn(document.querySelector("#vDays .fol")) && !!t && /^\d{2}:\d{2}$/.test(t.textContent);
+      const line = [".tk-here", ".tk-home"].map((q) => document.querySelector("#rail .d-facts " + q));
+      return line.every((n) => drawn(n) && / \d{2}:\d{2}$/.test(n.textContent));
     }
     return drawn(document.querySelector(sel));
   }, strip);
@@ -507,4 +507,87 @@ async function slideEnds(page, who) {
   };
 }
 
-module.exports = { slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+// What a finger can hit of each shown element of sel: from its middle, out to where a tap no longer lands on it.
+// A pill may be drawn 36 or 38 px tall and still answer over 44 (a ::before reaches past it), so its own box is not
+// the measure. The part under another key does not count, as it would not for a finger. Bring it into sight first.
+const touchBoxes = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const on = (px, py) => { const h = document.elementFromPoint(px, py); return !!h && (h === e || e.contains(h)); };
+  const out = (dx, dy) => { let n = 0; while (n < 400 && on(x + dx * (n + 0.5), y + dy * (n + 0.5))) n += 0.5; return n; };
+  return { e: e.id ? "#" + e.id : (e.className + " " + e.textContent.trim().slice(0, 18)).trim(), w: Math.round(out(-1, 0) + out(1, 0)), h: Math.round(out(0, -1) + out(0, 1)), drawn: Math.round(r.height * 10) / 10 };
+}), sel);
+
+// The drawn letters of a line of type, against the same line with nothing cutting it. A box measured says nothing
+// here: a box can be the right size and still shave the tail of a g or a y (version 16, the day's name in the head).
+// `upTo`: the outermost thing round it that may cut (the line itself and all between are let go for the second picture).
+// { same: the two pictures match, ink: any letters drawn at all, below: clear pixels under the lowest ink to `floor` }
+async function lettersWhole(page, sel, { upTo = sel, floor = null } = {}) {
+  const at = await page.evaluate(([sel, floor]) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    const f = floor ? document.querySelector(floor).getBoundingClientRect().bottom : r.bottom + 8;
+    return { x: Math.floor(r.left), y: Math.floor(r.top) - 2, width: Math.ceil(r.width), height: Math.round(f) - Math.floor(r.top) + 2 };
+  }, [sel, floor]);
+  const cut = await page.screenshot({ clip: at });
+  await page.evaluate(([sel, upTo]) => {
+    const top = document.querySelector(sel).closest(upTo);
+    globalThis.__let = [];
+    for (let e = document.querySelector(sel); e; e = e === top ? null : e.parentElement) {
+      globalThis.__let.push([e, e.style.cssText]);
+      for (const [k, v] of [["overflow", "visible"], ["contain", "none"], ["clip-path", "none"]]) e.style.setProperty(k, v, "important");
+    }
+  }, [sel, upTo]);
+  const free = await page.screenshot({ clip: at });
+  await page.evaluate(() => { for (const [e, s] of globalThis.__let) e.style.cssText = s; });
+  // The rows of the second picture with ink in them, read in the page (nothing here reads a PNG).
+  const rows = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const img = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const dark = [];
+    for (let y = 0; y < c.height; y++) { let n = 0; for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 420) n++; } if (n) dark.push(y); }
+    return { h: c.height, dark };
+  }, free.toString("base64"));
+  return { same: cut.equals(free), ink: rows.dark.length > 0, below: (rows.h - 1 - rows.dark[rows.dark.length - 1]) * at.height / rows.h };
+}
+
+// A word printed in a round ring: its drawn letters (the spacing after the last one is not ink) against the ring's
+// inner edge. { word, ring: their widths, air: the least room from a corner of the capitals to the ring, off: how far
+// the word's middle stands from the ring's }. Below 0 air a letter runs out of the ring.
+const wordInRing = (page, sel) => page.evaluate((sel) => {
+  const ring = document.querySelector(sel), cs = getComputedStyle(ring);
+  const words = document.createRange();
+  words.selectNodeContents(ring);
+  const w = words.getBoundingClientRect(), r = ring.getBoundingClientRect();
+  const right = w.right - (parseFloat(cs.letterSpacing) || 0), mid = r.left + r.width / 2;
+  const inner = r.width / 2 - parseFloat(cs.borderTopWidth);
+  const caps = parseFloat(cs.fontSize) * 0.74; // the height of a capital in both looks' faces
+  const px = (n) => Math.round(n * 10) / 10;
+  return { word: px(right - w.left), ring: px(inner * 2), air: px(inner - Math.hypot(Math.max(mid - w.left, right - mid), caps / 2)), off: px(Math.abs((w.left + right) / 2 - mid)) };
+}, sel);
+
+// A finger's tap at the middle of a thing, where it stands. page.click() first scrolls its target into view, which
+// moves the page under a head that sticks; a finger does not.
+async function touch(page, sel) {
+  const b = await page.locator(sel).first().boundingBox();
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+}
+
+// A phone whose screens run under the clock and the camera: `top` points of inset there, 34 at the foot (none with 0).
+// The real thing in Chrome; WebKit has no such switch, so there the sheets are served with the inset written in.
+async function inset(page, top) {
+  const name = page.context().browser().browserType().name();
+  if (name === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: top ? 34 : 0 } });
+    return;
+  }
+  await page.route(/\/css\/[a-z-]+\.css(\?|$)/, async (route) => {
+    const r = await route.fetch();
+    const body = (await r.text()).replaceAll("env(safe-area-inset-top, 0px)", top + "px").replaceAll("env(safe-area-inset-bottom, 0px)", (top ? 34 : 0) + "px");
+    await route.fulfill({ response: r, body });
+  });
+}
+
+module.exports = { touch, inset, wordInRing, lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };

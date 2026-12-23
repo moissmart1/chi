@@ -108,7 +108,7 @@ cases.push({
     await page.locator("#rail .tk-stay").first().click({ force: true });
     await page.clock.runFor(800);
     assert.equal(await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length), 0, "nothing opened");
-    await page.click("#dayCount");
+    await page.click("#allDaysKey");
     await atRest(page, "#allDays");
     await page.fill("#allDaysFind", "Meiji");
     await until(() => page.evaluate(() => document.querySelectorAll("#allDaysHits .ad-hit").length === 1), "one hit");

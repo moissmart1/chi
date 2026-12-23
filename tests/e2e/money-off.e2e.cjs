@@ -56,8 +56,8 @@ module.exports = [
       // 13:20 on Dec 12: the 12:30 stop has passed (Who paid? with money on); Dec 11 has expenses (Spent).
       assert.equal(await shown(page, ".r-who"), false, "no Who paid?");
       assert.equal(await page.evaluate(() => document.querySelectorAll(".r-who").length), 0);
-      // Version 13: a day's spending is one of the facts under its title ("US$12.00 spent").
-      const facts = await page.evaluate(() => [...document.querySelectorAll('#rail .pg[data-date="2037-12-11"] .tk-facts > span')].map((n) => n.textContent));
+      // A day's spending is one of the facts at its foot ("US$12.00 spent").
+      const facts = await page.evaluate(() => [...document.querySelectorAll('#rail .pg[data-date="2037-12-11"] .tk-quiet > span')].map((n) => n.textContent));
       assert.ok(facts.length > 0, "the day has its facts");
       assert.equal(facts.some((t) => / spent$/.test(t)), false, "no Spent");
     },

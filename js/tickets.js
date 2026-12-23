@@ -896,6 +896,16 @@ export function bookingHolder(stop, people = []) {
   return "";
 }
 
+// The one traveller a stop's booking is for, when its People cell (tkPeople)
+// names exactly one of us and the trip has two or more: the trip's own spelling
+// of the name, else "".
+export function bookingOnly(stop, people = []) {
+  const parts = (stop && typeof stop.tkPeople === "string" ? stop.tkPeople : "").split(/[,&+/;\n]|\band\b/i).map((p) => p.trim()).filter(Boolean);
+  const names = Array.isArray(people) ? people : [];
+  if (parts.length !== 1 || names.length < 2) return "";
+  return names.find((n) => sameName(n, parts[0])) || "";
+}
+
 // The words after the booking line's seat when it is the group's, not one person's.
 export const GROUP_SEAT = ", all of us";
 

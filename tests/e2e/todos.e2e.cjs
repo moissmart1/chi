@@ -7,7 +7,7 @@
 
 const shotPath = require("./shots.cjs");
 const assert = require("node:assert/strict");
-const { tok, SEED, NOON12, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { tok, SEED, NOON12, makeBackend, open, advance, until, text, expectText, visible, wordInRing } = require("./helpers.cjs");
 // The transfer look's colours, for cases that run with look C1 switched off.
 const tokT = (name) => tok(name, { look: false });
 
@@ -232,6 +232,31 @@ module.exports = [
       assert.equal(await page.$("#vDays #todos, #vDays .bw"), null);
     },
   },
+  {
+    name: "Dropped closes an item: it is in the done list in the planner's word and out of the open count",
+    async run({ page }) {
+      await ready(page, { items: [...ITEMS, { "#": 6, Item: "Made-up boat tub", "Book by": "2037-11-01", Status: "Dropped" }] });
+      await expectText(page, "#bwCard .bw-band .num", "4open");
+      assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"]);
+      await expectText(page, "#bwDoneB", "Done (2)");
+      await page.click("#bwDoneB");
+      await expectText(page, '#bwDone .bw-d[data-id="6"] .bw-due', "Dropped in the planner");
+      assert.equal(await page.$$eval("#bwDone button, #bwDone a", (n) => n.length), 0, "no Undo on a row closed in the planner");
+    },
+  },
+  {
+    name: "once the day an item names has gone, it says when it was due and never how late",
+    async run({ page }) {
+      await ready(page, { nowMs: NOON12, items: [{ "#": 1, Item: "Lantern show Fri Dec 11", "Book by": "2037-12-01", Status: "Not booked" }], go: false });
+      await until(() => visible(page, "#ticketsBtn"), "Tickets in the bar");
+      await page.click("#ticketsBtn");
+      await until(() => visible(page, "#pcSlip"), "the slip");
+      await page.click("#pcSlip");
+      await until(() => visible(page, row(1)), "the pad");
+      await expectText(page, row(1) + " .bw-due", "was due Tue Dec 1");
+      assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-late"), row(1) + " .bw-due"), false);
+    },
+  },
   // Three cases, not one: as one case with four phones it took 13 s at the
   // median on GitHub (19 s at worst) and ran past the 30 s budget under load.
   {
@@ -374,6 +399,35 @@ module.exports = [
         r.querySelector(".tp-undo").click();
       });
       await until(() => stored(backend, "2").claimed_by === "Aron", "the undo gives it back to Aron");
+    },
+  },
+  {
+    // Version 16: one line on the first day, after its first sheet of stops, wherever that sheet comes from.
+    name: "Before you go on the first day: after the first sheet at first, when another phone's stop makes a new first sheet, gone with the last booking, back in its place when one comes back",
+    async run({ page }) {
+      const backend = await ready(page, { go: false });
+      const D1 = '#rail .pg:first-child .d-later';
+      const parts = () => page.evaluate((s) => [...document.querySelector(s).children].map((n) => n.dataset.part || n.className.split(" ").find((c) => c !== "tk-blk") || ""), D1);
+      const say = () => page.evaluate((s) => { const n = document.querySelector(s + " > .tk-pre"); return n ? n.textContent : null; }, D1);
+      const after = (p) => p.indexOf("tk-pre") === 1 && p.filter((x) => x === "tk-pre").length === 1 && p[0] !== "tk-add";
+      await until(async () => /^Before you go\. 4 bookings still open/.test((await say()) || ""), "the line shows");
+      const was = await parts();
+      assert.ok(after(was), "after the first sheet: " + was);
+      const first = await page.evaluate((s) => document.querySelector(s).firstElementChild.textContent, D1);
+      // A stop before any of the day's others, added on another phone.
+      assert.equal((await backend.call("addStop", { stop: { id: "earlystop01", date: "2037-12-10", time: "05:30", title: "Early train" } }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return page.evaluate((s) => !!document.querySelector(s + ' .r[data-id="earlystop01"]'), D1); }, "the new stop shows", 15000);
+      assert.ok(after(await parts()), "after a refresh: " + (await parts()));
+      assert.notEqual(await page.evaluate((s) => document.querySelector(s).firstElementChild.textContent, D1), first, "the first sheet did change");
+      let last = null;
+      for (const id of ["1", "2", "4", "3"]) assert.equal((last = await backend.call("tickTodo", { id }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return (await say()) === null; }, "gone with the last booking", 15000);
+      assert.equal((await backend.call("undo", { logId: last.data.logId }, "Aron")).ok, true);
+      await until(async () => { await advance(page, backend, 20000); return /^Before you go\. 1 booking still open/.test((await say()) || ""); }, "back with a booking", 15000);
+      assert.ok(after(await parts()), "back in its place: " + (await parts()));
+      // The whole line is the way to the list.
+      await page.click(D1 + " > .tk-pre");
+      await until(async () => (await onScreen(page)) === "vBefore", "the list opens");
     },
   },
   {
@@ -894,7 +948,7 @@ function checkBar(shape, where, five, ids = null) {
   assert.equal(shape.ringText, shape.look === "sunday" ? "＋" : "＋ Add", "the add key reads ＋ over Add " + where);
   assert.ok(shape.gaps.every((g) => Math.abs(g - 6) <= 0.5), "6 px gaps " + where + " " + shape.gaps);
   assert.ok(shape.edges.every((e) => Math.abs(e - 10) <= 0.5), "10 px side padding " + where + " " + shape.edges);
-  assert.ok(shape.tabHeights.every((h) => h === 56) && shape.ringHeight === 64, "key heights " + where);
+  assert.ok(shape.tabHeights.every((h) => h === (shape.look === "sunday" ? 48 : 56)) && shape.ringHeight === (shape.look === "sunday" ? 52 : 64), "key heights " + where);
   if (five) {
     assert.ok(shape.ringCentreOff <= 2, "Ring up is " + shape.ringCentreOff + " px off the bar's centre " + where);
     assert.ok(Math.max(...shape.tabWidths) - Math.min(...shape.tabWidths) <= 1, "tab keys are of equal width " + where + " " + shape.tabWidths);
@@ -995,7 +1049,7 @@ module.exports.push({
     assert.equal(edge.top, "1px solid " + (c1 ? tok("--hair") : "rgb(0, 0, 0)"));
     assert.equal(edge.shadow, "none", "no inset highlight and no outer shadow");
     assert.equal(edge.bg, "none", "no gradient on the bar");
-    assert.equal(edge.height, 82);
+    assert.equal(edge.height, c1 ? 56 : 82, "version 16: the look's bar is 56 px");
     // Look C1's --bar-lit is its standing paper (--bg), the bar's own colour: there is no lit top edge to tint.
     assert.equal(edge.barLit, c1 ? edge.paper : "#241d19");
     // Look C1's unlit lamp is its hairline (--lamp-off: var(--hair)), whatever grey the look prints it in.
@@ -1236,3 +1290,24 @@ module.exports.push({
     assert.equal(await page.evaluate(() => window.__thuds), 0, "no thud for a tick refused");
   },
 });
+
+// The empty stamp spot beside Mark done: its word stands whole inside the ring, as the stamp that lands there sets it.
+// (It was printed at the size of a sister app's one-letter stamp, so the ring cut its last letter. Live to version 15.)
+for (const width of [320, 393, 430]) {
+  module.exports.push({
+    name: "at " + width + ": DONE beside Mark done stands whole in the middle of its ring, about as wide as on the stamp that lands there",
+    viewport: { width, height: 852 },
+    async run({ page }) {
+      await ready(page);
+      await openRow(page, "3");
+      const w = await wordInRing(page, row(3) + " .bw-tick .ghost");
+      assert.ok(w.air >= 4, "clear of the ring all round: " + JSON.stringify(w));
+      assert.ok(w.off <= 0.5, "in the middle: " + JSON.stringify(w));
+      await tapTick(page, "3");
+      await until(() => page.$(row(3) + ".is-landed .bw-spot .stamp"), "the stamp lands");
+      // The stamp turns and shrinks as it lands, so its word is measured in its own drawing (100 to the box's width).
+      const landed = await page.$eval(row(3) + ".is-landed .bw-spot", (b) => b.querySelector("text").textLength.baseVal.value * b.clientWidth / 100);
+      assert.ok(Math.abs(w.word - landed) <= 4, "the ring's word is " + w.word + " px wide, the stamp's " + landed);
+    },
+  });
+}
