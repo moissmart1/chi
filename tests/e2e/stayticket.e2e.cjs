@@ -170,7 +170,7 @@ cases.push({
     await expectText(page, "#tix .ref-big small", "Booking number");
     await expectText(page, "#tix .ref-big b", "TSB-4827-KQ");
     await expectText(page, "#tix .ref-big p", "We have a booking for 3 nights from today under M. EXAMPLE.");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Name on bookingM. EXAMPLE", "In the room3 people", "RoomTatami room for 3", "Nights1 / 3 nightsDec 10 to 13"]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Address1-2-3 Tsubame Street, Testville", "Name on bookingM. EXAMPLE", "In the room3 people", "RoomTatami room for 3", "Nights1 / 3 nightsDec 10 to 13"]);
     await expectText(page, "#tix .pg-cap", "Confirmation, 2 pagesTap to enlarge");
     await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .pages .stub-code img")].filter((i) => i.naturalWidth > 0).length === 2), "both pages show");
     await expectText(page, "#tix .stub-foot", "On this phone. Works with no signal.12.10 → 12.13");

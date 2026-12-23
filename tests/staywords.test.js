@@ -65,3 +65,11 @@ test("cardCell", () => {
   assert.deepEqual(cardCell({ tkName: "M. EXAMPLE" }, { kind: "ref" }), { en: "Booking", value: "M. EXAMPLE" });
   assert.deepEqual(cardCell({}, { kind: "ref" }), { en: "Booking", value: "Booked" });
 });
+
+test("a stay's booking held up: the address is its first fact (version 15, fix 3)", async () => {
+  const { stayRows } = await import("../js/views/stub.js");
+  const stay = { addressEn: "1-2-3 Tsubame Street, Testville", addressJp: "どこかの町 1-2", tkName: "M. EXAMPLE", tkPeople: "3" };
+  assert.deepEqual(stayRows(stay, "3 nights", "Dec 10 to 13"), [["Address", "1-2-3 Tsubame Street, Testville", ""], ["Name on booking", "M. EXAMPLE", ""], ["In the room", "3 people", ""], ["Nights", "3 nights", "Dec 10 to 13"]]);
+  assert.equal(stayRows({ addressJp: "どこかの町 1-2" }, "", "")[0][1], "どこかの町 1-2");
+  assert.deepEqual(stayRows({}, "", ""), []);
+});

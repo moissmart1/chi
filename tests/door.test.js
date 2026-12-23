@@ -88,3 +88,43 @@ test("doorNow: not loaded or broken, never a door and never a throw", () => {
   assert.equal(doorNow(S({ stays: "nope", stops: null, days: null }), at(6, 20), { have }), null);
   assert.equal(doorNow(S({ stays: [{ name: "No id", firstNight: "2030-01-06", lastNight: "2030-01-06" }] }), at(6, 20), { have }), null, "a stay with no id cannot be opened");
 });
+
+// ---------- the way back after midnight (version 15, fix 3) ----------
+
+test("doorNow: 00:00 to 03:59 on a later night of the stay is the way back to it; not before midnight, not from 04:00", () => {
+  const s = S();
+  const d = doorNow(s, at(8, 0, 20), { have });
+  assert.deepEqual([id(d), d && d.back, d && d.key], ["st2", true, "st2@2030-01-07"]);
+  assert.deepEqual([d.night.n, d.night.total, d.entry.code], [2, 3, "4821#"], "its night, and its code");
+  assert.equal(id(doorNow(s, at(8, 0, 0), { have })), "st2");
+  assert.equal(id(doorNow(s, at(8, 3, 59), { have })), "st2");
+  assert.equal(doorNow(s, at(8, 4, 0), { have }), null);
+  assert.equal(doorNow(s, at(7, 23, 59), { have }), null);
+});
+
+test("doorNow: the last night's too, by the stay slept in; after a night with no stay there is none", () => {
+  const last = doorNow(S(), at(9, 0, 20), { have });
+  assert.deepEqual([id(last), last && last.back], ["st2", true], "the morning after the last night");
+  assert.equal(doorNow(S(), at(10, 0, 20), { have }), null);
+  const front = S({ stays: [{ id: "st9", name: "Inn Nine", firstNight: "2030-01-05", lastNight: "2030-01-07" }] });
+  assert.deepEqual([id(doorNow(front, at(7, 1), { have })), doorNow(front, at(7, 1), { have }).entry], ["st9", null], "a front desk: no code");
+  assert.equal(doorNow(S({ stays: "nope" }), at(8, 0, 20), { have }), null);
+  assert.equal(doorNow(S({ stays: [null, { name: "No id", firstNight: "2030-01-05", lastNight: "2030-01-08" }] }), at(8, 0, 20), { have }), null);
+});
+
+test("doorNow: Done is kept for the one night; the first night after midnight is still the arrival's own", () => {
+  const s = S();
+  assert.equal(doorNow(s, at(8, 0, 20), { have, doorIn: "st2@2030-01-07" }), null);
+  assert.equal(id(doorNow(s, at(9, 0, 20), { have, doorIn: "st2@2030-01-07" })), "st2", "back the next night");
+  assert.equal(id(doorNow(s, at(8, 0, 20), { have, doorIn: "st2" })), "st2", "the first night's Done does not hide it");
+  const first = doorNow(s, at(7, 0, 20), { have });
+  assert.deepEqual([id(first), first.back, first.key], ["st2", false, "st2"]);
+  assert.equal(doorNow(s, at(7, 0, 20), { have, doorIn: "st2" }), null, "put away on the first night: not back at midnight");
+});
+
+test("the slip's foot names the compass, which is on the Hotel card it opens", async () => {
+  await import("./stand-in-dom.mjs");
+  const { doorPaper } = await import("../js/views/staycard.js");
+  const foot = doorPaper(STAYS[0], null).querySelector(".door-card");
+  assert.equal(foot.textContent, "Compass, phone, booking: Hotel card");
+});

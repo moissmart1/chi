@@ -16,13 +16,16 @@
 //   check-in stay (issue 136), or null when the stay is not self check-in.
 // - doorNow(s, nowMs, { have, doorIn }): the arrival-night door (#183): the
 //   stay whose first night this is, and how to get in, from 15:00 (or sooner
-//   once the day's last ticket of this person's is used) to 04:00. null
-//   otherwise, and after We're in on this phone (doorIn = that stay's id).
+//   once the day's last ticket of this person's is used) to 04:00. After
+//   midnight on every later night of a stay (its last night's too), the way
+//   back to it, to 04:00 (back: true). null otherwise, and after Done on this
+//   phone (doorIn = that slip's key: the stay's id on the first night, else
+//   the stay's id and the night, so the next night has its own).
 // night is js/plan.js nightOf's { total, n, state }.
 
 import { APP_NAME } from "./config.js";
 import { dayHead } from "./format.js";
-import { NIGHT_ENDS_MIN, dayBefore, tripNow, arrivalStay, nightOf } from "./plan.js";
+import { NIGHT_ENDS_MIN, dayBefore, tripNow, arrivalStay, stayFor, nightOf } from "./plan.js";
 import { passCase } from "./passcase.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -156,16 +159,22 @@ function ticketsDone(s, nowMs, have, date) {
   return !ahead && (c.earlier || []).some((t) => mineToday(t, date));
 }
 
-// -> { stay, entry, night } | null. entry: entryWords for a self check-in stay
-// (a front-desk stay: null). Before 04:00 the night is the day before's, as
-// entryWords has it. Pure: callers pass the instant and what is on this phone.
+// -> { stay, entry, night, back, key } | null. entry: entryWords for a self
+// check-in stay (a front-desk stay: null). Before 04:00 the night is the day
+// before's, as entryWords has it. back: the way back after midnight, not the
+// arrival. key: what Done keeps. Pure: callers pass the instant and what is on
+// this phone.
 export function doorNow(s, nowMs, { have = () => false, doorIn = "" } = {}) {
   if (!s || s.status !== "ready") return null;
   const now = tripNow(s, nowMs);
   const late = now.minutes < NIGHT_ENDS_MIN;
-  const stay = arrivalStay(s, late ? dayBefore(now.date) : now.date);
+  const tonight = late ? dayBefore(now.date) : now.date;
+  const arrival = arrivalStay(s, tonight);
+  const back = !arrival && late;
+  const stay = arrival || (back ? stayFor((Array.isArray(s.stays) ? s.stays : []).filter(Boolean), tonight) : null);
   if (!stay || typeof stay.id !== "string" || !stay.id) return null;
-  if (doorIn && doorIn === stay.id) return null;
+  const key = back ? stay.id + "@" + tonight : stay.id;
+  if (doorIn && doorIn === key) return null;
   if (!late && now.minutes < DOOR_FROM_MIN && !ticketsDone(s, nowMs, have, now.date)) return null;
-  return { stay, entry: entryWords(stay, now.date, now.minutes), night: nightOf(stay, { today: now.date, minutes: now.minutes }) };
+  return { stay, entry: entryWords(stay, now.date, now.minutes), night: nightOf(stay, { today: now.date, minutes: now.minutes }), back, key };
 }

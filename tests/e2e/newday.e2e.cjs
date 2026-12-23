@@ -298,8 +298,8 @@ module.exports = [
       const at = jp("2037-12-12T23:30:00");
       const be = await phone(page, { nowMs: at, tab: "money", storage: { "chi.punch": D12 } });
       assert.equal(await onTab(page), "money");
-      await awayFor(page, be, 40 * MIN);
-      // 00:10 on Dec 13.
+      await awayFor(page, be, 330 * MIN);
+      // 05:00 on Dec 13.
       await until(async () => (await onTab(page)) === "days", "Days shows");
       await expectText(page, "#dayCount", /^Day 4 of 11 ?today$/);
       await until(async () => (await inView(page)) === D13, "Dec 13 is in view");
@@ -315,7 +315,7 @@ module.exports = [
     name: "a return to a new day before the screen has drawn it: the punch waits for today's ticket to stand still, then lies exactly on it",
     async run({ page }) {
       const be = await phone(page, { nowMs: jp("2037-12-12T23:30:00"), storage: { "chi.punch": D12 } });
-      await awayFor(page, be, 40 * MIN);
+      await awayFor(page, be, 330 * MIN); // 05:00
       await until(async () => (await inView(page)) === D13, "Dec 13 is in view");
       await steady(page);
       // As the fan leaves today's ticket until the next frame is drawn: still tilted (rotate, a property
@@ -353,7 +353,28 @@ module.exports = [
       await run(page, 1000);
       await expectText(page, "#dayCount", /^Day 2 of 11/);
       assert.equal(await pn(page), 0, "no punch at midnight");
+      // Nor at 04:00, when the new day may be punched in.
+      await advance(page, be, 230 * MIN);
+      await run(page, 1000);
+      assert.equal(await pn(page), 0, "no punch at 04:10 with the app left open");
       assert.equal(await mark(page), D11);
+    },
+  },
+  {
+    name: "an open after midnight, before 04:00: no punch and the day not used up, the way back to the hotel at the head; the first open after 04:00 plays it",
+    async run({ page }) {
+      const be = await phone(page, { nowMs: jp("2037-12-11T23:40:00"), storage: { "chi.punch": D11 } });
+      await awayFor(page, be, 40 * MIN);
+      // 00:20 on Dec 12.
+      await until(async () => (await inView(page)) === D12, "Dec 12 is in view");
+      await run(page, 1000);
+      assert.equal(await pn(page), 0, "00:20: nothing over Days");
+      assert.equal(await mark(page), D11, "not written");
+      assert.equal(await page.evaluate(() => !!document.querySelector(".door-slip:not([hidden])")), true, "the hotel's slip shows");
+      await awayFor(page, be, 230 * MIN);
+      await run(page, 1);
+      assert.equal(await pn(page), 1, "04:10: it plays");
+      assert.equal(await mark(page), D12);
     },
   },
   {
@@ -509,8 +530,8 @@ module.exports = [
       await atRest(page, "#reg", { message: "the register opens" });
       for (const k of ["1", "2", "0", "0"]) await page.click('#pad .key[data-k="' + k + '"]');
       await expectText(page, "#xAmt", "US$1,200");
-      // 00:21 on Dec 12: a new trip day and 31 minutes away, with the receipt kept.
-      await awayFor(page, be, 31 * MIN);
+      // 04:50 on Dec 12: a new trip day (the punch may play from 04:00) and 5 hours away, with the receipt kept.
+      await awayFor(page, be, 300 * MIN);
       await run(page, 1);
       assert.equal(await page.evaluate(() => document.getElementById("reg").classList.contains("is-open")), true, "the receipt stays up");
       assert.equal(await onTab(page), "tickets", "still on Tickets");
