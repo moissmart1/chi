@@ -380,9 +380,12 @@
 .pc-none{min-height:0;padding:16px 0;border:0;color:var(--ps-text2);text-align:left;justify-items:start}
 .pc-none b{font:var(--t-name);color:var(--ps-text)}
 .pc-none span{font:var(--t-body);color:var(--ps-text2)}
-.pc-refs{display:flex;flex-wrap:wrap;column-gap:.28em;max-width:100%;min-width:0}
-.pc-refs > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+/* The reference and whom it is under, a dot between them on one line. Everything stands .75em in from a box drawn
+   that much to the left and cut there: a dot that would start a line stands in the strip that is cut off. */
+.pc-refs{--dot:.75em;display:flex;flex-wrap:wrap;width:calc(100% + var(--dot));margin-left:calc(-1 * var(--dot));clip-path:inset(-4px 0 -4px var(--dot))}
+.pc-refs > span{min-width:0;max-width:100%;padding-left:var(--dot);overflow-wrap:anywhere}
 .pc-refs > .pc-under{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-under i{display:inline-block;width:var(--dot);margin-left:calc(-1 * var(--dot));font-style:normal;text-align:center}
 /* A booking over its Show booking key: no taller than it needs, so a ticket for the same day shows its key too. */
 .pc-win:has(+ .pc-show) .pc-none{padding:12px 0 4px}
 /* The foot: tonight's stay, still to book, documents; plain rows with an underlined word. The stay: its label over

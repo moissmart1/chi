@@ -598,12 +598,13 @@ cases.push({
       const cut = [...box.querySelectorAll("b, span")].filter((n) => getComputedStyle(n).display !== "inline" && n.scrollWidth > n.clientWidth + 1).map((n) => n.className);
       const at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
       return { bottom: r.bottom, nav: document.getElementById("nav").getBoundingClientRect().top, own: !!at && !!at.closest("#pcShow"),
-        text: [...box.children].map((n) => n.textContent), under: under ? lines(under) : 0, cut, net: document.getElementById("net").getBoundingClientRect().height };
+        text: [...box.children].map((n) => n.textContent), under: under ? lines(under.lastChild) : 0, cut, dot: under && under.querySelector("i") ? Math.round(under.querySelector("i").getBoundingClientRect().right - box.getBoundingClientRect().left) : null, net: document.getElementById("net").getBoundingClientRect().height };
     });
     assert.deepEqual(g.text, [TITLE, "Sat Dec 12", "Booking ref " + REF + " · under " + UNDER]);
     assert.ok(g.net >= 44, "the status line is up: " + g.net);
     assert.ok(g.bottom <= g.nav && g.own, "Show ticket is above the bar: " + JSON.stringify(g));
     assert.equal(g.under, 1, "whom it is under is one line");
+    assert.equal(g.dot, 0, "the dot between them is out of the box, where it is cut off: the name starts a line of its own");
     assert.deepEqual(g.cut.filter((c) => c !== "pc-under"), [], "nothing else is cut");
     // Its own card has the whole of it, uncut.
     await page.click('.pc-case .pc-show[data-act="booking"]');

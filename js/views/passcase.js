@@ -513,8 +513,14 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     const under = !whose && k.name ? "under " + k.name : "";
     if (refs || under) {
       const line = el("span", under ? "pc-refs" : "", under ? "" : refs);
-      if (under && refs) line.append(el("span", "", refs + " ·"), " ");
-      if (under) line.append(el("span", "pc-under", under));
+      if (under && refs) line.append(el("span", "", refs), " ");
+      if (under) {
+        const u = el("span", "pc-under");
+        // The dot belongs to the name: at the start of a line of its own it is cut off (css/paper-sheets.css).
+        if (refs) u.append(el("i", "", "· "));
+        u.append(under);
+        line.append(u);
+      }
       box.append(line);
     }
     if (whose) box.append(el("span", "", otherSay(k, k.other)));
