@@ -105,8 +105,11 @@ cases.push({
   async run({ page }) {
     const backend = await ready(page, "2026-12-28T13:10:00", { width: 390, height: 640 });
     const still = async () => { let last = -1; await until(async () => { const t = await page.evaluate(() => document.getElementById("vDays").scrollTop); const same = t === last; last = t; return same; }, "the view stands still"); return last; };
+    // While the ticket's picture is on its way the strip says so, rightly, and on a slow machine that lasts: it is
+    // looked at once the picture is kept and the phone is ready.
+    await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved", 15000);
     await still();
-    assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("net-on")), false, "no strip yet");
+    assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, "no strip yet");
     // The reader goes to a place of their own on the day.
     for (const place of [0, 60]) {
       await page.evaluate((y) => document.getElementById("vDays").scrollTo(0, y), place);
