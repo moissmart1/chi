@@ -92,6 +92,10 @@ module.exports = [
       await expectText(page, "#papers .ck-foot", "Kept on this phone like any ticket. Opens with no signal.");
       // ＋ Add a paper: its sheet over the papers sheet.
       await page.click("#papersAdd");
+      // Version 14: Save prints in today's ink, as on the stop and stay forms, never the sepia fallback.
+      const inks = await page.evaluate(() => { const q = document.getElementById("paperSheet"); const probe = document.createElement("i"); probe.style.background = "var(--accent)"; q.append(probe); const r = [q.style.getPropertyValue("--spot"), getComputedStyle(q.querySelector(".st-save")).backgroundColor, getComputedStyle(probe).backgroundColor]; probe.remove(); return r; });
+      assert.ok(inks[0], "the form has today's ink");
+      assert.notEqual(inks[1], inks[2], "Save is not the sepia");
       await atRest(page, "#paperSheet", { message: "the paper's sheet opens" });
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#ppKinds button")].map((b) => [b.textContent, b.getAttribute("aria-pressed")])), [["Insurance", "false"], ["eSIM", "true"], ["Transit pass", "false"], ["Passport copy", "false"], ["Other", "false"]]);
       assert.equal(await page.inputValue("#ppTitle"), "eSIM");

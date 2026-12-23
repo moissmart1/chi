@@ -70,6 +70,10 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
     const p = phone.getBoundingClientRect();
     const hr = host === phone ? p : host.getBoundingClientRect();
     const r = anchor.getBoundingClientRect();
+    // An anchor in the head of Days (the date, a day of the week strip): the tag stands clear of the whole head,
+    // under its rule, never on the days it is explaining; its pointer still marks the anchor across.
+    const head = anchor.closest("#vDays > .bar");
+    const rv = head ? head.getBoundingClientRect() : r;
     const w = Math.min(WIDE, p.width - SIDE * 2);
     node.style.width = w + "px";
     const mid = r.left + r.width / 2 - p.left;
@@ -77,8 +81,8 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
     node.style.left = Math.round(left - (hr.left - p.left)) + "px";
     node.style.setProperty("--px", Math.max(16, Math.min(w - 16, mid - left)) + "px");
     const h = node.offsetHeight;
-    const above = r.top - p.top - h - GAP;
-    const below = r.bottom - p.top + GAP;
+    const above = rv.top - p.top - h - GAP;
+    const below = rv.bottom - p.top + GAP;
     const fits = (t) => t >= 0 && t + h <= p.height;
     const order = cur.side === "above" ? ["above", "below"] : ["below", "above"];
     const side = order.find((x) => fits(x === "above" ? above : below));
@@ -119,6 +123,10 @@ export function mountTips(phone, { storage = null, busy = () => false } = {}) {
     node.className = "tip";
     node.dataset.tip = id;
     node.setAttribute("role", "status");
+    // Its edge is the ink of the day on screen (the look reads --spot; the Days view holds it as --spot-now).
+    const days = phone.querySelector("#vDays");
+    const ink = days ? days.style.getPropertyValue("--spot-now") : "";
+    if (ink) node.style.setProperty("--spot", ink);
     const p = document.createElement("p");
     p.append(document.createTextNode(TIPS[id].text));
     const got = document.createElement("button");

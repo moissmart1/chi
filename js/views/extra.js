@@ -56,6 +56,8 @@ export function mountExtra(phone, { onEnd = () => {} } = {}) {
     lay.setAttribute("role", "dialog");
     lay.setAttribute("aria-modal", "true");
     lay.setAttribute("aria-label", "Extra: " + m.headline);
+    // The page prints in the new day's ink (the look reads --spot); with none, the look's own accent.
+    if (m.ink) lay.style.setProperty("--spot", m.ink);
     const bar = phone.querySelector("#vDays .bar");
     if (bar) {
       const head = bar.cloneNode(true);

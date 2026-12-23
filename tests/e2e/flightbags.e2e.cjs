@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN, makeBackend, open, until, expectText, text, advance } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, expectText, text, advance, openStop, stopPageOf, slideEnds } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -53,13 +53,9 @@ const torn = (page) => page.evaluate(async () => {
   }
 });
 async function showTicket(page) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row))) await page.dispatchEvent(row + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row), "the stop opens");
-  await page.dispatchEvent(row + " .r-tk, " + row + " .r-tk0", "click");
+  await openStop(page, SKY);
+  const sp = stopPageOf(SKY);
+  await page.dispatchEvent(sp + " .r-tk, " + sp + " .r-tk0", "click");
   await until(() => page.evaluate(() => { const t = document.getElementById("tix"); return !!t && !t.hidden && !!t.querySelector(".tstub"); }), "the stub is up");
   await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .stub-code")].every((c) => {
     const img = c.querySelector("img");
@@ -146,9 +142,11 @@ cases.push({
     await until(async () => (await figs(page))[1] === "CheckedNoneon this fare", "Tess's page: none on this fare");
     await expectText(page, "#tix [data-bags] .bg-h", "Bags on this fare");
     assert.equal((await figs(page))[0], "Cabin7kg2 pieces. 56 × 36 × 23 cm + 1 small item", "her blank cabin cells fall back to everyone's");
-    // A swipe, not a seal tap.
+    // Moved by script, not a seal tap: only once the slide to Mika has ended, or the ticket finishes going to her.
+    const ended = await slideEnds(page, "Mika");
     await pick(page, "Mika");
     await until(async () => (await figs(page))[1] === "Checked20kg1 piece", "back on Mika's: 20 kg again");
+    await ended();
     await page.evaluate(() => { const pp = document.querySelector("#tix .pp"); pp.scrollLeft = 2 * pp.clientWidth; });
     await until(async () => (await figs(page))[1] === "CheckedNoneon this fare", "a swipe to Tess follows");
     await fits(page);

@@ -16,6 +16,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.cjs");
+const { openStop, stopPageOf } = require("./helpers.cjs");
 const { WITH_PLAN, makeBackend, until, atRest, advance, ownKey, text } = helpers;
 // The punch is the transfer look's new day (look C1's is the edition: tests/e2e/sunday.e2e.cjs). These open without the look layer.
 const open = (page, o = {}) => helpers.open(page, { look: false, ...o });
@@ -108,12 +109,12 @@ const deskOpen = (page) => atRest(page, "#photoDesk");
 const nowHead = (page) => text(page, "#photoDesk .pd-now-h");
 // Nothing comes for a while: two Days ticks pass.
 const twoTicks = (page, be) => advance(page, be, 31000);
-// Opens a stop's row and takes its ticket out.
+// Opens a stop's page and takes its ticket out.
 async function showTicket(page, id) {
   const row = page.locator('#rail .pg[data-date="' + D + '"] .r[data-id="' + id + '"]');
   await row.waitFor({ state: "attached" });
-  if (!await row.evaluate((r) => r.classList.contains("is-open"))) await row.locator(".r-b").dispatchEvent("click");
-  await row.locator(".r-tk").dispatchEvent("click");
+  await openStop(page, id);
+  await page.locator(stopPageOf(id) + " .r-tk").dispatchEvent("click");
   await page.locator("#tix .ov").waitFor();
 }
 async function shot(page, name) {
@@ -324,9 +325,8 @@ module.exports = [
       const be = await backend({ nowMs: at("11:50"), frames: [F2] });
       await phone(page, be, { nowMs: at("11:50") });
       await asked(page, be);
-      const row = page.locator('#rail .r[data-id="' + LUNCH + '"]');
-      if (!await row.evaluate((r) => r.classList.contains("is-open"))) await row.locator(".r-b").click();
-      await row.locator(".r-edit").click();
+      await openStop(page, LUNCH);
+      await page.locator(stopPageOf(LUNCH) + " .r-edit").click();
       await atRest(page, "#stop");
       await awayFor(page, be, 12 * MIN);
       assert.equal(await page.evaluate(() => document.getElementById("stop").classList.contains("is-open")), true, "the sheet is still up");

@@ -50,9 +50,9 @@ const TRIP = [
   { at: "2037-12-12T15:00:00", label: "mid-afternoon in Chicago", day: "2037-12-12", count: /^Day 3 of 11 ?today$/, used: "11000000000", next: "zonestop0001", leave: "Leave by 15:30, in 30 min." },
 ];
 const BEFORE = [
-  { at: "2037-12-09T23:50:00", label: "just before Chicago midnight on the eve", count: /^Day 1 of 11 ?tomorrow$/, countdown: "Valid tomorrow" },
-  { at: "2037-12-10T00:10:00", label: "just after Chicago midnight on Day 1", count: /^Day 1 of 11 ?today$/, countdown: null },
-  { at: "2037-11-15T15:00:00", label: "mid-afternoon in Chicago, weeks before", count: /^Day 1 of 11 ?in 25 days$/, countdown: "Valid in 25 days" },
+  { at: "2037-12-09T23:50:00", label: "just before Chicago midnight on the eve", count: /^Day 1 of 11 ?tomorrow$/ },
+  { at: "2037-12-10T00:10:00", label: "just after Chicago midnight on Day 1", count: /^Day 1 of 11 ?today$/ },
+  { at: "2037-11-15T15:00:00", label: "mid-afternoon in Chicago, weeks before", count: /^Day 1 of 11 ?in 25 days$/ },
 ];
 
 const cases = [];
@@ -67,9 +67,10 @@ for (const zone of ["America/Toronto", "America/Vancouver"]) {
         await expectText(page, "#dayCount", t.count);
         await until(async () => (await inView(page)) === t.day, "today's ticket is in view");
         assert.equal(await used(page), t.used);
-        assert.equal(await page.evaluate((sel) => document.querySelectorAll(sel + " .insp").length, tk(t.day)), 0, "today is not stamped used");
+        assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk").classList.contains("is-today"), tk(t.day)), true, "today's ticket is today's, not a used one");
         await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-next"), row(t.next)), t.next + " is next");
-        assert.equal(await text(page, row(t.next) + " .r-lv"), t.leave);
+        // Version 13: the next stop's row prints the leave-by time and how long as two pieces.
+        assert.equal((await text(page, row(t.next) + " .r-lv")) + ", " + (await text(page, row(t.next) + " .r-in")) + ".", t.leave);
       },
     });
   }
@@ -81,9 +82,8 @@ for (const zone of ["America/Toronto", "America/Vancouver"]) {
         await ready(page, ct(t.at));
         await expectText(page, "#dayCount", t.count);
         assert.equal(await used(page), "00000000000");
-        const d10 = await text(page, tk("2037-12-10") + " .tk-date");
-        if (t.countdown) assert.ok(d10.includes(t.countdown), d10);
-        else assert.equal(/Valid/.test(d10), false, d10);
+        // Version 13: the first day's page no longer prints "Valid tomorrow / in N days"; the day counter
+        // (asserted above, by Chicago's date) is where the countdown reads.
       },
     });
   }

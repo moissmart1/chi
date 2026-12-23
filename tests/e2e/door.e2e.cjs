@@ -81,7 +81,7 @@ module.exports = [
       assert.equal(m.address, "1-1 Lodge Road, Testville");
       assert.equal(m.drv, "Show to driver");
       assert.equal(m.drvLabel, null, "named by its own words");
-      assert.equal(m.map, "Map ↗");
+      assert.equal(m.map, "Map ↗\uFE0E");
       assert.match(m.href, /^https:\/\/www\.google\.com\/maps\/search\//);
       assert.equal(m.card, "Phone, booking: Hotel card");
       assert.equal(m.inKey, "Done");
@@ -217,6 +217,9 @@ module.exports = [
       await until(() => page.evaluate(() => !!document.querySelector(".drvcard") && document.getElementById("phone").classList.contains("driver-open")), "the driver's screen is up");
       assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /Niseko lodge/);
       assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /1-1 Lodge Road, Testville/);
+      // Version 14: its top prints in today's ink, the same as the key that opened it (it was near-black from here).
+      const ink = await page.evaluate((s) => [".drvcard .dc-top", s + " .door-k1"].map((q) => getComputedStyle(document.querySelector(q)).backgroundColor), SLIP);
+      assert.equal(ink[0], ink[1]);
     },
   },
 ];

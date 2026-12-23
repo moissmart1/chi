@@ -364,30 +364,25 @@ cases.push({
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, 3 nights");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
-    await expectText(page, tk(D10) + " .tk-stay .tk-stay-nt", "1 / 3 nights");
+    await expectText(page, tk(D10) + " .tk-stay .tk-stay-w", /Night 1 of 3\./); // version 13: the night is in the stay line's words
   },
 });
 
 cases.push({
-  name: "nothing of the wooden tag is drawn",
+  name: "nothing of the stay's booking is tilted: the card, the tab and the booking held up",
   async run(ctx) {
     const { page } = ctx;
     await start(ctx);
-    const gone = () => page.evaluate(() => document.querySelector('[class*="kt-"], .kt, .sy-hang, .sy-nm, .pc-hook, .pc-peg, svg.kt-cord') === null);
     const still = (root) => page.evaluate((r) => [...document.querySelectorAll(r + " *")].filter((e) => !e.matches(".tstub") && getComputedStyle(e).transform !== "none").map((e) => e.className), root);
     await until(() => page.evaluate(() => !!document.querySelector(".tk-stay.has-bk")), "the stay line");
-    assert.equal(await gone(), true, "the day line");
     await openCard(page);
-    assert.equal(await gone(), true, "the card");
     assert.deepEqual(await still("#stay .sy"), []);
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
     await goTickets(page);
-    assert.equal(await gone(), true, "the tab");
     assert.deepEqual(await still("#vTickets .pc-stay"), []);
     await page.click("#vTickets .pc-stay-b");
     await until(() => tixUp(page), "the booking is held up");
-    assert.equal(await gone(), true, "the booking");
     assert.deepEqual(await still("#tix .tstub"), []);
   },
 });

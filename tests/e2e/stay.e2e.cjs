@@ -38,9 +38,10 @@ const isOpen = (page, id) => page.evaluate((i) => {
 
 // The text of each child of the ticket's last part before the footer.
 const lastPart = (page, date) => page.evaluate((sel) => {
-  const foot = document.querySelector(sel + " .tk-foot");
-  const before = foot && foot.previousElementSibling;
-  return before ? { cls: before.className, text: before.textContent.replace(/\s+/g, " ").trim() } : null;
+  // Version 13: the stay is in the page's Tonight section, the last of the day's sections.
+  const t = document.querySelector(sel + " .d-tonight");
+  const last = t && t.lastElementChild;
+  return last ? { cls: last.className, text: last.textContent.replace(/\s+/g, " ").trim() } : null;
 }, tk(date));
 
 async function openCard(page, date) {
@@ -68,9 +69,9 @@ async function expectFullCard(page) {
   const ls = await links(page);
   const map = ls.find((l) => l.text.startsWith("Map"));
   assert.ok(map, "a map link: " + JSON.stringify(ls));
-  assert.equal(map.text, "Map ↗");
+  assert.equal(map.text, "Map ↗\uFE0E");
   assert.equal(map.href, "https://www.google.com/maps/search/?api=1&query=Asakusa%20hotel%20Tokyo");
-  const booking = ls.find((l) => l.text === "Booking ↗");
+  const booking = ls.find((l) => l.text === "Booking ↗\uFE0E");
   assert.ok(booking, "a booking link: " + JSON.stringify(ls));
   assert.equal(booking.href, "https://example.test/booking");
 }
@@ -270,13 +271,13 @@ module.exports = [
       assert.equal(await text(page, "#stay .sy-name"), "Niseko lodge");
       assert.ok((await size(page, "#stay .sy-name")) >= 28);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-ad").length), 0, "no empty address line");
-      assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .sy-en").length), 0, "the name is not printed twice");
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll("#stay *")].filter((n) => !n.children.length && n.textContent.trim() === "Niseko lodge").length), 1, "the name is not printed twice");
       const t = await cardText(page);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#stay .drv").length), 0, "no address: no Show to driver");
       assert.equal(t.includes("undefined"), false);
       const ls = await links(page);
-      assert.equal(ls.some((l) => l.text === "Booking ↗"), false, "no booking link");
-      const map = ls.find((l) => l.text === "Map ↗");
+      assert.equal(ls.some((l) => l.text === "Booking ↗\uFE0E"), false, "no booking link");
+      const map = ls.find((l) => l.text === "Map ↗\uFE0E");
       assert.ok(map && map.href.endsWith("query=Niseko%20lodge"), JSON.stringify(ls));
       const empty = await page.evaluate(() => [...document.querySelectorAll("#stay *")].filter((n) => !n.children.length && !n.textContent.trim() && n.tagName !== "BR").map((n) => n.tagName + "." + n.className));
       assert.deepEqual(empty, [], "no empty lines on the card");
@@ -327,7 +328,7 @@ module.exports = [
       await atRest(page, "#allDays", { message: "the list opens" });
       const rows = await dayRows(page);
       assert.equal(rows.length, 11);
-      for (const s of ["D 03", "Sat Dec 12", "Tokyo", "today"]) assert.ok(rows[2].includes(s), "the third row reads " + s + ": " + rows[2]);
+      for (const s of ["Sat Dec 12", "Tokyo", "today"]) assert.ok(rows[2].includes(s), "the third row reads " + s + ": " + rows[2]);
       for (const s of ["Senso-ji", "10:00", "Fri Dec 11", "used"]) assert.ok(rows[1].includes(s), "the second row reads " + s + ": " + rows[1]);
       assert.equal(/today|used/.test(rows[5]), false, "an ahead day is neither: " + rows[5]);
       assert.equal(rows.some((r) => r.includes("undefined")), false);

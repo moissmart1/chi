@@ -28,6 +28,7 @@ const WEBKIT_FILES = [
   "slip", // the settlement slip
   "stamp", // the PAID stamp on a payment
   "tickets", // the Tickets tab
+  "tickets-seal", // a tapped seal slides to that person's code (WebKit can drop a slide)
   "totop", // the back-to-top button
   "you", // the Settings sheet
 ].map((f) => f + ".e2e.cjs");

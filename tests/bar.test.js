@@ -47,7 +47,7 @@ test("no rule gives the Photos key its own width, height, background or font", (
   }
 });
 
-test("Settings in the corner (look C): the seals show only where the bar is at the foot, with a trip and not on a view-only link; v87's tags are gone", () => {
+test("Settings in the corner (look C): the seals show only where the bar is at the foot, with a trip, not on a view-only link, and (version 13) only while Photos stands in Settings' place; v87's tags are gone", () => {
   const base = read("css/base.css");
   assert.match(base, /\.set-seal\{display:none;[^}]*min-width:44px;min-height:44px/, "hidden by default, a 44 px target");
   assert.match(phoneBar(base), /\.phone\.has-seal \.set-seal\{display:flex\}/);
@@ -56,9 +56,16 @@ test("Settings in the corner (look C): the seals show only where the bar is at t
     for (const block of css.split(RAIL).slice(1)) assert.doesNotMatch(block.slice(0, block.indexOf("\n}")), /set-seal|has-seal/);
   }
   // One seal per screen, each opening Settings; class has-seal only with a trip loaded and not on a view-only link.
-  for (const id of ["sealDays", "sealBefore", "sealTickets", "sealMoney"]) assert.match(app, new RegExp('settingsSeal\\("' + id + '"\\)'), id);
+  // Days has none since version 13 (the newspaper): its head's top right is the Placemat key, Settings is in the bar.
+  for (const id of ["sealBefore", "sealTickets", "sealMoney"]) assert.match(app, new RegExp('settingsSeal\\("' + id + '"\\)'), id);
+  assert.doesNotMatch(app, /settingsSeal\("sealDays"\)/);
   assert.match(app, /const settingsSeal = \(id\) => mountSettingsSeal\(store, \{ id, onOpen: \(b\) => openYou\(b\) \}\);/);
-  assert.match(app, /const sealsOn = \(\) => store\.state\.status === "ready" && !viewer\(\);/);
+  // Version 13 (the ruling of 2026-12-22): Settings lives in the bar; a seal only while the Photo Desk's key
+  // stands in Settings' place (photosKeyOn), and the seals follow that key each time the bar is laid out.
+  assert.match(app, /const sealsOn = \(\) => store\.state\.status === "ready" && !viewer\(\) && deskKey\(\);/);
+  assert.match(app, /deskKey = photosKeyOn;/);
+  const lay = app.slice(app.indexOf("function layBar() {"));
+  assert.match(lay.slice(0, lay.indexOf("\n  }\n")), /laySeals\(\);/, "layBar lays the seals");
   // Version 87's 設定 You tag on Days, its key on Money and its one-time tag are gone.
   for (const [name, src] of [["css/days.css", days], ["css/money.css", money], ["js/app.js", app], ["js/views/days.js", read("js/views/days.js")], ["js/views/money.js", read("js/views/money.js")]]) {
     assert.doesNotMatch(src, /bar-you|youTag|youHist|tip\("youMoved"/, name);

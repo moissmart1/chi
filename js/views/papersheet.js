@@ -20,6 +20,7 @@
 
 import { mountTicketPart } from "./ticketpart.js";
 import { newId } from "../time.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 const KINDS = [
   ["insurance", "Insurance", "Travel insurance"],
@@ -61,7 +62,7 @@ function el(tag, cls, text) {
 
 const str = (v) => (typeof v === "string" ? v : "");
 
-export function mountPaperSheet(root, store, keep, { onClose = () => {} } = {}) {
+export function mountPaperSheet(root, store, keep, { onClose = () => {}, clock = null } = {}) {
   const scrim = el("div", "scrim");
   scrim.id = "paperSheetScrim";
   scrim.hidden = true;
@@ -158,6 +159,7 @@ export function mountPaperSheet(root, store, keep, { onClose = () => {} } = {}) 
     asked = false;
     sheet.classList.add("is-open");
     sheet.inert = false;
+    paintInk(sheet, todayInk(store.state, clock ? clock.now() : Date.now())); // in today's ink, as the other forms (js/views/sheetink.js)
     scrim.hidden = false;
     root.classList.add("staysheet-open");
     sheet.scrollTop = 0;

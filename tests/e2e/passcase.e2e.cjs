@@ -9,7 +9,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Pictures of the case are taken only when MAT_TAB_SHOTS names an output folder.
@@ -93,12 +93,19 @@ async function ready(page, opts = {}) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
-const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), ids), "the pictures reach this phone", 10000);
+const kept = (page, ids) => picturesKept(page, ids);
 async function goTickets(page) {
   await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
   await page.click("#ticketsBtn");
   await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active") && !!document.querySelector("#vTickets .pc-case")), "the pass case shows");
 }
+// Every picture has come or been refused (the tea ceremony's always is) and the line that says so is up. Until then
+// each one that lands draws the case again and moves it, and a mouse click with that between its press and its
+// release goes nowhere (WebKit, Dec 23). A finger's tap is not lost so in Chrome.
+const picturesIn = (page) => until(() => page.evaluate(() => {
+  const r = globalThis.__matTest.ready, m = r.model();
+  return r.decided() && !!m && m.kind === "failed" && document.getElementById("phone").classList.contains("net-on");
+}), "the pictures are in, one refused, and the line says so", 10000);
 // The Before pad is up as a sheet over the tab (a view put away still has a size, so visible() cannot say).
 const sheetUp = (page) => page.evaluate(() => {
   const v = document.getElementById("vBefore");
@@ -379,6 +386,7 @@ cases.push({
     await until(() => visible(page, "#pcSlip"), "the slip is tucked behind the case");
     await expectText(page, "#pcSlip", "2 still to bookOpen");
     assert.equal(await page.evaluate(() => document.getElementById("pcSlip").getAttribute("aria-label")), "To-do: 2 still to book. Open");
+    await picturesIn(page);
     await page.click("#pcSlip");
     await until(() => sheetUp(page), "the pad shows");
     await torn(page);
@@ -503,8 +511,9 @@ cases.push({
     await goTickets(page);
     await until(() => page.evaluate(() => document.querySelector('.pc-pk[data-id="planstop1206"]').classList.contains("is-needs")), "the tea ceremony needs signal");
     assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
-    const small = await page.evaluate(() => [...document.querySelectorAll("#vTickets button")].map((b) => b.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length);
-    assert.equal(small, 0, "every control at least 44 px each way");
+    const t = await tapTargets(page, "#vTickets button");
+    if (t.skipped.length) console.log("      not drawn, skipped: " + t.skipped.join(", "));
+    assert.deepEqual(t.small, [], "every control at least 44 px each way");
     // The head line's date and count never run into each other; the status lines are whole.
     const head = await page.evaluate(() => {
       const range = document.createRange();
@@ -530,6 +539,7 @@ cases.push({
     await goTickets(page);
     const t = await page.evaluate(() => ["#pcShow", "#pcWin .pc-tk", "#pcSlip"].map((s) => getComputedStyle(document.querySelector(s)).transitionDuration));
     assert.ok(t.every((d) => parseFloat(d) <= 0.0001), t.join(" "));
+    await picturesIn(page);
     await page.click("#pcSlip");
     await until(() => sheetUp(page), "the pad shows");
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("vBefore")).animationName), "none");
@@ -565,6 +575,7 @@ cases.push({
     await torn(page);
     await closeStub(page);
     // The Before sheet opens over the Days pane only.
+    await picturesIn(page);
     await page.click("#pcSlip");
     await until(() => sheetUp(page), "the pad shows");
     await torn(page);
@@ -803,7 +814,7 @@ cases.push({
     await stubUp(page);
     await torn(page);
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
-    const b = await page.evaluate(() => [...document.querySelectorAll("#tix button")].map((x) => x.getBoundingClientRect()).filter((x) => x.height < 44).length);
+    const b = await page.evaluate(() => [...document.querySelectorAll("#tix button")].filter((x) => x.getClientRects().length > 0).map((x) => x.getBoundingClientRect()).filter((x) => x.height < 44).length);
     assert.equal(b, 0, "every key in the stub at least 44 px tall");
     await closeStub(page);
   },
@@ -833,11 +844,11 @@ for (const viewport of [null, { width: 320, height: 568 }]) {
           refShown: !!document.querySelector(".pc-foot .pc-stay-r") && getComputedStyle(document.querySelector(".pc-foot .pc-stay-r")).display !== "none",
           tilt: ["#pcSlip", "#ppSlip"].map((q) => document.querySelector(q) && getComputedStyle(document.querySelector(q)).transform),
           heights: [".pc-foot .pc-stay-b", "#pcSlip", "#ppSlip"].map((q) => document.querySelector(q) && Math.round(document.querySelector(q).getBoundingClientRect().height)),
-          above: !!document.querySelector("#vTickets .pc-hold"),
+          above: [...c.parentElement.children].slice(0, [...c.parentElement.children].indexOf(c)).map((n) => n.className),
         };
       });
       assert.equal(r.firstIsNext, true, "the first thing in the case is the Next foil");
-      assert.equal(r.above, false, "nothing stands above the case");
+      assert.deepEqual(r.above, ["bar pc-bar"], "nothing but the tab's head stands above the case");
       assert.ok(r.showBottom <= (viewport ? 568 : 844), "Show ticket is within the first screen: " + r.showBottom);
       assert.equal(r.footLast, true, "the foot is the last thing in the case");
       assert.deepEqual(r.foot, ["pc-stay", "pcSlip", "ppSlip"]);
@@ -905,5 +916,55 @@ for (const [name, at] of [["eve", "2037-12-12T22:00:00-06:00"], ["gate", "2037-1
     },
   });
 }
+
+// The tap-target check: every control under sel at least 44 px each way. It skips only a control that is not drawn
+// at all (display:none, hidden, inside something not rendered: no client rects), such as the Settings seal on
+// Tickets (Settings is in the bar, menu-b), and names each one it skips. A control that is drawn but has collapsed
+// to 0 × 0 still has a rect, so it is counted, and fails.
+function tapTargets(page, sel) {
+  return page.evaluate((sel) => {
+    const name = (b) => (b.id ? "#" + b.id + " " : "") + (b.className || b.tagName.toLowerCase()) + ' "' + b.textContent.trim().slice(0, 24) + '"';
+    const all = [...document.querySelectorAll(sel)];
+    const drawn = all.filter((b) => b.getClientRects().length);
+    return {
+      skipped: all.filter((b) => !b.getClientRects().length).map(name),
+      small: drawn.filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map((b) => { const r = b.getBoundingClientRect(); return name(b) + " " + Math.round(r.width) + "x" + Math.round(r.height); }),
+    };
+  }, sel);
+}
+cases.push({
+  name: "the tap-target check skips only controls that are not drawn, and names them; a drawn control collapsed to 0 × 0 still fails it",
+  viewport: { width: 320, height: 568 },
+  async run({ page }) {
+    const backend = await caseBackend();
+    await ready(page, { backend });
+    await goTickets(page);
+    await page.evaluate(() => {
+      // On the view itself, outside the section the case redraws (a redraw replaces the section's children: it
+      // took probes put inside it between the adding and the measuring, a fail-then-pass on 2026-12-22).
+      const host = document.createElement("div");
+      host.className = "probe-host";
+      document.getElementById("vTickets").append(host);
+      const add = (cls, css, hidden) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.textContent = cls;
+        b.style.cssText = css;
+        b.hidden = hidden;
+        host.append(b);
+      };
+      add("probe-collapsed", "display:block;width:0;height:0;min-width:0;min-height:0;padding:0;margin:0;border:0;overflow:hidden", false);
+      add("probe-hidden", "", true);
+      add("probe-none", "display:none", false);
+    });
+    const t = await tapTargets(page, "#vTickets button");
+    assert.ok(t.small.some((x) => x.startsWith('probe-collapsed "probe-collapsed" 0x0')), "a drawn 0 × 0 control fails: " + JSON.stringify(t.small));
+    assert.ok(!t.skipped.some((x) => x.includes("probe-collapsed")), "and is not skipped");
+    for (const c of ["probe-hidden", "probe-none"]) assert.ok(t.skipped.some((x) => x.startsWith(c)), c + " is skipped and named: " + JSON.stringify(t.skipped));
+    assert.ok(!t.small.some((x) => /probe-(hidden|none)/.test(x)), "the controls not drawn are not counted as small");
+    await page.evaluate(() => document.querySelector("#vTickets .probe-host").remove());
+  },
+});
 
 module.exports = cases;

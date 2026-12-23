@@ -3,7 +3,7 @@
 // Dec 12 in Chicago, Day 3.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, railOn } = require("./helpers.cjs");
 
 async function ready(page, opts = {}) {
   const backend = await open(page, { seed: WITH_PLAN, tab: "days", ...opts });
@@ -14,7 +14,7 @@ async function ready(page, opts = {}) {
 const tk = (date) => '#rail .pg[data-date="' + date + '"]';
 
 // The date of the ticket the rail is showing (its middle nearest the rail's),
-// once it sits squarely in view.
+// once it sits squarely in view: within 2 px, as Days itself takes it (offDay, js/views/days.js).
 function inView(page) {
   return page.evaluate(() => {
     const rail = document.getElementById("rail").getBoundingClientRect();
@@ -25,7 +25,7 @@ function inView(page) {
       const off = Math.abs(r.left + r.width / 2 - mid);
       if (!best || off < best.off) best = { date: pg.dataset.date, off, left: r.left };
     }
-    return best && best.off < 2 && best.left >= rail.left && best.left < rail.right ? best.date : null;
+    return best && best.off <= 2 && best.left >= rail.left - 2 && best.left < rail.right ? best.date : null;
   });
 }
 
@@ -119,12 +119,18 @@ const tapSquare = (page, i) => page.$eval('#pager .sq[data-i="' + i + '"]', (b) 
 // Playwright's mobile WebKit has no way to make a native touch scroll: the
 // swipe here is Chrome's own (CDP Input.synthesizeScrollGesture), and mobile
 // WebKit refuses mouse.wheel too. The cases that swipe run in Chrome only.
+// Where a swipe starts: 40 px into the rail, below the head (version 13: the head stays on screen as the page
+// scrolls, and a finger on it moves no day).
+const swipeY = (page, rail) => page.evaluate((top) => {
+  const bar = document.querySelector("#vDays > .bar");
+  return Math.max(top, 0, bar ? bar.getBoundingClientRect().bottom : 0) + 40;
+}, rail.y);
 const NO_TOUCH_SWIPE = "Playwright's mobile WebKit cannot make a native touch swipe (CDP is Chrome's; mouse.wheel is refused in mobile WebKit)";
 // A touch swipe of six tenths of the rail, the finger held still before it
 // lifts (as in "swiping moves one day"): "next" or "back" one day, at rest.
 async function swipe(page, way) {
   const rail = await page.locator("#rail").boundingBox();
-  const y = Math.max(rail.y, 0) + 40;
+  const y = await swipeY(page, rail);
   await page.evaluate(() => {
     globalThis.__railRest = false;
     document.getElementById("rail").addEventListener("scrollend", () => (globalThis.__railRest = true), { once: true });
@@ -135,6 +141,17 @@ async function swipe(page, way) {
   await until(() => page.evaluate(() => globalThis.__railRest), "the rail comes to rest");
   await touch.detach();
 }
+// What the rail did, for a failure's message: its place, the day in view and
+// its scroll and scrollend events from here on (times are the document timeline's,
+// in ms; the page's clock is held). GitHub, 2026-12-22: a swipe once left the
+// rail on its day and passed on the second try, and nothing said why.
+const watchRail = (page) => page.evaluate(() => {
+  const rail = document.getElementById("rail");
+  const at = () => Math.round(rail.scrollLeft) + " (" + document.getElementById("dayCount").textContent.trim() + ")";
+  const seen = ["start " + at()];
+  for (const kind of ["scroll", "scrollend"]) rail.addEventListener(kind, () => seen.push(Math.round(document.timeline.currentTime) + " " + kind + " " + at()), { passive: true });
+  globalThis.__railSaw = () => [...seen, "now " + at()].join("; ");
+});
 // The view has stopped moving up and down.
 const settled = (page) => until(async () => {
   const a = await page.evaluate(() => document.getElementById("vDays").scrollTop);
@@ -187,15 +204,24 @@ const railStill = (page) => until(async () => {
   await page.waitForTimeout(150);
   return a === (await page.evaluate(() => document.getElementById("rail").scrollLeft));
 }, "the rail stands still");
-// The rail comes to rest squarely on `date`. The page's clock is moved on only
-// once the rail has stood still in real time, so a rest Days times by
-// stillness (150 ms) can come, as on a phone, but never fires mid-glide.
+// The rail comes to rest squarely on `date`, and Days has had its rest there. The page's clock is moved on
+// only once the rail has stood still in real time, so a rest Days times by stillness (150 ms) can come, as
+// on a phone, but never fires mid-glide; and it is moved on at least once, even when the rail is already on
+// the day: a glide that got there with no scrollend has its rest only then (v12 gate, WebKit, 2026-12-22:
+// the rail on Dec 13 and the view never moved from the long day's end).
+// Days says so itself (rail.dataset.rest, js/views/days.js atRest): after putting the rail there at once it looks
+// again before resting, and the place is kept only at that rest (rail fix C, gate, WebKit, 2026-12-22: the rail
+// in view, the view still at the long day's end).
 const restsOn = (page, date) => until(async () => {
-  if ((await inView(page)) === date) return true;
   await railStill(page);
   await page.clock.runFor(200);
-  return (await inView(page)) === date;
-}, date + " is squarely in view").catch(async (e) => {
+  if ((await inView(page)) !== date) return false;
+  return page.evaluate((date) => {
+    const rail = document.getElementById("rail");
+    const pg = rail.dataset.rest == null ? null : rail.querySelectorAll(".pg")[Number(rail.dataset.rest)];
+    return !!pg && pg.dataset.date === date;
+  }, date);
+}, date + " is squarely in view, and Days rests there").catch(async (e) => {
   throw new Error(e.message + ": " + JSON.stringify(await railAt(page)));
 });
 // After a move through the days: the rail on that day and the view come to
@@ -213,6 +239,57 @@ async function landsOn(page, date, ok, what) {
   return place(page, date);
 }
 
+// What Days asks of the view from now on: __moves lists the behavior of each vDays.scrollTo. The first `drop`
+// of them never move it and end where they began, one scroll and a scrollend, as WebKit ends a glide it drops
+// (trace, 2026-12-22). `by`: an event the reader makes on the page just before that end. `hold`: that end comes
+// only when the case calls __tell(). `noEnd`: the view never sends a scrollend (older Safari).
+const watchMoves = (page, { drop = 0, by = "", hold = false, noEnd = false } = {}) => page.evaluate(({ drop, by, hold, noEnd }) => {
+  const v = document.getElementById("vDays");
+  const real = v.scrollTo.bind(v);
+  globalThis.__moves = [];
+  if (noEnd) window.addEventListener("scrollend", (ev) => ev.target === v && ev.stopPropagation(), true);
+  v.scrollTo = (to) => {
+    globalThis.__moves.push(to.behavior);
+    if (globalThis.__moves.length > drop) return real(to);
+    const tell = () => {
+      const on = document.querySelector("#rail .pg .tk");
+      if (by === "touch") for (const e of ["touchstart", "touchend"]) on.dispatchEvent(new Event(e, { bubbles: true }));
+      if (by === "wheel") on.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 40 }));
+      for (const e of noEnd ? ["scroll"] : ["scroll", "scrollend"]) v.dispatchEvent(new Event(e));
+    };
+    if (hold) globalThis.__tell = tell;
+    else Promise.resolve().then(tell);
+  };
+}, { drop, by, hold, noEnd });
+const moves = (page) => page.evaluate(() => globalThis.__moves);
+// The reader part of the way down the long Dec 12, further than the short Dec 13 goes.
+const PLACE = 700;
+async function partWayDown(page, y = PLACE) {
+  await ready(page, { seed: LONG_SHORT_LONG });
+  await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+  await page.$eval("#vDays", (v, y) => { v.scrollTop = y; }, y);
+  await settled(page);
+}
+// The rail moved a day on by itself, as a swipe leaves it (both engines; a swipe is Chrome's only).
+const railTo = (page, i) => page.evaluate((i) => {
+  const rail = document.getElementById("rail");
+  rail.scrollTo({ left: i * (rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0)), behavior: "auto" });
+}, i);
+const at = (y) => (p) => Math.abs(p.top - y) <= 1;
+// The right arrow with the focus in Days' head, so the key is Days' and focusing moves nothing.
+async function pressRight(page) {
+  await page.$eval("#dayCount", (b) => b.focus({ preventScroll: true }));
+  await page.keyboard.press("ArrowRight");
+}
+// From the long Dec 12 onto the short Dec 13, by `go`: Days puts the view at that day's end, and both are at rest.
+async function throughShort(page, go) {
+  await go(page, 3);
+  await restsOn(page, "2037-12-13");
+  const end = await endOf(page, "2037-12-13");
+  assert.ok(end > 200 && end < PLACE - 100, "Dec 13 ends well above " + PLACE + ": " + end);
+  await landsOn(page, "2037-12-13", at(end), "at the short day's end (" + end + ")");
+}
+
 module.exports = [
   {
     name: "eleven tickets, opening on today",
@@ -227,27 +304,27 @@ module.exports = [
     },
   },
   {
+    // Version 13, the newspaper: the band is the day's kicker and its number, the title the Sheet's route with
+    // its red arrow, then the dateline. No line colour, date row or foot (the transfer slip's) any more.
     name: "a full header",
     async run({ page }) {
       await ready(page);
       const t = tk("2037-12-12");
-      await expectText(page, t + " .tk-band", /^Yamanote Line\s*No\. 3 of 11$/);
+      await expectText(page, t + " .tk-band", /^Today · Saturday\s*No\. 3 of 11$/);
       await expectText(page, t + " .num", "No. 3 of 11");
-      assert.equal(await page.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .tk")).getPropertyValue("--line").trim(), t), "#9ACD32");
       const route = await text(page, t + " .tk-route");
       for (const s of ["Shinjuku", "Shibuya"]) assert.ok(route.includes(s), "the route reads " + s + ": " + route);
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .arr"), t), true, "the arrow");
-      const date = await text(page, t + " .tk-date");
-      assert.equal(date, "Sat Dec 12", "the date row");
-      await expectText(page, t + " .tk-foot", /^2037\.12\.12 MAT No\. 00003-01\s*Good for this day only$/);
+      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .tk-arr"), t), true, "the arrow");
+      await expectText(page, t + " .dl", "Chicago, Dec. 12");
+      for (const gone of ["tk-date", "tk-foot", "tk-vd"]) assert.equal(await page.evaluate((sel) => !!document.querySelector(sel), t + " ." + gone), false, gone);
     },
   },
   {
     name: "a day title prints when there is one",
     async run({ page }) {
       await ready(page);
-      await expectText(page, tk("2037-12-11") + " .tk-title", "Temples, then the view");
-      assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-title"), tk("2037-12-12")), null);
+      await expectText(page, tk("2037-12-11") + " .tk-title", /^Chicago, Dec\. 11 Temples, then the view\./);
+      assert.equal(/Temples/.test(await text(page, tk("2037-12-12") + " .tk-title")), false, "not on a day without it");
     },
   },
   {
@@ -255,22 +332,16 @@ module.exports = [
     async run({ page }) {
       await ready(page);
       const d13 = tk("2037-12-13");
-      await expectText(page, d13 + " .tk-band", /^Niseko\s*No\. 4 of 11$/);
+      await expectText(page, d13 + " .tk-band", /^Sunday\s*No\. 4 of 11$/);
       await expectText(page, d13 + " .tk-route", "Niseko");
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .arr"), d13), false, "no arrow");
+      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-arr"), d13), false, "no arrow");
       const d14 = tk("2037-12-14");
-      await expectText(page, d14 + " .tk-band", "No. 5 of 11");
+      await expectText(page, d14 + " .tk-band", /No\. 5 of 11$/);
       await expectText(page, d14 + " .tk-route", "Japan 2037");
       for (const t of [d13, d14]) {
         const all = await text(page, t);
         assert.equal(/undefined|null|NaN/.test(all), false, t + ": " + all);
-        await expectText(page, t + " .rows", "Nothing planned yet.");
-        // The neutral band: the key colour (--key-hi), whatever it is.
-        const band = await page.evaluate((sel) => {
-          const css = (el, p) => getComputedStyle(el).getPropertyValue(p).trim();
-          return { line: css(document.querySelector(sel + " .tk"), "--line"), keyHi: css(document.documentElement, "--key-hi") };
-        }, t);
-        assert.equal(band.line, band.keyHi, t + ": a neutral band");
+        await expectText(page, t + " .r-none", "Nothing planned yet.");
       }
     },
   },
@@ -429,7 +500,7 @@ module.exports = [
       await ready(page);
       await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
       const rail = await page.locator("#rail").boundingBox();
-      const y = Math.max(rail.y, 0) + 40;
+      const y = await swipeY(page, rail);
       // The rail's scrollend: the swipe and its snap have finished.
       await page.evaluate(() => {
         globalThis.__railRest = false;
@@ -462,7 +533,7 @@ module.exports = [
       assert.ok(was.top > 0, "the long day scrolls");
       await watchTop(page);
       const rail = await page.locator("#rail").boundingBox();
-      const y = Math.max(rail.y, 0) + 40;
+      const y = await swipeY(page, rail);
       await page.evaluate(() => {
         globalThis.__railRest = false;
         document.getElementById("rail").addEventListener("scrollend", () => (globalThis.__railRest = true), { once: true });
@@ -554,12 +625,17 @@ module.exports = [
     // v12 gate, WebKit, 2026-12-22: Days' own glide onto the nearer day ended 20 px short and no scrollend
     // came after it, so nothing aimed it again and the rail stayed between two days. Made certain here: the
     // browser's own scrollend never arrives, and the glide is cut short at nine tenths on its first frame.
-    name: "Days' own glide onto the nearer day stops short and no scrollend follows: the rail still comes to rest on that day",
+    // Rail fix C (gate, WebKit, 2026-12-22): Days now looks again after putting the rail there at once, and
+    // keeps the reader's place only at that later rest; a helper that stopped once the rail was in view left
+    // the view at the long day's end ({"top":1070,"gap":1166}). So the place is checked here too.
+    name: "Days' own glide onto the nearer day stops short and no scrollend follows: the rail still comes to rest on that day and keeps the place",
     async run({ page }) {
       await ready(page, { seed: LONG_SHORT_LONG });
       await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
-      // The browser's scrollend never reaches the page; the one sent below stands for the first rest.
-      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.stopPropagation(), true));
+      await toBottom(page);
+      await settled(page);
+      // The browser's scrollend for the rail never reaches the page; the one sent below stands for the first rest.
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
       const at = await stopPartWay(page, 1);
       assert.ok(at > 0.5 && at < 1, "stopped past half way to Dec 13: " + at);
       // Days' glide from there to Dec 13 is cut short on its first frame, at nine tenths of the way.
@@ -579,6 +655,404 @@ module.exports = [
       assert.ok(short.day > 2.85 && short.day < 2.95, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
       await restsOn(page, "2037-12-13");
       await expectText(page, "#dayCount", /^Day 4 of 11/);
+      const shortEnd = await endOf(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", (p) => Math.abs(p.top - shortEnd) <= 1, "at the short day's end (" + shortEnd + ")");
+    },
+  },
+  {
+    // v12 gate (second), WebKit, 2026-12-22: the rail stood on Dec 13 and the view never left the long day's end.
+    // Days' own glide got there, but no scrollend came after it, so Days had no rest on that day until the rail
+    // had stood still for a while. Made certain: the browser's scrollend for the rail never arrives.
+    name: "Days' own glide reaches the nearer day and no scrollend follows: it rests there by stillness and keeps the place",
+    async run({ page }) {
+      await ready(page, { seed: LONG_SHORT_LONG });
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await toBottom(page);
+      await settled(page);
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      const at = await stopPartWay(page, 1);
+      assert.ok(at > 0.5 && at < 1, "stopped past half way to Dec 13: " + at);
+      await page.$eval("#rail", (r) => r.dispatchEvent(new Event("scrollend")));
+      // The glide gets there by itself (real time), as on the runner, before any of the page's time passes.
+      await until(async () => (await inView(page)) === "2037-12-13", "the glide reaches Dec 13");
+      await restsOn(page, "2037-12-13");
+      const shortEnd = await endOf(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", (p) => Math.abs(p.top - shortEnd) <= 1, "at the short day's end (" + shortEnd + ")");
+      await expectText(page, "#dayCount", /^Day 4 of 11/);
+    },
+  },
+  {
+    // GitHub run 51149890643, WebKit, 2026-12-22: the browser dropped Days' glide to the short day's end before it
+    // moved, and Days took the view, still at the long day's place, for the reader's own.
+    name: "the view's glide to a shorter day is dropped before it moves: it is put there at once, and the reader's place comes back on the next long day",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 1 });
+      await tapSquare(page, 3);
+      const shortEnd = await endOf(page, "2037-12-13");
+      assert.ok(shortEnd < PLACE - 100, "Dec 13 ends well above the reader's place: " + shortEnd);
+      await landsOn(page, "2037-12-13", at(shortEnd), "at the short day's end (" + shortEnd + ")");
+      assert.deepEqual(await moves(page), ["smooth", "auto"]);
+      await railTo(page, 4);
+      await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+    },
+  },
+  {
+    name: "the view's glide and the one try after it are both dropped: Days does not try again",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 2 });
+      await tapSquare(page, 3);
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(PLACE), "the view where it was (" + PLACE + ")");
+      assert.deepEqual(await moves(page), ["smooth", "auto"]);
+    },
+  },
+  ...["touch", "wheel"].map((by) => ({
+    name: "the reader's " + (by === "touch" ? "finger" : "wheel") + " stops the view's glide where it began: the view stays theirs, nothing pulls it on",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 1, by });
+      await tapSquare(page, 3);
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(PLACE), "the view where the reader stopped it (" + PLACE + ")");
+      assert.deepEqual(await moves(page), ["smooth"]);
+    },
+  })),
+  {
+    // Within 1 px of where the glide began, so only the finger itself tells this from a dropped glide.
+    name: "a finger lands as the view's glide sets off: it stays where the finger stopped it, nothing pulls it on",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page);
+      const stop = await page.evaluate((y) => new Promise((done) => {
+        const v = document.getElementById("vDays");
+        const on = () => {
+          v.removeEventListener("scroll", on);
+          const tk = document.querySelector("#rail .pg .tk");
+          tk.dispatchEvent(new Event("touchstart", { bubbles: true }));
+          v.scrollTop = y; // a place written mid-glide stops the glide there, as the finger does
+          tk.dispatchEvent(new Event("touchend", { bubbles: true }));
+          done(v.scrollTop);
+        };
+        v.addEventListener("scroll", on);
+        document.querySelector('#pager .sq[data-i="3"]').click();
+      }), PLACE - 1);
+      assert.equal(stop, PLACE - 1);
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(PLACE - 1), "the view where the finger stopped it (" + (PLACE - 1) + ")");
+      assert.deepEqual(await moves(page), ["smooth"]);
+    },
+  },
+  {
+    // The head is in the view and not in the rail. A second finger comes and goes: the first is still down.
+    name: "a finger already resting on Days' head when the view's glide is dropped: nothing moves under it",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 1 });
+      await page.evaluate(() => {
+        const head = document.querySelector("#vDays > .bar");
+        const send = (type, left) => head.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: Array(left).fill({}) }));
+        send("touchstart", 1);
+        send("touchstart", 2);
+        send("touchend", 1);
+      });
+      await tapSquare(page, 3);
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(PLACE), "the view where the finger holds it (" + PLACE + ")");
+      assert.deepEqual(await moves(page), ["smooth"]);
+    },
+  },
+  {
+    name: "to the short day and back before the browser tells of the dropped glide: the long day stays at the reader's place",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 1, hold: true });
+      await tapSquare(page, 3);
+      await tapSquare(page, 2);
+      await page.evaluate(() => globalThis.__tell());
+      await restsOn(page, "2037-12-12");
+      await landsOn(page, "2037-12-12", at(PLACE), "still at the reader's place (" + PLACE + ")");
+      assert.deepEqual(await moves(page), ["smooth"]);
+    },
+  },
+  {
+    name: "a day picked in All days before the browser tells of the dropped glide: the view stays where the pick left it",
+    async run({ page }) {
+      // Further up than PLACE: there Dec 14's foot shows, and a day picked by name then opens at its top.
+      const UP = 450;
+      await partWayDown(page, UP);
+      await watchMoves(page, { drop: 1, hold: true });
+      await tapSquare(page, 3);
+      await page.$eval("#dayCount", (b) => b.click());
+      await atRest(page, "#allDays", { message: "the list opens" });
+      await page.$eval('#allDays .ad-row[data-i="4"]', (b) => b.click());
+      await page.evaluate(() => globalThis.__tell());
+      await restsOn(page, "2037-12-14");
+      await landsOn(page, "2037-12-14", at(UP), "where the pick left it (" + UP + ")");
+      assert.deepEqual(await moves(page), ["smooth"]);
+    },
+  },
+  {
+    name: "the dropped glide sends no scrollend: it is put there once the view has stood still for 200 ms, and the reader's place comes back",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 1, noEnd: true });
+      await tapSquare(page, 3);
+      assert.deepEqual(await moves(page), ["smooth"]);
+      const shortEnd = await endOf(page, "2037-12-13");
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(shortEnd), "at the short day's end (" + shortEnd + ")");
+      assert.deepEqual(await moves(page), ["smooth", "auto"]);
+      await page.clock.runFor(250); // the last move's own 200 ms
+      await railTo(page, 4);
+      await restsOn(page, "2037-12-14");
+      await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+    },
+  },
+  {
+    // After both are dropped nothing of Days' own is left waiting: a scroll of the reader's not yet told of counts.
+    name: "after a glide and its one more try are both dropped, a scroll and a tap in the same moment still keep the reader's place",
+    async run({ page }) {
+      await partWayDown(page);
+      await watchMoves(page, { drop: 2, hold: true });
+      await tapSquare(page, 3);
+      await page.evaluate(() => globalThis.__tell());
+      await restsOn(page, "2037-12-13");
+      await page.evaluate(() => {
+        document.getElementById("vDays").scrollTop = 100;
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      });
+      await landsOn(page, "2037-12-14", at(100), "at the place made on the short day (100)");
+    },
+  },
+  {
+    name: "Reduce Motion: the view is put on the shorter day's end at once, one move, and the reader's place comes back",
+    async run({ page }) {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await partWayDown(page);
+      await watchMoves(page);
+      await tapSquare(page, 3);
+      const shortEnd = await endOf(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(shortEnd), "at the short day's end (" + shortEnd + ")");
+      assert.deepEqual(await moves(page), ["auto"]);
+      await railTo(page, 4);
+      await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+    },
+  },
+  // Found 2026-12-22: the short day's end, where Days itself had put the view, was taken for the reader's place by
+  // the next tap (jump, js/views/days.js), so the long day after it opened at its end.
+  ...[["tapping the squares", tapSquare], ["the arrow keys", pressRight]].flatMap(([how, go]) => [
+    {
+      name: how + " through a short day: the reader's place part of the way down a long day comes back on the next long day",
+      async run({ page }) {
+        await partWayDown(page);
+        await throughShort(page, go);
+        await go(page, 4);
+        await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+      },
+    },
+    {
+      name: how + " through a short day the reader scrolls on: that is the place on the next long day",
+      async run({ page }) {
+        await partWayDown(page);
+        await throughShort(page, go);
+        await page.$eval("#vDays", (v) => { v.scrollTop = 100; });
+        await settled(page);
+        await go(page, 4);
+        await landsOn(page, "2037-12-14", at(100), "at the place made on the short day (100)");
+      },
+    },
+    {
+      name: how + " through a short day from a long day's end: the next long day's end",
+      async run({ page }) {
+        await partWayDown(page);
+        await toBottom(page);
+        await settled(page);
+        await throughShort(page, go);
+        await go(page, 4);
+        const end = await endOf(page, "2037-12-14");
+        assert.ok(end > PLACE + 100, "Dec 14 ends well below " + PLACE + ": " + end);
+        await landsOn(page, "2037-12-14", at(end), "at the long day's end (" + end + ")");
+      },
+    },
+  ]),
+  {
+    name: "a square tapped in the same moment as a scroll on the short day, its event not yet come: that scroll is the reader's place",
+    async run({ page }) {
+      await partWayDown(page);
+      await throughShort(page, tapSquare);
+      await page.evaluate(() => {
+        document.getElementById("vDays").scrollTop = 100;
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      });
+      await landsOn(page, "2037-12-14", at(100), "at the place made on the short day (100)");
+    },
+  },
+  {
+    // v12 gate (second), Chromium, 2026-12-22: after two square taps the rail did not come to rest on the day.
+    // A jump's glide (a square, an arrow) that stops short with no scrollend is finished once the rail stands
+    // still, as Days' own glide is. Made certain: no scrollend, and the glide cut a third of the way on.
+    name: "a square's glide stops short and no scrollend follows: the rail still comes to rest on the day tapped",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.style.scrollSnapType = "none";
+          rail.scrollLeft = Math.round(from + 0.7 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      }));
+      const short = await railAt(page);
+      assert.ok(short.day > 2.6 && short.day < 2.8, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
+      await railOn(page, 5);
+      await expectText(page, "#dayCount", /^Day 5 of 11/);
+    },
+  },
+  {
+    // The v13 gate (2026-12-22, todaykey at 320): the stillness rest fired while a square's glide was still
+    // alive, Days put the rail on the day at once, and Chrome carried the glide on past it; Days had already
+    // let go of the day it aimed at and rested on the next one. Made certain: no scrollend, the glide cut
+    // short on its first move (so the rest by stillness is the stalled one), and the instant correction
+    // carried a whole page past, as a glide still under way carries it.
+    name: "a square's glide, its stillness rest fired mid-glide and the instant correction carried a page past: the rail still comes to rest on the day tapped",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const to = rail.scrollTo.bind(rail);
+        window.__carried = 0;
+        rail.scrollTo = (o) => {
+          if (o && o.behavior === "auto" && !window.__carried) {
+            window.__carried = 1;
+            return to({ left: o.left + s, behavior: "auto" });
+          }
+          return to(o);
+        };
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.style.scrollSnapType = "none";
+          rail.scrollLeft = Math.round(from + 0.7 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      }));
+      const short = await railAt(page);
+      assert.ok(short.day > 2.6 && short.day < 2.8, "cut short between Dec 12 and Dec 13: " + JSON.stringify(short));
+      await page.clock.runFor(200); // the rest by stillness: the glide stalled, so Days puts the rail there at once
+      assert.equal(await page.evaluate(() => window.__carried), 1, "the instant correction was made (and carried past)");
+      await railOn(page, 5).catch(async (e) => {
+        throw new Error(e.message + ": " + JSON.stringify(await railAt(page)));
+      });
+      await expectText(page, "#dayCount", /^Day 5 of 11/);
+      assert.equal(await page.$eval("#rail", (r) => r.dataset.rest), "4", "Days says it rests on day 5");
+    },
+  },
+  {
+    // The rail review (2026-12-22, minor 5): a second tap on the same square just after Days put the rail on
+    // the day at once, before the glide's carry: the tap let go of the day aimed at, and the carry was taken
+    // as the day in view. Made certain: the second tap comes straight after the correction, the carry with
+    // the next scroll.
+    name: "the same square tapped again just after the rail was put on its day at once: a carry after it still comes back to the day tapped",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const sq = document.querySelector('#pager .sq[data-i="4"]');
+        const to = rail.scrollTo.bind(rail);
+        window.__again = 0;
+        rail.scrollTo = (o) => {
+          const r = to(o);
+          if (o && o.behavior === "auto" && !window.__again) {
+            window.__again = 1;
+            sq.click(); // the second tap: the rail reads as on the day
+            const carry = () => {
+              rail.removeEventListener("scroll", carry);
+              rail.scrollLeft += s; // the glide's carry, a page past
+            };
+            rail.addEventListener("scroll", carry);
+          }
+          return r;
+        };
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.style.scrollSnapType = "none";
+          rail.scrollLeft = Math.round(from + 0.7 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        sq.click();
+      }));
+      await page.clock.runFor(200);
+      assert.equal(await page.evaluate(() => window.__again), 1, "tapped again straight after the instant correction");
+      await railOn(page, 5).catch(async (e) => {
+        throw new Error(e.message + ": " + JSON.stringify(await railAt(page)));
+      });
+      await expectText(page, "#dayCount", /^Day 5 of 11/);
+    },
+  },
+  {
+    // The rail review (2026-12-22, minor 3): the rail moved off the day it rested on by anything but a
+    // finger, a wheel or a jump (snapping, a scrollbar, a resize) kept saying it rested there.
+    name: "the rail moved off the day it rested on no longer says it rests there",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await until(() => page.$eval("#rail", (r) => r.dataset.rest === "2"), "Days says it rests on today");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => {
+        const rail = document.getElementById("rail");
+        rail.style.scrollSnapType = "none";
+        rail.scrollLeft += Math.round(0.4 * rail.firstElementChild.offsetWidth);
+      });
+      await until(() => page.$eval("#rail", (r) => r.dataset.rest === undefined), "no rest claimed off the day");
+    },
+  },
+  {
+    // The v12 review: a square's glide left its stillness rest waiting, and a
+    // sideways trackpad swipe that took the rail over was pulled onto a day by it.
+    name: "a sideways wheel swipe right after a square's glide takes the rail over: its waiting rest never pulls the strip onto a day",
+    async run({ page }) {
+      await ready(page);
+      await until(async () => (await inView(page)) === "2037-12-12", "today is in view");
+      await page.evaluate(() => window.addEventListener("scrollend", (ev) => ev.isTrusted && ev.target && ev.target.id === "rail" && ev.stopPropagation(), true));
+      await page.evaluate(() => new Promise((done) => {
+        const rail = document.getElementById("rail");
+        const s = rail.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
+        const from = rail.scrollLeft;
+        const on = () => {
+          rail.removeEventListener("scroll", on);
+          rail.style.scrollSnapType = "none";
+          rail.scrollLeft = Math.round(from + 0.7 * s);
+          done();
+        };
+        rail.addEventListener("scroll", on);
+        document.querySelector('#pager .sq[data-i="4"]').click();
+      }));
+      await railStill(page);
+      // The trackpad takes the rail over where it stands.
+      await page.$eval("#rail", (r) => r.dispatchEvent(new WheelEvent("wheel", { deltaX: 30, bubbles: true })));
+      await page.clock.runFor(200);
+      await railStill(page);
+      const at = await railAt(page);
+      assert.ok(at.day > 2.6 && at.day < 2.8, "the strip stays where the swipe has it: " + JSON.stringify(at));
     },
   },
   {
@@ -701,8 +1175,13 @@ module.exports = [
       });
       await settled(page);
       assert.ok(half > 0);
+      await watchRail(page);
       await swipe(page, "next");
-      await expectText(page, "#dayCount", /^Day 4 of 11/);
+      try {
+        await expectText(page, "#dayCount", /^Day 4 of 11/);
+      } catch (e) {
+        throw new Error(e.message + "; the rail: " + (await page.evaluate(() => globalThis.__railSaw())));
+      }
       const shortEnd = await endOf(page, "2037-12-13");
       assert.ok(shortEnd < half, "the short day cannot go that far down: " + shortEnd);
       await landsOn(page, "2037-12-13", (p) => Math.abs(p.top - shortEnd) <= 1, "at the short day's end (" + shortEnd + ")");

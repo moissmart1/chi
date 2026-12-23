@@ -12,7 +12,7 @@
 // saves selfCheckin false and leaves the entry as typed. open(id, { to:
 // "entry" }) scrolls to that part (the card's Type it in, the trip check).
 //
-// mountStaySheet(root, store, keep, { onClose }) -> { open(stayId, { to }), close(restoreFocus), isOpen() }
+// mountStaySheet(root, store, keep, { onClose, clock }) -> { open(stayId, { to }), close(restoreFocus), isOpen() }
 // root is the phone. Built as the stop sheet is (js/views/stopsheet.js): the
 // same sheet on the ticket stock, scrim, focus, Escape, inert, the Days pane
 // on a computer, and staysheet-open on the phone while it is up so a new
@@ -33,6 +33,7 @@ import { APP_NAME } from "../config.js";
 import { dayHead } from "../format.js";
 import { staySpan, nightOf } from "../plan.js";
 import { mountTicketPart } from "./ticketpart.js";
+import { paintInk, todayInk } from "./sheetink.js";
 import { ownerOf } from "../check.js";
 
 const NO_SIGNAL = "No signal. Stays need a connection.";
@@ -70,7 +71,7 @@ function el(tag, cls, text) {
 
 const str = (v) => (typeof v === "string" ? v : "");
 
-export function mountStaySheet(root, store, keep, { onClose = () => {} } = {}) {
+export function mountStaySheet(root, store, keep, { onClose = () => {}, clock = null } = {}) {
   const scrim = el("div", "scrim");
   scrim.id = "staySheetScrim";
   scrim.hidden = true;
@@ -193,6 +194,7 @@ export function mountStaySheet(root, store, keep, { onClose = () => {} } = {}) {
     refused = "";
     unsaved = false;
     fill(stay);
+    paintInk(sheet, todayInk(store.state, clock ? clock.now() : Date.now())); // in today's ink, as the hotel card (js/views/sheetink.js)
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;

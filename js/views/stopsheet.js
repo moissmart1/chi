@@ -49,6 +49,7 @@ import { newId } from "../time.js";
 import { pointFromLink, linkProblem, gridSpot } from "../geo.js";
 import { manageUrl } from "../tickets.js";
 import { mountTicketPart } from "./ticketpart.js";
+import { paintInk, dateInk } from "./sheetink.js";
 
 const NO_SIGNAL = "No signal. Stops need a connection.";
 const GONE = "Someone removed this stop, so it can’t be saved.";
@@ -533,6 +534,7 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     else dayLine.replaceChildren(el("b", "", dh.en));
     saveWord = word;
     del.hidden = mode !== "edit";
+    paintInk(sheet, dateInk(store.state, day)); // the form prints in its stop's day's ink (js/views/sheetink.js)
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;
@@ -610,7 +612,9 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     if (part) part.clear();
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus !== true) return;
-    const edit = id ? root.querySelector('.r[data-id="' + CSS.escape(id) + '"] .r-edit') : null;
+    // Edit on the stop's page (version 13, review item 6), else on its row.
+    const q = id ? CSS.escape(id) : "";
+    const edit = q ? root.querySelector('#stopPage:not([hidden]) .sp-in[data-id="' + q + '"] .r-edit') || root.querySelector('.r[data-id="' + q + '"] .r-edit') : null;
     const back = edit || (day ? root.querySelector('.pg[data-date="' + CSS.escape(day) + '"] .tk-add') : null);
     if (back) back.focus({ preventScroll: true });
   }
