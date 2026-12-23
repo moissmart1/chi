@@ -369,9 +369,11 @@ for (const width of [390, 375, 320]) {
         const box = document.querySelector("#vTickets .pc-case"), cs = getComputedStyle(box), b = box.getBoundingClientRect();
         const band = Math.max(...[...cs.boxShadow.matchAll(/0px 0px 0px (\d+)px/g)].map((m) => Number(m[1])));
         const left = (s) => document.querySelector(s).getBoundingClientRect().left - b.left - band;
-        return { pad: cs.paddingTop, label: box.querySelector(".pc-foil").getBoundingClientRect().top - b.top, name: left("#vTickets .pc-title"), row: left("#vTickets .pc-pk .pc-nt") };
+        const th = box.querySelector(".pc-th").getBoundingClientRect(), tk = box.querySelector(".pc-tk").getBoundingClientRect();
+        return { edge: tk.right - th.right, pad: cs.paddingTop, label: box.querySelector(".pc-foil").getBoundingClientRect().top - b.top, name: left("#vTickets .pc-title"), row: left("#vTickets .pc-pk .pc-nt") };
       });
       assert.equal(fit.pad, "5px");
+      assert.ok(fit.edge >= 0.95, "the code's 1 px edge shows on its right too: " + JSON.stringify(fit));
       assert.ok(Math.abs(fit.label - 5) < 0.6, "the first label starts below the frame's lines: " + JSON.stringify(fit));
       assert.ok(fit.name >= 9.5 && fit.row >= 9.5, "the words are 10 px or more inside the white: " + JSON.stringify(fit));
       const fades = await faded(page, "#vTickets .pc-pk");

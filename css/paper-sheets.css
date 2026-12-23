@@ -289,20 +289,22 @@
 .pc-kind b .pc-sep{display:none}
 .pc-title,.pc-th{font:400 30px/1.15 var(--head);color:var(--ps-text)}
 .pc-title{margin-top:2px;letter-spacing:0;overflow-wrap:anywhere}
-/* name · leader · time across the top; the rest under the name, the code at the right of them */
-.pc-tk:not(.is-ride) .pc-tb{grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;column-gap:0;row-gap:0;align-items:baseline}
+/* name · leader · time across the top; the rest under the name, the code at the right of them. The third column is
+   only as wide as the time or the code: the 12 px between the lines and the code is the lines' own, and another
+   day's label reaches over the leader, so a short name keeps to one line. */
+.pc-tk:not(.is-ride) .pc-tb{grid-template-columns:minmax(0,max-content) minmax(10px,1fr) auto;column-gap:0;row-gap:0;align-items:baseline}
 .pc-tk:not(.is-ride) :is(.pc-tm,.pc-kind){display:contents}
 .pc-tk:not(.is-ride) .pc-kind > span{grid-row:1;grid-column:1 / 3}
 .pc-tk:not(.is-ride) .pc-kind b{display:contents}
-.pc-tk:not(.is-ride) .pc-kind b .pc-day{grid-row:1;grid-column:3;justify-self:end;padding-left:12px}
+.pc-tk:not(.is-ride) .pc-kind b .pc-day{grid-row:1;grid-column:2 / 4;justify-self:end;padding-left:12px}
 .pc-tk:not(.is-ride) .pc-kind b .pc-when{grid-row:2;grid-column:3;justify-self:end}
 .pc-tk:not(.is-ride) .pc-title{grid-row:2;grid-column:1}
 .pc-tk:not(.is-ride) .pc-tb::before{content:"";grid-row:2;grid-column:2;align-self:end;height:4px;margin:0 .45em 8px;opacity:.5;
   background:currentColor;-webkit-mask:var(--ps-dots) 0 100%/6px 4px repeat-x;mask:var(--ps-dots) 0 100%/6px 4px repeat-x}
 .pc-tk:not(.is-ride) .pc-tb:not(:has(.pc-when))::before{display:none}
 /* The code's picture at the right of the lines under the name (they take the first two columns, so they sit beside it). */
-.pc-tk:not(.is-ride) .pc-tm > :not(.pc-kind,.pc-title){grid-column:1 / 3}
-.pc-tk:not(.is-ride) .pc-side{grid-row:3 / span 4;grid-column:3;justify-self:end;align-self:start;margin:8px 0 0 12px}
+.pc-tk:not(.is-ride) .pc-tm > :not(.pc-kind,.pc-title){grid-column:1 / 3;padding-right:12px}
+.pc-tk:not(.is-ride) .pc-side{grid-row:3 / span 4;grid-column:3;justify-self:end;align-self:start;margin:8px 1px 0 0}
 .pc-detail{margin-top:3px;font:var(--t-body);font-size:16.5px;color:var(--ps-text2)}
 .pc-lv{margin-top:8px;font:600 16px/1.3 var(--narrow);color:var(--ps-text)}
 .pc-tag{padding:2px 8px;border:1px solid var(--ps-line);border-radius:var(--rad);background:none;color:var(--ps-text);font:var(--t-lab);letter-spacing:.04em}
