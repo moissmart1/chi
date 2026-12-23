@@ -288,7 +288,7 @@ body{font-weight:400;font-size:15px;line-height:1.38}
 
 /* Keys: pills, 38px drawn and 44 to touch (::before reaches 3 px past the pill). Outlined in ink; the one filled key of a block is in the day's ink. */
 .r-k{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 16px;border:1px solid var(--ink);border-radius:var(--rad);background:transparent;color:var(--ink);font:var(--t-key);text-decoration:none;white-space:nowrap;box-shadow:none}
-.r-k::before{content:"";position:absolute;inset:-4px 0}
+.r-k::before{content:"";position:absolute;inset:-5px 0}
 .r-k.is-fill{background:var(--ink-day, var(--ink));border-color:var(--ink-day, var(--ink));color:var(--sheet-paper)}
 a.r-k:active,button.r-k:active,.tk-blk:active .r-k{opacity:.7;transition:opacity 80ms}
 
@@ -690,7 +690,8 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .bks-f dd{font:var(--t-name)}
 .bks-f > div:first-child dd{font:600 22px/1.14 var(--f)} /* the booking number, shown at a counter */
 .bks-say b{font:600 15px/1.38 var(--f)}
-.ck-sec,.ck-rh,.ck-rh .ck-rt,.ck-sec em,.ck-w,.ck-n small,.ck-n small.is-not,.ck-foot,.ck-rf,.ck-d small{font:var(--t-detail)}
+.ck-sec,.ck-rh,.ck-rh .ck-rt,.ck-sec em,.ck-w,.ck-n small,.ck-foot,.ck-rf,.ck-d small{font:var(--t-detail)}
+.ck-n small.is-not{font:var(--t-detail);font-weight:700} /* "Not opened yet" stands out by its weight alone */
 .ck-l{font:var(--t-lab);letter-spacing:.06em}
 .ck-b b,.ck-none,.ck-fl p + p{font:600 15px/1.38 var(--f)}
 .ck-n b,.ck-go,.ck-ok,.ck-no{font:var(--t-name)}

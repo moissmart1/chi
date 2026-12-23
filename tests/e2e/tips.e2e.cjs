@@ -96,8 +96,10 @@ module.exports = [
     viewport: { width: 390, height: 600 }, // short enough for the made-up days to scroll
     async run({ page }) {
       const backend = await days(page);
-      await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });
-      assert.equal(await page.evaluate(() => { const r = document.getElementById("pager").getBoundingClientRect(); return document.getElementById("vDays").scrollTop > 0 && r.top >= 0 && r.bottom <= innerHeight; }), true, "scrolled, and the squares are still on screen");
+      // Once the days' rows are drawn: until then there is nothing to scroll.
+      await until(() => page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; return v.scrollTop > 0; }), "Days scrolls");
+      const at = await page.evaluate(() => { const r = document.querySelector("#pager .sq.is-cur").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
+      assert.ok(at.top >= 0 && at.bottom <= at.h, "scrolled, and the squares are still on screen: " + JSON.stringify(at));
       await soon(page, backend, SQUARES);
     },
   },

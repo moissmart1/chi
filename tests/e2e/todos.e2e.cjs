@@ -419,9 +419,10 @@ module.exports = [
       await until(async () => { await advance(page, backend, 20000); return page.evaluate((s) => !!document.querySelector(s + ' .r[data-id="earlystop01"]'), D1); }, "the new stop shows", 15000);
       assert.ok(after(await parts()), "after a refresh: " + (await parts()));
       assert.notEqual(await page.evaluate((s) => document.querySelector(s).firstElementChild.textContent, D1), first, "the first sheet did change");
-      for (const id of ["1", "2", "3", "4"]) assert.equal((await backend.call("tickTodo", { id }, "Aron")).ok, true);
+      let last = null;
+      for (const id of ["1", "2", "4", "3"]) assert.equal((last = await backend.call("tickTodo", { id }, "Aron")).ok, true);
       await until(async () => { await advance(page, backend, 20000); return (await say()) === null; }, "gone with the last booking", 15000);
-      assert.equal((await backend.call("untickTodo", { id: "3" }, "Aron")).ok, true);
+      assert.equal((await backend.call("undo", { logId: last.data.logId }, "Aron")).ok, true);
       await until(async () => { await advance(page, backend, 20000); return /^Before you go\. 1 booking still open/.test((await say()) || ""); }, "back with a booking", 15000);
       assert.ok(after(await parts()), "back in its place: " + (await parts()));
       // The whole line is the way to the list.

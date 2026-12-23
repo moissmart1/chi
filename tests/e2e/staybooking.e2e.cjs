@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { SEED, PLAN, makeBackend, open, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, PLAN, makeBackend, open, until, atRest, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
@@ -239,7 +239,7 @@ cases.push({
     const n = await edges(page, "#tix .ref-big b");
     const box = await rectOf(page, "#tix .ref-big");
     assert.ok(n.left - box.left >= 12 && box.right - n.right >= 12, "the number is clear of the white box: " + (n.left - box.left) + " / " + (box.right - n.right));
-    assert.ok((await rectOf(page, "#tix [data-close]")).height >= 44);
+    assert.ok((await touchBoxes(page, "#tix [data-close]"))[0].h >= 44, "Close is 44 px to touch");
     // Still the big figure (its exact size is the look's).
     assert.ok(parseFloat(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big b")).fontSize)) >= 28, "a big figure");
     assert.deepEqual(await noSideways(page, "#tix .ov"), { doc: true, box: true, over: [] });

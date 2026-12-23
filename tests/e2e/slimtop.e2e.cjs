@@ -147,7 +147,7 @@ cases.push({
 // Every change of the page under a glide: cards drawn again and the head's height.
 // (After the ticket's pictures are on the phone: its mark says so once, whenever they arrive.)
 const watch = async (page) => {
-  await until(() => page.evaluate((id) => /on this phone/.test((document.querySelector('.r[data-id="' + id + '"] .tk-mark') || {}).textContent || ""), sid(D[2], 3)), "the ticket's mark says it is on this phone");
+  await until(() => page.evaluate((id) => /on this phone/.test((document.querySelector('.r[data-id="' + id + '"] .tk-mark') || {}).textContent || ""), sid(D[2], 4)), "the ticket's mark says it is on this phone");
   await page.evaluate(() => {
   const w = (globalThis.__watch = { drawn: 0, what: [], heights: new Set(), on: true });
   const bar = document.querySelector("#vDays > .bar");

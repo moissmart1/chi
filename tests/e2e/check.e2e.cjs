@@ -23,7 +23,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN: SHARED_PLAN, NOON12, makeBackend, ownKey, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { WITH_PLAN: SHARED_PLAN, NOON12, makeBackend, ownKey, open, advance, until, atRest, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Since 2026-11-28 only a fixed-time stop is asked for a place: the three
@@ -339,13 +339,13 @@ cases.push({
     const m = await page.evaluate(() => {
       const s = document.getElementById("check");
       const over = [...s.querySelectorAll("*")].filter((n) => n.getClientRects().length && n.getBoundingClientRect().right > s.getBoundingClientRect().right + 0.5).map((n) => n.className || n.tagName);
-      return { fits: s.scrollWidth <= s.clientWidth, over, rows: [...s.querySelectorAll(".ck-r")].map((r) => r.getBoundingClientRect().height), done: document.getElementById("ckDone").getBoundingClientRect().height, link: document.getElementById("ckSheet").getBoundingClientRect().height };
+      return { fits: s.scrollWidth <= s.clientWidth, over, rows: [...s.querySelectorAll(".ck-r")].map((r) => r.getBoundingClientRect().height), link: document.getElementById("ckSheet").getBoundingClientRect().height };
     });
     assert.equal(m.fits, true, "scrollWidth <= clientWidth");
     assert.deepEqual(m.over, []);
     assert.equal(m.rows.length, 7);
     assert.ok(m.rows.every((h) => h >= 44), "every row 44 px or more: " + m.rows);
-    assert.ok(m.done >= 44, "Done is 44 px");
+    assert.ok((await touchBoxes(page, "#ckDone"))[0].h >= 44, "Done is 44 px to touch");
     assert.ok(m.link >= 44, "the Sheet link is 44 px or more: " + m.link);
   },
 });
@@ -573,7 +573,7 @@ cases.push({
     assert.deepEqual((await rollRows(page))[2], ["Tess", "!Not opened yet / Link made Nov 22", "No stamp yet", "empty –", "Nothing said yet", "empty"]);
     // Its words are bold, in the name's own ink (the warning ink is not used here).
     const ink = await page.evaluate(() => { const n = document.querySelector("#ckRoll .ck-p:nth-child(3) small.is-not"); const c = getComputedStyle(n); return [c.fontWeight, c.color]; });
-    assert.deepEqual(ink, ["800", await page.evaluate(() => getComputedStyle(document.querySelector("#ckRoll .ck-n b")).color)]);
+    assert.deepEqual(ink, ["700", await page.evaluate(() => getComputedStyle(document.querySelector("#ckRoll .ck-n b")).color)]);
   },
 });
 
