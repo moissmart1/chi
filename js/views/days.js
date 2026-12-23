@@ -430,7 +430,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   door.setAttribute("role", "group");
   door.hidden = true;
   let doorId = ""; // the stay the door is drawn for
-  let doorKey = ""; // what Done keeps: that stay on its first night, that night after midnight (doorNow's key)
+  let doorKey = ""; // what Done keeps: that stay on its first evening, that night after midnight (doorNow's key)
   let doorSig = "";
   const DOOR_KEY = STORAGE_PREFIX + "doorIn";
   const doorKept = () => {

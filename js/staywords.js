@@ -19,12 +19,15 @@
 //   once the day's last ticket of this person's is used) to 04:00. After
 //   midnight on every later night of a stay (its last night's too), the way
 //   back to it, to 04:00 (back: true). null otherwise, and after Done on this
-//   phone (doorIn = that slip's key: the stay's id on the first night, else
-//   the stay's id and the night, so the next night has its own).
+//   phone (doorIn = that slip's key: the stay's id on the first evening; from
+//   midnight, the first night included, the stay's id and the night, so Done
+//   in the evening never takes the way back after midnight with it).
 // - hotelBreakfast(stay, date): the hours of the hotel's free breakfast that
 //   day, { from: "06:45", to: "09:15" }, read strictly from the stay's note
 //   ("Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45."), or null
-//   when any part of that sentence is not understood.
+//   when any part of that sentence is not understood, or the note says more
+//   about breakfast: the word again anywhere ("No breakfast on Sundays"), or a
+//   day or an hour in a sentence after it.
 // - withHotelBreakfast(meals, stays, date): the day's meals (js/meals.js
 //   mealsFor, or null) with that breakfast first, from the stay slept in the
 //   night before; as they were when there is none, or the Sheet's own row
@@ -158,11 +161,17 @@ const HOURS_RE = new RegExp("^(?:daily|every day|(" + DAY_WORD + ")(?:" + TO + "
 const BREAKFAST_FROM = 4 * 60;
 const BREAKFAST_TO = 12 * 60;
 
+// A day or an hour in a later sentence: it may be another breakfast's, so it is not guessed at.
+const WHEN_RE = new RegExp("\\b(?:" + DAY_WORD + "s?|tues?|weds|thurs?|daily|(?:week|holi|every ?)days?|weekends?|noon|(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.?\\s+\\d+)\\b|\\d:\\d|\\d\\s*[ap]\\.?m\\b|\\d\\s*(?:[–-]|to)\\s*\\d|\\b(?:from|until|till|by|at|before|after)\\s+\\d", "i");
+
 export function hotelBreakfast(stay, date) {
   if (typeof date !== "string" || !DATE_RE.test(date)) return null;
-  const said = str(stay && stay.note).split(/\bbreakfast included\b/i);
-  if (said.length !== 2) return null; // not said, or said twice
-  const sentence = said[1].replace(/^\s*:/, "").split(/\.(?=\s|$)/)[0];
+  const note = str(stay && stay.note);
+  if ((note.match(/breakfast/gi) || []).length !== 1) return null; // not said, or more than one thing said
+  const said = note.split(/\bbreakfast included\b/i);
+  if (said.length !== 2) return null;
+  const [sentence, ...rest] = said[1].replace(/^\s*:/, "").split(/\.(?=\s|$)/);
+  if (rest.some((x) => WHEN_RE.test(x))) return null;
   const [y, m, d] = date.split("-").map(Number);
   const today = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday is 0
   const dayNo = (w) => DAY_NAMES.findIndex((n) => n.startsWith(w.slice(0, 3).toLowerCase()));
@@ -211,7 +220,8 @@ function ticketsDone(s, nowMs, have, date) {
 // -> { stay, entry, night, back, key } | null. entry: entryWords for a self
 // check-in stay (a front-desk stay: null). Before 04:00 the night is the day
 // before's, as entryWords has it. back: the way back after midnight, not the
-// arrival. key: what Done keeps. Pure: callers pass the instant and what is on
+// arrival. key: what Done keeps: the evening's slip and the one after midnight
+// each have their own. Pure: callers pass the instant and what is on
 // this phone.
 export function doorNow(s, nowMs, { have = () => false, doorIn = "" } = {}) {
   if (!s || s.status !== "ready") return null;
@@ -222,7 +232,7 @@ export function doorNow(s, nowMs, { have = () => false, doorIn = "" } = {}) {
   const back = !arrival && late;
   const stay = arrival || (back ? stayFor((Array.isArray(s.stays) ? s.stays : []).filter(Boolean), tonight) : null);
   if (!stay || typeof stay.id !== "string" || !stay.id) return null;
-  const key = back ? stay.id + "@" + tonight : stay.id;
+  const key = late ? stay.id + "@" + tonight : stay.id;
   if (doorIn && doorIn === key) return null;
   if (!late && now.minutes < DOOR_FROM_MIN && !ticketsDone(s, nowMs, have, now.date)) return null;
   return { stay, entry: entryWords(stay, now.date, now.minutes), night: nightOf(stay, { today: now.date, minutes: now.minutes }), back, key };

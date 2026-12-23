@@ -96,6 +96,19 @@ test("hotelBreakfast: null unless every part is understood", () => {
   assert.equal(hotelBreakfast(noteOf(HOURS), "soon"), null);
 });
 
+test("hotelBreakfast: null when the note says anything else about breakfast; other plain sentences do no harm", () => {
+  const SAID = "Breakfast included: daily 6:45–9:15.";
+  assert.equal(hours(SAID, 12), "06:45 09:15");
+  for (const more of [
+    "Sat–Sun 7:15–10:45.", "Weekends from 8.", "Sundays till 11am.", "Closed on Tuesday.", "Dec 12: 8 to 10.", "Pool on the roof. Holidays 8–10.",
+    "No breakfast on the last day.", "The breakfast room is on floor 2.",
+  ]) assert.equal(hours(SAID + " " + more, 12), null, more);
+  assert.equal(hours("No breakfast on Sundays. " + SAID, 12), null, "said before it too");
+  assert.equal(hours("Breakfast is on floor 2. " + SAID, 12), null);
+  for (const more of ["Pool on the roof.", "Ask at the desk for towels.", "Room 1204, floor 12.", "Quiet street."]) assert.equal(hours(SAID + " " + more, 12), "06:45 09:15", more);
+  assert.equal(hours("Front desk all night. Check-in from 15:00, Mon–Sun. Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45.", 12), "07:15 10:45", "days and hours before it are other things");
+});
+
 test("withHotelBreakfast: first on the day after each night slept there, so not on arrival and yes on the way out", () => {
   const stays = [noteOf(HOURS)];
   const entry = { meal: "breakfast", status: "included", time: "At the hotel, 06:45 to 09:15", name: "", picks: [] };

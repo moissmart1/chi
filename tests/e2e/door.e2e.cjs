@@ -1,7 +1,8 @@
 // The arrival-night door (#183 L2 C): a slip at the head of Days with the
 // code, the address, Show to driver and Map, from 15:00 on the first night of
-// a stay to 04:00, or until We're in is tapped on this phone; and the same slip
-// as the way back to the hotel, after midnight on its later nights. The plan is
+// a stay to 04:00, or until We're in is tapped on this phone (in the evening: to
+// midnight, when it is back); and the same slip as the way back to the hotel,
+// after midnight on its later nights. The plan is
 // tests/fixtures/plan.json over the seed; Niseko lodge's first night is Dec 13
 // (made up, with a made-up code). Mika is the owner.
 // MAT_QUIET_SHOT names a folder: the 390 x 844 pictures are written there.
@@ -224,6 +225,26 @@ module.exports = [
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
       assert.equal(await shown(page), false, "not again");
+    },
+  },
+  {
+    name: "Done on the first evening holds to midnight; then the way back is there with the app open, and Done hides that one for the night",
+    async run({ page }) {
+      const backend = await ready(page, T("2037-12-13T20:00:00"));
+      await until(() => shown(page), "the door is drawn");
+      await page.dispatchEvent(SLIP + " .door-in", "click");
+      await until(async () => !(await shown(page)), "the slip goes");
+      await advance(page, backend, 238 * 60 * 1000);
+      assert.equal(await shown(page), false, "23:58: still away");
+      await advance(page, backend, 22 * 60 * 1000);
+      await until(() => shown(page), "00:20: it is back", 10000);
+      assert.match(await page.evaluate((sel) => document.querySelector(sel).textContent, SLIP), /1-1 Lodge Road, Testville/);
+      await page.dispatchEvent(SLIP + " .door-in", "click");
+      await until(async () => !(await shown(page)), "Done hides it");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.doorIn")), "planstay0002@2037-12-13");
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
+      assert.equal(await shown(page), false, "not again that night");
     },
   },
   {

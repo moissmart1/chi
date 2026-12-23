@@ -112,14 +112,17 @@ test("doorNow: the last night's too, by the stay slept in; after a night with no
   assert.equal(doorNow(S({ stays: [null, { name: "No id", firstNight: "2030-01-05", lastNight: "2030-01-08" }] }), at(8, 0, 20), { have }), null);
 });
 
-test("doorNow: Done is kept for the one night; the first night after midnight is still the arrival's own", () => {
+test("doorNow: Done is kept for the one slip: each night's after midnight has its own key, the first night's too", () => {
   const s = S();
   assert.equal(doorNow(s, at(8, 0, 20), { have, doorIn: "st2@2030-01-07" }), null);
   assert.equal(id(doorNow(s, at(9, 0, 20), { have, doorIn: "st2@2030-01-07" })), "st2", "back the next night");
   assert.equal(id(doorNow(s, at(8, 0, 20), { have, doorIn: "st2" })), "st2", "the first night's Done does not hide it");
   const first = doorNow(s, at(7, 0, 20), { have });
-  assert.deepEqual([id(first), first.back, first.key], ["st2", false, "st2"]);
-  assert.equal(doorNow(s, at(7, 0, 20), { have, doorIn: "st2" }), null, "put away on the first night: not back at midnight");
+  assert.deepEqual([id(first), first.back, first.key], ["st2", false, "st2@2030-01-06"], "still the arrival's own words");
+  assert.equal(doorNow(s, at(6, 23, 59), { have, doorIn: "st2" }), null, "Done in the evening holds to midnight");
+  for (const [h, m] of [[0, 0], [0, 20], [3, 59]]) assert.equal(id(doorNow(s, at(7, h, m), { have, doorIn: "st2" })), "st2", "the way back is there after it");
+  assert.equal(doorNow(s, at(7, 0, 20), { have, doorIn: "st2@2030-01-06" }), null, "Done after midnight hides that one");
+  assert.equal(id(doorNow(s, at(8, 0, 20), { have, doorIn: "st2@2030-01-06" })), "st2", "and not the next night's");
 });
 
 test("the slip's foot names the compass, which is on the Hotel card it opens", async () => {
