@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { LIMITS, sniff, shrink, createKeep, keptOrLate, readKept, fetchMissing, toBase64, fromBase64, ticketKinds, ticketMark, whoseOf, lineSeatFor, bookingHolder, openOrder, sameName, isBooking, bookingOf, fetchMode, setFetchMode, fetchesAll, pruneKeep, fetchOrder, aheadPictures, isFetching, paperMark, paperPictures, distinctPictures, pictureNumbers, byPageThenId, letGoUrls } from "../js/tickets.js";
+import { LIMITS, sniff, shrink, createKeep, keptOrLate, readKept, fetchMissing, toBase64, fromBase64, ticketKinds, ticketMark, whoseOf, lineSeatFor, bookingHolder, bookingOnly, openOrder, sameName, isBooking, bookingOf, fetchMode, setFetchMode, fetchesAll, pruneKeep, fetchOrder, aheadPictures, isFetching, paperMark, paperPictures, distinctPictures, pictureNumbers, byPageThenId, letGoUrls } from "../js/tickets.js";
 import { createApi } from "../js/api.js";
 import { createStore, KEY_DOUBT_MS } from "../js/store.js";
 import { changeText } from "../js/format.js";
@@ -1634,4 +1634,16 @@ test("letGoUrls: an address an <img> is still loading is let go only when that l
   assert.equal(gone.includes("blob:c"), false, "c is still being read by the second picture");
   twice[1].on.load();
   assert.deepEqual(gone, ["blob:a", "blob:d", "blob:b", "blob:c"]);
+});
+
+test("bookingOnly: the one traveller the People cell names, in the trip's spelling, else nobody", () => {
+  const people = ["Mika", "Aron", "Tess"];
+  const of = (tkPeople, names = people) => bookingOnly({ tkPeople }, names);
+  assert.equal(of("Aron"), "Aron");
+  assert.equal(of("aron "), "Aron");
+  assert.equal(of("Aron,"), "Aron");
+  for (const v of ["Aron, Mika", "Aron and Mika", "Aron & Mika", "Aron + Mika", "Aron / Mika", "Aron; Mika", "Aron\nMika", "Zed", "3 adults", ""]) assert.equal(of(v), "", v);
+  assert.equal(of("Aron", ["Aron"]), "", "a one-person trip");
+  assert.equal(bookingOnly({}, people), "");
+  assert.equal(bookingOnly(null, people), "");
 });

@@ -84,14 +84,16 @@ module.exports = [
         "Dinner Yakitori Sumika 5 min.",
       ]);
       // The count ends the row's leader (first in the name, unread: the button's name says it).
-      assert.deepEqual(b.map((x) => [x.count, x.countFirst]), [["2 picks", true], ["2 picks", true], ["2 picks", true]]);
+      assert.deepEqual(b.map((x) => [x.count, x.countFirst]), [["2 suggestions", true], ["2 suggestions", true], ["2 suggestions", true]]);
       assert.ok(b[0].cls.includes("is-done"), "breakfast is gone by");
       assert.ok(!b[1].cls.includes("is-done") && !b[2].cls.includes("is-done"));
-      assert.equal(b[1].label, "Lunch, next meal: Kiri Soba, 4 min, 2 picks");
-      // In time order: each meal after the stops before its hour and before the first stop from it.
+      assert.equal(b[1].label, "Lunch, next meal: Kiri Soba, 4 min, 2 suggestions");
+      // In time order. Lunch and dinner have stops of their own that day ("Lunch in Harajuku", "Dinner"), not
+      // booked: their suggestions follow those stops. Breakfast has none: it stands at its hour.
       const rows = await order(page, D(12));
       assert.equal(rows.filter((x) => /^\d\d:\d\d$/.test(x)).length, PLAN.stops.filter((x) => x.date === D(12) && x.time).length + 3, "the stops' rows are all there");
-      for (const meal of ["breakfast", "lunch", "dinner"]) {
+      assert.deepEqual([rows[rows.indexOf("lunch") - 1], rows[rows.indexOf("dinner") - 1]], ["12:30", "19:00"]);
+      for (const meal of ["breakfast"]) {
         const i = rows.indexOf(meal);
         const before = rows.slice(0, i).filter((x) => /^\d\d:\d\d$/.test(x));
         const after = rows.slice(i + 1).filter((x) => /^\d\d:\d\d$/.test(x));
@@ -106,7 +108,8 @@ module.exports = [
       const b = await boxes(page, D(14));
       assert.deepEqual(b.map((x) => x.tag), ["BUTTON", "BUTTON", "DIV"]);
       assert.equal(b[2].text, "Dinner With the room 18:30");
-      assert.equal(b[0].text, "Breakfast Kissa Hinode 3 min.", "one pick: no count");
+      assert.equal(b[0].text, "Breakfast Kissa Hinode 3 min.");
+      assert.equal(b[0].count, "Suggestion", "one pick says so");
       const opened = () => page.evaluate(() => [document.querySelector("#meal").classList.contains("is-open"), document.getElementById("phone").className]);
       const before = await opened();
       await page.click(box(D(14), "dinner"));
@@ -138,7 +141,7 @@ module.exports = [
         foot: document.querySelector("#meal .mls-f").textContent,
         focus: document.activeElement.id,
       }));
-      assert.equal(slip.head, "Lunch Sat Dec 12 · 2 picks Close");
+      assert.equal(slip.head, "Lunch Sat Dec 12 · 2 suggestions Close");
       assert.equal(slip.picks.length, 2);
       assert.match(slip.picks[0], /^First pick Tabelog 3\.6 Kiri Soba Why Locals queue here at noon Order Ten-zaru: cold soba with tempura Walk 4 min from Kumo Stn Know Cash only · about ¥1,400 /i);
       assert.match(slip.picks[1], /^Or Tabelog 3\.5 Tonkatsu Maru Order Rosu katsu set Walk 6 min from Kumo Stn /i);
@@ -197,7 +200,7 @@ module.exports = [
       assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-done"), box(D(12), "lunch")), false);
       await advance(page, backend, 3 * 60 * 1000);
       await until(() => page.evaluate((s) => document.querySelector(s).classList.contains("is-done"), box(D(12), "lunch")), "lunch fades");
-      assert.equal(await page.getAttribute(box(D(12), "dinner"), "aria-label"), "Dinner, next meal: Yakitori Sumika, 5 min, 2 picks");
+      assert.equal(await page.getAttribute(box(D(12), "dinner"), "aria-label"), "Dinner, next meal: Yakitori Sumika, 5 min, 2 suggestions");
       assert.deepEqual(await place(), was);
     },
   },
@@ -219,6 +222,33 @@ module.exports = [
       assert.equal(m.inside, true);
       const b = await boxes(page, D(13));
       assert.deepEqual(b.map((x) => [x.tag, x.text]), [["BUTTON", "Lunch " + LONG + " 2 min."]]);
+    },
+  },
+  {
+    name: "the suggestions count never covers a name, at 390, 360 and 320: the words end clear of it, on as few lines as they need",
+    async run({ page }) {
+      const names = ["Kissa Hinode", "The Example Pancake House", "Corner Griddle and Coffee Bar", LONG, "Made-up Grill by the River Bend", "Pannenkoekenhuisjeaanderivier"];
+      const days = [11, 12, 13, 14, 16, 17];
+      const meals = days.flatMap((d, i) => [M(D(d), "lunch", 1, names[i], ""), M(D(d), "dinner", 1, names[i], ""), M(D(d), "dinner", 2, "Ramen Kogane", "")]);
+      await ready(page, at(D(12), "08:00"), { seed: seed({ meals }) });
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const r = await page.evaluate(() => [...document.querySelectorAll("#rail button.r-ml")].map((row) => {
+          const n = row.querySelector(".r-ml-n"), k = n.querySelector(".r-ml-k"), kb = k.getBoundingClientRect();
+          const words = [];
+          const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+          for (let t; (t = walk.nextNode()); ) {
+            if (k.contains(t)) continue;
+            const g = document.createRange();
+            g.selectNodeContents(t);
+            words.push(...g.getClientRects());
+          }
+          const beside = words.filter((w) => w.bottom > kb.top + 2 && w.top < kb.bottom - 2);
+          return { name: n.textContent, gap: Math.round(kb.left - Math.max(...beside.map((w) => w.right), 0)), out: words.some((w) => w.right > n.getBoundingClientRect().right + 0.5) };
+        }));
+        assert.equal(r.length, days.length * 2);
+        assert.deepEqual(r.filter((x) => x.gap < 0 || x.out), [], "at " + width);
+      }
     },
   },
   {

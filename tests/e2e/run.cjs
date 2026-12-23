@@ -188,6 +188,8 @@ async function runCase(browser, fileBase, c) {
       // mobile: false is a computer: a mouse and a keyboard, no touch.
       ...(c.mobile === false ? { isMobile: false, hasTouch: false } : {}),
       ...(c.screen ? { screen: c.screen } : {}),
+      // sharp: 3 is an iPhone's three pixels to a point, for a case that compares drawn pixels.
+      ...(c.sharp ? { deviceScaleFactor: c.sharp } : {}),
       timezoneId: c.timezoneId || CONTEXT.timezoneId,
       serviceWorkers: c.serviceWorkers || CONTEXT.serviceWorkers,
     }), steps.OPEN_MS);

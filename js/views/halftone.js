@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// The frame around a stop's or a stay's photo: span.ht-w > span.ht > img. Look C1 prints the photo
-// in halftone, one warm brown (css/look-sunday.css .ht-w, .ht); the transfer look draws no frame
-// (css/days.css: display:contents). Never around a ticket's picture, a person's picture or the placemat.
+// The frame around a stop's or a stay's photo: span.ht-w > span.ht > img. Look C1 shows the
+// photo in its own colours, cropped to the frame (css/look-sunday.css .ht-w, .ht; it was printed in halftone until
+// version 16, hence the names); the transfer look draws no frame (css/days.css: display:contents). Never around a ticket's picture, a person's picture or the placemat.
 // The picture is wrapped before it is in the page, so the frame never restarts a load.
 // A photo that fails to load leaves the frame with the place's name in it, so nothing jumps while
 // it is looked at (the transfer look hides the name: there the photo is simply gone).

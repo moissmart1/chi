@@ -79,7 +79,7 @@ import { APP_NAME } from "../config.js";
 import { header, nightOf, staySpan, stubUsed, tripNow } from "../plan.js";
 import { bagsFor, hasBags, cutoffs, ladderAt, ladderNow, flightNoOf as flightNo } from "../flightbags.js";
 import { fillSeal } from "../picture.js";
-import { dayHead, codeForAll } from "../format.js";
+import { dayHead, codeForAll, held } from "../format.js";
 import { WORDS } from "../checkin.js";
 import { manageUrl, ticketKinds, openOrder, lineSeatFor, hasStayFacts, stayPictures, paperPictures, sniff, fromBase64, sameName, isBooking, distinctPictures, pictureNumbers, byPageThenId, ticketMark, isFlightStub, flightTime, whoseOf, detailShown, letGoUrls } from "../tickets.js";
 import { copyText } from "../clip.js";
@@ -233,6 +233,16 @@ export function appendDetails(box, stop, factsClass = "facts") {
     box.append(link);
   }
 }
+
+// A stay's facts on its booking, held up: [label, words, small]. The address is first: at night the booking is
+// what a driver or a desk is shown.
+export const stayRows = (stay, nights, span) => [
+  ["Address", str(stay.addressEn) || str(stay.addressJp), ""],
+  ["Name on booking", str(stay.tkName), ""],
+  ["In the room", peopleWord(stay.tkPeople), ""],
+  ["Room", str(stay.tkRoom), ""],
+  ["Nights", nights, span],
+].filter((r) => r[1]);
 
 // clock(): { date, minutes } now, in the trip's zone (the night on a stay's booking).
 // onAdd(stopId): a ticket still to come's "Add a screenshot" (the app opens Edit at the Ticket part).
@@ -549,7 +559,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       const stay = stayOf();
       const now = nowHere();
       return JSON.stringify([
-        stay && [stay.name, stay.nameJp, stay.firstNight, stay.lastNight, stay.tkRef, stay.tkName, stay.tkPeople, stay.tkRoom],
+        stay && [stay.name, stay.nameJp, stay.addressEn, stay.addressJp, stay.firstNight, stay.lastNight, stay.tkRef, stay.tkName, stay.tkPeople, stay.tkRoom],
         picsOf().map((t) => [t.id, t.who, t.page, keep.have(t.id)]),
         stay ? nightOf(stay, { today: now.date, minutes: now.minutes }) : null, now.date, online(),
       ]);
@@ -620,12 +630,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       if (said) big.append(el("p", "", said.en));
       p.append(big);
     }
-    const rows = [
-      ["Name on booking", str(stay.tkName), ""],
-      ["In the room", peopleWord(stay.tkPeople), ""],
-      ["Room", str(stay.tkRoom), ""],
-      ["Nights", short, span],
-    ].filter((r) => r[1]);
+    const rows = stayRows(stay, short, span);
     if (rows.length) {
       const dl = el("dl", "facts");
       for (const [en, v, small] of rows) {
@@ -801,7 +806,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       if (!ci) band.append(el("span", "fl-say", "Your boarding pass is in the airline app after check-in."));
       const sh = el("div", "stub-h");
       const l = el("div", "fl-l");
-      l.append(el("div", "stub-t", str(stop.title)));
+      l.append(el("div", "stub-t", held(str(stop.title))));
       if (detail) l.append(el("div", "stub-w", detail));
       sh.append(l);
       const t = flightTime(stop);
@@ -823,7 +828,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const kind = el("div", "stub-k");
     const kk = el("span", "", kindEn);
     kind.append(kk, el("span", "", /^\d{2}:\d{2}$/.test(stop.time || "") ? stop.time : ""));
-    sh.append(kind, el("div", "stub-t", str(stop.title)));
+    sh.append(kind, el("div", "stub-t", held(str(stop.title))));
     if (detail) sh.append(el("div", "stub-w", detail));
     return [band, sh];
   }

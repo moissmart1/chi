@@ -32,5 +32,5 @@ const PHONES = [
 
 test("a phone that knows none of the newer sizes keeps 100%", () => assert.equal(heights[0], "100%"));
 for (const [name, phone, want] of PHONES) test("the app fills the window: " + name, () => assert.equal(height(heights.at(-1), phone), want));
-// An old icon opens as an app and still answers "not standalone" (iOS 26.5): a rule behind that question never reached it.
+// The rule does not depend on display-mode.
 test("the height does not wait for display-mode", () => assert.doesNotMatch(css, /display-mode/));

@@ -32,3 +32,13 @@ export function onWide(f) {
   const q = query();
   if (q && typeof q.addEventListener === "function") q.addEventListener("change", () => f(q.matches));
 }
+
+// The key that opens All days, where focus goes when what had it is gone from Days: All days in the head
+// (css/look-sunday.css), or the day counter the base sheets draw in its place. null with neither on screen.
+export function daysKey() {
+  for (const id of ["allDaysKey", "dayCount"]) {
+    const n = document.getElementById(id);
+    if (n && !n.hidden && n.getClientRects().length) return n;
+  }
+  return null;
+}

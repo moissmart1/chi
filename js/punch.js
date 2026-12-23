@@ -10,11 +10,13 @@
 //   directly before it; mark (chi.punch) is neither today nor "off"; Days is
 //   the screen showing and the rail stands on today (dayShown, an index into
 //   the trip's days); nothing is up (busy); no demo; no reduced motion (calm).
+//   Never before 04:00 (NIGHT_ENDS_MIN): until then it is still last night, and
+//   the way back to the hotel comes first. The first open after it plays it.
 // keyhole(cx, cy) -> [[x, y], ...] (18 points)
 //   the hole's edge, y down: a circle of radius 10 about (cx, cy) from 120° to
 //   420° in 20° steps, then the nib's two corners 17 px under the centre.
 
-import { tripNow } from "./plan.js";
+import { tripNow, NIGHT_ENDS_MIN } from "./plan.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -31,7 +33,8 @@ export function dayBefore(date) {
 
 export function punchDue(s, nowMs, { mark = null, tab = null, dayShown = -1, busy = true, demo = true, calm = true } = {}) {
   if (!s || s.status !== "ready" || !s.trip || !s.trip.start || busy || demo || calm || tab !== "days") return false;
-  const today = tripNow(s, nowMs).date;
+  const { date: today, minutes } = tripNow(s, nowMs);
+  if (minutes < NIGHT_ENDS_MIN) return false;
   if (!DATE_RE.test(today) || today < s.trip.start || (s.trip.end && today > s.trip.end)) return false;
   if (mark === today || mark === "off") return false;
   const days = dayList(s);

@@ -21,9 +21,10 @@
 // - beforeOpen(): app.js closes the other sheets.
 // Every word is set with textContent.
 
-import { bookingOf, isBooking, distinctPictures, pictureNumbers, byPageThenId, letGoUrls } from "../tickets.js";
+import { bookingOf, bookingOnly, sameName, whoseOf, isBooking, distinctPictures, pictureNumbers, byPageThenId, letGoUrls } from "../tickets.js";
 import { dayHead } from "../format.js";
 import { appendDetails, pictureSlot, fetchPictures, missNode, staffLines } from "./stub.js";
+import { otherSay } from "./ticket.js";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -73,12 +74,21 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
     urls = [];
   };
 
+  // The traveller the booking is for, when that is not this phone's (and no ticket picture says whose).
+  function otherOf(stop) {
+    const names = (store.state.people || []).filter((p) => p && typeof p.name === "string").map((p) => p.name);
+    const me = str(store.state.me);
+    const only = bookingOnly(stop, names);
+    return only && me && !sameName(only, me) && !whoseOf(stop, store.state.tickets, me, names) ? only : "";
+  }
+
   function signature() {
     const stop = stopOf();
     return JSON.stringify([
       stop && [stop.title, stop.time, stop.date, stop.tkRef, stop.tkName, stop.tkPeople, stop.tkSeat, stop.tkHow, stop.tkManage],
       pagesOf().map((t) => [t.id, t.page, t.mime, keep.have(t.id)]),
       online(),
+      stop && otherOf(stop),
     ]);
   }
 
@@ -134,6 +144,8 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
     b.append(el("span", "rv-l", [day, time].filter(Boolean).join(" · ")), el("b", "bks-t", name));
     const f = facts(stop);
     if (f) b.append(f);
+    const other = otherOf(stop);
+    if (other) b.append(el("p", "r-tk0n", otherSay(stop, other)));
     appendDetails(b, stop, "bks-f");
     slip.append(stub, b);
     const parts = [slip];

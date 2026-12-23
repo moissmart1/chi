@@ -46,8 +46,8 @@ const stopsOn = (date, n, tag, every = 60) => Array.from({ length: n }, (_, i) =
   gettingThere: "Take the Yamanote line two stops, then walk five minutes.",
   travelMin: 10,
 }));
-// A long day, a short one, a long one: Dec 12 (ten stops), Dec 13 (two), Dec 14 (ten).
-const LONG_SHORT_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-13", "2037-12-14"].includes(s.date)), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-13", 2, "two"), ...stopsOn("2037-12-14", 10, "tnx")] };
+// A long day, a short one, a long one: Dec 12 (fifteen stops), Dec 13 (seven), Dec 14 (fifteen).
+const LONG_SHORT_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-13", "2037-12-14"].includes(s.date)), ...stopsOn("2037-12-12", 15, "ten"), ...stopsOn("2037-12-13", 7, "two"), ...stopsOn("2037-12-14", 16, "tnx")] };
 // Today, then two longer days: Dec 12 (ten stops), Dec 14 and Dec 15 (twenty each).
 const THEN_LONGER = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => !["2037-12-12", "2037-12-14", "2037-12-15"].includes(s.date)), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-14", 20, "twa", 40), ...stopsOn("2037-12-15", 20, "twb", 40)] };
 const TWO_LONG = { ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => s.date !== "2037-12-12" && s.date !== "2037-12-13"), ...stopsOn("2037-12-12", 10, "ten"), ...stopsOn("2037-12-13", 9, "nine")] };
@@ -278,7 +278,7 @@ const railTo = (page, i) => page.evaluate((i) => {
 const at = (y) => (p) => Math.abs(p.top - y) <= 1;
 // The right arrow with the focus in Days' head, so the key is Days' and focusing moves nothing.
 async function pressRight(page) {
-  await page.$eval("#dayCount", (b) => b.focus({ preventScroll: true }));
+  await page.$eval("#allDaysKey", (b) => b.focus({ preventScroll: true }));
   await page.keyboard.press("ArrowRight");
 }
 // From the long Dec 12 onto the short Dec 13, by `go`: Days puts the view at that day's end, and both are at rest.
@@ -304,41 +304,23 @@ module.exports = [
     },
   },
   {
-    // Version 13, the newspaper: the band is the day's kicker and its number, the title the Sheet's route with
-    // its red arrow, then the dateline. No line colour, date row or foot (the transfer slip's) any more.
-    name: "a full header",
+    // Version 16: over a day's stops there is the running head alone, the date and the owner's word for the day
+    // (Days.main); the page's own heading says the same to a screen reader. No kicker, number, route or sentence.
+    name: "the day's heading: its date alone, never its place, its route or its title; for a reader the page's own heading says the same",
     async run({ page }) {
       await ready(page);
-      const t = tk("2037-12-12");
-      await expectText(page, t + " .tk-band", /^Today · Saturday\s*No\. 3 of 11$/);
-      await expectText(page, t + " .num", "No. 3 of 11");
-      const route = await text(page, t + " .tk-route");
-      for (const s of ["Shinjuku", "Shibuya"]) assert.ok(route.includes(s), "the route reads " + s + ": " + route);
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-route .tk-arr"), t), true, "the arrow");
-      await expectText(page, t + " .dl", "Chicago, Dec. 12");
-      for (const gone of ["tk-date", "tk-foot", "tk-vd"]) assert.equal(await page.evaluate((sel) => !!document.querySelector(sel), t + " ." + gone), false, gone);
-    },
-  },
-  {
-    name: "a day title prints when there is one",
-    async run({ page }) {
-      await ready(page);
-      await expectText(page, tk("2037-12-11") + " .tk-title", /^Chicago, Dec\. 11 Temples, then the view\./);
-      assert.equal(/Temples/.test(await text(page, tk("2037-12-12") + " .tk-title")), false, "not on a day without it");
+      await expectText(page, "#vDays .dh-d", "Today · Sat Dec 12");
+      await expectText(page, "#vDays .dh-t", "");
+      for (const [date, words] of [["2037-12-12", "Sat Dec 12"], ["2037-12-11", "Fri Dec 11"], ["2037-12-13", "Sun Dec 13"], ["2037-12-14", "Mon Dec 14"]]) await expectText(page, tk(date) + " h2.tk-day", words);
+      for (const gone of ["tk-band", "tk-kick", "num", "tk-route", "tk-title", "tk-facts", "dl", "tk-date", "tk-foot", "tk-vd"]) assert.equal(await page.evaluate((c) => document.querySelectorAll("#vDays ." + c).length, gone), 0, gone);
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#vDays > .bar .plate, #vDays > .bar .bar-stamp").length), 0, "no name and no Placemat key over the stops");
     },
   },
   {
     name: "a sparse day still prints",
     async run({ page }) {
       await ready(page);
-      const d13 = tk("2037-12-13");
-      await expectText(page, d13 + " .tk-band", /^Sunday\s*No\. 4 of 11$/);
-      await expectText(page, d13 + " .tk-route", "Niseko");
-      assert.equal(await page.evaluate((sel) => !!document.querySelector(sel + " .tk-arr"), d13), false, "no arrow");
-      const d14 = tk("2037-12-14");
-      await expectText(page, d14 + " .tk-band", /No\. 5 of 11$/);
-      await expectText(page, d14 + " .tk-route", "Japan 2037");
-      for (const t of [d13, d14]) {
+      for (const t of [tk("2037-12-13"), tk("2037-12-14")]) {
         const all = await text(page, t);
         assert.equal(/undefined|null|NaN/.test(all), false, t + ": " + all);
         await expectText(page, t + " .r-none", "Nothing planned yet.");
@@ -1232,7 +1214,7 @@ module.exports = [
       await page.click('#pager .sq[data-i="3"]');
       await until(async () => (await inView(page)) === "2037-12-13", "Day 4 is in view");
       await page.evaluate(() => { document.getElementById("vDays").scrollTop = 0; });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await page.click('#allDays .ad-row[data-i="2"]');
       await until(async () => (await inView(page)) === "2037-12-12", "today is in view");

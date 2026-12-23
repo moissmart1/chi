@@ -123,9 +123,9 @@ const nextMarks = (page) => page.evaluate(() => {
 const cases = [];
 
 cases.push({
-  // Version 13: Days has no Settings seal; its head is the date and clock, the name, and the Placemat key.
+  // Version 16: Days' head is the week and the running head: the day before, the day on screen, the day after.
   // The Photo Desk on: Photos stands in Settings' place, so Tickets has its seal (the one way into Settings then).
-  name: "the name never meets the clock or the Placemat key at 390, 375, 360, 345 and 320, and the Tickets date never runs under Settings",
+  name: "the day's name never meets the day keys either side of it at 390, 375, 360, 345 and 320, and the Tickets date never runs under Settings",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00", { desk: true });
     const photosKey = () => page.evaluate(() => { const b = document.getElementById("photosBtn"); return !b.hidden && b.getClientRects().length > 0; });
@@ -137,13 +137,17 @@ cases.push({
       await until(() => page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), "Days shows");
       const g = await page.evaluate(() => {
         const box = (n) => { const r = n.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-        const stamp = document.getElementById("stampBtn");
-        return { shown: !stamp.hidden && stamp.getClientRects().length > 0, stamp: box(stamp), plate: box(document.querySelector("#vDays .plate")), clock: box(document.querySelector("#vDays .fol")), seal: !!document.querySelector("#vDays .set-seal") };
+        const bar = document.querySelector("#vDays > .bar");
+        // The longest of the names proposed for the trip, as wide as one gets.
+        bar.querySelector(".dh-t").textContent = "Lakefront & blues";
+        const word = bar.querySelector(".dh-t");
+        return { prev: box(bar.querySelector(".rh-prev")), next: box(bar.querySelector(".rh-next")), mid: box(bar.querySelector(".rh-m")), cut: word.scrollWidth > word.clientWidth + 0.5, line: word.getBoundingClientRect().height, seal: !!document.querySelector("#vDays .set-seal") };
       });
-      if (!g.shown) trouble.push(width + ": no Placemat key");
       if (g.seal) trouble.push(width + ": a Settings seal on Days");
-      if (g.plate.r > g.stamp.l) trouble.push(width + ": the name runs into the Placemat key by " + (g.plate.r - g.stamp.l).toFixed(1) + " px");
-      if (g.clock.r > g.plate.l) trouble.push(width + ": the clock runs into the name by " + (g.clock.r - g.plate.l).toFixed(1) + " px");
+      if (g.prev.r > g.mid.l + 0.5) trouble.push(width + ": the name runs into the day before by " + (g.prev.r - g.mid.l).toFixed(1) + " px");
+      if (g.mid.r > g.next.l + 0.5) trouble.push(width + ": the name runs into the day after by " + (g.mid.r - g.next.l).toFixed(1) + " px");
+      if (g.line > 30) trouble.push(width + ": the name wraps, " + g.line + " px high");
+      if (g.cut) trouble.push(width + ": the name is cut");
       await page.click('#nav [data-tab="tickets"]');
       await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active") && !!document.querySelector("#pcTitle i")), "Tickets shows");
       await ended(page, "#vTickets", "Tickets");
@@ -232,10 +236,10 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
 }
 
 cases.push({
-  // Version 14: the body's one left edge is the card's: the kicker, the title, every row's time (the next stop's
+  // Version 14: the body's one left edge is the card's: every row's time (the next stop's
   // too), the Tonight box and Add stand the same distance inside the card, and the Tonight box as far inside its
-  // other edge. The week stays on the gutter the date and clock start on, above the card.
-  name: "one left edge on Days: the week on the date's gutter; the kicker, the title, each row's time (the next stop's too), the Tonight box and Add the same distance inside the card",
+  // other edge. The week and the day before's key stand on one gutter above the card.
+  name: "one left edge on Days: the week on the head's gutter; each row's time (the next stop's too), the Tonight box and Add the same distance inside the card",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const g = await page.evaluate((pg) => {
@@ -244,8 +248,6 @@ cases.push({
       return {
         // The week's first day starts on the gutter: its box reaches past it, room for the lit day's light.
         week: (() => { const n = document.getElementById("pager"); return left(n) + parseFloat(getComputedStyle(n).paddingLeft); })(),
-        kicker: left(p.querySelector(".tk-kick")),
-        title: left(p.querySelector(".tk-route")),
         meal: left(p.querySelector(".r-ml .r-t")),
         next: left(p.querySelector(".r.is-next .r-t")),
         stop: left(p.querySelector(".r:not(.is-next) .r-t")),
@@ -253,7 +255,7 @@ cases.push({
         add: left(p.querySelector(".tk-add")),
       };
     }, pgOf(ID.coffee));
-    const gutter = await page.evaluate(() => Math.round(document.querySelector("#vDays .fol").getBoundingClientRect().left * 2) / 2);
+    const gutter = await page.evaluate(() => { const k = document.querySelector("#vDays .rh-prev"); return Math.round((k.getBoundingClientRect().left + parseFloat(getComputedStyle(k).paddingLeft)) * 2) / 2; });
     const card = await page.evaluate((pg) => {
       const r = (sel) => document.querySelector(sel).getBoundingClientRect();
       const c = r(pg + " .d-card");
@@ -261,16 +263,16 @@ cases.push({
       return { left: t.left - c.left, right: c.right - t.right };
     }, pgOf(ID.coffee));
     const { week, ...body } = g;
-    assert.equal(week, gutter, "the week is on the date's gutter");
+    assert.equal(week, gutter, "the week is on the head's gutter");
     assert.deepEqual(body, Object.fromEntries(Object.keys(body).map((k) => [k, g.tonight])), "one edge inside the card");
     assert.ok(card.left > 0 && Math.abs(card.left - card.right) <= 0.5, "the Tonight box is as far inside the card on both sides " + JSON.stringify(card));
     // And one right edge: the Tonight box ends where the day's rules end (the iPhone check of version 12 found it 24 px short).
     const right = await page.evaluate((pg) => {
       const p = document.querySelector(pg);
       const r = (n) => Math.round(n.getBoundingClientRect().right * 2) / 2;
-      return { tonight: r(p.querySelector(".tk-stay")), rows: r(p.querySelector(".rows")), facts: r(p.querySelector(".tk-facts")) };
+      return { tonight: r(p.querySelector(".tk-stay")), rows: r(p.querySelector(".rows")), add: r(p.querySelector(".d-part-h")) };
     }, pgOf(ID.coffee));
-    assert.deepEqual([right.tonight, right.rows], [right.facts, right.facts], JSON.stringify(right));
+    assert.deepEqual([right.tonight, right.rows], [right.add, right.add], JSON.stringify(right));
     // In the Tonight box, "Tonight" stands over the stay's words, both on the box's inner left edge. Version 14's
     // box is a plain block (css/look-sunday.css .tk-stay), so there are no grid columns to count: an unused
     // template from css/days.css still computes on it.
@@ -286,35 +288,8 @@ cases.push({
 });
 
 cases.push({
-  // Version 13: the title is the Sheet's area (city); the dateline and the day's description are the sentence under it.
-  name: "the day's head: no 1-Day Ticket and no ticket-number foot; the area is the title, the description follows the dateline, and a day without one still reads",
-  async run({ page }) {
-    await ready(page, "2026-12-28T13:10:00");
-    const head = (pg) => page.evaluate((pg) => {
-      const p = document.querySelector(pg);
-      const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== "hidden";
-      return {
-        gone: p.querySelectorAll(".tk-kind, .tk-foot").length,
-        title: shown(p.querySelector(".tk-route")) ? p.querySelector(".tk-route").textContent : null,
-        deck: shown(p.querySelector(".tk-title")) ? p.querySelector(".tk-title").textContent : "",
-      };
-    }, pg);
-    const day = await head(pgOf(ID.coffee));
-    assert.equal(day.gone, 0, "1-Day Ticket and the foot are gone");
-    assert.equal(day.title, "Chicago");
-    assert.match(day.deck, /^Chicago, Dec\. 28 A garden walk and two shows\./);
-    await page.click("#pager .sq:nth-child(7)");
-    await railOn(page, 7);
-    const last = await head(pgOf(sid(D[6], 0)));
-    assert.equal(last.title, "Chicago", "no description: the city stays");
-    assert.match(last.deck, /^Chicago, Jan\. 1\b/);
-    assert.equal(/undefined|null/.test(last.deck), false, last.deck);
-  },
-});
-
-cases.push({
   // Version 13: on the next stop's own line, over its name, after the red Next.
-  name: "leave by: 14 px or more, on the line over the next stop's name",
+  name: "leave by: the label's size, on the line over the next stop's name",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const g = await page.evaluate((id) => {
@@ -322,7 +297,7 @@ cases.push({
       const lv = r.querySelector(".r-lv");
       return { size: parseFloat(getComputedStyle(lv).fontSize), words: lv.textContent, above: lv.getBoundingClientRect().bottom <= r.querySelector(".r-n").getBoundingClientRect().top + 1 };
     }, ID.garden);
-    assert.ok(g.size >= 14, "size " + g.size);
+    assert.equal(g.size, 11.5, "version 16: the strip is set in the label's size, white capitals on the day's ink");
     assert.match(g.words, /^Leave by \d\d:\d\d$/);
     assert.ok(g.above, "over the name");
   },

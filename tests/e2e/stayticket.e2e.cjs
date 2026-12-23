@@ -9,7 +9,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { SEED, PLAN, makeBackend, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, PLAN, makeBackend, open, advance, until, atRest, railOn, text, expectText, visible } = require("./helpers.cjs");
 const { png, pngBytes, pdfBytes } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
@@ -154,7 +154,7 @@ cases.push({
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, night 1 of 3");
     await until(async () => (await text(page, "#stay .sy-tkline")) === "2 pages · on this phone", "the pages are on this phone");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)).then((l) => l.slice(l.indexOf("drv"))), ["drv", "bk-key", "sy-tkline", "sy-ff"]);
-    assert.ok((await page.evaluate(() => document.querySelector("#stay .bk-key").getBoundingClientRect().height)) >= 56);
+    assert.ok((await page.evaluate(() => document.querySelector("#stay .bk-key").getBoundingClientRect().height)) >= 44);
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "card.png");
 
@@ -170,7 +170,7 @@ cases.push({
     await expectText(page, "#tix .ref-big small", "Booking number");
     await expectText(page, "#tix .ref-big b", "TSB-4827-KQ");
     await expectText(page, "#tix .ref-big p", "We have a booking for 3 nights from today under M. EXAMPLE.");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Name on bookingM. EXAMPLE", "In the room3 people", "RoomTatami room for 3", "Nights1 / 3 nightsDec 10 to 13"]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#tix .facts > div")].map((d) => d.textContent)), ["Address1-2-3 Tsubame Street, Testville", "Name on bookingM. EXAMPLE", "In the room3 people", "RoomTatami room for 3", "Nights1 / 3 nightsDec 10 to 13"]);
     await expectText(page, "#tix .pg-cap", "Confirmation, 2 pagesTap to enlarge");
     await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .pages .stub-code img")].filter((i) => i.naturalWidth > 0).length === 2), "both pages show");
     await expectText(page, "#tix .stub-foot", "On this phone. Works with no signal.12.10 → 12.13");
@@ -190,13 +190,13 @@ cases.push({
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
     const line = tk(D10) + " .tk-stay";
-    // Version 13: the night and where the booking is are in the line's words.
-    await until(() => page.evaluate((sel) => !!document.querySelector(sel + ".has-bk .tk-stay-w"), line), "the night on the stay line");
-    assert.equal(await page.getAttribute(line, "aria-label"), "Tonight: Tsubame-so Guest House. Booking, night 1 of 3. Open");
+    // Where the booking is, in the line's words; which night of how many is the hotel card's (version 16).
+    await until(() => page.evaluate((sel) => !!document.querySelector(sel + ".has-bk .tk-stay-w"), line), "the booking on the stay line");
+    assert.equal(await page.getAttribute(line, "aria-label"), "Tonight: Tsubame-so Guest House. Booking. Open");
     await expectText(page, line + " .tk-stay-n", "Tsubame-so Guest House."); // version 13: the name ends its sentence
-    await expectText(page, line + " .tk-stay-w", "Tsubame-so Guest House. Night 1 of 3. Booking on this phone. Address, map and compass.");
-    await expectText(page, tk("2037-12-11") + " .tk-stay .tk-stay-w", /\bNight 2 of 3\./);
-    await expectText(page, tk("2037-12-13") + " .tk-stay", /^TonightRyokan by the river\. Night 1 of 3\. Address, map and compass\.›$/);
+    await expectText(page, line + " .tk-stay-w", "Tsubame-so Guest House. Booking on this phone. Address, map and compass.");
+    await expectText(page, tk("2037-12-11") + " .tk-stay .tk-stay-w", "Tsubame-so Guest House. Booking on this phone. Address, map and compass.");
+    await expectText(page, tk("2037-12-13") + " .tk-stay", /^TonightRyokan by the river\. Address, map and compass\.›$/);
     await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "end" }), line);
     await shot(page, "day.png");
 
@@ -208,7 +208,7 @@ cases.push({
     await expectText(page, "#vTickets .pc-stay-r", "Booking no.TSB-4827-KQ");
     await expectText(page, "#vTickets .pc-stay-b", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#vTickets .pc-stay-b", "aria-label"), "Show booking: Tsubame-so Guest House, night 1 of 3");
-    await expectText(page, "#vTickets .pc-none", /^No tickets on any stop yet\./);
+    await expectText(page, "#vTickets .pc-none", /^No tickets yet\./);
     assert.ok((await page.evaluate(() => document.querySelector("#vTickets .pc-stay-b").getBoundingClientRect().height)) >= 44);
     await shot(page, "tab.png");
     await page.click("#vTickets .pc-stay-b");
@@ -411,7 +411,7 @@ cases.push({
     // The number's size at 320 is the look's: 32 px in the transfer look, 28 px in look C1 (its wider face, so 14 digits fit).
     const c1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday");
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big b")).fontSize), c1 ? "28px" : "32px");
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big p")).fontSize), "16px");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big p")).fontSize), "17px");
     assert.deepEqual(await noSideways(page, "#tix .ov"), { doc: true, box: true, over: [] });
     await shot(page, "open-320.png");
     await page.click("#tix [data-close]");
@@ -496,6 +496,34 @@ cases.push({
     await page.evaluate(() => globalThis.__matTest.store.checkRev());
     await page.evaluate(() => globalThis.__matTest.store.idle());
     await until(() => backend.fake.tables.Tickets.length === 1, "it goes up later with its picture (the backend refuses an add without data)", 15000);
+  },
+});
+
+// The hotel's free breakfast, read from the stay's note (js/staywords.js hotelBreakfast). Dec 11, 2037 is a Friday.
+cases.push({
+  name: "the hotel's breakfast, from its note: the first row of the morning after each night there, not on arrival; over the picks, whose row still opens them; the Sheet's own row for that breakfast wins",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const NOTE = "Front desk all night. Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45.";
+    const meal = (date, more) => ({ date, meal: "breakfast", rank: "1", status: "", time: "", name: "", name_jp: "", order: "", walk: "", note: "", score: "", maps_q: "", img: "", credit: "", why: "", ...more });
+    const seed = { ...trip(STAYS.map((s) => (s.id === INN ? { ...s, note: NOTE } : s))), meals: [
+      meal("2037-12-12", { name: "Kissa Hinode", walk: "3 min from the hotel" }),
+      meal("2037-12-13", { rank: "", status: "included", time: "08:00" }),
+    ] };
+    await ready(page, { seed, nowMs: NOON11, own: "Mika", storage: { "chi.where": "off" } });
+    const rows = (date) => page.evaluate((sel) => [...document.querySelectorAll(sel + ' .r-ml[data-meal="breakfast"]')].map((r) => [r.tagName, [...r.querySelector(".r-ml-n").childNodes].filter((n) => !(n.classList && n.classList.contains("r-ml-k"))).map((n) => n.textContent).join(""), (r.querySelector(".r-ml-s") || {}).textContent || "", r === r.parentElement.firstElementChild]), tk(date));
+    assert.deepEqual(await rows(D10), [], "the arrival day");
+    assert.deepEqual(await rows("2037-12-11"), [["DIV", "With the room", "At the hotel, 06:45 to 09:15", true]]);
+    assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .r-ml").classList.contains("is-done"), tk("2037-12-11")), true, "gone by at 13:00");
+    const sat = await rows("2037-12-12");
+    assert.deepEqual(sat[0], ["DIV", "With the room", "At the hotel, 07:15 to 10:45", true]);
+    assert.deepEqual([sat.length, sat[1][0], sat[1][1]], [2, "BUTTON", "Kissa Hinode"]);
+    assert.deepEqual((await rows("2037-12-13")).map((r) => r.slice(0, 3)), [["DIV", "With the room", "08:00"]], "the Sheet's row alone");
+    await page.click('#pager .sq[data-i="2"]');
+    await railOn(page, 3);
+    await page.click(tk("2037-12-12") + ' button.r-ml[data-meal="breakfast"]');
+    await atRest(page, "#meal", { message: "the picks open" });
+    assert.match(await text(page, "#meal"), /Kissa Hinode/);
   },
 });
 

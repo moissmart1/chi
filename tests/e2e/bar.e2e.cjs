@@ -404,12 +404,12 @@ module.exports = [
     },
   })),
   {
-    name: "the head of Days at 320 px on Day 10 of 11 (version 13: the Placemat key at its top right, no seal): nothing cut, no sideways scroll, a 44 px target clear of the others",
+    name: "the head of Days at 320 px on Day 10 of 11, and the Placemat key at the day's foot (version 16), no seal: nothing cut, no sideways scroll, a 44 px target clear of the others",
     viewport: { width: 320, height: 568 },
     async run({ page }) {
       await phone(page, { be: await backend({ nowMs: DEC19, stamps: true }), nowMs: DEC19 });
       await until(() => shows(page, "#stampBtn"), "the Placemat key shows");
-      await page.evaluate(() => (document.getElementById("vDays").scrollTop = 0));
+      await page.evaluate(() => document.getElementById("stampBtn").scrollIntoView({ block: "center" }));
       const m = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
         const k = document.getElementById("stampBtn");
@@ -421,7 +421,7 @@ module.exports = [
         let bottom = t.bottom;
         while (k.contains(document.elementFromPoint(mid, bottom))) bottom += 1;
         const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        const others = ["#dayCount", ".bar-1 .plate", "#pager", "#allDaysKey"].map((s) => [s, box(document.querySelector(s))]);
+        const others = [".rh-prev", ".rh-m", ".rh-next", "#pager", "#allDaysKey", "#rail .pg:nth-child(10) .d-plate"].map((s) => [s, box(document.querySelector(s))]);
         const days = document.getElementById("vDays");
         const bar = document.querySelector("#vDays .bar");
         return {

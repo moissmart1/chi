@@ -19,10 +19,11 @@
 // onPick with that day's index. Text from the Sheet goes in with textContent.
 
 import { dayState, tripNow, header, dayMain } from "../plan.js";
-import { dayHead, weekdayOf } from "../format.js";
+import { dayHead, weekdayOf, held } from "../format.js";
 import { findStops, MAX_HITS } from "../find.js";
 import { paintInk, todayInk } from "./sheetink.js";
 import { dayInk } from "../dayinks.js";
+import { daysKey } from "../shape.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -94,7 +95,7 @@ function marked(tag, text, range) {
   if (range && range[1] > range[0]) {
     const m = el("mark", "", text.slice(range[0], range[1]));
     n.append(text.slice(0, range[0]), m, text.slice(range[1]));
-  } else n.textContent = text;
+  } else n.textContent = held(text);
   return n;
 }
 
@@ -215,8 +216,8 @@ export function mountAllDays(root, store, { clock, onPick = () => {}, onFind = (
     root.classList.remove("days-open");
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus === true) {
-      const btn = document.getElementById("dayCount");
-      if (btn && !btn.hidden) btn.focus({ preventScroll: true });
+      const btn = daysKey();
+      if (btn) btn.focus({ preventScroll: true });
     }
   }
 

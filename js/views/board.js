@@ -19,6 +19,8 @@
 //   word taken off it.
 // Every word on it is set with textContent.
 
+import { daysKey } from "../shape.js";
+
 const ROSE =
   '<svg viewBox="0 0 28 28" focusable="false"><circle cx="14" cy="14" r="12.2" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
   '<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><line x1="14" y1="2.6" x2="14" y2="5.2"/><line x1="14" y1="22.8" x2="14" y2="25.4"/><line x1="2.6" y1="14" x2="5.2" y2="14"/><line x1="22.8" y1="14" x2="25.4" y2="14"/></g>' +
@@ -122,9 +124,8 @@ export function mountBoard({ onHotel = () => {}, onMoney = () => {} } = {}) {
 
   // Focus in something that went: Days' own first control.
   function focusAway() {
-    const view = wrap.closest("section, .view");
-    const count = view && view.querySelector("#dayCount");
-    if (count && !count.hidden) count.focus({ preventScroll: true });
+    const k = daysKey();
+    if (k) k.focus({ preventScroll: true });
   }
 
   function drawClock(node, c) {

@@ -1,7 +1,7 @@
 // Settings (Task 12): the Settings sheet.
 
 const assert = require("node:assert/strict");
-const { ORIGIN, SEED, NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { touchBoxes, ORIGIN, SEED, NOON12, open, advance, until, atRest, text, expectText, visible } = require("./helpers.cjs");
 
 // ---- small tools for this file ----
 
@@ -147,10 +147,9 @@ module.exports = [
       const backend = await ready(page, { own: "Aron", seed: { ...SEED, people: { Mika: { etransfer: "mika@example.test" } } } });
       await expectText(page, "#say", "You owe Mika $224.72.");
       await openYou(page);
-      assert.equal(await text(page, "#setWhoH"), "This phone is");
-      assert.equal(await page.locator("#setWho [data-me]").count(), 1);
-      assert.equal(await page.getAttribute("#setWho [data-me]", "data-me"), "Aron");
-      assert.equal(await page.isDisabled("#setWho [data-me]"), true, "no choice");
+      assert.deepEqual([await visible(page, "#setWhoH"), await visible(page, "#setWho"), await page.locator("#setWho [data-me]").count()], [false, false, 0], "no choice");
+      assert.equal(await text(page, "#setPic > span:not(.seal)"), "AronThis phone");
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll("#you .seal")].filter((s) => s.getClientRects().length).length), 1, "one seal in the sheet");
       assert.equal(await visible(page, "#first"), false, "and no chooser on top");
       assert.equal(await text(page, "#setMailS"), "The others see it when they owe you money");
       assert.equal(await page.isDisabled("#setMail"), false);
@@ -306,7 +305,7 @@ module.exports = [
       await openYou(page);
       assert.ok(await visible(page, "#setInstall"));
       assert.equal(await page.evaluate(() => document.querySelector("#setInstall > span").firstChild.textContent), "Add to Home Screen");
-      assert.equal(await text(page, "#setInstall small"), "Opens like an app, full screen");
+      assert.equal(await text(page, "#setInstall small"), "Opens full screen, like an app");
       assert.equal(await visible(page, "#setInstallHow"), false, "the steps wait for the tap");
       const manifest = () => page.evaluate(() => [...document.querySelectorAll('link[rel="manifest"]')].map((l) => l.getAttribute("href")));
       assert.deepEqual(await manifest(), ["manifest.webmanifest"]);
@@ -447,7 +446,7 @@ module.exports = [
       const backend = await ready(page, { own: "Mika" });
       await openYou(page);
       assert.equal(await page.evaluate(() => document.querySelector("#setClaude > span").firstChild.textContent), "Claude link");
-      assert.equal(await text(page, "#setClaude small"), "Lets your Claude add stops and expenses. Keep it to yourself.");
+      assert.equal(await text(page, "#setClaude small"), "Lets your Claude add stops and expenses. Keep it private.");
       assert.equal(await text(page, "#setClaude b"), "Copy");
       await page.click("#setClaude");
       await expectText(page, "#ubarT", "Claude link copied.");
@@ -669,6 +668,28 @@ module.exports = [
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
       const ids = await page.$$eval("#you .set-r", (els) => els.map((e) => e.id));
       assert.ok(ids.indexOf("setPhone") > ids.indexOf("setCheck") && ids.indexOf("setPhone") < ids.indexOf("setTix"), "its place in the list");
+    },
+  },
+  {
+    name: "the shared link: the pills say who is chosen, the row under them follows; with nobody chosen its key is off (version 16)",
+    viewport: { width: 393, height: 852 },
+    async run({ page }) {
+      await ready(page);
+      await openYou(page);
+      const row = () => page.evaluate(() => [document.getElementById("setPicSeal").textContent, document.getElementById("setPicName").textContent, document.getElementById("setPicS").textContent, document.getElementById("setPicPick").textContent]);
+      assert.deepEqual(await row(), ["MI", "Mika", "This phone, for now", "Add picture"]);
+      for (const b of await touchBoxes(page, "#setWho button")) assert.ok(b.h >= 44 && b.w >= 44, JSON.stringify(b));
+      const tops = await page.evaluate(() => [...document.querySelectorAll("#setWho button")].map((b) => Math.round(b.getBoundingClientRect().top)));
+      assert.equal(new Set(tops).size, 1, "three people on one line: " + tops);
+      const marks = await page.evaluate(() => [...document.querySelectorAll("#setWho button")].map((b) => getComputedStyle(b).borderTopColor));
+      assert.notEqual(marks[0], marks[1], "the one chosen is ringed in the ink");
+      await pick(page, "Aron");
+      assert.deepEqual(await row(), ["AR", "Aron", "This phone, for now", "Add picture"]);
+      // Nobody chosen.
+      await page.evaluate(() => globalThis.__matTest.store.setMe(""));
+      await until(async () => (await row())[1] === "Your picture", "the row says so");
+      assert.deepEqual((await row()).slice(2), ["Choose who you are first", "Add picture"]);
+      assert.deepEqual([await visible(page, "#setPicSeal"), await page.isDisabled("#setPicPick")], [false, true]);
     },
   },
 ];

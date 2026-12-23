@@ -1,35 +1,36 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// One day as a page of the newspaper (version 13, the owner's pick C1 "Sunday
-// Magazine" in Final Edition's black and red): a red kicker and "No. 3 of 7",
-// the day's title, the dateline and the day's sentence, a facts line, a quiet
-// line (sunset, the time at home, the dollar), then the day's stops and meals as
-// rows in time order. Today's next stop is the one highlighted block: "Next ·
-// Leave by", its name, the way there, its line, its history line and two keys.
+// One day as a page (version 16, the owner's pick): the day's stops and meals as rows in time
+// order from the very top, Before you go as one line after the first sheet, Tonight, then the
+// facts that are not needed at once (sunset, the two clocks, the dollar). The day's name and date
+// are said once, by the running head under the week (js/views/days.js .bar-3); the page carries
+// them as a heading for a screen reader (.tk-head). Today's next stop is the one highlighted
+// block: "Next · Leave by", its name, the way there, its line, its history line and two keys.
 // Built node by node: every name, title and note from the Sheet goes in with
 // textContent, and a link or photo from the Sheet becomes an href or src only
-// through safeHref. The words of the head are js/daypage.js's.
+// through safeHref.
 //
 // ticketEl(model, live) -> HTMLElement (an <article class="tk">), where
 // model = { day, number, count, state, header, stops, stays, total, mark,
-//           stay, nextId, minutes, toGo, tripName, sunset, rate, night, nt, before }
-// - day: the Days row ({ date, city, title, main, ... }); header: header(day) from
-//   js/plan.js; stops: stopsFor(...) for the day, in order; stays: every stay;
-//   number: 1-based; count: the trip's days; tripName: the title when the day
-//   has no route and no city.
+//           stay, nextId, minutes, toGo, sunset, rate, nt, before }
+// - day: the Days row ({ date, main, ... }): main is the owner's one or two words for the
+//   day, all the heading says after the date; header: header(day) from js/plan.js (only
+//   the line's colour is read); stops: stopsFor(...) for the day, in order; stays: every
+//   stay; number: 1-based; count: the trip's days.
 // - state: dayState(...) ("used", "today", "ahead"); minutes: the trip zone's
 //   minutes past midnight; nextId: today's next stop (nextStopId, which keeps
 //   a stop just started for a while, R38), else null;
-//   total: the day's logged spending in US cents (dayTotalTrip), on the facts
-//   line when above zero (never while Money is hidden).
-// - sunset: "16:27" or ""; rate: "$1 USD = C$1.39" or ""; night: "Night 3 of 6",
-//   "Home tonight" or "" (the facts line and the Tonight row).
-// - live: { home } (not part of the model, so a minute's change does not draw the
-//   page again): the time at home for the quiet line, "Toronto 14:10"; the Days
-//   view writes it into .tk-home every minute.
+//   total: the day's logged spending in US cents (dayTotalTrip), on the line of
+//   facts at the foot when above zero (never while Money is hidden).
+// - sunset: "16:27" or ""; rate: "$1 USD = C$1.39" or "".
+// - live: { here, home } (not part of the model, so a minute's change does not draw
+//   the page again): the trip's time and the time at home for the line of facts,
+//   "Chicago 13:10" and "Toronto 14:10"; the Days view writes them into .tk-here
+//   and .tk-home every minute.
 // - nt: your next ticket as a block in the page ({ id, label, title, line, aria },
 //   js/nextticket.js slotModel's words), or absent: a button .tk-nt[data-stop].
 // - before: { open, due } before the trip, on the first day's page: "Before you
-//   go, 3 bookings still open", a button .tk-pre that opens the to-do list.
+//   go", one line and a button (.tk-pre): "3 bookings still open", "First due Sat Dec
+//   12". It opens the to-do list, and stands after the first sheet of stops.
 // - ask: Location is not on and the phone can be asked: today's next stop
 //   prints "From here? Turn on" under its leave-by line (.r-hereoff,
 //   Q4 C; the Days view sees to the tap and to when it shows). No box, no
@@ -55,12 +56,12 @@
 // with a ticket, else Directions and Open the stop (.r-k-open, which opens its page).
 // - stayTag: { kind, label, saved, n, total, state } (js/tickets.js stayMark
 //   and js/plan.js nightOf for that ticket's night) when the night's stay has
-//   a booking: the Tonight line carries how the booking stands and the night in plain type. Absent, the line
+//   a booking: the Tonight line says whether its pages are on this phone. Absent, the line
 //   reads exactly as it did.
 // - zone: on a day whose zone is not the trip's (T1 local time), { word,
 //   clocks } where word names the zone ("Eastern") and clocks, only while the
 //   day is today, is { local, trip, tripDate } (js/plan.js zoneClocks): the
-//   two clocks over a hotel desk, the local one and the trip's own (Chicago), at the end of .tk-head
+//   two clocks over a hotel desk, the local one and the trip's own (Chicago), under the line of facts
 //   (.zs > .zc ×2), then the line .zs-say "Times on this ticket are local,
 //   Eastern." On any other day only that line. null on a day in the trip's
 //   zone: the ticket is then node for node as it was.
@@ -107,17 +108,16 @@
 //   on a map (js/plan.js viewMapsUrl), never directions from the phone.
 
 import { minutesOf, isPast, nextLine, mapsUrl, viewMapsUrl, safeHref } from "../plan.js";
-import { tripMoney, weekdayOf, dateline, dayHead } from "../format.js";
+import { tripMoney, weekdayOf, dayHead, folioDate, held } from "../format.js";
 import { TRIP_PLACE } from "../trip.js";
-import { nightsLong } from "../staywords.js";
 import { sealFor } from "./nextticket.js";
 import { halftone } from "./halftone.js";
 import { stopNugget } from "../nuggets.js";
 import { detailShown } from "../tickets.js";
-import { bagsFor, cutoffs } from "../flightbags.js";
+import { bagsFor, cutoffs, flightNoOf } from "../flightbags.js";
 import { boxLabel } from "../meals.js";
 import { photoCredit } from "../photocredit.js";
-import { dayKicker, daySentence, dayFacts, daySlots, mealRow, leaveParts, titleRoute, dayParts, DAY_PARTS, welcomeLine } from "../daypage.js";
+import { daySlots, mealRow, leaveParts, dayParts, DAY_PARTS } from "../daypage.js";
 
 // The leave-by line's class: is-late once late, is-close in the "Leave now" stretch before it (js/plan.js
 // hereLine), never both; Days' minute repaint swaps the class with the words (js/views/days.js LEAD).
@@ -164,7 +164,7 @@ function stopPhoto(stop) {
 // A stop, opened (version 13, part 2): a page of its own over Days, not a row that grows.
 // stopPageEl(stop, model) -> a <div class="sp-in" data-id> for the Days view's page (#stopPage):
 // its time and how it stands (Next and the leave-by time, Done, Fixed time), its name, its place
-// in words, the halftone photo, its history line, the ticket (Show ticket, .r-tk), the booking's
+// in words, the photo, its history line, the ticket (Show ticket, .r-tk), the booking's
 // slip (.r-bk) or the place a ticket still to come will stand (.r-tk0), what the Sheet says
 // (The plan, Getting there, Note, Bags), the keys (.r-btns: Directions, Map, Copy meeting details,
 // Edit), and Lost? when the group is out for it. model: the day's (ticketEl's) model. A look-only
@@ -193,7 +193,7 @@ export function stopPageEl(stop, model) {
   else if (stop.fixed === true) when.append(el("span", "tk-lab", "Fixed time"));
   box.append(when);
   const title = str(stop.title);
-  box.append(el("h2", "sp-name", title || "Stop"));
+  box.append(el("h2", "sp-name", held(title) || "Stop"));
   const place = str(stop.place);
   if (place && !/^[a-z][a-z0-9+.-]*:/i.test(place) && place.toLowerCase() !== title.toLowerCase()) box.append(el("p", "sp-where", place));
   const img = stopPhoto(stop);
@@ -237,11 +237,13 @@ export function stopPageEl(stop, model) {
   // A real ticket still to come: its empty place where Show ticket will stand, and a sentence.
   if (tix && tix.later && LATER[tix.later]) box.append(...laterPlace(tix.later));
   // The booking's slip (the Days view opens the booking sheet).
-  if (tix && tix.bk) box.append(slip(tix.bk));
+  if (tix && tix.bk) box.append(slip(tix.bk, tix.other));
+  // Not this traveller's booking: where their own is. Not .r-why, which the Days view shows on one page only.
+  if (tix && tix.bk && tix.other) box.append(el("p", "r-tk0n", otherSay(stop, tix.other)));
   // What the Sheet says, as a list of facts.
   const facts = el("dl", "sp-facts");
   const fact = (k, v) => {
-    if (v) facts.append(el("dt", "", k), el("dd", "", v));
+    if (v) facts.append(el("dt", "", k), el("dd", "", held(v)));
   };
   fact("The plan", detailShown(stop, tix ? tix.whose : null, model.today));
   fact("Getting there", str(stop.gettingThere));
@@ -270,21 +272,30 @@ export function stopPageEl(stop, model) {
     const lost = el("button", "r-lost sp-lost");
     lost.type = "button";
     const spot = str(model.outSpot);
-    lost.setAttribute("aria-label", meetAt(spot) + "Lost? Send this to the chat");
-    lost.append(el("b", "", "Lost?"), " " + meetAt(spot), el("u", "", "Send this to the chat"));
-    box.append(lost);
+    lost.setAttribute("aria-label", meetAt(spot) + LOST_ARIA);
+    lost.append(el("b", "", "Lost?"), " " + meetAt(spot), el("u", "", "Send the meeting place"));
+    box.append(lost, el("p", "r-tk0n", "This sends the stop’s name, time and meeting place. It does not send where you are."));
   }
   return box;
 }
 
 const pagesWord = (n) => (n === 1 ? "1 page" : n + " pages");
 
+// The sentence for a booking that is another traveller's (name), on the stop's page and the booking sheet.
+export const otherSay = (stop, name) =>
+  "This is " + name + "’s booking. Yours is in your own email" + (flightNoOf(stop) ? " or the airline’s app." : ".");
+
+// Lost?'s name for a screen reader: what it sends, and what it does not.
+const LOST_ARIA = "Lost? Send the meeting place. It does not send where you are.";
+
 // The mark under a booking alone (version 13: a small outlined mark): its number
 // ("Booked · TEST6K"), else its pages ("Booked · 2 pages", "needs signal once"
-// while one is not on this phone), else "Booked".
-function bookingLine(bk) {
+// while one is not on this phone), else "Booked". Another traveller's (other):
+// "Aron’s booking" in place of "Booked".
+function bookingLine(bk, other = "") {
   const fx = el("div", "r-fx tk-mark bk-mark");
-  const words = bk.ref ? "Booked · " + bk.ref : bk.n ? "Booked · " + pagesWord(bk.n) : "Booked";
+  const lead = other ? other + "’s booking" : "Booked";
+  const words = bk.ref ? lead + " · " + bk.ref : bk.n ? lead + " · " + pagesWord(bk.n) : lead;
   fx.append(el("span", "", words + (bk.n && !bk.saved ? " · needs signal once" : "")));
   return fx;
 }
@@ -316,13 +327,14 @@ function laterPlace(later) {
 }
 
 // The slip of the reservation pad on an open stop (the Days view opens the booking sheet).
-function slip(bk) {
+function slip(bk, other = "") {
   const b = el("button", "r-bk");
   b.type = "button";
   const pages = bk.n ? pagesWord(bk.n) : "";
-  b.setAttribute("aria-label", "Booking" + (bk.ref ? ", reference " + bk.ref : bk.name ? ", under " + bk.name : "") + (pages ? ", " + pages : "") + ". Open");
+  const what = other ? other + "’s booking" : "Booking";
+  b.setAttribute("aria-label", what + (bk.ref ? ", reference " + bk.ref : bk.name ? ", under " + bk.name : "") + (pages ? ", " + pages : "") + ". Open");
   const m = el("span", "r-bk-m");
-  m.append(el("small", "", "Booking"), el("b", "", bk.ref || bk.name || "Confirmation"));
+  m.append(el("small", "", what), el("b", "", bk.ref || bk.name || "Confirmation"));
   b.append(m, el("i", "", !bk.n ? "›" : !bk.saved ? "needs signal ›" : pages + " ›"));
   return b;
 }
@@ -340,7 +352,7 @@ function slip(bk) {
 // never only that the stop is no longer next: a late flight keeps its seat (review item 1, 2026-12-22).
 function markLine(tix) {
   const used = tix.used === true;
-  if (tix.kind === "bk") return tix.later && LATER[tix.later] ? laterLine(tix.later) : bookingLine(tix.bk);
+  if (tix.kind === "bk") return tix.later && LATER[tix.later] ? laterLine(tix.later) : bookingLine(tix.bk, tix.other);
   const fx = el("div", "r-fx tk-mark");
   const w = tix.whose;
   const k = w ? w.kind : "";
@@ -508,16 +520,16 @@ function row(stop, model) {
       n.append(tm);
     }
     if (!next && near && near.near) n.append(el("span", "tag near", "Near"));
-    n.append(title);
+    n.append(held(title));
     body.append(n);
   }
   // The way there, on the next stop only (every stop's open part has it).
   const go = next ? str(stop.gettingThere) : "";
-  if (go) body.append(el("div", "r-way", go));
+  if (go) body.append(el("div", "r-way", held(go)));
   if (here) body.append(hereRow(here.dist));
   else if (near) body.append(hereRow(near.dist));
   const detail = detailShown(stop, tix ? tix.whose : null, model.today);
-  if (detail) body.append(el("div", "r-s", detail));
+  if (detail) body.append(el("div", "r-s", held(detail)));
   // The history line, printed on the next stop without a tap.
   const nug = next ? nextNug(stop, model.stops) : null;
   if (nug) body.append(nugLine(nug));
@@ -549,10 +561,10 @@ function row(stop, model) {
     const lost = el("button", "r-lost");
     lost.type = "button";
     const spot = str(model.outSpot);
-    lost.setAttribute("aria-label", meetAt(spot) + "Lost? Send this to the chat");
+    lost.setAttribute("aria-label", meetAt(spot) + LOST_ARIA);
     const sp = el("span", "");
     sp.append(el("strong", "", spot ? "Meet at " + spot : ""), el("small", "", "Lost? "));
-    sp.lastChild.append(el("u", "", "Send this to the chat"));
+    sp.lastChild.append(el("u", "", "Send the meeting place"));
     lost.append(sp);
     r.classList.add("has-lost");
     r.append(lost);
@@ -610,12 +622,13 @@ function hereOff() {
   return b;
 }
 
-// Tonight (version 13): "Tonight", then "Name. Night 3 of 6. Address, map and compass." and a ›;
-// a button that opens the hotel card. tag: { kind, label, saved, n, total, state } when the stay
-// has a booking (js/tickets.js stayMark with js/plan.js nightOf): its night, and a booking still
-// needing signal says so. night: the night's words when there is no tag ("Night 3 of 6", or "").
+// Tonight: "Tonight", then "Name. Address, map and compass."; a button that opens the hotel card,
+// which has the nights and the whole booking. tag: { kind, saved, ... } when the stay has a booking
+// (js/tickets.js stayMark): its pages, once the trip has them, are on this phone or still need signal.
+// Which night of how many, and that a booking is a number alone, are the hotel card's to say
+// (the owner, 2026-12-23: no counts on the day).
 // viewer (issue 103): the same drawing as a div: nothing to open, not focusable, no keys named.
-function stayRow(stay, tag = null, viewer = false, night = "") {
+function stayRow(stay, tag = null, viewer = false) {
   const b = el(viewer ? "div" : "button", "tk-stay");
   if (!viewer) {
     b.type = "button";
@@ -623,12 +636,10 @@ function stayRow(stay, tag = null, viewer = false, night = "") {
   }
   b.append(el("span", "tk-stay-l", "Tonight"));
   const name = str(stay.name);
-  const nights = tag && !viewer ? nightsLong(tag) : str(night);
   const words = el("span", "tk-stay-w");
   if (name) words.append(el("b", "tk-stay-n", name + "."));
-  if (nights) words.append(" " + nights + ".");
-  // Where the booking is, as version 12 said it (a friend at the desk with no signal needs to know).
-  if (tag && !viewer) words.append(tag.kind !== "pics" ? " Reference only." : tag.saved ? " Booking on this phone." : " Booking needs signal once.");
+  // Where the booking's pages are: a friend at the desk with no signal needs to know.
+  if (tag && !viewer && tag.kind === "pics") words.append(tag.saved ? " Booking on this phone." : " Booking needs signal once.");
   if (!viewer) words.append(" Address, map and compass.");
   b.append(words);
   if (!viewer) {
@@ -638,7 +649,7 @@ function stayRow(stay, tag = null, viewer = false, night = "") {
   }
   if (tag && !viewer) {
     b.classList.add("has-bk");
-    b.setAttribute("aria-label", "Tonight: " + name + ". Booking, " + nights.toLowerCase() + ". Open");
+    b.setAttribute("aria-label", "Tonight: " + name + ". Booking. Open");
   }
   return b;
 }
@@ -727,10 +738,13 @@ function mealRowEl(entry, mealNow) {
     const k = el("span", "r-ml-k", w.count);
     k.setAttribute("aria-hidden", "true");
     name.append(k);
-  }
-  name.append(w.name);
+    // Its last word goes with the leader (.r-ml-z), so only the last line leaves the count its room.
+    const words = held(w.name);
+    const cut = words.lastIndexOf(" ") + 1;
+    name.append(words.slice(0, cut), el("span", "r-ml-z", words.slice(cut)));
+  } else name.append(held(w.name));
   body.append(el("small", "r-ml-l", w.label), name);
-  if (w.line) body.append(el("span", "r-ml-s", w.line));
+  if (w.line) body.append(el("span", "r-ml-s", held(w.line)));
   b.append(body);
   if (open) {
     const chev = el("i", "chev", "›");
@@ -740,26 +754,27 @@ function mealRowEl(entry, mealNow) {
   return b;
 }
 
-// A block in the page with a label, a line in bold, a sentence and a filled key (the next
-// ticket and Before you go): one button, the key only a picture of one.
-function block(cls, label, bold, say, key, red = false) {
+// A block in the page: one button with a label, a line in bold, a sentence and, at its end, a picture of
+// a key (your next ticket). No key's words: a "›" in its place, and the whole block is one line
+// (Before you go), its label for a screen reader.
+function block(cls, label, bold, say, key = "", red = false) {
   const b = el("button", cls + " tk-blk");
   b.type = "button";
-  b.append(el("small", red ? "tk-lab is-red" : "tk-lab", label), el("b", "", bold));
-  if (say) b.append(el("span", "tk-blk-s", say));
-  const k = el("span", "r-k is-fill", key);
+  b.append(el("small", key ? (red ? "tk-lab is-red" : "tk-lab") : "vh", key ? label : label + ". "), el("b", "", bold));
+  if (say) b.append(key ? "" : " ", el("span", "tk-blk-s", say));
+  const k = key ? el("span", "r-k is-fill", key) : el("i", "tk-blk-c", "›");
   k.setAttribute("aria-hidden", "true");
   b.append(k);
   return b;
 }
 
-// One of a day page's sections: head, next, later, tonight (in .tk), foot (after it, in the page).
+// One of a day page's sections: head, next, later, tonight, facts (in .tk), foot (after it, in the page).
 export function sectionEl(name) {
   return el("section", "d-sec d-" + name);
 }
 
 export function ticketEl(model, live = {}) {
-  const { day, number, header: h, stops, tripName, state } = model;
+  const { day, header: h, stops, state } = model;
   const viewer = model.viewer === true;
   // A look-only link (issue 103) prints no spending, no meals, no ticket and nothing to book.
   const total = viewer ? 0 : model.total;
@@ -771,61 +786,26 @@ export function ticketEl(model, live = {}) {
     tk.style.setProperty("--line", h.colour);
     tk.style.setProperty("--line-ink", h.ink);
   }
-  // The page's sections (lane D, 2026-12-22): the head, what comes next, the rest of the day, tonight. Each is
-  // always there, empty or not, so a look can give each its own surface (css: .d-sec, .d-head and so on);
-  // the foot is the page's own (js/views/days.js, sectionEl("foot")).
-  const [secHead, secNext, secLater, secTonight] = ["head", "next", "later", "tonight"].map(sectionEl);
-  tk.append(secHead, secNext, secLater, secTonight);
+  // The page's sections (lane D, 2026-12-22): the heading, what comes next, the rest of the day, tonight, the
+  // facts. Each is always there, empty or not, so a look can give each its own surface (css: .d-sec, .d-head
+  // and so on); the foot is the page's own (js/views/days.js, sectionEl("foot")).
+  const [secHead, secNext, secLater, secTonight, secFacts] = ["head", "next", "later", "tonight", "facts"].map(sectionEl);
+  tk.append(secHead, secNext, secLater, secTonight, secFacts);
 
-  // The band: the kicker in red, then "No. 3 of 7".
-  const band = el("div", "tk-band");
-  band.append(el("span", "tk-kick", dayKicker(date, number - 1, model.count, state)), el("span", "num", "No. " + number + " of " + model.count));
-  secHead.append(band);
-
+  // The day's heading: its date, then the owner's one or two words for it (Days.main), never words made up
+  // from the plan. The running head prints both (js/views/days.js .bar-3), so the look keeps this one for a
+  // screen reader (css/look-sunday.css); the base sheets print it.
   const head = el("div", "tk-head");
-  // The title: the day's two places with a red arrow, else its city, else the trip's name.
-  const title = el("h2", "tk-route");
-  const two = titleRoute(h);
-  if (two) {
-    const arr = el("i", "tk-arr", " → ");
-    arr.setAttribute("aria-label", "to");
-    title.append(two[0], arr, two[1]);
-  } else title.append(str(h.city) || str(h.title) || str(tripName) || TRIP_PLACE);
-  head.append(title);
-  // The house's welcome under the first day's title (lane D, the menu).
-  const welcome = welcomeLine(number - 1);
-  if (welcome) head.append(el("p", "d-welcome", welcome));
-  // The deck: the dateline, then the day's sentence.
-  const deck = el("p", "tk-title");
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) deck.append(el("span", "dl", dateline(TRIP_PLACE, date)));
-  const said = daySentence(day, stops);
-  if (said) deck.append(" " + said);
-  if (deck.firstChild) head.append(deck);
-  const facts = dayFacts(viewer ? stops.map((x) => ({ id: x.id, deleted: x.deleted })) : stops, viewer ? null : model.tix, model.night || "", total > 0 ? tripMoney(total) : "");
-  if (facts.length) {
-    const f = el("div", "tk-facts");
-    for (const x of facts) f.append(el("span", "", x));
-    head.append(f);
-  }
-  // The quiet line: sunset, the time at home (the Days view writes it each minute), the dollar.
-  const quiet = el("div", "tk-quiet");
-  if (model.sunset) quiet.append(el("span", "tk-sun", "Sunset " + model.sunset));
-  if (live.home !== undefined) quiet.append(el("span", "tk-home", live.home));
-  if (model.rate && !viewer) quiet.append(el("span", "tk-rate", model.rate));
-  if (quiet.firstChild) head.append(quiet);
-  if (model.zone) head.append(zoneStrip(model.zone));
+  const h2 = el("h2", "tk-day", /^\d{4}-\d{2}-\d{2}$/.test(date) ? folioDate(date) : "");
+  const named = str(day.main);
+  if (named) h2.append(" ", el("b", "", named));
+  head.append(h2);
   secHead.append(head);
 
-  // Before the trip, on the first day: what is still to book, the one block in red.
-  const pre = !viewer && model.before && model.before.open > 0 ? model.before : null;
-  if (pre) {
-    const n = pre.open === 1 ? "1 booking still open" : pre.open + " bookings still open";
-    secNext.append(block("tk-pre", "Before you go", n, pre.due ? "The first one " + (pre.late ? "was" : "is") + " due " + pre.due + "." : "", "Open the to-do list", true));
-  }
   // Your next ticket, a block in the page and not a bar over it.
   const nt = !viewer && model.nt ? model.nt : null;
   if (nt) {
-    const b = block("tk-nt", nt.label || "Your next ticket", nt.title, nt.line, "Show", !!nt.warn);
+    const b = block("tk-nt", nt.label || "Your next ticket", held(nt.title), nt.line, "Show", !!nt.warn);
     b.dataset.stop = nt.id;
     if (nt.aria) b.setAttribute("aria-label", nt.aria);
     secNext.append(b);
@@ -836,10 +816,20 @@ export function ticketEl(model, live = {}) {
   // In sheets (lane D, the menu's Morning, Afternoon, Evening: js/daypage.js dayParts), each with its head
   // and its rows; only the parts with something in them. An empty day: its one line.
   const slots = daySlots(stops, model.meals && !viewer ? model.meals : null);
+  // Before the trip, on the first day: what is still to book, one line after the first sheet, so the day's
+  // stops are the first thing on the page.
+  let pre = !viewer && model.before && model.before.open > 0 ? model.before : null;
+  const sheet = (n) => {
+    secLater.append(n);
+    if (!pre) return;
+    const open = pre.open === 1 ? "1 booking still open" : pre.open + " bookings still open";
+    secLater.append(block("tk-pre", "Before you go", open, pre.due ? (pre.late ? "First was due " : "First due ") + pre.due : ""));
+    pre = null;
+  };
   if (!slots.length) {
     const rows = el("div", "rows");
     rows.append(el("div", "r-none", "Nothing planned yet."));
-    secLater.append(rows);
+    sheet(rows);
   }
   for (const g of dayParts(slots, model.parts || DAY_PARTS)) {
     const part = el("div", "d-part");
@@ -847,7 +837,7 @@ export function ticketEl(model, live = {}) {
     const rows = el("div", "rows");
     for (const x of g.slots) rows.append(x.stop ? row(x.stop, model) : mealRowEl(x.meal, model.mealNow));
     part.append(el("h3", "d-part-h", g.part.head), rows);
-    secLater.append(part);
+    sheet(part);
   }
   // ＋ Add a stop: after the day's rows, before the night's stay. Never on a look-only link.
   if (!viewer) {
@@ -858,6 +848,17 @@ export function ticketEl(model, live = {}) {
   }
   // A stay typed into the Sheet by hand with no id cannot be opened: no row.
   const stay = model.stay;
-  if (stay && typeof stay.id === "string" && stay.id) secTonight.append(stayRow(stay, model.stayTag || null, viewer, model.night || ""));
+  if (stay && typeof stay.id === "string" && stay.id) secTonight.append(stayRow(stay, model.stayTag || null, viewer));
+  // The facts nobody needs at once, one quiet line: sunset, the trip's time and the time at home (the Days
+  // view writes both each minute), the dollar, the day's spending while Money shows. A day in a zone of its
+  // own has its clocks under it.
+  const quiet = el("div", "tk-quiet");
+  if (model.sunset) quiet.append(el("span", "tk-sun", "Sunset " + model.sunset));
+  if (live.here !== undefined) quiet.append(el("span", "tk-here", live.here));
+  if (live.home !== undefined) quiet.append(el("span", "tk-home", live.home));
+  if (model.rate && !viewer) quiet.append(el("span", "tk-rate", model.rate));
+  if (total > 0) quiet.append(el("span", "tk-spent", tripMoney(total) + " spent"));
+  if (quiet.firstChild) secFacts.append(quiet);
+  if (model.zone) secFacts.append(zoneStrip(model.zone));
   return tk;
 }

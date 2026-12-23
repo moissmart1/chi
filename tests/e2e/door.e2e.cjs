@@ -1,6 +1,8 @@
 // The arrival-night door (#183 L2 C): a slip at the head of Days with the
 // code, the address, Show to driver and Map, from 15:00 on the first night of
-// a stay to 04:00, or until We're in is tapped on this phone. The plan is
+// a stay to 04:00, or until We're in is tapped on this phone (in the evening: to
+// midnight, when it is back); and the same slip as the way back to the hotel,
+// after midnight on its later nights. The plan is
 // tests/fixtures/plan.json over the seed; Niseko lodge's first night is Dec 13
 // (made up, with a made-up code). Mika is the owner.
 // MAT_QUIET_SHOT names a folder: the 390 x 844 pictures are written there.
@@ -83,7 +85,7 @@ module.exports = [
       assert.equal(m.drvLabel, null, "named by its own words");
       assert.equal(m.map, "Map ↗\uFE0E");
       assert.match(m.href, /^https:\/\/www\.google\.com\/maps\/search\//);
-      assert.equal(m.card, "Phone, booking: Hotel card");
+      assert.equal(m.card, "Compass, phone, booking: Hotel card");
       assert.equal(m.inKey, "Done");
       assert.equal(m.inLabel, "Done");
       assert.ok(m.keysRow && m.beforeRail && m.sw <= m.vw && m.scrollY === 0, JSON.stringify(m));
@@ -177,6 +179,39 @@ module.exports = [
     },
   },
   {
+    name: "after midnight on a later night, no signal: the way back to the hotel comes with the app open; Done hides it for that night, the next night has it again; Show to driver opens the driver's screen",
+    viewport: { width: 390, height: 844 },
+    async run({ page }) {
+      const backend = await ready(page, T("2037-12-14T23:58:00"));
+      assert.equal(await shown(page), false, "23:58: not yet");
+      backend.failWith = "network";
+      await page.context().setOffline(true);
+      await advance(page, backend, 22 * 60 * 1000);
+      await until(() => shown(page), "00:20: the slip comes by the clock", 10000);
+      const read = () => page.evaluate((sel) => {
+        const slip = document.querySelector(sel);
+        const t = (s) => (slip.querySelector(s) ? slip.querySelector(s).textContent : null);
+        return [slip.getAttribute("aria-label"), t(".door-h span"), t(".door-h i"), t(".door-ad b"), t(".door-ad span"), t(".door-k1"), t(".en-code")];
+      }, SLIP);
+      const want = (n) => ["Back to the hotel: address and map", "Back to the hotel", n + " / 3 nights", "Niseko lodge", "1-1 Lodge Road, Testville", "Show to driver", "4271 #"];
+      assert.deepEqual(await read(), want(2));
+      for (const s of [".door-ad", ".door-k1", ".door-k2"]) assert.ok(await inView(page, SLIP + " " + s), s + " is on the first screen");
+      await shot(page, "late-back-to-hotel");
+      await page.dispatchEvent(SLIP + " .door-in", "click");
+      await until(async () => !(await shown(page)), "Done hides it");
+      await advance(page, backend, 60 * 60 * 1000);
+      assert.equal(await shown(page), false, "01:20: still away");
+      await advance(page, backend, 23 * 60 * 60 * 1000);
+      await until(() => shown(page), "00:20 the next night, the last one: it is back", 10000);
+      assert.deepEqual(await read(), want(3));
+      await page.clock.resume();
+      await page.click(SLIP + " .door-k1");
+      await until(() => page.evaluate(() => !!document.querySelector(".drvcard") && document.getElementById("phone").classList.contains("driver-open")), "the driver's screen is up");
+      assert.match(await page.evaluate(() => document.querySelector(".drvcard").textContent), /1-1 Lodge Road, Testville/);
+      await page.context().setOffline(false);
+    },
+  },
+  {
     name: "We're in puts it away on this phone only, for that stay, and it stays away after a reload; the day's ticket is back at the top",
     viewport: { width: 390, height: 844 },
     async run({ page }) {
@@ -190,6 +225,26 @@ module.exports = [
       await page.reload();
       await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
       assert.equal(await shown(page), false, "not again");
+    },
+  },
+  {
+    name: "Done on the first evening holds to midnight; then the way back is there with the app open, and Done hides that one for the night",
+    async run({ page }) {
+      const backend = await ready(page, T("2037-12-13T20:00:00"));
+      await until(() => shown(page), "the door is drawn");
+      await page.dispatchEvent(SLIP + " .door-in", "click");
+      await until(async () => !(await shown(page)), "the slip goes");
+      await advance(page, backend, 238 * 60 * 1000);
+      assert.equal(await shown(page), false, "23:58: still away");
+      await advance(page, backend, 22 * 60 * 1000);
+      await until(() => shown(page), "00:20: it is back", 10000);
+      assert.match(await page.evaluate((sel) => document.querySelector(sel).textContent, SLIP), /1-1 Lodge Road, Testville/);
+      await page.dispatchEvent(SLIP + " .door-in", "click");
+      await until(async () => !(await shown(page)), "Done hides it");
+      assert.equal(await page.evaluate(() => localStorage.getItem("chi.doorIn")), "planstay0002@2037-12-13");
+      await page.reload();
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the tickets draw again");
+      assert.equal(await shown(page), false, "not again that night");
     },
   },
   {

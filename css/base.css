@@ -44,6 +44,9 @@
   /* The insets, read once here (the sideways block and the sheets' cap use them; a test can stand in for a notch). */
   --inset-l:env(safe-area-inset-left, 0px); --inset-r:env(safe-area-inset-right, 0px);
   --inset-t:env(safe-area-inset-top, 0px);
+  /* The bottom bar (css/money.css .nav): its height over the inset, its keys, Ring up. Everything that stands over the
+     bar (the back-to-top circle, the undo line, the next ticket, a screen's end) is measured from --nav-h. */
+  --nav-h:82px; --nav-key:56px; --nav-ring:64px;
   /* The paper's fine dot grain (a layer: background:var(--grain), var(--stock)). */
   --grain:radial-gradient(rgba(90,70,30,.10) 1px, transparent 1px) 0 0/5px 5px;
   /* A slip lying on the table: matte paper, no sheen, three soft shadows. */
@@ -81,9 +84,8 @@ html,body{height:100%;margin:0}
      is its height, and 100% and 100dvh both come out short by that much, so the app ended
      early over a dead band (version 14, the owner's phone: 793 of 852).
    The window plus the top inset is right for both; never more than the whole screen, for a
-   phone where 100dvh is already right. No display-mode condition: an icon can open as an app
-   and still say it is not "standalone" (iOS 26.5 simulator, 2026-12-23). In a browser tab the
-   top inset is 0 and the sum is the window. The first height above is for a browser that knows
+   phone where 100dvh is already right. The rule does not depend on display-mode. In a browser
+   tab the top inset is 0 and the sum is the window. The first height above is for a browser that knows
    none of it. tests/standalone-height.test.js works the sums out for each. */
 html{height:max(100%, min(100lvh, calc(100dvh + env(safe-area-inset-top, 0px))))}
 *{box-sizing:border-box}
@@ -106,9 +108,9 @@ i{font-style:normal}
 @media (max-width:480px), (orientation:landscape) and (max-height:520px){ html,body{background:var(--ground)} }
 .views{position:absolute;inset:0}
 .view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-  /* The end of a screen stands clear above the back-to-top circle (css/totop.css: its top is 138 px
-     plus the inset), so every row and key can be scrolled out from under it (iPhone audit, Dec 12). */
-  padding-bottom:calc(150px + env(safe-area-inset-bottom, 0px));
+  /* The end of a screen stands clear above the back-to-top circle (css/totop.css: its top is 56 px
+     over the bar), so every row and key can be scrolled out from under it (iPhone audit, Dec 12). */
+  padding-bottom:calc(var(--nav-h) + 68px + env(safe-area-inset-bottom, 0px));
   padding-top:calc(env(safe-area-inset-top, 0px) + var(--net-h, 0px));
   opacity:0;pointer-events:none;transition:opacity .16s ease-out;scrollbar-width:none}
 /* The status bar's strip: a Home Screen app (viewport-fit=cover, translucent bar) lets the screens scroll under the clock, so the top inset is

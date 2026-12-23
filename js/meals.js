@@ -58,7 +58,7 @@ export function boxWords(entry) {
   if (!entry) return { main: "", sub: "" };
   if (entry.status) return { main: WORDS[entry.status] || "", sub: str(entry.time) };
   if (!entry.picks || !entry.picks.length) return { main: "", sub: "" };
-  const sub = [walkShort(entry.picks[0].walk), entry.picks.length === 2 ? "2 picks" : ""].filter(Boolean).join(" · ");
+  const sub = [walkShort(entry.picks[0].walk), entry.picks.length === 2 ? "2 suggestions" : "suggestion"].filter(Boolean).join(" · ");
   return { main: entry.picks[0].name, sub };
 }
 
@@ -68,7 +68,7 @@ export function mapsUrl(pick) {
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
 }
 
-// The box's name for a screen reader: "Lunch, next meal: Kiri Soba, 4 min, 2 picks".
+// The box's name for a screen reader: "Lunch, next meal: Kiri Soba, 4 min, 2 suggestions".
 export function boxLabel(entry, isNext) {
   const w = boxWords(entry);
   return LABEL[entry.meal] + (isNext ? ", next meal" : "") + (w.main ? ": " + w.main : "") + (w.sub ? ", " + w.sub.split(" · ").join(", ") : "");

@@ -226,7 +226,7 @@ test("#183 a day with the same stay as the night before: not arrival night", () 
   const s = Q();
   assert.equal(popQuiet(s, at(7, 12, 0), have), false);
   assert.equal(popQuiet(s, at(7, 20, 0), have), false);
-  assert.equal(popQuiet(s, at(8, 2, 0), have), false);
+  assert.equal(popQuiet(s, at(8, 8, 0), have), false);
   // A second booking at the same hotel (its own row, the same name) is no hotel change.
   const split = Q({ stays: [STAYS[0], { ...STAYS[1], lastNight: "2030-01-06" }, { id: "st3", name: " lodge two ", firstNight: "2030-01-07", lastNight: "2030-01-07" }] });
   assert.equal(popQuiet(split, at(7, 20, 0), have), false);
@@ -261,7 +261,19 @@ test("#183 fix round 1 (I2): yesterday's ticket across midnight, judged by its i
   // A ticket at 23:30 on Jan 6 (no stays, so no arrival night); at 00:20 on Jan 7 it is yesterday's.
   const s = Q({ stays: [], stops: [tStop({ date: "2030-01-06", time: "23:30" })], tickets: [tPic()] });
   assert.equal(popQuiet(s, at(7, 0, 20), have), true);
-  assert.equal(popQuiet(s, at(7, 0, 31), have), false);
+  assert.equal(popQuiet(Q({ stays: [], stops: [tStop({ date: "2030-01-07", time: "04:30" })], tickets: [tPic()] }), at(7, 5, 31), have), false, "an hour and a minute after");
+});
+
+test("the day's stamp stays down until 04:00 every night, then is still due at the next open", () => {
+  const s = Q({ stampDefs: [...DEFS, day(8)], stamps: [] });
+  for (const [h, m] of [[0, 0], [0, 20], [3, 59]]) assert.equal(popQuiet(s, at(8, h, m), have), true, h + ":" + m);
+  assert.equal(popQuiet(s, at(8, 4, 0), have), false);
+  assert.equal(popQuiet(s, at(8, 23, 59), have), false);
+  // The quiet writes nothing: what was due at 00:20 is due at 04:00 and at breakfast.
+  const due = [at(8, 0, 20), at(8, 4, 0), at(8, 9, 0)].map((t) => id(dueStamp(s, t)));
+  assert.ok(due[0] && due[0].startsWith("day:"), String(due[0]));
+  assert.deepEqual(due, [due[0], due[0], due[0]]);
+  assert.equal(popQuiet(s, at(8, 0, 20), have, "zero"), false, "the roll call keeps its own rule");
 });
 
 // ---- fix round 1, item 3: the roll call on the eve ----

@@ -32,7 +32,8 @@ const model = (over = {}) => ({
   ...over,
 });
 const mine = { kind: "one", label: "1 code", saved: true, bk: null, later: "", whose: { kind: "mine", seat: "", count: 1 } };
-const text = (n) => (n ? n.textContent : null);
+// Without the marks that hold words together on a line (js/format.js held, tests/held.test.js).
+const text = (n) => (n ? n.textContent.replace(/\u00a0/g, " ").replace(/\u2060/g, "") : null);
 const kids = (n) => n.children.map((c) => c.className.split(" ")[0]);
 const keys = (p) => { const b = p.querySelector(".sp-btns"); return b ? b.children.map(text) : []; };
 
@@ -84,8 +85,9 @@ test("Lost? stands at the foot when the group is out for this stop, with its mee
   const p = stopPageEl(NEXT, model({ out: "s2", outSpot: "the fountain" }));
   const lost = p.querySelector(".sp-lost");
   assert.ok(lost);
-  assert.equal(text(lost), "Lost? Meet at the fountain. Send this to the chat");
-  assert.equal(kids(p).at(-1), "r-lost");
+  assert.equal(text(lost), "Lost? Meet at the fountain. Send the meeting place");
+  assert.deepEqual(kids(p).slice(-2), ["r-lost", "r-tk0n"]);
+  assert.equal(text(p.querySelector(".r-tk0n")), "This sends the stop’s name, time and meeting place. It does not send where you are.");
   assert.equal(stopPageEl(NEXT, model()).querySelector(".sp-lost"), null);
 });
 
@@ -126,11 +128,11 @@ test("Lost? with a meeting spot that already ends in a full stop: one full stop,
   const spot = "12 Quill St. In Lantern Park, between the pond and the hedge.";
   const p = stopPageEl(NEXT, model({ out: "s2", outSpot: spot }));
   const lost = p.querySelector(".sp-lost");
-  assert.equal(text(lost), "Lost? Meet at " + spot + " Send this to the chat");
-  assert.equal(lost.at["aria-label"], "Meet at " + spot + " Lost? Send this to the chat");
+  assert.equal(text(lost), "Lost? Meet at " + spot + " Send the meeting place");
+  assert.equal(lost.at["aria-label"], "Meet at " + spot + " Lost? Send the meeting place. It does not send where you are.");
   const row = ticketEl(model({ out: "s2", outSpot: spot }));
   const rl = row.querySelector(".r-lost");
-  assert.equal(rl.at["aria-label"], "Meet at " + spot + " Lost? Send this to the chat");
+  assert.equal(rl.at["aria-label"], "Meet at " + spot + " Lost? Send the meeting place. It does not send where you are.");
   for (const n of [lost, rl]) assert.equal(/\.\./.test(n.at["aria-label"] + text(n)), false, "no doubled full stop");
 });
 
@@ -152,4 +154,19 @@ test("a passed stop with a ticket does not read Done until its stub is used; a s
   assert.equal(lab(model()), "Done", "no ticket: Done once passed");
   assert.equal(lab(model({ tix: { [past.id]: { ...mine, used: false } } })), null, "a ticket 45 minutes past its time: not Done");
   assert.equal(lab(model({ tix: { [past.id]: { ...mine, used: true } } })), "Done", "2 hours past: Done");
+});
+
+test("another traveller's booking: the slip says whose, and the page says where your own is, the airline too for a flight", () => {
+  const bk = { n: 0, saved: true, ref: "TEST12", name: "" };
+  const page = (s, other) => stopPageEl(s, model({ stops: [s], nextId: null, tix: { [s.id]: { kind: "bk", other, bk } } }));
+  const table = stop("s5", "19:00", "Supper table");
+  const p = page(table, "Aron");
+  assert.equal(text(p.querySelector(".r-bk small")), "Aron’s booking");
+  assert.equal(p.querySelector(".r-bk").at["aria-label"], "Aron’s booking, reference TEST12. Open");
+  assert.equal(text(p.querySelector(".r-tk0n")), "This is Aron’s booking. Yours is in your own email.");
+  assert.equal(p.querySelectorAll(".r-why").length, 1, "only the Directions caption, which the Days view shows on one page only");
+  assert.equal(text(page(stop("s6", "07:00", "Flight AC 123 home"), "Aron").querySelector(".r-tk0n")), "This is Aron’s booking. Yours is in your own email or the airline’s app.");
+  const own = page(table, undefined);
+  assert.equal(text(own.querySelector(".r-bk small")), "Booking");
+  assert.equal(own.querySelector(".r-tk0n"), null);
 });

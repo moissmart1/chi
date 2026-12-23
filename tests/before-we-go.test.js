@@ -4,7 +4,7 @@
 // here is made up.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { homeToday, dueLine, dueText, openTodos, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, tabName, untickOutcome, todoProblemHead, waitsOn, isMine, mineCount, waitLine, waitWords } from "../js/todos.js";
+import { homeToday, dueLine, dueText, openTodos, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, tabName, untickOutcome, todoProblemHead, isClosed, eventDay, waitsOn, isMine, mineCount, waitLine, waitWords } from "../js/todos.js";
 
 const item = (o) => ({ id: "1", item: "x", bookBy: "", status: "", note: "", link: "", claimedBy: "", tickedBy: "", tickedAt: "", done: false, ...o });
 
@@ -266,4 +266,42 @@ test("#91 waitWords: who it waits on in words for this phone, you first", () => 
   assert.equal(waitWords({ all: false, names: ["Aron", "Mika", "Kai"] }, "Tess"), "Aron, Mika and Kai");
   assert.equal(waitWords({ all: false, names: [] }, "Mika"), "");
   assert.equal(waitWords(null, "Mika"), "");
+});
+
+test("the planner's Done, Dropped and Cancelled close an item as the whole cell, as Booked does; Aron buying and Pending stay open", () => {
+  for (const status of ["Done", "Dropped", "Cancelled", "Canceled", "done ", " Done.", "dropped .", "Booked", "Booked, paid by Aron"]) {
+    assert.equal(isDone(item({ status })), true, status);
+    assert.equal(plannerPending(item({ status, tickedBy: "Mika" })), false, status);
+  }
+  for (const status of ["Aron buying", "Done for Aron, Mika’s still open", "Dropped? decide", "Dropped, too dear", "Cancelled one, one to go", "Done?", "Pending", "To book", "Decide", "Not booked", "Doneness unknown", ""]) assert.equal(isDone(item({ status })), false, status);
+  assert.equal(isClosed("Dropped? decide"), false);
+});
+
+test("a done row with no tick says the planner's own word", () => {
+  for (const [status, words] of [["Booked", "Booked"], ["done ", "Done"], ["Dropped", "Dropped"], ["CANCELLED", "Cancelled"], ["Canceled", "Canceled"]]) {
+    assert.equal(tickedLine(item({ status })), words + " in the planner");
+  }
+  assert.equal(tickedLine(item({ done: true, status: "" })), "Booked in the planner");
+});
+
+test("the event day: one weekday and date in the item's words, inside the trip, else none", () => {
+  const trip = { start: "2037-12-26", end: "2038-01-01" };
+  const on = (words) => eventDay(item({ item: words }), trip);
+  assert.equal(on("Made-up show Tue Dec 29, two seats"), "2037-12-29");
+  assert.equal(on("Lantern brunch Fri Jan 1"), "2038-01-01");
+  assert.equal(on("Lantern show Dec 29"), null, "no weekday");
+  assert.equal(on("Lantern show Wed Dec 29"), null, "the wrong weekday");
+  assert.equal(on("Lantern show Tue Dec 15"), null, "outside the trip");
+  assert.equal(on("Rooms Sat Dec 26 and Tue Dec 29"), null, "two dates");
+  assert.equal(on("Rooms Dec 26 / Jan 1"), null);
+  assert.equal(eventDay(item({ item: "Show Tue Dec 29" }), null), null);
+});
+
+test("once the thing itself is over, a passed book-by date is never counted as late", () => {
+  const d = dueLine("2037-12-12", "2037-12-30", true);
+  assert.equal(d.state, "passed");
+  assert.equal(d.strong, false);
+  assert.equal(dueText(d), "was due Sat Dec 12");
+  assert.doesNotMatch(dueText(d), /late/);
+  assert.equal(dueLine("2037-12-31", "2037-12-30", true).state, "tomorrow", "a date still to come is as before");
 });

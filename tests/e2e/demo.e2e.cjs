@@ -67,7 +67,7 @@ module.exports = [
       assert.equal(await visible(page, "#demo"), false);
       await page.click("#youBtn");
       await waitYou(page);
-      await expectText(page, "#setDemo", /^Try another day\s*See how a day will look before you go/);
+      await expectText(page, "#setDemo", /^Try another day\s*Preview a day before you go/);
       assert.equal(await visible(page, "#setDemoDays"), false, "the days are folded away");
       await page.click("#setDemo");
       const labels = await page.$$eval("#setDemoDays button[data-date]", (bs) => bs.map((b) => b.textContent));
@@ -216,14 +216,14 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await tryDay(page, "Sat 12");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const stamps = () => page.$$eval("#allDaysList .ad-row", (rows) => rows.map((r) => (r.querySelector(".ad-st") || {}).textContent || ""));
       const s = await stamps();
       assert.deepEqual(s.slice(0, 4), ["used", "used", "today", ""]);
       await page.keyboard.press("Escape");
       await page.click("#demoStop");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await until(async () => (await stamps()).every((x) => x === "" ), "the list is back to the real day");
       void backend;
     },
@@ -325,7 +325,7 @@ module.exports = [
     async run({ page }) {
       await ready(page, { seed: LONG });
       await tryDay(page, "Sat 12");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const hit = await page.evaluate(() => {
         const r = document.getElementById("demo").getBoundingClientRect();

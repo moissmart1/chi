@@ -37,14 +37,16 @@ export function homeToday(nowMs) {
 
 // The due line of a book-by date, seen on `today` (both "YYYY-MM-DD"):
 // { state, lead, date, tail, strong } or null when there is no date.
-// state: "later", "soon" (within 3 days), "tomorrow", "today" or "late".
+// state: "later", "soon" (within 3 days), "tomorrow", "today", "late", or
+// "passed" (late, but the thing itself is over (passed): no count of days).
 // strong: the date is printed heavier (within 3 days, or late).
-export function dueLine(bookBy, today) {
+export function dueLine(bookBy, today, passed = false) {
   const due = dayNumber(bookBy);
   const now = dayNumber(today);
   if (due === null || now === null) return null;
   const n = due - now;
   const date = dayHead(bookBy, []).en;
+  if (n < 0 && passed) return { state: "passed", lead: "was due", date, tail: "", strong: false };
   if (n < 0) return { state: "late", lead: "was due", date, tail: -n + (n === -1 ? " day late" : " days late"), strong: true };
   const tail = n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days";
   const state = n === 0 ? "today" : n === 1 ? "tomorrow" : n <= SOON_DAYS ? "soon" : "later";
@@ -53,7 +55,7 @@ export function dueLine(bookBy, today) {
 
 // "by Sat Dec 5 · in 19 days", or "" for no due line.
 export function dueText(d) {
-  return d ? d.lead + " " + d.date + " · " + d.tail : "";
+  return d ? d.lead + " " + d.date + (d.tail ? " · " + d.tail : "") : "";
 }
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
@@ -61,15 +63,37 @@ const str = (v) => (typeof v === "string" ? v.trim() : "");
 // The planner's word for done (the backend's isBooked).
 export const isBooked = (status) => /^booked\b/i.test(str(status));
 
-// Done: someone ticked it, or the planner says booked.
+// The planner's words that close an item: booked as above, or done, dropped or cancelled as the whole cell
+// ("Done for Aron, Mika’s still open" and "Dropped? decide" are still open).
+export const isClosed = (status) => isBooked(status) || /^(done|dropped|cancell?ed)\s*\.?$/i.test(str(status));
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// The day the thing itself happens, read strictly from the item's words: exactly
+// one "Tue Dec 29", in the year of the trip's start or end where that is a
+// Tuesday and falls inside the trip. "YYYY-MM-DD", or null when not sure.
+export function eventDay(t, trip) {
+  const found = [...str(t && t.item).matchAll(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g)];
+  if (found.length !== 1 || !trip) return null;
+  const [, weekday, month, day] = found[0];
+  const [start, end] = [str(trip.start), str(trip.end)];
+  const two = (n) => String(n).padStart(2, "0");
+  const dates = [...new Set([start.slice(0, 4), end.slice(0, 4)])]
+    .map((year) => year + "-" + two(MONTHS.indexOf(month) + 1) + "-" + two(day))
+    .filter((date) => dayNumber(date) !== null && date >= start && date <= end && new Date(date + "T00:00:00Z").getUTCDay() === WEEKDAYS.indexOf(weekday));
+  return dates.length === 1 ? dates[0] : null;
+}
+
+// Done: someone ticked it, or the planner's word closes it.
 export function isDone(t) {
-  return !!t && (t.done === true || str(t.tickedBy) !== "" || isBooked(t.status));
+  return !!t && (t.done === true || str(t.tickedBy) !== "" || isClosed(t.status));
 }
 
 // A tick the planner has not taken yet (not while the tick is on its way;
 // never one whose Status the planner computes itself).
 export function plannerPending(t) {
-  return !!t && !t.pending && t.plannerComputes !== true && str(t.tickedBy) !== "" && !isBooked(t.status);
+  return !!t && !t.pending && t.plannerComputes !== true && str(t.tickedBy) !== "" && !isClosed(t.status);
 }
 
 // The items still open: earliest book-by date first; undated last. Items
@@ -99,11 +123,14 @@ export function doneTodos(todos) {
   return list.map((t, i) => ({ t, i })).sort((a, b) => (at(b.t) === at(a.t) ? a.i - b.i : at(b.t) > at(a.t) ? 1 : -1)).map((x) => x.t);
 }
 
-// "Done: Mika · Dec 3" (the day in the phone's own zone), or "Booked in the planner",
+// "Done: Mika · Dec 3" (the day in the phone's own zone), or the planner's own word ("Booked in the planner", "Dropped in the planner"),
 // or for a tick whose Status the planner computes, that it works it out.
 export function tickedLine(t) {
   const who = str(t && t.tickedBy);
-  if (!who) return "Booked in the planner";
+  if (!who) {
+    const word = isClosed(t && t.status) ? str(t.status).match(/^[a-z]+/i)[0].toLowerCase() : "booked";
+    return word[0].toUpperCase() + word.slice(1) + " in the planner";
+  }
   // True for as long as the row stays so, formula or not by now: nothing writes it later (ruling 6a).
   if (t.plannerComputes === true) return "Marked done by " + who + ". The planner worked this one out itself, so the app left it as it was.";
   const day = localDay(Date.parse(t.tickedAt));

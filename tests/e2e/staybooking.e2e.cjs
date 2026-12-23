@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { SEED, PLAN, makeBackend, open, until, atRest, text, expectText, visible } = require("./helpers.cjs");
+const { SEED, PLAN, makeBackend, open, until, atRest, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
@@ -155,7 +155,7 @@ cases.push({
     await openCard(page);
     await photoLoaded(page);
     // The card: photo, name, form (no address, no driver key), the key.
-    // The photo is printed in halftone (js/views/halftone.js): the hotel's picture is inside its frame.
+    // The photo has a frame (js/views/halftone.js): the hotel's picture is inside its frame.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)), ["ht-w", "sy-name", "bk-form", "sy-note", "r-btns", "bk-key", "sy-tkline"]);
     assert.equal(await page.evaluate(() => !!document.querySelector("#stay .sy > .ht-w > .ht > img.sy-ph")), true, "the photo in its frame");
     assert.equal(await page.getAttribute("#stay .bk-form", "aria-label"), "Booking");
@@ -163,7 +163,7 @@ cases.push({
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .bk-g > div")].map((d) => d.textContent)), ["Booking no.55302917408621", "Night1 / 3 nightsNight 1 of 3"]);
     await expectText(page, "#stay .bk-key", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, night 1 of 3");
-    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 56);
+    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 44);
     await until(async () => (await text(page, "#stay .sy-tkline")) === "2 pages · on this phone", "the pages are on this phone");
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "A-1-390.png");
@@ -217,7 +217,7 @@ cases.push({
     const num = await edges(page, "#stay .bk-g > div:first-child b");
     const second = await rectOf(page, "#stay .bk-g > div + div");
     assert.ok(second.left - num.right >= 12, "the number is " + (second.left - num.right) + " px from the rule");
-    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 56);
+    assert.ok((await rectOf(page, "#stay .bk-key")).height >= 44);
     assert.deepEqual(await noSideways(page, "#stay"), { doc: true, box: true, over: [] });
     await page.evaluate(() => { document.getElementById("stay").scrollTop = 0; });
     await shot(page, "A-1-320.png");
@@ -239,7 +239,7 @@ cases.push({
     const n = await edges(page, "#tix .ref-big b");
     const box = await rectOf(page, "#tix .ref-big");
     assert.ok(n.left - box.left >= 12 && box.right - n.right >= 12, "the number is clear of the white box: " + (n.left - box.left) + " / " + (box.right - n.right));
-    assert.ok((await rectOf(page, "#tix [data-close]")).height >= 44);
+    assert.ok((await touchBoxes(page, "#tix [data-close]"))[0].h >= 44, "Close is 44 px to touch");
     // Still the big figure (its exact size is the look's).
     assert.ok(parseFloat(await page.evaluate(() => getComputedStyle(document.querySelector("#tix .tstub.is-stay .ref-big b")).fontSize)) >= 28, "a big figure");
     assert.deepEqual(await noSideways(page, "#tix .ov"), { doc: true, box: true, over: [] });
@@ -364,7 +364,7 @@ cases.push({
     assert.equal(await page.getAttribute("#stay .bk-key", "aria-label"), "Show booking, 3 nights");
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
-    await expectText(page, tk(D10) + " .tk-stay .tk-stay-w", /Night 1 of 3\./); // version 13: the night is in the stay line's words
+    await expectText(page, tk(D10) + " .tk-stay .tk-stay-w", /^(?!.*Night \d)/); // version 16: the nights are the card's alone
   },
 });
 

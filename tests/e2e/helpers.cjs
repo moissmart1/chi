@@ -364,14 +364,14 @@ function visible(page, selector) {
   }, selector);
 }
 
-// Whether the day's clocks are on screen: in look C1 (css/look-sunday.css) they are on the folio line of the
-// head (.fol, its time filled in); in the transfer look on the board strip (the given selector).
+// Whether the day's clocks are on screen: in the look (css/look-sunday.css) they are on the line of
+// facts at the foot of the day's page (.tk-here, .tk-home, their times filled in; version 16); in the transfer look on the board strip (the given selector).
 function clocksShown(page, strip = "#vDays .brd.clk") {
   return page.evaluate((sel) => {
     const drawn = (el) => !!el && !el.closest("[hidden]") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden";
     if (getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday") {
-      const t = document.querySelector("#vDays .fol .fol-t");
-      return drawn(document.querySelector("#vDays .fol")) && !!t && /^\d{2}:\d{2}$/.test(t.textContent);
+      const line = [".tk-here", ".tk-home"].map((q) => document.querySelector("#rail .d-facts " + q));
+      return line.every((n) => drawn(n) && / \d{2}:\d{2}$/.test(n.textContent));
     }
     return drawn(document.querySelector(sel));
   }, strip);
@@ -507,4 +507,49 @@ async function slideEnds(page, who) {
   };
 }
 
-module.exports = { slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };
+// What a finger can hit of each shown element of sel: from its middle, out to where a tap no longer lands on it.
+// A pill may be drawn 36 or 38 px tall and still answer over 44 (a ::before reaches past it), so its own box is not
+// the measure. The part under another key does not count, as it would not for a finger. Bring it into sight first.
+const touchBoxes = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => {
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const on = (px, py) => { const h = document.elementFromPoint(px, py); return !!h && (h === e || e.contains(h)); };
+  const out = (dx, dy) => { let n = 0; while (n < 400 && on(x + dx * (n + 0.5), y + dy * (n + 0.5))) n += 0.5; return n; };
+  return { e: e.id ? "#" + e.id : (e.className + " " + e.textContent.trim().slice(0, 18)).trim(), w: Math.round(out(-1, 0) + out(1, 0)), h: Math.round(out(0, -1) + out(0, 1)), drawn: Math.round(r.height * 10) / 10 };
+}), sel);
+
+// The drawn letters of a line of type, against the same line with nothing cutting it. A box measured says nothing
+// here: a box can be the right size and still shave the tail of a g or a y (version 16, the day's name in the head).
+// `upTo`: the outermost thing round it that may cut (the line itself and all between are let go for the second picture).
+// { same: the two pictures match, ink: any letters drawn at all, below: clear pixels under the lowest ink to `floor` }
+async function lettersWhole(page, sel, { upTo = sel, floor = null } = {}) {
+  const at = await page.evaluate(([sel, floor]) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    const f = floor ? document.querySelector(floor).getBoundingClientRect().bottom : r.bottom + 8;
+    return { x: Math.floor(r.left), y: Math.floor(r.top) - 2, width: Math.ceil(r.width), height: Math.round(f) - Math.floor(r.top) + 2 };
+  }, [sel, floor]);
+  const cut = await page.screenshot({ clip: at });
+  await page.evaluate(([sel, upTo]) => {
+    const top = document.querySelector(sel).closest(upTo);
+    globalThis.__let = [];
+    for (let e = document.querySelector(sel); e; e = e === top ? null : e.parentElement) {
+      globalThis.__let.push([e, e.style.cssText]);
+      for (const [k, v] of [["overflow", "visible"], ["contain", "none"], ["clip-path", "none"]]) e.style.setProperty(k, v, "important");
+    }
+  }, [sel, upTo]);
+  const free = await page.screenshot({ clip: at });
+  await page.evaluate(() => { for (const [e, s] of globalThis.__let) e.style.cssText = s; });
+  // The rows of the second picture with ink in them, read in the page (nothing here reads a PNG).
+  const rows = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const img = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const dark = [];
+    for (let y = 0; y < c.height; y++) { let n = 0; for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 420) n++; } if (n) dark.push(y); }
+    return { h: c.height, dark };
+  }, free.toString("base64"));
+  return { same: cut.equals(free), ink: rows.dark.length > 0, below: (rows.h - 1 - rows.dark[rows.dark.length - 1]) * at.height / rows.h };
+}
+
+module.exports = { lettersWhole, touchBoxes, slideEnds, printed, GONE, FULL, picturesKept, stopPageOf, openStop, closeStop, tok, tabKey, PORT, ORIGIN, SEED, PLAN, WITH_PLAN, NOON12, SEEDED_AT, makeBackend, open, ownKey, viewerKey, advance, refusedAMinuteAgo, until, atRest, ended, railOn, text, expectText, visible, clocksShown };

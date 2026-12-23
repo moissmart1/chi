@@ -7,7 +7,7 @@ const DAY12 = Date.parse("2037-12-12T13:20:00-06:00");
 const SQUARES = "Tap a date to jump to that day.";
 const NOSIGNAL = "No signal is fine. Everything is on this phone, and what you add is sent when it’s back.";
 const FIND_STOP = "Type part of a name or place to find a stop on any day.";
-const DAY_COUNT = "Tap the date up here to see every day in a list, and search them.";
+const DAY_COUNT = "Tap All days to see every day in a list, and search them.";
 const FIND_ITEM = "Type part of an item here to find what we paid for it.";
 
 const tipsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".tip")].map((t) => t.querySelector("p").textContent));
@@ -77,10 +77,10 @@ module.exports = [
       await page.click(".tip button");
       assert.deepEqual(await tipsOf(page), []);
       assert.equal((await kept(page)).squares.done, true);
-      // One at a time: the day-number tag takes its turn next, beside the counter.
+      // One at a time: the day-number tag takes its turn next, beside All days.
       await soon(page, backend, DAY_COUNT);
       assert.deepEqual(await tipsOf(page), [DAY_COUNT]);
-      assert.equal(await page.evaluate(() => document.querySelector(".tip").getBoundingClientRect().top >= document.getElementById("dayCount").getBoundingClientRect().bottom), true, "under the counter");
+      assert.equal(await page.evaluate(() => document.querySelector(".tip").getBoundingClientRect().top >= document.getElementById("allDaysKey").getBoundingClientRect().bottom), true, "under All days");
       assert.equal(await inPhone(page), true);
       await page.click(".tip button");
       assert.equal((await kept(page)).dayCount.done, true);
@@ -93,10 +93,13 @@ module.exports = [
     // Version 13: the Days head with its squares stays on screen above the rows, so Days can no longer
     // scroll them out of view; the old "the tag waits until they are in view" has no case left on Days.
     name: "the squares stay on screen with Days scrolled, and the squares tag comes without scrolling back",
+    viewport: { width: 390, height: 600 }, // short enough for the made-up days to scroll
     async run({ page }) {
       const backend = await days(page);
-      await page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; });
-      assert.equal(await page.evaluate(() => { const r = document.getElementById("pager").getBoundingClientRect(); return document.getElementById("vDays").scrollTop > 0 && r.top >= 0 && r.bottom <= innerHeight; }), true, "scrolled, and the squares are still on screen");
+      // Once the days' rows are drawn: until then there is nothing to scroll.
+      await until(() => page.evaluate(() => { const v = document.getElementById("vDays"); v.scrollTop = v.scrollHeight; return v.scrollTop > 0; }), "Days scrolls");
+      const at = await page.evaluate(() => { const r = document.querySelector("#pager .sq.is-cur").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
+      assert.ok(at.top >= 0 && at.bottom <= at.h, "scrolled, and the squares are still on screen: " + JSON.stringify(at));
       await soon(page, backend, SQUARES);
     },
   },
@@ -110,9 +113,9 @@ module.exports = [
       assert.equal((await kept(page)).squares.done, true);
       // A square is not the counter: the day-number tag still comes, once, and the app worked under it.
       await soon(page, backend, DAY_COUNT);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "All days opens" });
-      assert.equal((await kept(page)).dayCount.done, true, "a tap on the counter ends it");
+      assert.equal((await kept(page)).dayCount.done, true, "a tap on All days ends it");
       await page.click("#allDaysDone");
       await atRest(page, "#allDays", { open: false });
       await page.reload();
@@ -144,7 +147,7 @@ module.exports = [
     async run({ page }) {
       const backend = await days(page);
       await tag(page, backend, SQUARES);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "All days opens" });
       assert.equal((await kept(page)).squares.done, true, "the counter tap used the squares");
       await advance(page, backend, 600);
@@ -157,7 +160,7 @@ module.exports = [
       await until(async () => (await tipsOf(page)).length === 0, "typing ends the tag");
       assert.equal((await kept(page)).findStop.done, true);
       await page.click("#allDaysDone");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await advance(page, backend, 700);
       await none(page, backend, 100);
     },
@@ -166,7 +169,7 @@ module.exports = [
     name: "closing All days takes its tag with it, not ended: it comes again at the next open",
     async run({ page }) {
       const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays");
       await advance(page, backend, 600);
       await until(async () => (await tipsOf(page)).includes(FIND_STOP), "the Find tag shows");
@@ -174,7 +177,7 @@ module.exports = [
       await until(async () => (await tipsOf(page)).length === 0, "the tag goes with the sheet");
       assert.deepEqual((await kept(page)).findStop, { n: 1, done: false });
       await atRest(page, "#allDays", { open: false });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays");
       await advance(page, backend, 600);
       await until(async () => (await tipsOf(page)).includes(FIND_STOP), "and again");
@@ -355,7 +358,7 @@ module.exports = [
     name: "the Escape that closes All days closes its tag but does not end it",
     async run({ page }) {
       const backend = await days(page, { storage: { "chi.tips": JSON.stringify({ squares: { n: 1, done: true }, dayCount: { n: 1, done: true } }) } });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays");
       await advance(page, backend, 600);
       await until(async () => (await tipsOf(page)).includes(FIND_STOP), "the Find tag shows");
