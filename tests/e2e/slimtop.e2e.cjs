@@ -3,8 +3,8 @@
 // facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
 
 const assert = require("node:assert/strict");
-const { until, railOn, touchBoxes, lettersWhole, touch, text, atRest, ended } = require("./helpers.cjs");
-const { D, sid, ready } = require("./v13trip.cjs");
+const { open, until, railOn, touchBoxes, lettersWhole, touch, text, atRest, ended } = require("./helpers.cjs");
+const { D, sid, ct, trip, ready } = require("./v13trip.cjs");
 
 const PHONE = { width: 393, height: 852 };
 const NAMES = ["Landing day", "Lakefront & blues", "Lincoln Park", "Skyline & comedy", "Garden & shops", "New Year’s Eve", "Flying home"];
@@ -113,6 +113,105 @@ for (const size of [PHONE, { width: 320, height: 568 }, { width: 375, height: 66
     },
   });
 }
+
+// What arrives after the page is placed (the release run of 2026-12-23): the strip at the top pushes the day down
+// with the head, and the browser's own scroll anchoring (WebKit's, since Safari 27) must not slide Next up under it.
+cases.push({
+  name: "the strip at the top coming and going after today's page is placed: the page is not scrolled, and the next stop is whole",
+  viewport: { width: 320, height: 568 },
+  async run({ page }) {
+    const backend = await ready(page, D[0] + "T09:10:00", { width: 320, height: 568 }, { names: NAMES });
+    await railOn(page, 1);
+    const strip = async (on) => {
+      backend.failWith = on ? "network" : null;
+      await page.evaluate(() => globalThis.__matTest.store.checkRev().catch(() => {}));
+      await until(() => page.evaluate((on) => document.getElementById("phone").classList.contains("net-on") === on, on), "the strip is " + (on ? "up" : "gone"));
+      await page.waitForTimeout(250); // the browser's own anchoring comes with a later frame, in real time
+      const g = await look(page, 0);
+      return { scroll: Math.round(g.scroll), whole: g.nextWhole, cut: g.cut };
+    };
+    await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved");
+    const first = await strip(false);
+    assert.ok(first.scroll > 0, "the page is scrolled to Next");
+    assert.deepEqual({ whole: first.whole, cut: first.cut }, { whole: true, cut: [] });
+    assert.deepEqual([await strip(true), await strip(false), await strip(true)], [first, first, first]);
+  },
+});
+
+// The app's own faces arrive after the page is placed (font-display: swap): long lines wrap otherwise in the
+// stand-in face, so every row above Next changes height. The files are held back until the page stands.
+const LONG = "Two lines of what to know about this one, long enough to wrap on a phone, and then a little more of it, as a real plan has: where to queue, what to carry and when the doors shut.";
+const SLOW = [["09:10", "09:10:00", 0], ["13:00", "13:00:00", 0], ["17:00", "17:00:00", 0], ["23:50 (the first night, its slip)", "23:50:00", 0], ["23:50 (the second night, no slip)", "23:50:00", 1], ["00:20 (the way back to the hotel)", "00:20:00", 1]];
+async function slowFonts(page, when, i, size) {
+  let go;
+  const gate = new Promise((ok) => (go = ok));
+  let held = 0;
+  await page.route(/\/fonts\/[^?]+\.woff2/, async (route) => { held += 1; await gate; await route.continue(); });
+  await page.setViewportSize(size);
+  const nowMs = ct(D[i] + "T" + when);
+  const backend = await trip(nowMs, { names: NAMES });
+  const rows = backend.fake.tables.Stops;
+  for (const d of [D[0], D[1]]) {
+    const one = rows.find((r) => r.date === d);
+    for (const r of rows.filter((r) => r.date === d)) r.deleted_at = "2026-12-01T00:00:00.000Z";
+    ["09:30", "11:00", "12:30", "14:30", "16:00", "18:00"].forEach((time, k) => rows.push({ ...one, id: "slow" + d.slice(5).replace("-", "") + "000" + k, deleted_at: "", time, title: "Made up place number " + (k + 1) + " by the river", detail: LONG, gettingThere: "Four stops on a made up line. " + LONG }));
+  }
+  const opening = open(page, { backend, nowMs, tab: "days", own: "Mika", money: false, storage: { "chi.where": "off" } });
+  opening.catch(() => {}); // it is awaited below; the page is looked at first
+  const standing = () => page.evaluate(() => { const v = document.getElementById("vDays"); return v && globalThis.__matTest && globalThis.__matTest.started === true && document.querySelectorAll("#rail .r[data-id]").length > 10 ? v.scrollTop : null; }).catch(() => null);
+  await until(async () => (await standing()) !== null, when + ": the days draw in the stand-in face", 15000);
+  await page.waitForTimeout(300); // the opening's own scroll has been told of
+  assert.ok(held > 0, "the faces are held back");
+  assert.equal(await page.evaluate(() => document.fonts.status), "loading");
+  return {
+    land: async () => {
+      go();
+      await opening;
+      await until(() => page.evaluate(() => document.fonts.status === "loaded"), "the faces land");
+      await page.waitForTimeout(250);
+    },
+  };
+}
+const under = (page) => page.evaluate(() => {
+  const roof = document.querySelector("#vDays > .bar").getBoundingClientRect().bottom, floor = document.getElementById("nav").getBoundingClientRect().top;
+  const box = (n) => { if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { top: r.top - roof, foot: floor - r.bottom, tall: r.height, room: floor - roof }; };
+  const pg = document.querySelector("#rail .pg:has(.is-next)") || document.querySelectorAll("#rail .pg")[0];
+  return { scroll: Math.round(document.getElementById("vDays").scrollTop), next: box(document.querySelector("#rail .r.is-next")), stay: box(pg.querySelector(".tk-stay")), slip: box(document.querySelector(".door-slip:not([hidden])")) };
+});
+for (const size of [{ width: 320, height: 568 }, PHONE]) {
+  for (const [label, when, i] of SLOW) {
+    cases.push({
+      name: "the faces landing late at " + size.width + ", long lines, at " + label + ": today's page is placed again, on Next, the stay or the slip",
+      viewport: size,
+      timeout: 60000,
+      async run({ page }) {
+        await (await slowFonts(page, when, i, size)).land();
+        const g = await under(page);
+        const seen = JSON.stringify(g);
+        if (/slip\)|hotel/.test(label) && !/no slip/.test(label)) assert.ok(g.scroll === 0 && g.slip && g.slip.top >= -0.5, "the slip is at the top " + seen);
+        else if (when === "23:50:00") assert.ok(!g.slip && g.stay && g.stay.top >= -0.5 && g.stay.foot >= -0.5, "tonight's stay is whole " + seen);
+        else assert.ok(g.next && g.next.top >= -0.5 && g.next.top <= g.next.room / 2 + 60 && (g.next.foot >= -0.5 || g.next.tall > g.next.room - 60), "Next is under the head, as much of it as fits " + seen);
+      },
+    });
+  }
+}
+cases.push({
+  name: "the faces landing late under someone who has scrolled: the page is left where they put it",
+  viewport: { width: 320, height: 568 },
+  async run({ page }) {
+    const slow = await slowFonts(page, "13:00:00", 0, { width: 320, height: 568 });
+    const to = await page.evaluate(() => {
+      const v = document.getElementById("vDays");
+      v.dispatchEvent(new Event("touchstart", { bubbles: true }));
+      v.scrollTop -= 300;
+      v.dispatchEvent(new Event("touchend", { bubbles: true }));
+      return Math.round(v.scrollTop);
+    });
+    assert.ok(to > 0);
+    await slow.land();
+    assert.equal((await under(page)).scroll, to);
+  },
+});
 
 cases.push({
   name: "with no name typed for any day the head is the date alone, on the same two lines' height, the date on the keys' line",
