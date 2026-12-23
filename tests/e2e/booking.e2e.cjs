@@ -326,8 +326,17 @@ cases.push({
     assert.equal(await page.getAttribute("#ticketsBtn", "aria-label"), "Tickets, 1 still to come today");
     await page.click("#ticketsBtn");
     await until(() => page.evaluate(() => document.getElementById("vTickets").classList.contains("is-active")), "the Tickets tab");
-    const words = await page.evaluate(() => document.getElementById("vTickets").innerText);
-    assert.equal(/Lunch in Harajuku|TEST6K/.test(words), false, "no booking in the pass case");
+    // Version 15 names the next booking over the ticket: lunch at 12:30, begun and not two hours old. It is that block
+    // alone, never a ticket: in no pocket, not the window, not counted; dinner (TEST6K) waits its turn.
+    const r = await page.evaluate(() => {
+      const c = document.querySelector("#vTickets .pc-case");
+      return { foils: [...c.querySelectorAll(":scope > .pc-foil")].slice(0, 2).map((f) => f.textContent), booking: [...c.querySelectorAll(".pc-none b")].map((b) => b.textContent),
+        tickets: document.querySelector("#pcWin").innerText + [...c.querySelectorAll(".pc-slots")].map((n) => n.innerText).join(" "), words: c.innerText };
+    });
+    assert.deepEqual(r.foils, ["Next bookingToday", "Next ticketToday · 1 left"]);
+    assert.deepEqual(r.booking, ["Lunch in Harajuku"]);
+    assert.equal(/Lunch in Harajuku|TEST-1230/.test(r.tickets), false, "no booking among the tickets");
+    assert.equal(/TEST6K/.test(r.words), false, "one booking at a time");
   },
 });
 
