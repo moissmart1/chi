@@ -96,7 +96,8 @@ module.exports = [59, 0].flatMap((top) => [
             go.hidden = !!plain; words.textContent = plain ? text : ""; go.querySelector("span").className = ""; go.querySelector("span").textContent = plain ? "" : text;
             k.hidden = !key; k.querySelector("span").textContent = key;
           }, [text, key, !!plain]);
-          await page.waitForTimeout(80); // the strip tells the screens its new height (a ResizeObserver, on real frames: the page's own clock stands)
+          // The strip tells the screens its new height (a ResizeObserver, on real frames: the page's own clock stands).
+          await until(() => page.evaluate(() => Math.abs(parseFloat(getComputedStyle(document.getElementById("vDays")).paddingTop) - document.getElementById("net").getBoundingClientRect().bottom) <= 0.5), size.width + " " + text.slice(0, 24) + ": the screen begins at the strip's foot");
           const s = await page.evaluate(([key, plain]) => {
             const net = document.getElementById("net"), go = document.getElementById("netWords"), k = document.getElementById("netKey"), words = net.querySelector(":scope > span");
             const n = net.getBoundingClientRect();
