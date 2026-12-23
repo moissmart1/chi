@@ -826,6 +826,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 @media (orientation:portrait) and (max-width:999px), (orientation:portrait) and (max-height:520px), (min-height:521px) and (max-width:999px){
   .phone.has-seal #vTickets .pc-bar{padding-right:calc(var(--gr) + 106px)}
 }
+@media (max-width:359px){ .phone:not(.no-money) .nav button{text-transform:none} }
 
 /* ---------- All days ---------- */
 /* Version 12: a day that has passed is still read (and opens): faded to .75, its words stay above 4.5:1; the search

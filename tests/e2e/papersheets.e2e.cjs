@@ -434,11 +434,14 @@ for (const width of [390, 375, 320]) {
         const foot = document.createElement("i");
         foot.style.cssText = "display:inline-block;width:0;height:0";
         x.append(twin);
-        name.nodeType === 3 ? name.after(foot) : name.append(foot);
+        // The name is a grid item of its own (its span is display:contents): the box goes inside it, not beside it.
+        const wrap = document.createElement("span");
+        if (name.nodeType === 3) { name.replaceWith(wrap); wrap.append(name, foot); } else name.append(foot);
         const t = twin.getBoundingClientRect(), base = foot.getBoundingClientRect().bottom;
         const out = { id: x.id, foot: Math.round((t.bottom - base) * 10) / 10, gap: b && b.textContent ? Math.round((b.getBoundingClientRect().left - t.right) * 10) / 10 : 0 };
         twin.remove();
         foot.remove();
+        if (wrap.parentNode) wrap.replaceWith(name);
         return out;
       }));
       assert.ok(dots.length >= 6, "the rows: " + dots.length);

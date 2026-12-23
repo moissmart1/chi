@@ -9,7 +9,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept } = require("./helpers.cjs");
+const { tok, tabKey, WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, expectText, visible, picturesKept, touchBoxes } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 // Pictures of the case are taken only when MAT_TAB_SHOTS names an output folder.
@@ -952,8 +952,9 @@ cases.push({
     await stubUp(page);
     await torn(page);
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
-    const b = await page.evaluate(() => [...document.querySelectorAll("#tix button")].filter((x) => x.getClientRects().length > 0).map((x) => x.getBoundingClientRect()).filter((x) => x.height < 44).length);
-    assert.equal(b, 0, "every key in the stub at least 44 px tall");
+    // What a finger can hit, not what is drawn: the pills are 36 and 38 px (version 16).
+    const b = (await touchBoxes(page, "#tix button")).filter((x) => x.h < 44);
+    assert.deepEqual(b, [], "every key in the stub at least 44 px to touch");
     await closeStub(page);
   },
 });

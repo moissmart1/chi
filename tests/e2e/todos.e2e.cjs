@@ -919,7 +919,7 @@ function checkBar(shape, where, five, ids = null) {
   assert.equal(shape.ringText, shape.look === "sunday" ? "＋" : "＋ Add", "the add key reads ＋ over Add " + where);
   assert.ok(shape.gaps.every((g) => Math.abs(g - 6) <= 0.5), "6 px gaps " + where + " " + shape.gaps);
   assert.ok(shape.edges.every((e) => Math.abs(e - 10) <= 0.5), "10 px side padding " + where + " " + shape.edges);
-  assert.ok(shape.tabHeights.every((h) => h === 56) && shape.ringHeight === 64, "key heights " + where);
+  assert.ok(shape.tabHeights.every((h) => h === (shape.look === "sunday" ? 48 : 56)) && shape.ringHeight === (shape.look === "sunday" ? 52 : 64), "key heights " + where);
   if (five) {
     assert.ok(shape.ringCentreOff <= 2, "Ring up is " + shape.ringCentreOff + " px off the bar's centre " + where);
     assert.ok(Math.max(...shape.tabWidths) - Math.min(...shape.tabWidths) <= 1, "tab keys are of equal width " + where + " " + shape.tabWidths);
