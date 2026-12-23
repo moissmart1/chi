@@ -40,7 +40,7 @@ const steady = (page) => until(() => page.evaluate(() => {
   for (const pg of rail.querySelectorAll(".pg")) {
     const r = pg.getBoundingClientRect();
     const off = Math.abs(r.left + r.width / 2 - mid);
-    if (off < best) [best, tk] = [off, pg.querySelector(":scope > .tk")];
+    if (off < best) [best, tk] = [off, pg.querySelector(":scope > .d-card > .tk")];
   }
   if (!tk || !tk.offsetWidth) return true;
   const b = tk.getBoundingClientRect();
@@ -99,7 +99,7 @@ const inView = (page) => page.evaluate(() => {
 // What the punch must never change: the rail, the scroll place, the tab, focus, today's ticket, the view's height.
 const under = (page, date) => page.evaluate((d) => {
   const v = document.getElementById("vDays");
-  const tk = document.querySelector('#rail .pg[data-date="' + d + '"] > .tk').getBoundingClientRect();
+  const tk = document.querySelector('#rail .pg[data-date="' + d + '"] > .d-card > .tk').getBoundingClientRect();
   const a = document.activeElement;
   return {
     left: document.getElementById("rail").scrollLeft,
@@ -117,13 +117,13 @@ const copy = (page) => page.evaluate(([y, t]) => {
   if (!layer) return null;
   const lie = layer.querySelector(".pn-y");
   const clone = lie.querySelector(".tk");
-  const real = document.querySelector('#rail .pg[data-date="' + y + '"] > .tk');
-  const today = document.querySelector('#rail .pg[data-date="' + t + '"] > .tk').getBoundingClientRect();
+  const real = document.querySelector('#rail .pg[data-date="' + y + '"] > .d-card > .tk');
+  const today = document.querySelector('#rail .pg[data-date="' + t + '"] > .d-card > .tk').getBoundingClientRect();
   const v = document.getElementById("vDays").getBoundingClientRect();
   return {
     hidden: layer.getAttribute("aria-hidden") === "true" && layer.inert === true,
     band: clone.querySelector(".tk-band").textContent === real.querySelector(".tk-band").textContent,
-    date: clone.querySelector(".tk-date").textContent === real.querySelector(".tk-date").textContent,
+    date: clone.querySelector(".tk-title").textContent === real.querySelector(".tk-title").textContent,
     ids: clone.querySelectorAll("[id]").length + (clone.id ? 1 : 0),
     punchDot: clone.querySelectorAll(".punch").length,
     focusable: [...clone.querySelectorAll("button, a, input, [tabindex]")].some((n) => n === document.activeElement),
@@ -321,7 +321,7 @@ module.exports = [
       // As the fan leaves today's ticket until the next frame is drawn: still tilted (rotate, a property
       // the fan does not animate, so it holds while the clock runs).
       const tilt = (on) => page.evaluate(([d, on]) => {
-        document.querySelector('#rail .pg[data-date="' + d + '"] > .tk').style.rotate = on ? "4deg" : "";
+        document.querySelector('#rail .pg[data-date="' + d + '"] > .d-card > .tk').style.rotate = on ? "4deg" : "";
       }, [D13, on]);
       await tilt(true);
       await page.clock.runFor(1);
@@ -395,8 +395,9 @@ module.exports = [
       assert.equal(moved.ok, true, moved.message);
       await addPic(be, DINNER, "Mika", 41);
       await phone(page, { backend: be, nowMs: at, storage: { "chi.punch": D12 } });
-      await until(() => page.evaluate(() => { const b = document.getElementById("ntBtn"); return !!b && b.getClientRects().length > 0; }), "the next ticket card shows");
-      await page.click("#ntBtn");
+      // Version 13: your next ticket is a block in today's page.
+      await until(() => page.evaluate(() => { const b = document.querySelector("#rail .tk-nt"); return !!b && b.getClientRects().length > 0; }), "the next ticket's block shows");
+      await page.click("#rail .tk-nt");
       await until(() => page.evaluate(() => !!document.querySelector("#tix .tstub")), "the stub is up");
       await awayFor(page, be, 10 * 60 * MIN);
       await run(page, 1);

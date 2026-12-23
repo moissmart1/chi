@@ -1,4 +1,4 @@
-// The next stop in view (final review I3 b and c): on a long day the open
+// The next stop in view (final review I3 b and c): on a long day the
 // next stop is brought on screen when Days opens and on a jump that names the
 // day (picked from the list), never on a minute tick or a sync. Moving through
 // the days (a swipe, a square) keeps the reader's place (the owner, 2026-11-28): a
@@ -8,7 +8,7 @@
 // Dec 11 has two.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, open, advance, until, atRest, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, open, advance, until, atRest, expectText, text, railOn } = require("./helpers.cjs");
 
 const D11 = "2037-12-11";
 const D12 = "2037-12-12";
@@ -59,20 +59,23 @@ const stopped = (page) => until(async () => {
   await page.waitForTimeout(120);
   return a === (await scrollTop(page));
 }, "the view stops moving");
-// The rail has stopped and every row has finished sliding open or shut.
-const still = (page) =>
-  until(() => page.evaluate(() => [...document.querySelectorAll("#rail .r[data-id]")].every((x) => {
-    const d = x.querySelector(".r-more > div");
-    return !d || d.clientHeight === (x.classList.contains("is-open") ? d.scrollHeight : 0);
-  })), "the rows are still");
+// The strip has come to rest on the day the counter names (railOn: Days' own data-rest and the pixels), and the
+// view no longer moves up or down. Throws with no counter, strip or view.
+const still = async (page) => {
+  const count = await text(page, "#dayCount");
+  await railOn(page, Number(/^Day (\d+) /.exec(count)[1]));
+  await stopped(page);
+};
 
 module.exports = [
   {
-    name: "on open, the next stop (the 8th of ten) is on screen and open",
+    name: "on open, the next stop (the 8th of ten) is on screen and marked next",
     async run({ page }) {
       await ready(page);
       await expectText(page, "#dayCount", /^Day 3 of 11 ?today$/);
-      await until(() => page.evaluate((i) => document.querySelector('.r[data-id="' + i + '"]').classList.contains("is-open"), NEXT), "the next stop is open");
+      // Version 13: no stop opens by itself; today's next stop prints its lines and keys closed.
+      await until(() => page.evaluate((i) => document.querySelector('.r[data-id="' + i + '"]').classList.contains("is-next"), NEXT), "the next stop is marked");
+      assert.equal(await page.evaluate(() => document.getElementById("stopPage").hidden), true, "no page opens by itself");
       await still(page);
       let got;
       await until(async () => (got = await readable(page, NEXT)) === "ok", "").catch(() => { throw new Error("the next stop is not on screen: " + got); });
@@ -122,12 +125,26 @@ module.exports = [
         rail.scrollBy({ left: -rail.querySelector(".pg").offsetWidth, behavior: "instant" });
       });
       await expectText(page, "#dayCount", /^Day 2 of 11/);
-      await until(() => page.evaluate((d) => {
+      // The app keeps your place, so the short day rests at its own foot: the foot in view above the bar, sheets
+      // with words in the view, and nothing scrolled past the end.
+      let short;
+      await until(async () => (short = await page.evaluate((d) => {
         const v = document.getElementById("vDays");
-        const tk = document.querySelector('#rail .pg[data-date="' + d + '"] .tk').getBoundingClientRect();
+        const pg = document.querySelector('#rail .pg[data-date="' + d + '"]');
         const top = v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop);
-        return tk.top >= top - 0.5 && tk.top < innerHeight;
-      }, D11), "the two-stop ticket's top is in view");
+        const bottom = Math.min(v.getBoundingClientRect().bottom, document.getElementById("nav").getBoundingClientRect().top);
+        const foot = pg.querySelector(":scope > .d-card").getBoundingClientRect().bottom;
+        if (foot <= top || foot > bottom + 0.5) return "the foot at " + Math.round(foot) + ", the view " + Math.round(top) + "-" + Math.round(bottom);
+        const read = [...pg.querySelectorAll(".d-sec")].some((s) => {
+          const r = s.getBoundingClientRect();
+          return s.innerText.trim() && Math.min(r.bottom, bottom) - Math.max(r.top, top) >= 40;
+        });
+        if (!read) return "a blank view";
+        if (v.scrollTop > v.scrollHeight - v.clientHeight + 1) return "scrolled past the end of the view";
+        // Scrolled down, the foot rests low in the view: not the day gone up out of it over bare table.
+        if (v.scrollTop > 1 && foot < (top + bottom) / 2) return "scrolled past the day: foot at " + Math.round(foot);
+        return "ok";
+      }, D11)) === "ok", "").catch(() => { throw new Error("the two-stop day rests at its foot: " + short); });
       // And a swipe back to today goes back to its end, where the reader was
       // (the next stop is not pulled into view).
       await stopped(page);

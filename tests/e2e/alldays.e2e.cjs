@@ -55,21 +55,22 @@ module.exports = [
       await ready(page);
       await openList(page);
       // Mika's line, over the title.
-      assert.deepEqual(await parts(page, "2037-12-10"), { hd: "Land, first ramen", time: "", sub: "Thu Dec 10 · Tokyo", st: "used", label: "Day 1, Thursday December 10, Tokyo. Land, first ramen. Used.", b: true });
+      assert.deepEqual(await parts(page, "2037-12-10"), { hd: "Land, first ramen", time: "", sub: "Tokyo", st: "used", label: "Day 1, Thursday December 10, Tokyo. Land, first ramen. Used.", b: true });
       // No line: the first plain timed stop (dinner is a meal), with its time.
-      assert.deepEqual(await parts(page, "2037-12-11"), { hd: "Senso-ji10:00", time: "10:00", sub: "Fri Dec 11 · Tokyo", st: "used", label: "Day 2, Friday December 11, Tokyo. Senso-ji, 10:00. Used.", b: true });
+      assert.deepEqual(await parts(page, "2037-12-11"), { hd: "Senso-ji10:00", time: "10:00", sub: "Tokyo", st: "used", label: "Day 2, Friday December 11, Tokyo. Senso-ji, 10:00. Used.", b: true });
       // The fixed stop beats the earlier plain one.
-      assert.deepEqual(await parts(page, "2037-12-12"), { hd: "Shibuya Sky14:00", time: "14:00", sub: "Sat Dec 12 · Tokyo", st: "today", label: "Day 3, Saturday December 12, Tokyo. Shibuya Sky, 14:00. Today.", b: true });
+      assert.deepEqual(await parts(page, "2037-12-12"), { hd: "Shibuya Sky14:00", time: "14:00", sub: "Tokyo", st: "today", label: "Day 3, Saturday December 12, Tokyo. Shibuya Sky, 14:00. Today.", b: true });
       assert.equal(await page.$eval(row("2037-12-12"), (r) => r.getAttribute("aria-current")), "date");
       // A train and a lunch only: the day's title, no time.
-      assert.deepEqual(await parts(page, "2037-12-13"), { hd: "North by train", time: "", sub: "Sun Dec 13 · Niseko", st: "", label: "Day 4, Sunday December 13, Niseko. North by train.", b: true });
-      // Nothing at all: the date is the big line, the city under it.
-      assert.deepEqual(await parts(page, "2037-12-14"), { hd: "Mon Dec 14", time: "", sub: "Niseko", st: "", label: "Day 5, Monday December 14, Niseko.", b: true });
+      assert.deepEqual(await parts(page, "2037-12-13"), { hd: "North by train", time: "", sub: "Niseko", st: "", label: "Day 4, Sunday December 13, Niseko. North by train.", b: true });
+      // Nothing at all: the city is the big line (the date is in its own column).
+      assert.deepEqual(await parts(page, "2037-12-14"), { hd: "Niseko", time: "", sub: "", st: "", label: "Day 5, Monday December 14, Niseko.", b: true });
       const look = await page.$eval(row("2037-12-11"), (r) => {
         const px = (el) => parseFloat(getComputedStyle(el).fontSize);
         return { hd: px(r.querySelector(".ad-hd")), time: px(r.querySelector(".ad-hd small")), sub: px(r.querySelector(".ad-sub")), weight: getComputedStyle(r.querySelector(".ad-hd")).fontWeight, hdTop: r.querySelector(".ad-hd").getBoundingClientRect().top, subTop: r.querySelector(".ad-sub").getBoundingClientRect().top };
       });
-      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [17.5, 14, 13, "800"]);
+      // Version 13 (the newspaper): a name at 18 px in 600, its time in a figure at 15.5, the city in running words at 15.5; no heavy type.
+      assert.deepEqual([look.hd, look.time, look.sub, look.weight], [18.5, 18.5, 16, "600"]); // the menu card (menu-b still 8): the time at the end of the leader, as large as the name
       assert.ok(look.hdTop < look.subTop, "the main thing is above the date");
       const rows = await page.$$eval("#allDaysList .ad-row", (rs) => rs.map((r) => r.textContent));
       assert.equal(rows.length, 11);
@@ -90,7 +91,7 @@ module.exports = [
       assert.equal(add.ok, true, JSON.stringify(add));
       await advance(page, backend, 20000);
       await expectText(page, row("2037-12-14") + " .ad-hd", "Lantern workshop10:30");
-      assert.equal(await text(page, row("2037-12-14") + " .ad-sub"), "Mon Dec 14 · Niseko");
+      assert.equal(await text(page, row("2037-12-14") + " .ad-sub"), "Niseko");
       Days.find((d) => d.date === "2037-12-11").main = "";
       bumpRev(backend);
       await advance(page, backend, 20000);
@@ -113,7 +114,7 @@ module.exports = [
       await ready(page, { seed: { ...WITH_PLAN, missingColumns: ["Days.main"] } });
       await openList(page);
       assert.equal((await parts(page, "2037-12-11")).hd, "Senso-ji10:00");
-      assert.equal((await parts(page, "2037-12-10")).hd, "Thu Dec 10");
+      assert.equal((await parts(page, "2037-12-10")).hd, "Thu Dec 10", "no city and no plan: the date");
       assert.equal(await page.$$eval("#allDaysList .ad-row", (rs) => rs.length), 11);
     },
   },
@@ -127,11 +128,11 @@ module.exports = [
         const hd = b.querySelector(".ad-hd");
         const st = b.querySelector(".ad-st");
         const box = b.getBoundingClientRect(), h = hd.getBoundingClientRect(), s = st.getBoundingClientRect();
-        return { text: hd.textContent, lines: Math.round(h.height / parseFloat(getComputedStyle(hd).lineHeight)), hdRight: h.right, stLeft: s.left, rowRight: box.right, over: b.scrollWidth - b.clientWidth, page: document.documentElement.scrollWidth - innerWidth, clip: getComputedStyle(hd).textOverflow };
+        return { text: hd.textContent, lines: Math.round(h.height / parseFloat(getComputedStyle(hd).lineHeight)), hdRight: h.right, stLeft: s.left, stBottom: s.bottom, hdTop: h.top, rowRight: box.right, over: b.scrollWidth - b.clientWidth, page: document.documentElement.scrollWidth - innerWidth, clip: getComputedStyle(hd).textOverflow };
       });
       assert.equal(r.text, LONG);
       assert.ok(r.lines >= 2, "it wraps: " + JSON.stringify(r));
-      assert.ok(r.hdRight <= r.stLeft + 0.5, "clear of today: " + JSON.stringify(r));
+      assert.ok(r.stBottom <= r.hdTop + 0.5, "today is said in the kicker above it, clear of the line: " + JSON.stringify(r));
       assert.ok(r.over <= 0 && r.page <= 0, "nothing sticks out: " + JSON.stringify(r));
       assert.notEqual(r.clip, "ellipsis");
     },

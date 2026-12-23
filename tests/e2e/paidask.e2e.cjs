@@ -5,7 +5,7 @@
 // so the last past one is the 7th (12:00).
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, open, advance, until, atRest, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, open, advance, until, atRest, expectText, printed, GONE, FULL } = require("./helpers.cjs");
 
 const D11 = "2037-12-11";
 const D12 = "2037-12-12";
@@ -35,35 +35,30 @@ const regOpen = (page) => page.evaluate(() => document.getElementById("reg").cla
 
 module.exports = [
   {
-    name: "Who paid? stands under the last stop that has passed, once, at full strength on a dimmed row; the organiser and a friend both see it",
+    name: "Who paid? stands under the last stop that has passed, once, at full strength on a grey row that is not faded; the organiser and a friend both see it",
     async run({ page, newPhone }) {
       const backend = await ready(page);
       assert.deepEqual(await asked(page), [ID(7)]);
       const r = await page.evaluate(() => {
         const row = document.querySelector('.r[data-id="tenstop00007"]');
         const b = row.querySelector(".r-who");
-        const box = b.getBoundingClientRect();
-        return { text: b.innerText.replace(/\s+/g, " ").trim(), row: getComputedStyle(row).opacity, name: getComputedStyle(row.querySelector(".r-n")).opacity, h: Math.round(box.height), done: row.classList.contains("is-done"), other: (() => {
-          // Dim: faded (the transfer look, 0.4) or printed in the muted ink (look C1).
-          const o = document.querySelector('.r[data-id="tenstop00006"]');
-          const muted = getComputedStyle(document.documentElement).getPropertyValue("--muted").trim();
-          const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color:" + (muted || "transparent") }));
-          const m = getComputedStyle(probe).color;
-          probe.remove();
-          return getComputedStyle(o).opacity === "0.4" || (!!muted && getComputedStyle(o.querySelector(".r-n")).color === m);
-        })() };
+        return { text: b.innerText.replace(/\s+/g, " ").trim(), h: Math.round(b.getBoundingClientRect().height), done: row.classList.contains("is-done") };
       });
       assert.equal(r.text, "Who paid? Add expense");
       assert.equal(r.done, true, "the row is a past one");
-      assert.equal(r.row, "1", "the ask prints at full strength");
-      assert.equal(r.name, "0.45", "its own name stays dim");
-      assert.equal(r.other, true, "other past rows stay dim");
       assert.ok(r.h >= 44 - 1, "44 px to touch: " + r.h);
+      const asking = '#rail .r[data-id="' + ID(7) + '"]';
+      const other = '#rail .r[data-id="' + ID(6) + '"]';
+      assert.deepEqual(await printed(page, asking, ".r-who"), FULL, "the ask prints at full strength");
+      const PARTS = [".r-n", ".r-tm", ".r-s"];
+      for (const part of PARTS) assert.deepEqual(await printed(page, other, part), GONE, "another past row, " + part + ": grey, not faded");
       // A friend on their own link sees it too.
       const friend = await newPhone();
       await open(friend, { backend, seed: seedOf(), tab: "days", nowMs: AT_1320, own: "Aron" });
       await until(() => friend.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the friend's tickets draw");
       assert.deepEqual(await asked(friend), [ID(7)]);
+      // Last, so the rest is checked whatever this finds: the asking row itself is grey, not faded.
+      for (const part of PARTS) assert.deepEqual(await printed(page, asking, part), GONE, "the asking row, " + part + ": grey, not faded");
     },
   },
   {

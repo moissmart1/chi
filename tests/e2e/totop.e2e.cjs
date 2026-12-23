@@ -23,7 +23,8 @@ async function ready(page, { tab, slot = false } = {}) {
   }
   await open(page, { backend, tab });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg").length === 11), "the tickets draw");
-  if (slot) await until(() => page.evaluate(() => document.getElementById("phone").classList.contains("has-slot")), "the slot stands");
+  // Version 13: your next ticket is a block in the day's page, not a slot standing over Days.
+  if (slot) await until(() => page.evaluate(() => !!document.querySelector("#rail .tk-nt")), "your next ticket's block is on the page");
   return backend;
 }
 
@@ -96,11 +97,9 @@ async function seen(page, tab, slot, label) {
   await until(() => shown(page), label + ": it shows");
   const r = await clear(page, label);
   const nav = await page.evaluate(() => document.getElementById("nav").getBoundingClientRect().top);
-  const slotTop = await page.evaluate(() => { const n = document.querySelector(".ntk-tk"); return n && getComputedStyle(n).visibility !== "hidden" ? n.getBoundingClientRect().top : null; });
-  // Just above the slot on Days (when one stands) and just above the bar on Money.
-  const want = slot && tab === "days" ? slotTop : nav;
-  assert.ok(want - r.box[3] >= 8 && want - r.box[3] <= 20, label + ": 12 px above " + (slot && tab === "days" ? "the slot" : "the bar") + ", got " + (want - r.box[3]));
-  if (slot && tab === "days") assert.ok(slotTop !== null, label + ": the slot is on show");
+  // Just above the bar, on Days as on Money (version 13 has no slot over Days).
+  assert.equal(await page.evaluate(() => !!document.querySelector("#nextTicket:not([hidden]) .ntk-tk")), false, label + ": no slot over Days");
+  assert.ok(nav - r.box[3] >= 8 && nav - r.box[3] <= 20, label + ": 12 px above the bar, got " + (nav - r.box[3]));
 }
 
 const cases = [];
@@ -337,6 +336,27 @@ module.exports = [
       await page.click("#ring");
       await atRest(page, "#reg", { message: "the register opens" });
       await until(() => gone(page), "gone under the register");
+    },
+  },
+  {
+    // The designer's request 4 (2026-12-22): the circle stayed up over a stop's page still at its top (it came from the
+    // scroll of Days behind it). The made-up v13 trip, on a short screen so the stop's page scrolls.
+    name: "a stop's page opens over a scrolled Days: the circle goes; the page's own scroll brings it back, and a tap takes that page (not Days) to its top",
+    async run({ page }) {
+      const v13 = require("./v13trip.cjs");
+      await v13.ready(page, "2026-12-28T13:10:00", { width: 390, height: 420 });
+      await page.evaluate(() => { document.getElementById("vDays").scrollTop = 600; });
+      await until(() => isOn(page), "the circle shows over a scrolled Days");
+      const daysAt = await page.evaluate(() => document.getElementById("vDays").scrollTop);
+      await page.evaluate((sel) => document.querySelector(sel).click(), '#rail .r[data-id="' + v13.NEXT + '"] .r-k-open');
+      await until(() => page.evaluate(() => !document.getElementById("stopPage").hidden), "the stop's page opens");
+      await until(async () => !(await isOn(page)), "the circle goes with the page still at its top");
+      const room = await page.evaluate(() => { const p = document.getElementById("stopPage"); p.scrollTop = p.scrollHeight; return p.scrollTop; });
+      assert.ok(room > 240, "the stop's page scrolls past the circle's threshold: " + room);
+      await until(() => isOn(page), "its own scroll brings the circle back");
+      await page.click(".to-top");
+      await until(() => page.evaluate(() => document.getElementById("stopPage").scrollTop === 0), "the stop's page goes to its top");
+      assert.equal(await page.evaluate(() => document.getElementById("vDays").scrollTop), daysAt, "Days behind it stays where it was");
     },
   },
 ];

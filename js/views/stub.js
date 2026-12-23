@@ -79,7 +79,7 @@ import { APP_NAME } from "../config.js";
 import { header, nightOf, staySpan, stubUsed, tripNow } from "../plan.js";
 import { bagsFor, hasBags, cutoffs, ladderAt, ladderNow, flightNoOf as flightNo } from "../flightbags.js";
 import { fillSeal } from "../picture.js";
-import { dayHead } from "../format.js";
+import { dayHead, codeForAll } from "../format.js";
 import { WORDS } from "../checkin.js";
 import { manageUrl, ticketKinds, openOrder, lineSeatFor, hasStayFacts, stayPictures, paperPictures, sniff, fromBase64, sameName, isBooking, distinctPictures, pictureNumbers, byPageThenId, ticketMark, isFlightStub, flightTime, whoseOf, detailShown, letGoUrls } from "../tickets.js";
 import { copyText } from "../clip.js";
@@ -89,8 +89,7 @@ import { rideCard } from "../ride.js";
 import { rideFace } from "./ridecard.js";
 import { frameLine } from "./ticket.js";
 import { cardFrames } from "../frames.js";
-
-const NUMBER_WORD = { 2: "TWO", 3: "THREE", 4: "FOUR", 5: "FIVE", 6: "SIX" };
+import { paintInk, todayInk, dateInk } from "./sheetink.js";
 
 // A ticket still to come, taken out (issue #125, the owner's pick A): where the real one is, by kind.
 const ELSE = {
@@ -107,6 +106,8 @@ function el(tag, cls, text) {
 }
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
+// Under a ticket, booking, paper or stub held up, while the phone keeps its screen on (version 13: one plain line for all).
+export const SCREEN_ON = "The screen stays on while this is open.";
 
 // The sentence for staff on a booking (the booking sheet's).
 export function staffLines(stop) {
@@ -224,7 +225,7 @@ export function appendDetails(box, stop, factsClass = "facts") {
   }
   const url = manageUrl(stop.tkManage);
   if (url) {
-    const link = el("a", "r-map alt", "Manage booking ↗");
+    const link = el("a", "r-map alt", "Manage booking ↗\uFE0E");
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -521,7 +522,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     if (k.kind === "one") {
       const n = people.length;
       const head = el("div", "stub-who");
-      head.append(el("b", "", n > 1 ? "ALL " + (NUMBER_WORD[n] || n) : "ALL"), el("span", "", str(stop.tkSeat)));
+      head.append(el("b", "", codeForAll(n)), el("span", "", str(stop.tkSeat)));
       p.append(head, slot(k.list[0], { zoom: true }));
       return { node: p, seat: str(stop.tkSeat) };
     }
@@ -649,7 +650,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     const foot = el("div", "stub-foot");
     foot.append(keptLine(pics.length ? "pics" : null, pics.every((t) => keep.have(t.id))), el("span", "", stayDots(stay)));
     stub.append(foot);
-    const wl = el("span", "oa-x", "Screen stays on while the booking is up.");
+    const wl = el("span", "oa-x", SCREEN_ON);
     wl.hidden = !locked;
     ov.append(top, stub, wl);
     host.replaceChildren(ov);
@@ -824,14 +825,14 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     return [band, sh];
   }
 
-  // The dim line beside "Put it back" (#169 B): out of the case, then used from 2 hours after the stop's time.
+  // The line beside Close (#169 B): "Your ticket" (version 13), then used from 2 hours after the stop's time.
   function topLine(stop) {
     const top = el("div", "oa-top");
     const back = el("button", "", "Close");
     back.type = "button";
     back.dataset.close = "";
     const used = stubUsed(store.state, stop, Date.now());
-    top.append(el("span", "", used ? "Used · " + (stop.date ? dayHead(stop.date, []).en : "") : "Out of the case"), back);
+    top.append(el("span", "", used ? "Used · " + (stop.date ? dayHead(stop.date, []).en : "") : "Your ticket"), back);
     return top;
   }
 
@@ -1021,7 +1022,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     edit.dataset.editPaper = "";
     ed.append(edit);
     stub.append(band, sh, b.node, el("div", "stub-perf"), foot, ed);
-    const wl = el("span", "oa-x", "Screen stays on while the document is up.");
+    const wl = el("span", "oa-x", SCREEN_ON);
     wl.hidden = !locked;
     ov.append(top, stub, wl);
     host.replaceChildren(ov);
@@ -1045,7 +1046,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("aria-label", "Ticket: " + (card.en || card.board));
     const face = rideFace(card, { tkSeat: str(stop.tkSeat), email: pics.length ? { count: pics.length } : null });
-    const wl = el("span", "oa-x", "Screen stays on while the ticket is up.");
+    const wl = el("span", "oa-x", SCREEN_ON);
     wl.hidden = !locked;
     ov.append(...withLines(stop.id, topLine(stop), face, wl));
     const zoomed = rideZoom;
@@ -1128,7 +1129,7 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
       bw.append(...bagBlock(stop, whoAt(0)));
     }
     stub.append(...head, b.node, el("div", "stub-perf"), fbox, ...(bw ? [bw] : []), foot);
-    const wl = el("span", "oa-x", "Screen stays on while the stub is up.");
+    const wl = el("span", "oa-x", SCREEN_ON);
     wl.hidden = !locked;
     ov.append(...withLines(stop.id, top, stub, wl));
     host.replaceChildren(ov);
@@ -1151,6 +1152,11 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     groupKey = null;
     failedNow.clear();
     host.hidden = false;
+    const st = mode === "stop" ? (store.state.stops || []).find((x) => x && x.id === id) : null;
+    // A ticket held up prints in its own day's ink; a stay's booking or a paper in today's (js/views/sheetink.js);
+    // this view's clock() is { date, minutes }.
+    const today = clock ? clock() : null;
+    paintInk(host, st && st.date ? dateInk(store.state, st.date) : today && today.date ? dateInk(store.state, today.date) : todayInk(store.state, Date.now()));
     paint(false);
     if (!isOpen()) return false;
     root.classList.add("stub-open");
@@ -1193,13 +1199,20 @@ export function mountStub(root, store, keep, { clock = null, checkin = null, onA
     sleep();
     locked = false;
     root.classList.remove("stub-open");
+    const id = mode === "stop" ? stopId : null;
     stopId = null;
     mode = "stop";
     sig = "";
     rideZoom = null;
-    const back = opener;
+    const was = opener;
     opener = null;
-    if (restoreFocus && back && back.isConnected) back.focus({ preventScroll: true });
+    if (!restoreFocus || !was) return;
+    // The key that opened it, or (a redraw replaced it while the ticket was up) the same key on the stop's
+    // page, else on its row (review item 6).
+    const cls = was.classList[0];
+    const q = id && cls ? CSS.escape(id) : "";
+    const back = was.isConnected ? was : q ? document.querySelector('#stopPage:not([hidden]) .sp-in[data-id="' + q + '"] .' + CSS.escape(cls)) || document.querySelector('#rail .r[data-id="' + q + '"] .' + CSS.escape(cls)) : null;
+    if (back && back.getClientRects().length) back.focus({ preventScroll: true });
   }
 
   // The bottom bar (#nav) lies under the stub (issue #142): a tap where it is

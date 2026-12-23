@@ -1,5 +1,5 @@
-// The real ticket on a stop, shown: the ticket line and Show ticket on the day
-// ticket, and the stub torn off and held up (js/views/stub.js), at the four
+// The real ticket on a stop, shown: the ticket line on the stop's row, Show ticket on the stop's
+// page (#stopPage), and the stub torn off and held up (js/views/stub.js), at the four
 // sizes the owner uses (a phone 393 x 852, a small phone 320 x 568, a phone sideways
 // 844 x 390, a computer 1440 x 900). The plan is tests/fixtures/plan.json;
 // it is 13:20 on Dec 12 in Chicago. Every picture is drawn by the test
@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { WITH_PLAN, makeBackend, open, advance, until, atRest, text, expectText, refusedAMinuteAgo } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, advance, until, atRest, text, expectText, refusedAMinuteAgo, stopPageOf, openStop, closeStop, picturesKept } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const SHOTS = require("./shots.cjs")("tickets");
@@ -63,22 +63,12 @@ const solid = (page, id) => page.evaluate((sel) => {
   return !!m && !/needs signal/.test(m.textContent);
 }, row(id));
 // Every picture of the day reached this phone's keep.
-const allKept = (page) => until(async () => (await Promise.all([SKY, MEIJI, LUNCH].map((id) => solid(page, id)))).every(Boolean), "every picture is on this phone", 10000);
+const allKept = (page) => picturesKept(page, [SKY, MEIJI, LUNCH]);
 
-// Opens a stop (a dispatched click: a real one on a row still sliding open
-// is retried with scrolls that move the strip) and waits for it to finish opening.
-async function openRow(page, id) {
-  const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id));
-  if (!isOpen) await page.dispatchEvent(row(id) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(id)), "the stop opens");
-}
+const sp = stopPageOf; // a stop opened: its page over Days
 async function showTicket(page, id) {
-  await openRow(page, id);
-  await page.dispatchEvent(row(id) + " .r-tk", "click");
+  await openStop(page, id);
+  await page.dispatchEvent(sp(id) + " .r-tk", "click");
   await until(() => page.evaluate(() => {
     const t = document.getElementById("tix");
     return !!t && !t.hidden && !!t.querySelector(".tstub");
@@ -156,12 +146,14 @@ for (const size of SIZES) {
       backend.fake.primitives.updateWhere_("People", "name", "Mika", { photo: JPEG });
       await ready(page, { backend, me: "Aron" });
       await allKept(page);
-      // Aron's own code (whose, issue #83): his seat, then 1 of 3 on the key.
+      // Aron's own code (whose, issue #83): his seat on the row, then 1 of 3 on the page's ticket box.
+      // The row says whose: your seal, Yours and your seat.
       await expectText(page, row(SKY) + " .tk-mark", "ARYours · Car 7 · 10B");
-      await openRow(page, SKY);
-      await expectText(page, row(SKY) + " .r-tk", "Show ticketYours · 1 of 3");
+      await openStop(page, SKY);
+      await expectText(page, sp(SKY) + " .sp-tk b", "Yours · 1 of 3");
+      await expectText(page, sp(SKY) + " .r-tk", "Show ticket");
       // The booking link stays, beside it, quieter.
-      assert.equal(await text(page, row(SKY) + " .r-map.alt"), "Ticket or booking ↗");
+      assert.equal(await text(page, sp(SKY) + " .r-map.alt"), "Ticket or booking ↗\uFE0E");
       await shot(page, "day-" + size.tag);
       await showTicket(page, SKY);
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), true);
@@ -180,7 +172,7 @@ for (const size of SIZES) {
       await expectText(page, "#tix .pp-pg .stub-who", "ARONYour codeCar 7 · 10B");
       await expectText(page, "#tix .facts", /Booking refTEST-3001.*Name on bookingMIKA.*People3 adults.*SeatCar 7 · 10B/);
       await expectText(page, "#tix .kept", "On this phone. Works with no signal.");
-      await expectText(page, "#tix .oa-top span", "Out of the case");
+      await expectText(page, "#tix .oa-top span", "Your ticket");
       // The code on pure white, at least 280 px on a 393 phone.
       const code = await page.evaluate(() => {
         const box = document.querySelector("#tix .pp-pg .stub-code");
@@ -203,7 +195,7 @@ for (const size of SIZES) {
       await closeStub(page);
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), false);
       // Focus is back on Show ticket.
-      assert.equal(await page.evaluate((sel) => document.activeElement === document.querySelector(sel + " .r-tk"), row(SKY)), true);
+      assert.equal(await page.evaluate((sel) => document.activeElement === document.querySelector(sel + " .r-tk"), sp(SKY)), true);
     },
   });
 
@@ -214,7 +206,8 @@ for (const size of SIZES) {
       const backend = await ticketed();
       await ready(page, { backend });
       await allKept(page);
-      await expectText(page, row(MEIJI) + " .tk-mark", "AllOne code for all of us");
+      // 2 h past its time with its picture on this phone: the row says it is used.
+      await expectText(page, row(MEIJI) + " .tk-mark", "Ticket used");
       await showTicket(page, MEIJI);
       await expectText(page, "#tix .stub-who", "ALL THREEGroup 4");
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .who3").length), 0);
@@ -239,6 +232,7 @@ for (const size of SIZES) {
       const backend = await ticketed();
       await ready(page, { backend });
       await allKept(page);
+      // Used only 2 h after its time (13:20, lunch was 12:30): the row still says whose.
       await expectText(page, row(LUNCH) + " .tk-mark", "All2 pages for all of us");
       await showTicket(page, LUNCH);
       await expectText(page, "#tix .stub-who", "E-TICKETTap to enlarge");
@@ -267,10 +261,10 @@ for (const size of SIZES) {
     async run({ page }) {
       const backend = await ticketed();
       await ready(page, { backend });
-      await expectText(page, row(DINNER) + " .tk-mark", "Booking · 0412");
-      await openRow(page, DINNER);
-      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0, "no Show ticket");
-      await page.dispatchEvent(row(DINNER) + " .r-bk", "click");
+      await expectText(page, row(DINNER) + " .tk-mark", "Booked · 0412");
+      await openStop(page, DINNER);
+      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, sp(DINNER)), 0, "no Show ticket");
+      await page.dispatchEvent(sp(DINNER) + " .r-bk", "click");
       await atRest(page, "#bks", { message: "the booking sheet opens" });
       assert.equal(await page.evaluate(() => document.getElementById("tix").hidden), true, "no stub");
       await expectText(page, "#bks .bks-say", "We have a booking for 3 at 19:00 under MIKA.");
@@ -347,6 +341,7 @@ cases.push({
     // The updater's own rule (js/app.js safeToReload): any "-open" on #phone holds a reload.
     assert.equal(await page.evaluate(() => /(^|\s)[a-z]+-open(\s|$)/.test(document.getElementById("phone").className)), true);
     await closeStub(page);
+    await closeStop(page); // the stop's page, open under the stub, holds a reload too
     assert.equal(await page.evaluate(() => /(^|\s)[a-z]+-open(\s|$)/.test(document.getElementById("phone").className)), false);
   },
 });
@@ -356,16 +351,16 @@ cases.push({
   async run({ page, newPhone }) {
     const backend = makeBackend({ ...WITH_PLAN, missingTabs: ["Tickets", "TicketData"], missingColumns: ["Stops.tk_ref", "Stops.tk_name", "Stops.tk_people", "Stops.tk_seat"] }, { now: NOON12 });
     await ready(page, { backend });
-    await openRow(page, SKY);
-    assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .tk-mark, #rail .r-tk").length), 0);
+    await openStop(page, SKY);
+    assert.equal(await page.evaluate(() => document.querySelectorAll("#rail .tk-mark, #rail .r-tk, #stopPage .sp-tk, #stopPage .r-tk").length), 0);
     assert.equal(await page.evaluate(() => document.getElementById("tix").hidden), true);
     assert.equal(backend.requests.some((b) => b.action === "ticket"), false);
     assert.equal(await page.evaluate(() => document.getElementById("setTix").hidden), true, "no Ticket pictures row in You");
     const fresh = makeBackend(WITH_PLAN, { now: NOON12 });
     const other = await newPhone();
     await ready(other, { backend: fresh });
-    await openRow(other, SKY);
-    assert.equal(await other.evaluate(() => document.querySelectorAll("#rail .tk-mark, #rail .r-tk").length), 0);
+    await openStop(other, SKY);
+    assert.equal(await other.evaluate(() => document.querySelectorAll("#rail .tk-mark, #rail .r-tk, #stopPage .sp-tk, #stopPage .r-tk").length), 0);
   },
 });
 
@@ -559,7 +554,7 @@ cases.push({
     await expectText(page, "#tix .stub-w", "Express");
     await closeStub(page);
     await showTicket(page, SKY);
-    await expectText(page, "#tix .oa-top span", "Out of the case");
+    await expectText(page, "#tix .oa-top span", "Your ticket");
     await expectText(page, "#tix .stub-w", "Window seat");
     // #187: with two pages for one person, each enlarges by the person's name as written.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tix .pp-pg[data-who="Aron"] .stub-code.can-zoom')].map((b) => b.getAttribute("aria-label"))), ["Enlarge Aron’s code, 1 of 2", "Enlarge Aron’s code, 2 of 2"]);

@@ -63,6 +63,7 @@ import { minutesOf } from "../plan.js";
 import { detailKey, placedDetailLines, listPlan, byHand, noticeText, readSkip, writeSkip } from "../autoadd.js";
 import { slipModel, toAnswers, extrasOf, skipsOf, addedSlip, SAVED } from "../bulkslip.js";
 import { printOf, rowText } from "../bulkbatch.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -2078,6 +2079,7 @@ export function mountBulkAdd(root, store, keep, { onOpenDay = () => {}, onClose 
   function open() {
     if (opened) return;
     opened = true;
+    paintInk(sheet, todayInk(store.state, now())); // today's ink on its filled keys (review of fca2e60, item 6: no near-black)
     draw();
     sheet.classList.add("is-open");
     sheet.inert = false;

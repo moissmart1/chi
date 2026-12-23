@@ -156,6 +156,12 @@ export function allOf(n) {
 export function theOthers(n) {
   return Number.isInteger(n) && n >= 2 && n <= 6 ? "the other " + COUNT_WORDS[n - 1] : "the others";
 }
+// The head of one code that a whole trip of n people holds: "Both of us" for
+// two, "ALL THREE" ... "ALL SIX", then the figure; "ALL" when nobody else is on it.
+export function codeForAll(n) {
+  if (n === 2) return "Both of us";
+  return n > 1 ? "ALL " + (COUNT_WORDS[n] || String(n)).toUpperCase() : "ALL";
+}
 
 // Who a change came through, after its sentence: " (through Claude)", " (from the planner)" or "".
 export function viaText(via) {

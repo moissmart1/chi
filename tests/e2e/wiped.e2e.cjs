@@ -3,7 +3,7 @@
 // e-Transfer address. While merely loading or offline, what is drawn stays.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, visible, refusedAMinuteAgo } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, text, visible, refusedAMinuteAgo, openStop, stopPageOf, picturesKept } = require("./helpers.cjs");
 const { geoStub } = require("./geostub.cjs");
 const { png } = require("./pictures.cjs");
 
@@ -147,15 +147,14 @@ async function openTicketed(page, how) {
   const backend = await ticketed();
   await open(page, { backend, tab: "days" });
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), mrow), "the stop is drawn");
-  await until(() => page.evaluate((sel) => { const m = document.querySelector(sel + " .tk-mark"); return !!m && !/needs signal/.test(m.textContent); }, mrow), "the picture is on this phone", 10000);
-  await page.dispatchEvent(mrow + " .r-b", "click");
-  await until(() => page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), mrow), "the stop opens");
+  await picturesKept(page, [MEIJI]);
+  await openStop(page, MEIJI);
   if (how === "stub") {
-    await page.dispatchEvent(mrow + " .r-tk", "click");
+    await page.dispatchEvent(stopPageOf(MEIJI) + " .r-tk", "click");
     await until(() => page.evaluate(() => { const t = document.getElementById("tix"); return !!t && !t.hidden && !!t.querySelector("img"); }), "the stub is up with its picture");
     assert.ok((await blobImages(page)) > 0, "the stub holds a blob: picture");
   } else {
-    await page.dispatchEvent(mrow + " .r-edit", "click");
+    await page.dispatchEvent(stopPageOf(MEIJI) + " .r-edit", "click");
     await atRest(page, "#stop", { message: "the edit sheet opens" });
     await until(() => blobImages(page).then((n) => n > 0), "the sheet shows the thumbnail");
   }
@@ -167,7 +166,7 @@ async function assertTicketsGone(page) {
   await until(() => visible(page, "#gate"), "the no-key screen shows");
   await until(async () => !(await hasRef(page)) && (await blobImages(page)) === 0, "no reference and no blob picture is left");
   assert.equal(await page.evaluate(() => document.body.textContent.includes("WIPE NAME")), false, "the name on the booking is gone");
-  assert.equal(await page.evaluate(() => document.querySelectorAll(".tk-mark, .r-tk, #tix .tstub, #stTix .file").length), 0, "no ticket line, show-ticket button, stub or thumbnail row");
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".tk-mark, .r-tk, .sp-tk, #stopPage .sp-in, #tix .tstub, #stTix .file").length), 0, "no ticket line, show-ticket button, stub or thumbnail row");
   assert.equal(await page.evaluate(() => document.getElementById("tix").hidden), true);
   assert.equal(await page.evaluate(() => document.getElementById("stop").classList.contains("is-open")), false);
   assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("stub-open")), false);

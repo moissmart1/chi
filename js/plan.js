@@ -436,7 +436,8 @@ export const PLACE_M = MILE_M;
 // `here`: a usable position (js/where.js current()), or null.
 // Distances are along the city's grid (north-south plus east-west), in
 // miles, walked at a winter 70 m a minute (js/geo.js; the Chicago app's).
-// -> { dist: "0.7 mi · 17 min walk", lead, late }
+// -> { dist: "0.7 mi · 17 min walk", lead, late, close }: close is the "Leave now" stretch (5 min or less to
+// spare, not yet late), the same line the words already mark; never together with late.
 export function hereLine(stop, minutes, here) {
   const at = stop ? stopMin(stop) : null;
   if (at === null || !here || minutes >= at) return null;
@@ -445,10 +446,10 @@ export function hereLine(stop, minutes, here) {
   const walk = walkMinutes(m);
   const spare = at - walk - minutes;
   const dist = distanceText(m) + " · " + walk + " min walk";
-  if (spare > 5) return { dist, lead: "Leave by " + ownClock(stop, at - walk) + ", in " + span(spare) + ".", late: false };
-  if (spare > 0) return { dist, lead: "Leave now. " + spare + " min to spare.", late: false };
-  if (spare === 0) return { dist, lead: "Leave now.", late: false };
-  return { dist, lead: "About " + span(-spare) + " late. Leave now.", late: true };
+  if (spare > 5) return { dist, lead: "Leave by " + ownClock(stop, at - walk) + ", in " + span(spare) + ".", late: false, close: false };
+  if (spare > 0) return { dist, lead: "Leave now. " + spare + " min to spare.", late: false, close: true };
+  if (spare === 0) return { dist, lead: "Leave now.", late: false, close: true };
+  return { dist, lead: "About " + span(-spare) + " late. Leave now.", late: true, close: false };
 }
 
 // A loose day: each stop still to come with no time and coordinates within
@@ -566,7 +567,8 @@ const dayAfter = (date) => {
 };
 
 export function safeHref(v) {
-  return typeof v === "string" && /^https?:\/\/\S+$/i.test(v) ? v : "";
+  // https only: a plain http link is refused (the live trip has none, checked 2026-12-22).
+  return typeof v === "string" && /^https:\/\/\S+$/i.test(v) ? v : "";
 }
 
 // A place that is text (not a link), else "".

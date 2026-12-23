@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { SEED, PLAN, NOON12, makeBackend, ownKey, open, until } = require("./helpers.cjs");
+const { SEED, PLAN, NOON12, makeBackend, ownKey, open, until, openStop, stopPageOf } = require("./helpers.cjs");
 const { pngBytes } = require("./pictures.cjs");
 
 const stop = "planstop1203";
@@ -24,9 +24,8 @@ async function start(page, filled, { picture = true, later = "" } = {}) {
 }
 
 async function show(page) {
-  const row = page.locator('#rail .pg[data-date="2037-12-12"] .r[data-id="' + stop + '"]');
-  if (!await row.evaluate((r) => r.classList.contains("is-open"))) await row.locator(".r-b").dispatchEvent("click");
-  await row.locator(".r-tk").dispatchEvent("click");
+  await openStop(page, stop);
+  await page.locator(stopPageOf(stop) + " .r-tk").dispatchEvent("click");
   await page.locator("#tix .tstub").waitFor();
 }
 
@@ -108,9 +107,8 @@ cases.push({
   name: "a text-only booking and a ticket still to come both show their instructions and manage link",
   async run({ page }) {
     await start(page, true, { picture: false, later: "pickup" });
-    const row = page.locator('#rail .r[data-id="' + stop + '"]');
-    await row.locator(".r-b").dispatchEvent("click");
-    await row.locator(".r-bk").dispatchEvent("click");
+    await openStop(page, stop);
+    await page.locator(stopPageOf(stop) + " .r-bk").dispatchEvent("click");
     const check = async (selector) => {
       const box = page.locator(selector);
       await box.getByText("How to use", { exact: true }).waitFor();

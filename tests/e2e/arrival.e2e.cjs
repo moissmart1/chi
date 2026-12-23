@@ -77,7 +77,8 @@ const under = (page) =>
   page.evaluate(() => {
     const r = (n) => { const b = n.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((x) => Math.round(x * 10) / 10).join(","); };
     const v = document.getElementById("vDays");
-    const strip = [...document.querySelectorAll("#vDays .brd")].find((n) => n.getClientRects().length);
+    // Version 13: the clocks board is not drawn (the head carries the date and the clock); the head is the strip.
+    const strip = [...document.querySelectorAll("#vDays .brd")].find((n) => n.getClientRects().length) || document.querySelector("#vDays > .bar");
     return { strip: r(strip), left: document.getElementById("rail").scrollLeft, top: v.scrollTop, height: v.scrollHeight, ticket: r(document.querySelector("#rail .tk")) };
   });
 const fits = (page) => page.evaluate(() => {

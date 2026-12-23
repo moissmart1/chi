@@ -8,7 +8,7 @@
 // Sat Dec 12 in Chicago. Every train, seat and picture here is made up.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, visible } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, until, atRest, visible, openStop, stopPageOf } = require("./helpers.cjs");
 const { pngBytes } = require("./pictures.cjs");
 
 const R1 = "planride0001"; // Dec 12 15:00, named seats, a picture
@@ -47,8 +47,8 @@ async function start(page, { own = "Mika", offline = false } = {}) {
 async function show(page, id = R1) {
   const row = page.locator('#rail .pg[data-date="2037-12-12"] .r[data-id="' + id + '"]');
   await row.waitFor({ state: "attached" });
-  if (!await row.evaluate((r) => r.classList.contains("is-open"))) await row.locator(".r-b").dispatchEvent("click");
-  await row.locator(".r-tk").dispatchEvent("click");
+  await openStop(page, id);
+  await page.locator(stopPageOf(id) + " .r-tk").dispatchEvent("click");
   await page.locator("#tix .rd").waitFor();
 }
 
@@ -78,6 +78,27 @@ cases.push({
     await until(async () => (await page.locator("#tix .zoom").count()) === 0, "the zoom goes");
     assert.equal(await page.locator("#tix .rd").count(), 1, "the face is still up");
     assert.equal(await visible(page, "#tix .rd"), true);
+  },
+});
+
+// Review of fca2e60, item 2: Booking email enlarges the picture to the width of the screen (less its quiet
+// zone), as Japan's base does; no cap holds it to 300 px.
+cases.push({
+  name: "Booking email enlarges the picture to the screen's width, not capped",
+  async run({ page }) {
+    await start(page);
+    // From the Tickets tab's window (the Days route is lane D's, being reworked).
+    await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
+    await page.click("#ticketsBtn");
+    await page.locator("#pcWin .pc-tk.is-ride").click();
+    await page.locator("#tix .rd").waitFor();
+    await page.locator("#tix [data-ride-email]").click();
+    await page.locator("#tix .zoom img").waitFor();
+    const r = await page.evaluate(() => ({
+      zoom: document.querySelector("#tix .zoom").getBoundingClientRect().width,
+      img: document.querySelector("#tix .zoom img").getBoundingClientRect().width,
+    }));
+    assert.ok(r.img >= r.zoom - 2 * 23, "the picture is as wide as the screen less its quiet zone: " + JSON.stringify(r));
   },
 });
 
@@ -176,4 +197,5 @@ for (const [width, height] of [[320, 568], [844, 390]]) {
   });
 }
 
-module.exports = cases;
+// RIDE_ONLY=<words>: only the cases whose name holds them.
+module.exports = process.env.RIDE_ONLY ? cases.filter((c) => c.name.includes(process.env.RIDE_ONLY)) : cases;
