@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { tok, SEED, makeBackend, open, advance, until, text, expectText, visible } = require("./helpers.cjs");
+const { tok, SEED, makeBackend, open, advance, until, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("picks");
 // A part 3 token as the To-do view prints it (css/paper-sheets.css; the view carries today's ink in --spot).
@@ -66,9 +66,37 @@ const shot = async (page, name) => {
   await page.screenshot({ path: SHOTS + "/" + name + ".png" });
 };
 
-// Nothing sticks out of the pad or the screen; every control is at least 44 px; the foot clears the bar.
-const fits = (page) =>
-  page.evaluate(() => {
+// Every key a finger can use, one at a time in sight, by where a tap really lands on it: a pill is drawn 38 px high
+// (the type scale) and answers over 44 or more. A shut row's keys are inert. A row just ticked has a
+// plain head, not a key (the stamped row's case holds that), so only a button's is measured.
+// The undo line lies over the page for a few seconds and goes: no neighbour of theirs, so it is looked through.
+const KEYS = "#bwCard :is(button.bw-b, .bw-claim, a.bw-link, button.bw-tick, .bw-dn, .bw-dm .r-edit, .bw-fetch):not([inert] *)";
+async function smallKeys(page) {
+  const small = [];
+  const n = await page.evaluate((sel) => {
+    globalThis.__at = document.getElementById("vBefore").scrollTop;
+    document.getElementById("ubar").style.pointerEvents = "none";
+    for (const b of document.querySelectorAll("#ubar button")) b.style.pointerEvents = "none";
+    const keys = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length);
+    keys.forEach((e, i) => (e.dataset.touch = i));
+    return keys.length;
+  }, KEYS);
+  if (!n) small.push("no keys at all");
+  for (let i = 0; i < n; i++) {
+    const sel = '#bwCard [data-touch="' + i + '"]';
+    if (!(await page.evaluate((s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: "center" }); return !!e; }, sel))) continue; // drawn again meanwhile
+    for (const b of await touchBoxes(page, sel)) if (b.h < 43.5 || b.w < 43.5) small.push(b.e + " takes a tap over " + b.w + "x" + b.h);
+  }
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll("[data-touch]")) delete e.dataset.touch;
+    for (const e of document.querySelectorAll("#ubar, #ubar button")) e.style.pointerEvents = "";
+    document.getElementById("vBefore").scrollTop = globalThis.__at;
+  });
+  return small;
+}
+
+// Nothing sticks out of the pad or the screen; every key takes a tap over at least 44 px; the foot clears the bar.
+const fits = async (page) => [...(await page.evaluate(() => {
     const bad = [];
     const view = document.getElementById("vBefore");
     if (document.documentElement.scrollWidth > innerWidth) bad.push("sideways scroll");
@@ -104,11 +132,6 @@ const fits = (page) =>
       const r = el.getBoundingClientRect();
       if (r.width && (r.left < card.left - 0.5 || r.right > card.right + 0.5)) bad.push(el.className + " leaves the pad");
     }
-    for (const el of document.querySelectorAll("#bwCard .bw-b, #bwCard .bw-claim, #bwCard a.bw-link, #bwCard .bw-tick, #bwCard .bw-dn, #bwCard .bw-fetch")) {
-      if (el.closest("[inert]") || !el.getClientRects().length) continue;
-      const r = el.getBoundingClientRect();
-      if (r.height < 43.5 || r.width < 43.5) bad.push(el.className + " is " + Math.round(r.width) + "x" + Math.round(r.height));
-    }
     // The longest name wraps inside its slip and never under the counterfoil.
     for (const row of document.querySelectorAll("#bwOpen .bw-r")) {
       const stub = row.querySelector(".rv-stub").getBoundingClientRect();
@@ -116,7 +139,7 @@ const fits = (page) =>
       if (n.left < stub.right - 0.5) bad.push("a name runs under its counterfoil");
     }
     return bad;
-  });
+  })), ...(await smallKeys(page))];
 // The last thing on the pad can be scrolled clear of the bar (or, held sideways, of the rail).
 const clearsBar = (page) =>
   page.evaluate(() => {
