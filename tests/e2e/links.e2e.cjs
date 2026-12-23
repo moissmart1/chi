@@ -657,9 +657,10 @@ for (const [w, big] of [[320, false], [320, true], [390, false], [390, true]]) {
           return out;
         });
         assert.deepEqual(bad, [], label);
-        // The sheet's own Done is drawn smaller than it is to touch (version 16).
-        assert.deepEqual((await touchBoxes(page, "#links .sheet-top button")).filter((b) => b.h < 44), [], label);
         await shot(page, label + "-" + w + (big ? "-big" : ""));
+        // The sheet's own Done is drawn smaller than it is to touch (version 16); a long question at 200% scrolls it off.
+        await page.evaluate(() => document.querySelector("#links .sheet-top").scrollIntoView({ block: "start" }));
+        assert.deepEqual((await touchBoxes(page, "#links .sheet-top button")).filter((b) => b.h < 44), [], label);
       };
       await look("list");
       await tap(page, "Aron", "New link");

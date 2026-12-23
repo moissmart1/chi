@@ -214,7 +214,12 @@ module.exports = [
         const n = row.querySelector(".r-ml-n");
         const r = n.getBoundingClientRect();
         const rr = row.getBoundingClientRect();
-        return { lines: Math.round(r.height / parseFloat(getComputedStyle(n).lineHeight)), cut: n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1, inside: r.right <= rr.right + 0.5, sw: document.documentElement.scrollWidth, w: window.innerWidth };
+        // The letters themselves: the leader's dots are longer than the row and cut by it, by design.
+        const g = document.createRange();
+        const words = [];
+        const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+        for (let t; (t = walk.nextNode()); ) if (!t.parentElement.closest(".r-ml-k")) { g.selectNodeContents(t); words.push(...g.getClientRects()); }
+        return { lines: Math.round(r.height / parseFloat(getComputedStyle(n).lineHeight)), cut: !words.length || n.scrollHeight > n.clientHeight + 1 || words.some((w) => w.left < r.left - 1 || w.right > r.right + 1 || w.bottom > r.bottom + 4), inside: r.right <= rr.right + 0.5, sw: document.documentElement.scrollWidth, w: window.innerWidth };
       }, box(D(13), "lunch"));
       assert.equal(m.sw, m.w);
       assert.ok(m.lines >= 1 && m.lines <= 2, JSON.stringify(m));
@@ -244,7 +249,7 @@ module.exports = [
             words.push(...g.getClientRects());
           }
           const beside = words.filter((w) => w.bottom > kb.top + 2 && w.top < kb.bottom - 2);
-          return { name: n.textContent, gap: Math.round(kb.left - Math.max(...beside.map((w) => w.right), 0)), out: words.some((w) => w.right > n.getBoundingClientRect().right + 0.5) };
+          return { name: n.textContent, gap: beside.length ? Math.round(kb.left - Math.max(...beside.map((w) => w.right))) : 0, out: words.some((w) => w.right > n.getBoundingClientRect().right + 0.5) };
         }));
         assert.equal(r.length, days.length * 2);
         assert.deepEqual(r.filter((x) => x.gap < 0 || x.out), [], "at " + width);
