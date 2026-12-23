@@ -44,10 +44,13 @@ async function drag(page, by) {
   const before = (await look(page)).top;
   if (chrome(page)) {
     const c = await page.context().newCDPSession(page);
+    await page.evaluate(() => { globalThis.__ends = 0; document.getElementById("vDays").addEventListener("scrollend", () => { globalThis.__ends += 1; }); });
     for (let i = 0; i < 6; i++) {
       const left = by - ((await look(page)).top - before);
       if (Math.abs(left) <= 20) break; // a drag this short is within a finger's slop: Chrome may scroll it late, after what follows
       await c.send("Input.synthesizeScrollGesture", { x: 200, y: by > 0 ? 560 : 250, yDistance: -Math.sign(left) * Math.min(400, Math.abs(left)), speed: 2000, preventFling: true, gestureSourceType: "touch" });
+      // The gesture answers before its last pixels are scrolled: over only once the page says so.
+      await until(() => page.evaluate((n) => globalThis.__ends > n, i), "the drag has ended");
     }
     await c.detach();
   } else {
@@ -89,6 +92,18 @@ async function reopened(page, backend, change) {
 const drop = (rows, id) => { const r = rows.find((x) => x.id === id); assert.ok(r, "the Sheet has " + id); r.deleted_at = "2037-12-12T00:00:00.000Z"; };
 const move = (rows, id, time) => { const r = rows.find((x) => x.id === id); assert.ok(r, "the Sheet has " + id); r.time = time; };
 const GONE = (id) => "!document.querySelector('#rail .r[data-id=\"" + id + "\"]')";
+// A later load: the Sheet changed while the app is open.
+const later = async (page, backend, change) => {
+  change(backend.fake.tables.Stops);
+  await page.evaluate(() => globalThis.__matTest.store.refresh());
+  await page.waitForTimeout(150);
+  await page.clock.runFor(300);
+};
+const tab = async (page, name) => {
+  await page.click('#nav button[data-tab="' + name + '"]');
+  await page.clock.runFor(500);
+  await page.waitForTimeout(100);
+};
 const setHidden = (page, hidden) => page.evaluate((h) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -189,6 +204,84 @@ module.exports = [
       assert.equal(h.next, ID(8));
       assert.ok(h.nextTop >= 0 && h.nextFoot >= 0, "brought down whole: " + JSON.stringify(h));
       assert.ok(h.top > 200, "and the page is not sent back to its top: " + h.top);
+    },
+  },
+  {
+    name: "a later load brings a stop above the first row: a page at its top stays there, on Back to the hotel at 00:20 and by day",
+    viewport: { width: 390, height: 664 },
+    async run({ page, newPhone }) {
+      const night = at("2037-12-12T00:20");
+      const be = await phone(page, night);
+      await later(page, be, () => {});
+      await later(page, be, (rows) => move(rows, ID(5), "00:05"));
+      const g = await look(page);
+      assert.equal(g.first, ID(5), "the stop is above the first row");
+      assert.deepEqual([g.slip, g.top], ["Back to the hotel", 0], JSON.stringify(g));
+
+      const two = await newPhone();
+      const be2 = await phone(two, at("2037-12-12T15:30"));
+      await later(two, be2, () => {});
+      await drag(two, -(await look(two)).top);
+      await drag(two, -(await look(two)).top); // what a finger's slop left
+      assert.equal((await look(two)).top, 0, "the reader is at the top");
+      await later(two, be2, (rows) => move(rows, ID(9), "00:05"));
+      const h = await look(two);
+      assert.deepEqual([h.first, h.top], [ID(9), 0], JSON.stringify(h));
+    },
+  },
+  {
+    name: "the changed plan lands while Tickets is up: back on Days the page stands as a fresh opening would; moved before leaving, the reader's row stays and Next is whole; at 00:20, on the slip",
+    viewport: PHONE,
+    async run({ page, newPhone }) {
+      const now = at("2037-12-12T15:30");
+      const be = await phone(page, now);
+      const land = await reopened(page, be, (rows) => { drop(rows, ID(3)); drop(rows, ID(5)); });
+      await tab(page, "tickets");
+      await land(GONE(ID(3)));
+      await tab(page, "days");
+      const g = await look(page);
+      const fresh = await newPhone();
+      await phone(fresh, now, { backend: be });
+      const want = await look(fresh);
+      assert.equal(g.next, ID(7));
+      assert.ok(g.nextTop >= 0, "Next is below the head: " + JSON.stringify(g));
+      same(g.nextTop, want.nextTop, "as a fresh opening");
+
+      // Moved before leaving: a row gone by is being read.
+      const two = await newPhone();
+      const be2 = await phone(two, now);
+      const land2 = await reopened(two, be2, (rows) => drop(rows, ID(3)));
+      await drag(two, -240);
+      const was = await look(two);
+      await tab(two, "tickets");
+      await land2(GONE(ID(3)));
+      await tab(two, "days");
+      const h = await look(two);
+      assert.ok(was.first > ID(3) && was.first < ID(7) && h.first === was.first, "the same row: " + JSON.stringify([was, h]));
+      same(h.at[h.first], was.at[was.first], "the row being read");
+
+      // Moved so that the row after Next is cut by the head, and that one is Next now.
+      const three = await newPhone();
+      const be3 = await phone(three, now);
+      const land3 = await reopened(three, be3, (rows) => { drop(rows, ID(3)); drop(rows, ID(7)); });
+      await drag(three, Math.round((await look(three)).at[ID(8)] + 60));
+      assert.ok((await look(three)).at[ID(8)] < -20, "half under the head");
+      await tab(three, "tickets");
+      await land3(GONE(ID(7)));
+      await tab(three, "days");
+      const k = await look(three);
+      assert.ok(k.next === ID(8) && k.nextTop >= 0 && k.nextFoot >= 0 && k.top > 200, "Next brought down whole, no more: " + JSON.stringify(k));
+
+      // After midnight, on the slip.
+      const four = await newPhone();
+      const be4 = await phone(four, at("2037-12-12T00:20"));
+      const land4 = await reopened(four, be4, (rows) => { drop(rows, ID(3)); move(rows, ID(5), "00:05"); });
+      await tab(four, "tickets");
+      await land4(GONE(ID(3)));
+      await later(four, be4, (rows) => move(rows, ID(6), "00:06"));
+      await tab(four, "days");
+      const n = await look(four);
+      assert.deepEqual([n.slip, n.top, n.first], ["Back to the hotel", 0, ID(5)], JSON.stringify(n));
     },
   },
   {

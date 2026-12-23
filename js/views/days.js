@@ -880,14 +880,16 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const first = awaiting;
     awaiting = false;
     loadsSeen = s.loads;
-    if (!pg || !root.clientHeight || !root.classList.contains("is-active")) return null;
+    // With another screen up Days is only unseen (css/base.css .view: it keeps its size), so it is placed all the
+    // same, and stands right when it is come back to.
+    if (!pg || !root.clientHeight) return null;
     const still = steer === null && placedAt !== null && Math.abs(root.scrollTop - placedAt) <= 1;
     const busy = finger || touching || steering || aim !== null || steer !== null || (moving && !still);
     const edge = readable().top - 8;
     const top = topOf(root);
     const next = nextRow(pg);
     return {
-      date: dates[cur], plan: planOf(drawnStops, dates[cur]), busy, still,
+      date: dates[cur], plan: planOf(drawnStops, dates[cur]), busy, still, down: root.scrollTop > 1,
       // The rail's own rest after the opening's jump does not count: it goes sideways.
       again: first && still && !used && !chosen && states[cur] === "today" && !finger && !touching && aim === null,
       next: next ? autoId : null, nextTop: topOf(next),
@@ -908,7 +910,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const now = new Map(rowsOf(pg).map((r) => [rowKey(r), r]));
     const kept = was.rows.find(([k]) => now.has(k));
     const by = kept ? topOf(now.get(kept[0])) - topOf(root) - kept[1] : 0;
-    if (by) root.scrollTop += by;
+    // At the page's top the top is what is being read (the slip, the day's first lines): it stays there.
+    if (by && was.down) root.scrollTop += by;
     if (changed && next) {
       const w = readable();
       const y = offsetIn(next);
