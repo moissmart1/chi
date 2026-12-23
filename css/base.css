@@ -72,8 +72,8 @@ svg.zc-face{color:var(--print)}
 .zc-face .zc-dial{fill:var(--stock)}
 .zc-face .zc-hand{color:var(--print-deep)}
 html,body{height:100%;margin:0}
-/* A Home Screen app on an iPhone. Two kinds of icon are out there, and the page cannot
-   choose: iOS keeps the status-bar style the icon was added with.
+/* The app fills the window, on a Home Screen icon of either kind. iOS keeps the status-bar
+   style an icon was added with, so the page cannot choose:
    - Added since version 11 ("default", a solid bar): the page starts below the status bar,
      the top inset is 0 and 100dvh is the window. 100lvh is the whole screen and overshoots,
      cutting the bottom bar off (version 12).
@@ -81,11 +81,11 @@ html,body{height:100%;margin:0}
      is its height, and 100% and 100dvh both come out short by that much, so the app ended
      early over a dead band (version 14, the owner's phone: 793 of 852).
    The window plus the top inset is right for both; never more than the whole screen, for a
-   phone where 100dvh is already right. The first line is for a phone that knows none of it.
-   tests/standalone-height.test.js works the sums out for each. */
-@media (display-mode: standalone){
-  html{height:100%;height:max(100%, min(100lvh, calc(100dvh + env(safe-area-inset-top, 0px))))}
-}
+   phone where 100dvh is already right. No display-mode condition: an icon can open as an app
+   and still say it is not "standalone" (iOS 26.5 simulator, 2026-12-23). In a browser tab the
+   top inset is 0 and the sum is the window. The first height above is for a browser that knows
+   none of it. tests/standalone-height.test.js works the sums out for each. */
+html{height:max(100%, min(100lvh, calc(100dvh + env(safe-area-inset-top, 0px))))}
 *{box-sizing:border-box}
 body{background:var(--stage);color:var(--text);font-family:var(--f);font-size:15px;line-height:1.35;font-weight:500;
   display:grid;place-items:center;overflow:hidden;-webkit-font-smoothing:antialiased}
