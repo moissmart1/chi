@@ -261,15 +261,17 @@
 #vTickets .pc-come{flex:1 0 100%;font:400 16px/1.3 var(--f);letter-spacing:0;text-transform:none;color:var(--ps-accent)}
 .pc-case,.pc-win{margin:0;padding:0;background:none;box-shadow:none;border:0}
 .pc-case::before,.pc-win::after,.pc-slot::after{display:none}
-.pc-case{margin:0 var(--gr) 0 var(--gl);padding:0 15px 15px;background:var(--ps-sheet);
+/* The frame's lines are the case's own shadow, 5 px deep on every side: the first label starts below them, and the
+   words stand 14 px inside the sheet (10 on a narrow phone), the labels 5 px to their left. */
+.pc-case{margin:0 var(--gr) 0 var(--gl);padding:5px 29px 21px;background:var(--ps-sheet);
   box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar),inset 0 0 0 15px var(--ps-cover)}
 /* The labels over each part (Next ticket, Today · 2 left, Later days, Used): caps on a band of the cover. */
-.pc-foil{margin:0 -10px;padding:16px 10px 12px;background:var(--ps-cover);font:var(--t-lab);letter-spacing:.09em;color:var(--ps-muted);text-shadow:none}
-.pc-case > .pc-foil:first-child{margin-top:5px}
+.pc-foil{margin:0 -24px;padding:16px 19px 12px;background:var(--ps-cover);font:var(--t-lab);letter-spacing:.09em;color:var(--ps-muted);text-shadow:none}
+.pc-case > .pc-foil:first-child{margin-top:0}
 .pc-foil i,.pc-foil > span:last-child{font:inherit;letter-spacing:inherit}
 .pc-foil > span:first-child i{color:var(--ps-accent)}
-/* The fold's words keep clear of the ticket frame: the same 10 px the other labels have. */
-.pc-foil.pc-fold{width:calc(100% + 20px);min-height:44px;margin:0 -10px;padding:0 10px;border-top:0}
+/* The fold's words keep clear of the ticket frame: the same room the other labels have. */
+.pc-foil.pc-fold{width:calc(100% + 48px);min-height:44px;margin:0 -24px;padding:0 19px;border-top:0}
 .pc-case > :not(.pc-foil) + .pc-foil{margin-top:14px}
 /* The ticket in view: on the sheet, no box. */
 .pc-tk{background:transparent;border:0;border-radius:0;box-shadow:none;color:var(--ps-text);font-weight:400}
@@ -375,9 +377,9 @@
 .pc-foot .pc-slip span{font:var(--t-body);color:var(--ps-text)}
 .pc-foot .pc-slip u{font:var(--t-key);font-size:14px;color:var(--ps-text);border-bottom:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 @media (max-width:349px){
-  .pc-case{margin:0 8px;padding:0 11px 11px;box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar),inset 0 0 0 11px var(--ps-cover)}
-  .pc-foil{margin:0 -6px;padding-left:6px;padding-right:6px}
-  .pc-foil.pc-fold{width:calc(100% + 12px);margin:0 -6px;padding:0 6px}
+  .pc-case{margin:0 8px;padding:5px 21px 17px;box-shadow:inset 0 0 0 2px var(--ps-block-bar),inset 0 0 0 4px var(--ps-cover),inset 0 0 0 5px var(--ps-block-bar),inset 0 0 0 11px var(--ps-cover)}
+  .pc-foil{margin:0 -16px;padding-left:11px;padding-right:11px}
+  .pc-foil.pc-fold{width:calc(100% + 32px);margin:0 -16px;padding:0 11px}
   #vTickets .pc-bar{margin-bottom:14px;padding-bottom:8px}
   #vTickets .pc-h{font-size:30px}
   .pc-foil{padding-top:12px;padding-bottom:8px}
@@ -478,7 +480,7 @@
 #you .set-who button:active{transform:none;opacity:.8}
 /* A person's seal: initials as a printed label, no heavier than the labels. */
 #you .seal,.lk .seal{font:700 12px/1 var(--narrow);letter-spacing:.04em}
-#you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;column-gap:0;
+#you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;align-content:center;column-gap:0;
   min-height:58px;margin:0;padding:12px 14px;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:var(--ps-sheet);box-shadow:none;
   color:var(--ps-text);font:var(--t-name);text-align:left;transform:none}
 #you .set-r:not(.set-col) > span:first-child{display:contents}
