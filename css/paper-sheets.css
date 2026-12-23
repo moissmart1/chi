@@ -502,7 +502,7 @@
 #you .set-who button:active{transform:none;opacity:.8}
 #you .set-who .seal{width:30px;height:30px}
 #you .seal,.lk .seal{font:700 11px/1 var(--narrow);letter-spacing:.04em}
-#you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;align-content:center;column-gap:0;
+#you .set-r,#you .set-col,#you .set-pic{display:grid;grid-template-columns:minmax(0,max-content) minmax(18px,1fr) auto;align-items:baseline;align-items:last baseline;align-content:center;column-gap:0;
   min-height:46px;row-gap:1px;margin:0;padding:9px 13px;border:0;border-top:1px solid var(--ps-rule);border-radius:0;background:var(--ps-sheet);box-shadow:none;
   color:var(--ps-text);font:600 15px/1.3 var(--f);text-align:left;transform:none}
 #you .set-r:not(.set-col) > span:first-child:not(.seal){display:contents}
@@ -511,7 +511,7 @@
 #you .set-r .set-steps{grid-column:1 / -1}
 /* the leader: round dots on the name's baseline (an empty box's baseline is its bottom edge), running to the value, the text's colour at half strength (decoration only).
    Not on .set-col (the payment address, money only): it is a block, a label over its field, with no value to lead to. */
-#you .set-r:not(.set-col)::before{content:"";grid-row:1;grid-column:2;align-self:baseline;height:4px;margin:0 .5em;opacity:.5;
+#you .set-r:not(.set-col)::before{content:"";grid-row:1;grid-column:2;align-self:baseline;align-self:last baseline;height:4px;margin:0 .5em;opacity:.5;
   background:currentColor;-webkit-mask:var(--ps-dots) 0 100%/6px 4px repeat-x;mask:var(--ps-dots) 0 100%/6px 4px repeat-x}
 #you .set-r > b{grid-row:1;grid-column:3;font:var(--t-key);color:var(--ps-text);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 /* The value is as wide as its word: the room its longest word would take (css/sheet.css data-w) left a gap between the dots
