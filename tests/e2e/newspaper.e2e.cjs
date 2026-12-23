@@ -66,8 +66,8 @@ cases.push({
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const rows = await page.evaluate((date) => [...document.querySelectorAll('#rail .pg[data-date="' + date + '"] .tk .rows > *')].map((n) => n.dataset.meal || n.querySelector(".r-t").textContent), D[2]);
-    // Version 12 had a strip of three boxes over the stops.
-    assert.deepEqual(rows, ["breakfast", "09:30", "11:00", "lunch", "14:00", "16:00", "dinner", "19:00"]);
+    // Version 12 had a strip of three boxes over the stops. "Breakfast walk" is breakfast's own stop: the suggestions follow it.
+    assert.deepEqual(rows, ["09:30", "breakfast", "11:00", "lunch", "14:00", "16:00", "dinner", "19:00"]);
     await page.click('#rail .pg[data-date="' + D[2] + '"] button.r-ml[data-meal="lunch"]');
     await until(() => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open, [role=dialog]")].some((n) => /Test Soup/.test(n.textContent))), "the lunch picks open");
   },

@@ -28,6 +28,9 @@ export function dayKicker(date, index, count, state) {
   return [kind, weekday(date)].filter(Boolean).join(" · ");
 }
 
+// A title that already tells a time is not given one again.
+const TELLS_TIME = /\b\d{1,2}:\d{2}\b|\b(midnight|noon|midday)\b/i;
+
 // The day's sentence under the title. Days.main when the owner wrote one; else the
 // day's title with its plus signs read out ("Lincoln Park + ZooLights + comedy" is
 // "Lincoln Park, ZooLights and comedy."), then up to two of its fixed times
@@ -41,7 +44,7 @@ export function daySentence(day, stops) {
   const fixed = list(stops)
     .filter((x) => x && !x.deleted && x.fixed === true && str(x.title) && minutesOf(x.time) !== null)
     .slice(0, 2)
-    .map((x) => str(x.title) + " at " + x.time);
+    .map((x) => (TELLS_TIME.test(str(x.title)) ? str(x.title) : str(x.title) + " at " + x.time));
   if (fixed.length) s = (s ? s + " " : "") + cap(fixed.join(", ")) + ".";
   return s;
 }
@@ -66,6 +69,8 @@ export function dayFacts(stops, tix, night = "", spent = "") {
 
 // Where each meal sits among the stops: before the first timed stop at or after
 // 08:30, 12:30 and 18:30, at the end when there is none. Stops keep their order.
+// A meal with picks and a stop of its own (the first one whose title has the meal's word): its
+// suggestions follow that stop ({ meal, after }), and are left out once the stop is booked.
 // -> [{ stop } | { meal: entry }] for mealsFor(...) entries that have something to show.
 export const MEAL_AT = { breakfast: 510, lunch: 750, dinner: 1110 };
 export function daySlots(stops, meals) {
@@ -75,27 +80,37 @@ export function daySlots(stops, meals) {
     const i = all.findIndex((s) => s && minutesOf(s.time) !== null && minutesOf(s.time) >= MEAL_AT[e.meal]);
     return i < 0 ? all.length : i;
   };
+  const own = new Map();
+  for (const e of shown) {
+    if (e.status) continue;
+    const word = new RegExp("\\b" + e.meal + "\\b", "i");
+    const s = all.find((x) => x && !x.deleted && word.test(str(x.title)));
+    if (s) own.set(e, s);
+  }
+  const booked = (s) => s.booked === true || str(s.tkRef) !== "";
   const out = [];
   for (let i = 0; i <= all.length; i++) {
-    for (const e of shown) if (at(e) === i) out.push({ meal: e });
-    if (i < all.length) out.push({ stop: all[i] });
+    for (const e of shown) if (!own.has(e) && at(e) === i) out.push({ meal: e });
+    if (i === all.length) break;
+    out.push({ stop: all[i] });
+    for (const [e, s] of own) if (s === all[i] && !booked(s)) out.push({ meal: e, after: s });
   }
   return out;
 }
 
 // A meal's row: { label: "Lunch", name, line } where line is the first pick's order, then
-// how far and how many picks: "Italian beef, dipped. 8 min, 2 picks." A meal that needs no
+// how far: "Italian beef, dipped. 8 min." A meal that needs no
 // pick (with the room, in flight): its word as the name and its time as the line.
-// count: "2 picks" when the meal has more than one pick (the row's right, at the end of its leader, as a stop's
-// time; the line under the name then leaves it out), else "".
+// count: "Suggestion" or "2 suggestions" for a meal with picks (the row's right, at the end of its leader, as a
+// stop's time; the line under the name leaves it out), else "".
 export function mealRow(entry) {
   const w = boxWords(entry);
   const label = MEAL_LABEL[entry.meal] || "";
   if (entry.status) return { label, name: w.main, line: w.sub, count: "" };
   const n = (entry.picks || []).length;
-  const count = n > 1 ? n + " picks" : "";
+  const count = n > 1 ? n + " suggestions" : n ? "Suggestion" : "";
   const order = str(entry.picks && entry.picks[0] && entry.picks[0].order);
-  const sub = w.sub.split(" · ").filter((x) => x && !/^\d+ picks$/.test(x)).join(", ");
+  const sub = w.sub.split(" · ").filter((x) => x && !/^\d+ suggestions$|^suggestion$/i.test(x)).join(", ");
   const line = [order ? order.replace(/[.]$/, "") : "", sub].filter(Boolean).map((x) => stop(x)).join(" ");
   return { label, name: w.main, line, count };
 }
@@ -144,14 +159,16 @@ export const ANY_TIME = Object.freeze({ key: "anytime", head: "Any time" });
 // daySlots' slots in their parts: [{ part, slots }] for the parts with something in them, in order. A
 // slot goes by its time (a meal with none by its usual hour, MEAL_AT), and a part never goes back to an
 // earlier one, so the day's order is never changed. A stop with no time goes in Any time, last, in the
-// day's order; any other slot with no time stays with the slot before it.
+// day's order; any other slot with no time stays with the slot before it. A meal that follows its own
+// stop (after) goes by that stop's time, so the two are never parted.
 export function dayParts(slots, parts = DAY_PARTS) {
   const out = [];
   const loose = [];
   let at = 0;
   for (const x of list(slots)) {
-    const t = x.stop ? minutesOf(x.stop.time) : x.meal ? (minutesOf(x.meal.time) ?? MEAL_AT[x.meal.meal] ?? null) : null;
-    if (x.stop && (t === null || t === undefined)) {
+    const timed = x.stop || x.after;
+    const t = timed ? minutesOf(timed.time) : x.meal ? (minutesOf(x.meal.time) ?? MEAL_AT[x.meal.meal] ?? null) : null;
+    if (timed && (t === null || t === undefined)) {
       loose.push(x);
       continue;
     }

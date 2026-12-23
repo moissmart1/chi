@@ -50,11 +50,11 @@ test("meals sit in time order among the stops, at the end when nothing comes aft
   assert.deepEqual(order([st("s9", "09:00")], null), ["s9"]);
 });
 
-test("a meal's row: its label, the first pick, then the order, the walk and the picks", () => {
+test("a meal's row: its label, the first pick, then the order, the walk and the suggestions", () => {
   const e = { meal: "lunch", status: "", picks: [{ name: "Corner Griddle", order: "The house special", walk: "8 min from the hotel" }, { name: "Noodle Bar" }] };
   // The count goes to the row's right (count), not the line under the name (the designer's request 3).
-  assert.deepEqual(mealRow(e), { label: "Lunch", name: "Corner Griddle", line: "The house special. 8 min.", count: "2 picks" });
-  assert.deepEqual(mealRow({ meal: "dinner", status: "", picks: [{ name: "One place", order: "", walk: "" }] }), { label: "Dinner", name: "One place", line: "", count: "" });
+  assert.deepEqual(mealRow(e), { label: "Lunch", name: "Corner Griddle", line: "The house special. 8 min.", count: "2 suggestions" });
+  assert.deepEqual(mealRow({ meal: "dinner", status: "", picks: [{ name: "One place", order: "", walk: "" }] }), { label: "Dinner", name: "One place", line: "", count: "Suggestion" });
   assert.deepEqual(mealRow({ meal: "breakfast", status: "included", time: "07:00", picks: [] }), { label: "Breakfast", name: "With the room", line: "07:00", count: "" });
 });
 
@@ -134,4 +134,29 @@ test("the first card's welcome, and none on the others", async () => {
   const { welcomeLine } = await import("../js/daypage.js");
   assert.equal(welcomeLine(0), "Your table is ready.");
   assert.equal(welcomeLine(3), "");
+});
+
+test("a title that already tells a time is not given it again", () => {
+  const fixed = (title, time) => ({ title, time, fixed: true });
+  assert.equal(daySentence({ title: "" }, [fixed("Night train (22:10 local time)", "23:10"), fixed("Lanterns at midnight", "23:00")]), "Night train (22:10 local time), Lanterns at midnight.");
+  assert.equal(daySentence({ title: "" }, [fixed("Noon bells", "12:00"), fixed("Late show", "20:00")]), "Noon bells, Late show at 20:00.");
+});
+
+test("a meal with a stop of its own: hidden once that stop is booked, else it follows the stop", () => {
+  const st = (id, time, title, more = {}) => ({ id, time, title, ...more });
+  const dinner = { meal: "dinner", status: "", time: "", picks: [{ name: "Pick", order: "", walk: "" }] };
+  const order = (stops, meals = [dinner]) => daySlots(stops, meals).map((x) => (x.stop ? x.stop.id : x.meal.meal));
+  assert.deepEqual(order([st("a", "18:00", "Dinner: Made-up Grill", { booked: true }), st("b", "21:00", "Walk")]), ["a", "b"]);
+  assert.deepEqual(order([st("a", "18:00", "Made-up Grill, dinner", { tkRef: "TEST-1" })]), ["a"]);
+  assert.deepEqual(order([st("a", "20:30", "Dinner in the old town"), st("b", "22:00", "Walk")]), ["a", "dinner", "b"]);
+  assert.deepEqual(order([st("a", "16:00", "Dinner in the old town"), st("b", "21:00", "Walk")]), ["a", "dinner", "b"]);
+  assert.deepEqual(order([st("a", "17:00", "Dinnerware market"), st("b", "21:00", "Walk")]), ["a", "dinner", "b"]);
+  assert.deepEqual(order([st("a", "21:00", "Dinnerware market")]), ["dinner", "a"], "another word is not the meal's");
+  assert.deepEqual(order([st("x", "09:00", "Dinner out", { deleted: true }), st("a", "21:00", "Walk")]), ["x", "dinner", "a"], "a removed stop is not the meal's");
+  // A status entry (with the room) stays at its hour.
+  assert.deepEqual(order([st("a", "20:00", "Dinner out", { booked: true })], [{ meal: "dinner", status: "included", time: "", picks: [] }]), ["dinner", "a"]);
+  // The suggestions stay in their stop's part of the day, never parted from it.
+  const parts = (time) => dayParts(daySlots([st("a", time, "Dinner out")], [dinner])).map((g) => [g.part.key, g.slots.length]);
+  assert.deepEqual(parts("16:00"), [["afternoon", 2]]);
+  assert.deepEqual(parts(""), [["anytime", 2]]);
 });

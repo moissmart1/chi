@@ -123,7 +123,8 @@ test("meals are rows among the stops, in time order, with their first pick", () 
   const lunch = all[2];
   assert.equal(lunch.tag, "button");
   assert.equal(text(lunch.querySelector(".r-ml-l")), "Lunch");
-  assert.equal(text(lunch.querySelector(".r-ml-n")), "Corner Griddle");
+  assert.equal(text(lunch.querySelector(".r-ml-k")), "Suggestion");
+  assert.equal(text(lunch.querySelector(".r-ml-n")), "SuggestionCorner Griddle");
   assert.equal(text(lunch.querySelector(".r-ml-s")), "The house special. 8 min.");
   const breakfast = all[0];
   assert.equal(breakfast.tag, "div", "a meal with nothing to pick opens nothing");

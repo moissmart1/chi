@@ -61,9 +61,9 @@ test("walkShort", () => {
 
 test("boxWords: picks, the three statuses, an empty meal", () => {
   const two = mealsFor([pick(), pick({ rank: 2, name: "Tonkatsu Maru" })], D)[1];
-  assert.deepEqual(boxWords(two), { main: "Kiri Soba", sub: "4 min · 2 picks" });
+  assert.deepEqual(boxWords(two), { main: "Kiri Soba", sub: "4 min · 2 suggestions" });
   const one = mealsFor([pick({ walk: "Next door" })], D)[1];
-  assert.deepEqual(boxWords(one), { main: "Kiri Soba", sub: "" });
+  assert.deepEqual(boxWords(one), { main: "Kiri Soba", sub: "suggestion" });
   for (const [status, main] of [["included", "With the room"], ["flight", "In flight"], ["planned", "Planned"]]) {
     assert.deepEqual(boxWords({ meal: "dinner", status, time: "", picks: [] }), { main, sub: "" });
   }
@@ -79,8 +79,9 @@ test("mapsUrl: the Maps words, else the Japanese name, else the name; Japanese e
 
 test("boxLabel: what a screen reader hears", () => {
   const two = mealsFor([pick(), pick({ rank: 2, name: "Tonkatsu Maru" })], D)[1];
-  assert.equal(boxLabel(two, true), "Lunch, next meal: Kiri Soba, 4 min, 2 picks");
-  assert.equal(boxLabel(two, false), "Lunch: Kiri Soba, 4 min, 2 picks");
+  assert.equal(boxLabel(two, true), "Lunch, next meal: Kiri Soba, 4 min, 2 suggestions");
+  assert.equal(boxLabel(two, false), "Lunch: Kiri Soba, 4 min, 2 suggestions");
+  assert.equal(boxLabel(mealsFor([pick()], D)[1], false), "Lunch: Kiri Soba, 4 min, suggestion");
 });
 
 test("mealsFor carries why through to the pick, trimmed; blank when unset", () => {
