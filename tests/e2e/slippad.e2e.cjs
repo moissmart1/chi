@@ -355,7 +355,7 @@ module.exports = [
         return { tear: cs.borderRightStyle, seal: !!s.querySelector(".bw-seal"), sealText: s.querySelector(".bw-seal").textContent.length > 0 };
       });
       assert.deepEqual(stub, { tear: "none", seal: true, sealText: true });
-      assert.equal(await page.evaluate(() => { const e = document.querySelector('#bwOpen .bw-r[data-id="6"] .bw-seal'); const b = e.getBoundingClientRect(); return e.classList.contains("is-empty") && Math.round(b.width) === 28 && getComputedStyle(e).borderTopStyle === "solid"; }), true, "nobody on it: the empty 28 px ring (menu-b)");
+      assert.equal(await page.evaluate(() => { const e = document.querySelector('#bwOpen .bw-r[data-id="6"] .bw-seal'); const b = e.getBoundingClientRect(); return e.classList.contains("is-empty") && Math.round(b.width) === 24 && getComputedStyle(e).borderTopStyle === "solid"; }), true, "nobody on it: the empty 24 px ring (version 16, the type scale)");
       await expectText(page, row(6) + " .rv-l", "No.06 · Booking"); // its own number (review of fca2e60, item 3)
       assert.equal(await page.evaluate((s) => document.querySelector(s).getAttribute("aria-hidden"), row(6) + " .rv-l"), "true", "the label is print, not part of the button's name");
       assert.equal(await page.evaluate((s) => document.querySelector(s).textContent.includes("Booking"), row(6) + " .bw-b"), true);
