@@ -231,3 +231,32 @@ test("the sheets take every colour from one token block (the menu card's), the d
   const fills = [...rules.matchAll(/([^{}]+)\{[^}]*\bbackground(?:-color)?:[^;}]*var\((--ps-[\w-]+)\)/g)].map((m) => m[2]);
   assert.deepEqual([...new Set(fills)].filter((t) => /--ps-(?:text|text2|line|muted)$/.test(t)), []);
 });
+
+// The rule for one selector as written in the sheet (outside or inside the narrow-phone block).
+const ruleIn = (part, sel) => { const m = new RegExp("(?:^|[}\\n])\\s*" + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}").exec(part); return m ? m[1] : ""; };
+const px = (rule, prop) => { const m = new RegExp("(?:^|;)\\s*" + prop + ":([^;]*)").exec(rule); return m ? m[1].trim() : ""; };
+
+test("Tickets: the first label starts below the frame's top lines, and the words stand clear of the cover band", () => {
+  const start = css.indexOf("@media (max-width:349px){", css.indexOf(".pc-foot .pc-slip u{"));
+  const narrow = css.slice(start, css.indexOf("\n}", start));
+  const all = [["wide", css.slice(css.indexOf(".pc-slot::after{display:none}"), start), 14], ["narrow", narrow, 10]];
+  for (const [name, part, inside] of all) {
+    const box = ruleIn(part, ".pc-case");
+    const band = Number(/(\d+)px var\(--ps-cover\)$/.exec(px(box, "box-shadow"))[1]);
+    const pad = px(box, "padding").split(" ").map(parseFloat); // top, sides, bottom
+    assert.equal(pad[0], 5, name + ": the frame's 5 px of lines are clear above the first label");
+    assert.equal(pad[1] - band, inside, name + ": the words' room inside the white");
+    const out = parseFloat(px(ruleIn(part, ".pc-foil"), "margin").split(" ")[1]);
+    assert.equal(pad[1] + out, 5, name + ": a label's band starts at the frame's inner line");
+    const fold = ruleIn(part, ".pc-foil.pc-fold");
+    assert.equal(px(fold, "width"), "calc(100% + " + -2 * out + "px)", name + ": the fold is as wide as the labels");
+    assert.equal(px(fold, "margin"), "0 " + out + "px", name);
+  }
+  assert.equal(px(ruleIn(css, ".pc-case > .pc-foil:first-child"), "margin-top"), "0", "no margin to fall through the case's top");
+});
+
+test("Settings: a row's words and leader are centred together, so the dots stay on the words' line in a tall row", () => {
+  const rule = ruleIn(css, "#you .set-r,#you .set-col,#you .set-pic");
+  assert.equal(px(rule, "min-height"), "58px");
+  assert.equal(px(rule, "align-content"), "center");
+});

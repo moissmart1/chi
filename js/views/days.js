@@ -100,7 +100,7 @@ import { stripFor } from "../board.js";
 import { settleState } from "./slip.js";
 import { pinOn } from "./compass.js";
 import { doorPaper } from "./staycard.js";
-import { doorNow, nightsShort, nightsLong } from "../staywords.js";
+import { doorNow, nightsShort, nightsLong, withHotelBreakfast } from "../staywords.js";
 import { ownerOf } from "../check.js";
 import { mealsFor, mealNow } from "../meals.js";
 import { rateLine, houseLine, datedLine } from "../daypage.js";
@@ -151,8 +151,9 @@ const withoutLead = (html) => html.replace(LEAD, "$1$2$3").replace(LEFT, "$1$2")
 // node, and only those words change, so
 // focus, its photo, a height change under way and a screen reader are left
 // alone. Only rows that changed otherwise, or moved, are touched.
-// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same.
-const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.dataset.meal : "");
+// A meal's row (version 13: meals stand among the stops) is kept while it is drawn the same. Breakfast may have
+// two: the hotel's own (a div) and the picks (a button).
+const rowKey = (r) => (r.dataset.id ? "s:" + r.dataset.id : r.dataset.meal ? "m:" + r.tagName + ":" + r.dataset.meal : "");
 function patchRows(rows, fresh) {
   const old = new Map();
   for (const r of rows.children) if (rowKey(r)) old.set(rowKey(r), r);
@@ -422,13 +423,14 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   const slipC = el("div", "here-c");
   slip.append(slipP, slipC);
   // The door (#183 L2 C): a slip at the head of Days on arrival night, with the
-  // code, the address, Show to driver and Map. When both are due the door is
+  // code, the address, Show to driver and Map; after midnight on the later nights
+  // the same slip is the way back to the hotel. When both are due the door is
   // drawn and the notice waits (it is drawn again once the door is put away).
   const door = el("div", "door-slip");
   door.setAttribute("role", "group");
-  door.setAttribute("aria-label", "Tonight’s stay: how to get in");
   door.hidden = true;
   let doorId = ""; // the stay the door is drawn for
+  let doorKey = ""; // what Done keeps: that stay on its first night, that night after midnight (doorNow's key)
   let doorSig = "";
   const DOOR_KEY = STORAGE_PREFIX + "doorIn";
   const doorKept = () => {
@@ -438,34 +440,36 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       return "";
     }
   };
-  const doorWrite = (id) => {
+  const doorWrite = (key) => {
     try {
       if (!storage) return;
-      if (id) storage.setItem(DOOR_KEY, id);
+      if (key) storage.setItem(DOOR_KEY, key);
       else storage.removeItem(DOOR_KEY);
     } catch {
       // private mode: the slip comes back at the next open; We're in is not kept
     }
   };
   function drawDoor(s, nowMs) {
-    // This phone's We're in is kept for the stay it was tapped on; another stay clears it.
+    // This phone's Done is kept for the slip it was tapped on; another slip (a stay, a night) clears it.
     // Never on a look-only link (issue 103): it has no way in to show.
     const d = s.viewer === true ? null : doorNow(s, nowMs, { have: (x) => !!(tickets && tickets.have && tickets.have(x)), doorIn: "" });
     const kept = doorKept();
-    const shown = d && kept !== d.stay.id ? d : null;
-    if (kept && d && kept !== d.stay.id) doorWrite("");
+    const shown = d && kept !== d.key ? d : null;
+    if (kept && shown) doorWrite("");
     const owner = shown ? ownerOf(s) : false;
     const sig = shown ? JSON.stringify([shown, owner]) : "";
     if (sig === doorSig) return;
     doorSig = sig;
     doorId = shown ? shown.stay.id : "";
+    doorKey = shown ? shown.key : "";
     door.hidden = !shown;
     if (!shown) {
       door.replaceChildren();
     } else {
       const head = el("div", "door-h");
       const lead = el("span");
-      lead.append("Tonight");
+      lead.append(shown.back ? "Back to the hotel" : "Tonight");
+      door.setAttribute("aria-label", shown.back ? "Back to the hotel: address and map" : "Tonight’s stay: how to get in");
       const nm = typeof shown.stay.name === "string" ? shown.stay.name.trim() : "";
       head.append(lead, el("strong", "", nm));
       const nights = nightsShort(shown.night);
@@ -478,7 +482,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (!doorId) return;
     const t = ev.target;
     if (t.closest(".door-in")) {
-      doorWrite(doorId);
+      doorWrite(doorKey);
       drawDoor(store.state, clock.now());
     } else if (t.closest(".door-card")) onStay(doorId, t.closest(".door-card"));
     else if (t.closest(".door-k1")) onDoorDriver(doorId, t.closest(".door-k1"));
@@ -1731,8 +1735,9 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
         model.me = s.me;
       }
       // The meal line (option B): the day's three meals from the Meals tab, and
-      // which is next on today's ticket (moves twice a day at most).
-      const meals = viewer ? null : mealsFor(s.meals, day.date);
+      // which is next on today's ticket (moves twice a day at most). The hotel's free
+      // breakfast stands first, read from the note of the stay slept in the night before.
+      const meals = viewer ? null : withHotelBreakfast(mealsFor(s.meals, day.date), stays, day.date);
       if (meals) {
         model.meals = meals;
         model.mealNow = mealNow(state, now.minutes);

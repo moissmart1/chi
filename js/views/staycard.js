@@ -188,7 +188,7 @@ export function doorPaper(stay, entry, owner = false) {
   const foot = el("div", "door-foot");
   const card = el("button", "door-card");
   card.type = "button";
-  card.append("Phone, booking: ", el("u", "", "Hotel card"));
+  card.append("Compass, phone, booking: ", el("u", "", "Hotel card"));
   const inKey = el("button", "door-in");
   inKey.type = "button";
   inKey.setAttribute("aria-label", "Done");

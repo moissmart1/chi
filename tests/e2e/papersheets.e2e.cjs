@@ -364,6 +364,16 @@ for (const width of [390, 375, 320]) {
       assert.deepEqual(r.show, [true, rgbOf(TODAY_INK)], "Show ticket: a pill filled in the ink");
       assert.ok(r.rows.length > 0 && r.rows.every((c) => c === "rgba(0, 0, 0, 0)"), "the other tickets are rows on the sheet: " + r.rows);
       assert.equal(r.rowLeaders, true, "each row a leader to its time");
+      // The frame's top lines show over the first label, and the words stand clear of the cover band.
+      const fit = await page.evaluate(() => {
+        const box = document.querySelector("#vTickets .pc-case"), cs = getComputedStyle(box), b = box.getBoundingClientRect();
+        const band = Math.max(...[...cs.boxShadow.matchAll(/0px 0px 0px (\d+)px/g)].map((m) => Number(m[1])));
+        const left = (s) => document.querySelector(s).getBoundingClientRect().left - b.left - band;
+        return { pad: cs.paddingTop, label: box.querySelector(".pc-foil").getBoundingClientRect().top - b.top, name: left("#vTickets .pc-title"), row: left("#vTickets .pc-pk .pc-nt") };
+      });
+      assert.equal(fit.pad, "5px");
+      assert.ok(Math.abs(fit.label - 5) < 0.6, "the first label starts below the frame's lines: " + JSON.stringify(fit));
+      assert.ok(fit.name >= 9.5 && fit.row >= 9.5, "the words are 10 px or more inside the white: " + JSON.stringify(fit));
       const fades = await faded(page, "#vTickets .pc-pk");
       assert.deepEqual(fades, [], "no ticket faded");
       clean(await audit(page, "#vTickets .pc"), "Tickets");
@@ -410,6 +420,18 @@ for (const width of [390, 375, 320]) {
       assert.ok(r.length >= 6);
       assert.deepEqual([...new Set(r.map((x) => x.bg))], [SHEET], "rows on the ivory sheet");
       assert.deepEqual([...new Set(r.map((x) => x.leader))], [true], "a dotted leader from each name to its value");
+      // A row with one line of words: its dots end by the words' own line, not at the foot of the row. The dots' box is
+      // worked out from the row's first track (a ::before has no rect of its own).
+      const dots = await page.evaluate(() => [...document.querySelectorAll("#you .set-r:not(.set-col)")].filter((x) => x.getClientRects().length && !x.querySelector("small")).map((x) => {
+        const cs = getComputedStyle(x), px = (v) => parseFloat(v) || 0, r = x.getBoundingClientRect();
+        const tracks = cs.gridTemplateRows.split(" ").map(px), inner = r.height - px(cs.borderTopWidth) - px(cs.borderBottomWidth) - px(cs.paddingTop) - px(cs.paddingBottom);
+        const spare = inner - tracks.reduce((a, b) => a + b, 0);
+        const line = document.createRange();
+        line.selectNodeContents(x.querySelector(":scope > span"));
+        return { id: x.id, gap: r.top + px(cs.borderTopWidth) + px(cs.paddingTop) + spare / 2 + tracks[0] - px(getComputedStyle(x, "::before").marginBottom) - line.getClientRects()[0].bottom };
+      }));
+      assert.ok(dots.length >= 1, "there is a row with one line of words");
+      assert.deepEqual(dots.filter((d) => !(d.gap > -8 && d.gap < 2)), [], "the dots are level with the words");
       const card = await page.evaluate(() => { const c = getComputedStyle(document.querySelector("#you .set")); return { bg: c.backgroundColor, frame: c.boxShadow, spot: getComputedStyle(document.getElementById("you")).getPropertyValue("--spot").trim() }; });
       assert.equal(card.spot.toUpperCase(), TODAY_INK, "Settings prints in today's ink (day 3)");
       assert.match(card.frame, new RegExp(rgbOf(TODAY_INK).replace(/[()]/g, "\\$&")), "the card's frame in today's ink");

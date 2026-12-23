@@ -16,13 +16,24 @@
 //   check-in stay (issue 136), or null when the stay is not self check-in.
 // - doorNow(s, nowMs, { have, doorIn }): the arrival-night door (#183): the
 //   stay whose first night this is, and how to get in, from 15:00 (or sooner
-//   once the day's last ticket of this person's is used) to 04:00. null
-//   otherwise, and after We're in on this phone (doorIn = that stay's id).
+//   once the day's last ticket of this person's is used) to 04:00. After
+//   midnight on every later night of a stay (its last night's too), the way
+//   back to it, to 04:00 (back: true). null otherwise, and after Done on this
+//   phone (doorIn = that slip's key: the stay's id on the first night, else
+//   the stay's id and the night, so the next night has its own).
+// - hotelBreakfast(stay, date): the hours of the hotel's free breakfast that
+//   day, { from: "06:45", to: "09:15" }, read strictly from the stay's note
+//   ("Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45."), or null
+//   when any part of that sentence is not understood.
+// - withHotelBreakfast(meals, stays, date): the day's meals (js/meals.js
+//   mealsFor, or null) with that breakfast first, from the stay slept in the
+//   night before; as they were when there is none, or the Sheet's own row
+//   already says how that breakfast stands.
 // night is js/plan.js nightOf's { total, n, state }.
 
 import { APP_NAME } from "./config.js";
 import { dayHead } from "./format.js";
-import { NIGHT_ENDS_MIN, dayBefore, tripNow, arrivalStay, nightOf } from "./plan.js";
+import { NIGHT_ENDS_MIN, dayBefore, tripNow, arrivalStay, stayFor, nightOf } from "./plan.js";
 import { passCase } from "./passcase.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -138,6 +149,47 @@ export function entryWords(stay, today, minutes) {
   return { when, head, code: big, how, long: [...big].length > ENTRY_LONG, none: "", foot: ENTRY_KEPT };
 }
 
+// ---- the hotel's breakfast ----
+const DAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const DAY_WORD = "(?:" + DAY_NAMES.map((d) => d.slice(0, 3) + "(?:" + d.slice(3) + ")?").join("|") + ")";
+const TO = "(?:\\s*[–-]\\s*|\\s+to\\s+)";
+const HOUR = "((?:[01]?\\d|2[0-3]):[0-5]\\d)";
+const HOURS_RE = new RegExp("^(?:daily|every day|(" + DAY_WORD + ")(?:" + TO + "(" + DAY_WORD + "))?)\\s+" + HOUR + TO + HOUR + "$", "i");
+const BREAKFAST_FROM = 4 * 60;
+const BREAKFAST_TO = 12 * 60;
+
+export function hotelBreakfast(stay, date) {
+  if (typeof date !== "string" || !DATE_RE.test(date)) return null;
+  const said = str(stay && stay.note).split(/\bbreakfast included\b/i);
+  if (said.length !== 2) return null; // not said, or said twice
+  const sentence = said[1].replace(/^\s*:/, "").split(/\.(?=\s|$)/)[0];
+  const [y, m, d] = date.split("-").map(Number);
+  const today = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday is 0
+  const dayNo = (w) => DAY_NAMES.findIndex((n) => n.startsWith(w.slice(0, 3).toLowerCase()));
+  const mins = (t) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]);
+  const mine = [];
+  for (const part of sentence.split(",")) {
+    const p = HOURS_RE.exec(part.trim());
+    if (!p) return null;
+    const [from, to] = [mins(p[3]), mins(p[4])];
+    if (from >= to || from < BREAKFAST_FROM || to > BREAKFAST_TO) return null;
+    const first = p[1] ? dayNo(p[1]) : 0;
+    const last = p[2] ? dayNo(p[2]) : p[1] ? first : 6;
+    // Sat to Mon runs over the week's end.
+    if (first <= last ? first <= today && today <= last : today >= first || today <= last) mine.push({ from: p[3].padStart(5, "0"), to: p[4].padStart(5, "0") });
+  }
+  return mine.length === 1 ? mine[0] : null;
+}
+
+export function withHotelBreakfast(meals, stays, date) {
+  const own = Array.isArray(meals) ? meals.find((e) => e && e.meal === "breakfast") : null;
+  if (own && own.status) return meals;
+  const host = typeof date === "string" && DATE_RE.test(date) ? stayFor((Array.isArray(stays) ? stays : []).filter(Boolean), dayBefore(date)) : null;
+  const hours = host ? hotelBreakfast(host, date) : null;
+  if (!hours) return meals;
+  return [{ meal: "breakfast", status: "included", time: "At the hotel, " + hours.from + " to " + hours.to, name: "", picks: [] }, ...(meals || [])];
+}
+
 // ---- the door (#183 L2 C) ----
 export const DOOR_FROM_MIN = 15 * 60;
 
@@ -156,16 +208,22 @@ function ticketsDone(s, nowMs, have, date) {
   return !ahead && (c.earlier || []).some((t) => mineToday(t, date));
 }
 
-// -> { stay, entry, night } | null. entry: entryWords for a self check-in stay
-// (a front-desk stay: null). Before 04:00 the night is the day before's, as
-// entryWords has it. Pure: callers pass the instant and what is on this phone.
+// -> { stay, entry, night, back, key } | null. entry: entryWords for a self
+// check-in stay (a front-desk stay: null). Before 04:00 the night is the day
+// before's, as entryWords has it. back: the way back after midnight, not the
+// arrival. key: what Done keeps. Pure: callers pass the instant and what is on
+// this phone.
 export function doorNow(s, nowMs, { have = () => false, doorIn = "" } = {}) {
   if (!s || s.status !== "ready") return null;
   const now = tripNow(s, nowMs);
   const late = now.minutes < NIGHT_ENDS_MIN;
-  const stay = arrivalStay(s, late ? dayBefore(now.date) : now.date);
+  const tonight = late ? dayBefore(now.date) : now.date;
+  const arrival = arrivalStay(s, tonight);
+  const back = !arrival && late;
+  const stay = arrival || (back ? stayFor((Array.isArray(s.stays) ? s.stays : []).filter(Boolean), tonight) : null);
   if (!stay || typeof stay.id !== "string" || !stay.id) return null;
-  if (doorIn && doorIn === stay.id) return null;
+  const key = back ? stay.id + "@" + tonight : stay.id;
+  if (doorIn && doorIn === key) return null;
   if (!late && now.minutes < DOOR_FROM_MIN && !ticketsDone(s, nowMs, have, now.date)) return null;
-  return { stay, entry: entryWords(stay, now.date, now.minutes), night: nightOf(stay, { today: now.date, minutes: now.minutes }) };
+  return { stay, entry: entryWords(stay, now.date, now.minutes), night: nightOf(stay, { today: now.date, minutes: now.minutes }), back, key };
 }

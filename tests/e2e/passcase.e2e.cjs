@@ -433,13 +433,60 @@ cases.push({
   async run({ page }) {
     await ready(page, { tickets: false, items: null });
     await goTickets(page);
-    await expectText(page, "#pcWin .pc-none", "No tickets on any stop yet.Open a stop, tap Edit, then add it under Ticket.");
+    await expectText(page, "#pcWin .pc-none", "No tickets yet.To add a ticket picture, open a stop, tap Edit, then add it under Ticket.");
     assert.equal(await page.$("#pcShow"), null);
     assert.equal(await page.$(".pc-slots"), null);
     assert.equal(await page.$("#pcSlip"), null, "nothing open in Before: no slip");
     assert.equal(await visible(page, "#ticketsN"), false);
     assert.equal(await page.$(".pc-come"), null, "nothing to come: no count");
     await shot(page, "phone-empty.png");
+  },
+});
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  cases.push({
+    name: "a booking and no ticket picture, at " + viewport.width + ": Tickets names the booking and Show booking opens it in one tap, with no signal",
+    viewport,
+    async run({ page }) {
+      const backend = await caseBackend({ tickets: false, items: null });
+      assert.equal((await backend.call("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "MIKA" } })).ok, true);
+      await ready(page, { backend });
+      backend.failWith = "network";
+      await page.context().setOffline(true);
+      await goTickets(page);
+      await expectText(page, ".pc-case > .pc-foil", "Next bookingToday");
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#pcWin .pc-none > *")].map((n) => n.textContent)), ["Dinner", "Sat Dec 12 · 19:00", "Booking ref TEST-0412 · under MIKA"]);
+      await expectText(page, ".pc-say", "To add a ticket picture, open a stop, tap Edit, then add it under Ticket.");
+      assert.equal(await page.$("#pcShow"), null, "no Show ticket");
+      assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
+      assert.deepEqual((await tapTargets(page, "#vTickets button")).small, [], "every control at least 44 px each way");
+      await shot(page, "next-booking-" + viewport.width + ".png");
+      await page.click('.pc-show[data-act="booking"]');
+      await atRest(page, "#bks", { message: "the booking sheet opens" });
+      assert.match(await text(page, "#bks"), /TEST-0412/);
+      await page.click("#bksDone");
+      await atRest(page, "#bks", { open: false });
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "booking", "focus back on Show booking");
+      await page.context().setOffline(false);
+    },
+  });
+}
+
+cases.push({
+  name: "tonight's booking stands over a ticket for a later day; two hours after its time it goes",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const at = Date.parse("2037-12-12T18:30:00-06:00"); // the day's tickets are behind; Dinner is a booking at 19:00
+    const backend = await ready(page, { nowMs: at });
+    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await goTickets(page);
+    const foils = () => page.evaluate(() => [...document.querySelectorAll(".pc-case > .pc-foil")].slice(0, 2).map((f) => f.textContent));
+    assert.deepEqual(await foils(), ["Next bookingToday", "Next ticketSun Dec 13"]);
+    assert.equal(await page.evaluate(() => document.querySelector(".pc-case > .pc-win .pc-none b").textContent), "Dinner");
+    await expectText(page, "#pcWin .pc-title", "Limited express to Nara");
+    await shot(page, "booking-first.png");
+    await advance(page, backend, 150 * 60 * 1000); // 21:00
+    await until(async () => (await foils())[0] === "Next ticketNothing left today", "the booking is over");
   },
 });
 

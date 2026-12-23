@@ -29,6 +29,11 @@ test("not due: the mark is today, or off", () => {
   assert.equal(punchDue(seedState(), DAY2, { ...OK, mark: "off" }), false);
 });
 
+test("not due before 04:00: it is still last night; from 04:00 the first open plays it", () => {
+  for (const hm of ["00:00", "00:20", "03:59"]) assert.equal(punchDue(seedState(), jp("2037-12-11T" + hm), OK), false, hm);
+  assert.equal(punchDue(seedState(), jp("2037-12-11T04:00"), OK), true);
+});
+
 test("not due: another tab, the rail off today, something up, a demo, Reduce Motion", () => {
   for (const tab of ["money", "tickets", "before", null]) assert.equal(punchDue(seedState(), DAY2, { ...OK, tab }), false, tab);
   assert.equal(punchDue(seedState(), DAY2, { ...OK, dayShown: 0 }), false, "rail on yesterday");

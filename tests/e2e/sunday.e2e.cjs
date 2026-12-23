@@ -517,6 +517,25 @@ cases.push({
 });
 
 cases.push({
+  name: "after midnight Days opens with no edition over it and the way back to the hotel at its head; the first open after 04:00 brings the edition",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const at = ct("2037-12-12T00:20:00");
+    const be = makeBackend(WITH_PLAN, { now: at });
+    await open(page, { backend: be, tab: "days", nowMs: at, storage: { "chi.punch": "", "chi.where": "off" } });
+    await started(page);
+    await advance(page, be, 1000);
+    assert.equal(await page.evaluate(() => !!document.getElementById("edition")), false, "no edition at 00:20");
+    assert.equal(await page.evaluate(() => (document.querySelector(".door-slip:not([hidden]) .door-h span") || {}).textContent), "Back to the hotel");
+    await advance(page, be, 4 * 3600000);
+    await page.reload();
+    await started(page);
+    await page.clock.runFor(1);
+    await until(() => page.evaluate(() => !!document.getElementById("edition")), "the edition comes at 04:20");
+  },
+});
+
+cases.push({
   name: "the edition ends at once on a tap anywhere, and with Reduce Motion it is in its end state at once, nothing longer than 150 ms",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
