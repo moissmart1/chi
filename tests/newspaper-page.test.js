@@ -162,6 +162,9 @@ test("the next stop says how its ticket or booking stands, as every other stop d
   assert.equal(mark({ kind: "pics", label: "Ticket", saved: false }), "Ticket · needs signal once");
   assert.equal(mark({ kind: "pics", label: "Ticket", saved: true, whose: { kind: "none", seat: "", count: 0 } }), "None for you yet");
   assert.equal(mark({ kind: "bk", bk: { n: 0, saved: true, ref: "TEST34", name: "" } }), "Booked · TEST34");
+  assert.equal(mark({ kind: "bk", other: "Aron", bk: { n: 0, saved: true, ref: "TEST34", name: "" } }), "Aron’s booking · TEST34");
+  assert.equal(mark({ kind: "bk", other: "Aron", bk: { n: 2, saved: true, ref: "", name: "" } }), "Aron’s booking · 2 pages");
+  assert.equal(mark({ kind: "bk", other: "Aron", bk: { n: 0, saved: true, ref: "", name: "" } }), "Aron’s booking");
   assert.equal(mark({ kind: "bk", later: "boarding", bk: { n: 0, saved: true, ref: "", name: "" } }), "Boarding pass comes at check-in");
 });
 

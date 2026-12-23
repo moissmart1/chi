@@ -485,4 +485,30 @@ cases.push({
   },
 });
 
+cases.push({
+  name: "a booking for one traveller says whose on another's phone, on the row, the stop's page and the sheet; on their own it reads Booked",
+  viewport: SIZES[1].viewport,
+  async run({ page, newPhone }) {
+    const backend = await booked();
+    await as(backend, "updateStop", { id: DINNER, patch: { tkPeople: "Aron" } });
+    await ready(page, { backend, own: "Mika" });
+    await expectText(page, row(DINNER) + " .tk-mark", "Aron’s booking · TEST6K");
+    await openStop(page, DINNER);
+    await expectText(page, sp(DINNER) + " .r-bk", "Aron’s bookingTEST6K›");
+    assert.equal(await page.getAttribute(sp(DINNER) + " .r-bk", "aria-label"), "Aron’s booking, reference TEST6K. Open");
+    await expectText(page, sp(DINNER) + " .r-tk0n", "This is Aron’s booking. Yours is in your own email.");
+    await page.click(sp(DINNER) + " .r-bk");
+    await sheetUp(page);
+    await expectText(page, "#bks .r-tk0n", "This is Aron’s booking. Yours is in your own email.");
+    assert.deepEqual(await noSideways(page), { doc: true, rail: true, sheet: [] });
+
+    const own = await newPhone();
+    await ready(own, { backend, own: "Aron" });
+    await expectText(own, row(DINNER) + " .tk-mark", "Booked · TEST6K");
+    await openStop(own, DINNER);
+    await expectText(own, sp(DINNER) + " .r-bk", "BookingTEST6K›");
+    assert.equal(await own.evaluate((s) => document.querySelectorAll(s + " .r-tk0n").length, sp(DINNER)), 0);
+  },
+});
+
 module.exports = cases;

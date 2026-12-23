@@ -114,7 +114,7 @@ import { sealFor } from "./nextticket.js";
 import { halftone } from "./halftone.js";
 import { stopNugget } from "../nuggets.js";
 import { detailShown } from "../tickets.js";
-import { bagsFor, cutoffs } from "../flightbags.js";
+import { bagsFor, cutoffs, flightNoOf } from "../flightbags.js";
 import { boxLabel } from "../meals.js";
 import { photoCredit } from "../photocredit.js";
 import { dayKicker, daySentence, dayFacts, daySlots, mealRow, leaveParts, titleRoute, dayParts, DAY_PARTS, welcomeLine } from "../daypage.js";
@@ -237,7 +237,9 @@ export function stopPageEl(stop, model) {
   // A real ticket still to come: its empty place where Show ticket will stand, and a sentence.
   if (tix && tix.later && LATER[tix.later]) box.append(...laterPlace(tix.later));
   // The booking's slip (the Days view opens the booking sheet).
-  if (tix && tix.bk) box.append(slip(tix.bk));
+  if (tix && tix.bk) box.append(slip(tix.bk, tix.other));
+  // Not this traveller's booking: where their own is. Not .r-why, which the Days view shows on one page only.
+  if (tix && tix.bk && tix.other) box.append(el("p", "r-tk0n", otherSay(stop, tix.other)));
   // What the Sheet says, as a list of facts.
   const facts = el("dl", "sp-facts");
   const fact = (k, v) => {
@@ -270,21 +272,30 @@ export function stopPageEl(stop, model) {
     const lost = el("button", "r-lost sp-lost");
     lost.type = "button";
     const spot = str(model.outSpot);
-    lost.setAttribute("aria-label", meetAt(spot) + "Lost? Send this to the chat");
-    lost.append(el("b", "", "Lost?"), " " + meetAt(spot), el("u", "", "Send this to the chat"));
-    box.append(lost);
+    lost.setAttribute("aria-label", meetAt(spot) + LOST_ARIA);
+    lost.append(el("b", "", "Lost?"), " " + meetAt(spot), el("u", "", "Send the meeting place"));
+    box.append(lost, el("p", "r-tk0n", "This sends the stop’s name, time and meeting place. It does not send where you are."));
   }
   return box;
 }
 
 const pagesWord = (n) => (n === 1 ? "1 page" : n + " pages");
 
+// The sentence for a booking that is another traveller's (name), on the stop's page and the booking sheet.
+export const otherSay = (stop, name) =>
+  "This is " + name + "’s booking. Yours is in your own email" + (flightNoOf(stop) ? " or the airline’s app." : ".");
+
+// Lost?'s name for a screen reader: what it sends, and what it does not.
+const LOST_ARIA = "Lost? Send the meeting place. It does not send where you are.";
+
 // The mark under a booking alone (version 13: a small outlined mark): its number
 // ("Booked · TEST6K"), else its pages ("Booked · 2 pages", "needs signal once"
-// while one is not on this phone), else "Booked".
-function bookingLine(bk) {
+// while one is not on this phone), else "Booked". Another traveller's (other):
+// "Aron’s booking" in place of "Booked".
+function bookingLine(bk, other = "") {
   const fx = el("div", "r-fx tk-mark bk-mark");
-  const words = bk.ref ? "Booked · " + bk.ref : bk.n ? "Booked · " + pagesWord(bk.n) : "Booked";
+  const lead = other ? other + "’s booking" : "Booked";
+  const words = bk.ref ? lead + " · " + bk.ref : bk.n ? lead + " · " + pagesWord(bk.n) : lead;
   fx.append(el("span", "", words + (bk.n && !bk.saved ? " · needs signal once" : "")));
   return fx;
 }
@@ -316,13 +327,14 @@ function laterPlace(later) {
 }
 
 // The slip of the reservation pad on an open stop (the Days view opens the booking sheet).
-function slip(bk) {
+function slip(bk, other = "") {
   const b = el("button", "r-bk");
   b.type = "button";
   const pages = bk.n ? pagesWord(bk.n) : "";
-  b.setAttribute("aria-label", "Booking" + (bk.ref ? ", reference " + bk.ref : bk.name ? ", under " + bk.name : "") + (pages ? ", " + pages : "") + ". Open");
+  const what = other ? other + "’s booking" : "Booking";
+  b.setAttribute("aria-label", what + (bk.ref ? ", reference " + bk.ref : bk.name ? ", under " + bk.name : "") + (pages ? ", " + pages : "") + ". Open");
   const m = el("span", "r-bk-m");
-  m.append(el("small", "", "Booking"), el("b", "", bk.ref || bk.name || "Confirmation"));
+  m.append(el("small", "", what), el("b", "", bk.ref || bk.name || "Confirmation"));
   b.append(m, el("i", "", !bk.n ? "›" : !bk.saved ? "needs signal ›" : pages + " ›"));
   return b;
 }
@@ -340,7 +352,7 @@ function slip(bk) {
 // never only that the stop is no longer next: a late flight keeps its seat (review item 1, 2026-12-22).
 function markLine(tix) {
   const used = tix.used === true;
-  if (tix.kind === "bk") return tix.later && LATER[tix.later] ? laterLine(tix.later) : bookingLine(tix.bk);
+  if (tix.kind === "bk") return tix.later && LATER[tix.later] ? laterLine(tix.later) : bookingLine(tix.bk, tix.other);
   const fx = el("div", "r-fx tk-mark");
   const w = tix.whose;
   const k = w ? w.kind : "";
@@ -549,10 +561,10 @@ function row(stop, model) {
     const lost = el("button", "r-lost");
     lost.type = "button";
     const spot = str(model.outSpot);
-    lost.setAttribute("aria-label", meetAt(spot) + "Lost? Send this to the chat");
+    lost.setAttribute("aria-label", meetAt(spot) + LOST_ARIA);
     const sp = el("span", "");
     sp.append(el("strong", "", spot ? "Meet at " + spot : ""), el("small", "", "Lost? "));
-    sp.lastChild.append(el("u", "", "Send this to the chat"));
+    sp.lastChild.append(el("u", "", "Send the meeting place"));
     lost.append(sp);
     r.classList.add("has-lost");
     r.append(lost);

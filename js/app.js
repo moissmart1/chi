@@ -55,7 +55,7 @@ import { createUpdater, otherVersionIn } from "./update.js";
 import { APP_VERSION } from "./config.js";
 import { isWide, onWide } from "./shape.js";
 import { createWhere } from "./where.js";
-import { createKeep, fetchMissing, isFetching, ticketMark, stayMark, whoseOf, sameName, fetchesAll, pruneKeep, readKept } from "./tickets.js";
+import { createKeep, fetchMissing, isFetching, ticketMark, stayMark, whoseOf, bookingOnly, sameName, fetchesAll, pruneKeep, readKept } from "./tickets.js";
 import { createPhotoKeep } from "./photokeep.js";
 import { createPhotoDesk, INDEX_STALE_MS, PHOTO_BACKGROUND_ACTIONS } from "./photos.js";
 import { mountPhotoDesk } from "./views/photodesk.js";
@@ -1367,7 +1367,11 @@ function start() {
     const people = (s.people || []).filter((p) => p && typeof p.name === "string");
     const me = typeof s.me === "string" ? s.me : "";
     const w = whoseOf(stop, (s.tickets || []).filter((t) => t && t.stop === stop.id), me, people.map((p) => p.name));
-    if (!w) return m;
+    if (!w) {
+      // A booking for one traveller, seen on another's phone: whose it is.
+      const only = m.kind === "bk" ? bookingOnly(stop, people.map((p) => p.name)) : "";
+      return only && me && !sameName(only, me) ? { ...m, other: only } : m;
+    }
     const out = { ...m, whose: { kind: w.kind, seat: w.seat, count: w.count } };
     if (w.kind === "mine") {
       const p = people.find((x) => sameName(x.name, me));
