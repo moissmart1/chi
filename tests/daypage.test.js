@@ -153,6 +153,14 @@ test("a meal with a stop of its own: hidden once that stop is booked, else it fo
   assert.deepEqual(order([st("a", "17:00", "Dinnerware market"), st("b", "21:00", "Walk")]), ["a", "dinner", "b"]);
   assert.deepEqual(order([st("a", "21:00", "Dinnerware market")]), ["dinner", "a"], "another word is not the meal's");
   assert.deepEqual(order([st("x", "09:00", "Dinner out", { deleted: true }), st("a", "21:00", "Walk")]), ["x", "dinner", "a"], "a removed stop is not the meal's");
+  // Beside the meal is not the meal: the booked club never hides the suggestions, nor holds them.
+  for (const title of ["Jazz after dinner", "Walk before dinner", "After-dinner jazz", "Drinks before our dinner"]) {
+    assert.deepEqual(order([st("a", "21:00", title, { booked: true })]), ["dinner", "a"], title);
+  }
+  assert.deepEqual(order([st("a", "18:00", "Walk before dinner"), st("b", "19:30", "Dinner out"), st("c", "21:30", "Jazz after dinner", { booked: true })]), ["a", "b", "dinner", "c"]);
+  for (const title of ["New Year’s Eve dinner: Grill", "Dinner before the show", "After dinner: a second dinner"]) assert.deepEqual(order([st("a", "20:00", title, { booked: true })]), ["a"], title);
+  // Several: a booked one wins, whichever comes first.
+  assert.deepEqual(order([st("a", "18:00", "Dinner ideas"), st("b", "20:00", "Dinner: Made-up Grill", { booked: true })]), ["a", "b"]);
   // A status entry (with the room) stays at its hour.
   assert.deepEqual(order([st("a", "20:00", "Dinner out", { booked: true })], [{ meal: "dinner", status: "included", time: "", picks: [] }]), ["dinner", "a"]);
   // The suggestions stay in their stop's part of the day, never parted from it.
