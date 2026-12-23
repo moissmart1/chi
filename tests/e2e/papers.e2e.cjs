@@ -202,7 +202,7 @@ module.exports = [
     // A field tells of its change as it loses the focus, in the middle of the tap: keys drawn again there lose it.
     name: "after typing in a document's fields the first tap works: a kind key, Delete, Save",
     async run({ page }) {
-      const backend = await papersBackend({ papers: [{ id: "paperESIM001", kind: "esim", title: "eSIM", note: "Scan it when we land" }] });
+      const backend = await papersBackend({ papers: [{ id: "paperESIM001", kind: "esim", title: "eSIM", note: "Scan it when we land", pics: [{ who: "Mika" }] }] });
       await ready(page, { backend });
       await goTickets(page);
       await openPapers(page);
