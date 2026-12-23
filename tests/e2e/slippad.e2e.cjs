@@ -7,7 +7,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("fs");
-const { tok, SEED, makeBackend, open, advance, until, text, expectText, visible, touchBoxes } = require("./helpers.cjs");
+const { tok, SEED, makeBackend, open, advance, until, text, expectText, visible, touch, touchBoxes } = require("./helpers.cjs");
 
 const SHOTS = require("./shots.cjs")("picks");
 // A part 3 token as the To-do view prints it (css/paper-sheets.css; the view carries today's ink in --spot).
@@ -405,6 +405,14 @@ module.exports = [
       await page.dispatchEvent(row(4) + " .bw-tick", "click");
       await until(() => page.$(row(4) + ".is-landed .rv-stub .bw-seal"), "the landed slip has its counterfoil");
       await expectText(page, row(4) + " .rv-no", "No.04");
+      // Its head is print now, not a key: a finger on it does nothing, so its height is nobody's touch area.
+      const head = row(4) + " .bw-b";
+      assert.deepEqual(await page.$eval(head, (e) => [e.tagName, e.tabIndex, e.getAttribute("role"), e.closest("[data-act]") === null]), ["DIV", -1, null, true]);
+      const drawn = () => page.evaluate(() => document.getElementById("bwOpen").outerHTML);
+      await page.locator(head).scrollIntoViewIfNeeded();
+      const still = await drawn();
+      await touch(page, head);
+      assert.equal(await drawn(), still, "a tap on the stamped row changes nothing");
       await until(() => page.evaluate((s) => { const p = document.querySelector(s); return p && !p.hidden; }, row(4) + " .bw-pl"), "the pending line");
       await page.waitForTimeout(400);
       assert.deepEqual(await fits(page), []);
