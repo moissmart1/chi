@@ -678,7 +678,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 :is(.st-day,.st-at-h) i,.st-f,.st-sw i{font:var(--t-detail)}
 .st-f #stWhat{font-size:17px;font-weight:600}
 .st-f :is(input,textarea){font-family:var(--f);font-weight:400;border-width:1px}
-.st-btns button{height:44px;font:var(--t-key)}
+.st-btns button,#stDiscard{height:44px;font:var(--t-key)}
 .bks-hk,.bks-slip .rv-no{font:600 15px/1.38 var(--f)}
 .bks-t{font:var(--t-name)}
 .bks-f dt,.bks-say span,.bks-cap,.bks-cap span,.bks-kept,.bks-kept b{font:var(--t-detail)}
