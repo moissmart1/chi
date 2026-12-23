@@ -47,6 +47,10 @@
 //   here" (onAdd(stopId, button): the app opens Edit at the Ticket part). In
 //   a pocket it is a dashed slot. A tap on either opens the stub (onTicket),
 //   which says where the real ticket is (js/views/stub.js).
+// - A booking alone (passCase's booking) is named here too: with no ticket to
+//   come it stands where the next ticket would (Next booking: its name, day and
+//   time, ref, and Show booking, onBooking); when it comes before the next
+//   ticket (bookingFirst) it stands over it.
 // - Papers for the whole trip (issue #94): once the backend
 //   sends papers (store.state.papersReady), a line in the foot, Documents for
 //   the whole trip · N · Open (onPapers(button): the app shows the papers sheet,
@@ -92,6 +96,8 @@ const LATER = {
   pickup: { en: "Ticket to collect", st: "Not in " + APP_NAME + ". You collect it there", winEn: "At the counter", aria: "Ticket to collect, not in " + APP_NAME, where: "You collect it at the counter", say: "Show it at the counter there.", add: "Add a screenshot here ›" },
   later: { en: "Ticket", st: "Not in " + APP_NAME + " yet", winEn: "Not yet", aria: "Ticket, not in " + APP_NAME + " yet", where: "It has not come yet", say: "", add: "Add it here ›" },
 };
+// How to add a ticket, while no stop has one.
+const ADD_HOW = "To add a ticket picture, open a stop, tap Edit, then add it under Ticket.";
 export const laterWords = (k) => LATER[k] || LATER.later;
 
 // A ticket in Earlier today that may still be needed (a late flight, a show that starts late): whose it is and the
@@ -492,6 +498,24 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     return out;
   }
 
+  // The next booking (a stop with a booking and no ticket): its name, when, its ref, and the key that
+  // opens its booking sheet.
+  function bookingEls(k, today) {
+    const day = dayHead(k.date, []).en;
+    const win = el("div", "pc-win");
+    const box = el("div", "pc-none");
+    box.append(el("b", "", k.title), el("span", "", [day, k.time].filter(Boolean).join(" · ")));
+    const ref = [k.ref ? "Booking ref " + k.ref : "", k.name ? "under " + k.name : ""].filter(Boolean).join(" · ");
+    if (ref) box.append(el("span", "", ref));
+    win.append(box);
+    const show = button("pc-show");
+    show.dataset.act = "booking";
+    show.dataset.id = k.id;
+    show.setAttribute("aria-label", "Show booking: " + (k.title || "the booking"));
+    show.append(el("span", "", "Show booking"));
+    return { head: foil("Next booking", k.date === today ? "Today" : day), win, show };
+  }
+
   // Copy: the reference on the clipboard, "Copied ✓" for 2 s.
   async function copyRef(b) {
     const t = (store.state.stops || []).find((x) => x && x.id === b.dataset.id);
@@ -526,11 +550,15 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
     nodes.push(bar);
 
     const box = el("div", "pc-case");
+    // A booking before the next ticket stands over it: a ticket for a later day never hides tonight's booking.
+    const bk = c.booking && (!c.next || c.bookingFirst) ? bookingEls(c.booking, c.date) : null;
+    if (bk && c.next) box.append(bk.head, bk.win, bk.show);
     const top = foil("Next ticket", "");
-    // With nothing left today, never "Today · 0 left" over a later day's ticket (#168).
-    top.lastChild.append(!c.tickets ? "Today" : c.todayLeft ? "Today · " + c.todayLeft + " left" : "Nothing left today");
-    box.append(top);
-    const win = el("div", "pc-win");
+    // With nothing left today, never "Today · 0 left" over a later day's ticket (#168); under a booking that is
+    // still to come today, never "Nothing left today": the ticket's own day.
+    top.lastChild.append(!c.tickets ? "Today" : c.todayLeft ? "Today · " + c.todayLeft + " left" : bk && c.next && c.booking.date === c.date ? dayHead(c.next.date, []).en : "Nothing left today");
+    if (c.next || !bk) box.append(top);
+    const win = bk && !c.next ? bk.win : el("div", "pc-win");
     win.id = "pcWin";
     if (c.next && c.next.later) {
       win.append(windowTicket(c.next, c.date));
@@ -550,9 +578,12 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       if (sw) show.append(el("i", "", sw));
       show.setAttribute("aria-label", "Show ticket: " + (c.next.title || "the next ticket") + whoseWords(c.next));
       box.append(show);
+    } else if (bk) {
+      box.append(bk.head, win, bk.show);
+      if (!c.tickets) box.append(el("p", "pc-say", ADD_HOW));
     } else {
       const none = el("div", "pc-none");
-      if (!c.tickets) none.append(el("b", "", "No tickets on any stop yet."), el("span", "", "Open a stop, tap Edit, then add it under Ticket."));
+      if (!c.tickets) none.append(el("b", "", "No tickets yet."), el("span", "", ADD_HOW));
       else none.append(el("b", "", "No ticket still to come."), el("span", "", emptyWindowWords(c)));
       win.append(none);
       box.append(win);
@@ -616,6 +647,7 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
       else if (spot.act === "papers") target = section.querySelector("#ppSlip");
       else if (spot.act === "stay") target = section.querySelector('[data-act="stay"]');
       else if (spot.id) target = section.querySelector('[data-act="' + spot.act + '"][data-id="' + CSS.escape(spot.id) + '"]') || section.querySelector('[data-id="' + CSS.escape(spot.id) + '"]');
+      if (!target && spot.act === "booking") target = section.querySelector('[data-act="booking"]'); // the booking after it
       if (!target) target = section.querySelector("#pcShow") || document.getElementById("ticketsBtn");
       if (target) target.focus({ preventScroll: true });
     }

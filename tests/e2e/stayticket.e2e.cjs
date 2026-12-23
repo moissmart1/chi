@@ -208,7 +208,7 @@ cases.push({
     await expectText(page, "#vTickets .pc-stay-r", "Booking no.TSB-4827-KQ");
     await expectText(page, "#vTickets .pc-stay-b", "Show bookingNight 1 of 3 ›");
     assert.equal(await page.getAttribute("#vTickets .pc-stay-b", "aria-label"), "Show booking: Tsubame-so Guest House, night 1 of 3");
-    await expectText(page, "#vTickets .pc-none", /^No tickets on any stop yet\./);
+    await expectText(page, "#vTickets .pc-none", /^No tickets yet\./);
     assert.ok((await page.evaluate(() => document.querySelector("#vTickets .pc-stay-b").getBoundingClientRect().height)) >= 44);
     await shot(page, "tab.png");
     await page.click("#vTickets .pc-stay-b");
