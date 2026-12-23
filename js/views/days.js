@@ -496,19 +496,21 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const sig = (line ? JSON.stringify(line) : "") + (doorSig ? "|door" : "");
     if (sig === slipSig) return;
     slipSig = sig;
-    slip.hidden = !line || !!doorSig;
-    if (!line) return;
-    const a = el("span");
-    a.append(document.createTextNode(line.text));
-    const parts = [a];
-    if (line.right) parts.push(el("span", "", line.right));
-    if (line.pct !== null) {
-      const scale = el("em");
-      scale.setAttribute("aria-hidden", "true");
-      scale.style.setProperty("--at", line.pct + "%");
-      parts.push(scale);
-    }
-    slipC.replaceChildren(...parts);
+    keepRail(() => {
+      slip.hidden = !line || !!doorSig;
+      if (!line) return;
+      const a = el("span");
+      a.append(document.createTextNode(line.text));
+      const parts = [a];
+      if (line.right) parts.push(el("span", "", line.right));
+      if (line.pct !== null) {
+        const scale = el("em");
+        scale.setAttribute("aria-hidden", "true");
+        scale.style.setProperty("--at", line.pct + "%");
+        parts.push(scale);
+      }
+      slipC.replaceChildren(...parts);
+    });
   }
   // The frame prompt (frame-on-cards 3): one slip after the door's, only when js/app.js says so at an
   // open (frameSlip below); never decided here. Kept across redraws; it goes on Not now, when a shot of
@@ -534,13 +536,16 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     return /[.!?]$/.test(s1) ? s1 : s1 + ".";
   };
   // Inserting or taking out the slip never moves what the reader is looking at: when the view is
-  // scrolled, it moves by what the rail moved (a browser that anchors the scroll itself moves nothing).
+  // scrolled, it moves by what the rail moved (the browser's own anchoring is off: css/look-sunday.css #vDays).
   function keepRail(change) {
-    const scrolled = root.scrollTop > 0;
+    const stood = root.scrollTop;
     const was = rail.getBoundingClientRect().top;
     change();
     const by = rail.getBoundingClientRect().top - was;
-    if (scrolled && by) root.scrollTop += by;
+    if (stood <= 0 || !by) return;
+    const placed = placedAt !== null && Math.abs(stood - placedAt) <= 1;
+    root.scrollTop += by;
+    if (placed) placedAt = root.scrollTop; // still where the app put it
   }
   function frameSlip(f) {
     const m = f ? deskModel() : null;
@@ -840,6 +845,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       noteReader();
       placedAt = root.scrollTop;
       placedOn = dates[cur];
+      awaitFaces();
     } else {
       back();
       keepPlace(smooth);
@@ -863,6 +869,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       noteReader();
       placedAt = root.scrollTop;
       placedOn = dates[cur];
+      awaitFaces();
     }
     placedTop = fromTop;
   }
@@ -1000,6 +1007,23 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (root.scrollTop === stood) return;
     noteReader();
     if (was.still) placedAt = root.scrollTop;
+  }
+
+  // The app's own faces land after the page was placed (font-display: swap), and long lines wrap otherwise in the
+  // stand-in one: every row above Next changes height, and Next went under the head. Today's page is placed again,
+  // as long as nobody has touched or scrolled it and nothing glides; anyone else is left where they are.
+  // The promise, not the loadingdone event: WebKit does not send that for faces a style sheet asked for.
+  let facesOwed = false;
+  function awaitFaces() {
+    const faces = document.fonts;
+    if (facesOwed || !faces || faces.status !== "loading") return;
+    facesOwed = true;
+    faces.ready.then(() => {
+      facesOwed = false;
+      const still = placedAt !== null && placedOn === dates[cur] && Math.abs(root.scrollTop - placedAt) <= 1;
+      if (used || chosen || !still || !root.clientHeight || states[cur] !== "today" || finger || touching || aim !== null || steer !== null) return;
+      place(placedTop);
+    });
   }
 
   // A jump to a day: named (the default) for one that names it, false for a
