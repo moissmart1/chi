@@ -25,6 +25,7 @@ const WEBKIT_FILES = [
   "frames", // the photo frames on the stop and ride cards
   "netinset", // the no-signal strip below the clock of a Home Screen app
   "passcase", // the pass case friends open at the ticket gate
+  "photo", // a place's photo in its own colours
   "photodesk", // Photos
   "slip", // the settlement slip
   "slimtop", // the head of Days, its day keys, the neighbours' edges and the foot

@@ -605,7 +605,7 @@ button.bw-b:active{background:rgba(47,74,30,.06)}
 /* The parts a look layer may draw (css/look-sunday.css): the running head, the All days key,
    the week squares' letters and numbers, the dateline, the history lines and All square on the slip.
    This look (the transfer) draws none of them; without a look layer the page is as it always was.
-   A photo's halftone frame is a plain box here. */
+   A photo's frame is a plain box here. */
 .bar-3,.bar-all-k,.sq>small,.sq>span,.nug,.ht-no,.sq-all{display:none}
 .ht-w,.ht{display:contents}
 

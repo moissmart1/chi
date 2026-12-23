@@ -35,7 +35,6 @@
   --hair:#BDB6AB;    /* thin rules between rows (never the only sign of anything) */
   --warn:#8A3B00;    /* late, still to come                      6.9:1 */
   --ok:#1F5B33;      /* saved, paid, used                        7.4:1 */
-  --photo-ink:#241F1A;
   --sheet-paper:#FDFAF1;   /* the plain ivory sheets on a card, and an opened page */
   --done:#6A6156;    /* a row gone by, on a sheet only                 5.8:1 */
   /* The text styles: every piece of type is one of these, and each size has one job (version 16; the owner,
@@ -116,7 +115,6 @@
   --next-bg:var(--day-tint);                 /* the one strong block: the next stop */
   --next-rule:var(--ink-day);                /*   its strip, its frame and its filled key */
   --sec-head:var(--ink-day);                 /* a small coloured label: Your next ticket, Tonight */
-  --sp-photo-ink:var(--ink-day);             /* a stop's photo prints in its day's ink */
   --surf:var(--cover);                       /* what is behind a row's time (the leader stops under it) */
 }
 #vDays{--ink-day:var(--spot-now, var(--accent))}
@@ -457,7 +455,7 @@ button.r-ml{cursor:pointer}
 .sp-name{margin:4px 0 0;font:var(--t-big);letter-spacing:-.008em;color:var(--ink);overflow-wrap:break-word}
 .sp-where{margin:4px 0 0;font:var(--t-deck);color:var(--ink2)}
 .sp-ph{margin:12px 0 0}
-.sp-ph .ht-w{margin-top:0;height:200px;background:var(--sp-photo-ink)}
+.sp-ph .ht-w{margin-top:0;height:200px}
 .sp-ph .ht,.sp-ph .ht img{height:200px}
 .sp-ph figcaption{margin-top:6px;font:var(--t-detail);letter-spacing:.05em;text-transform:none;color:var(--muted)}
 .sp-in > .nug{margin:11px 0 0}
@@ -513,28 +511,19 @@ button.r-ml{cursor:pointer}
   .sp-tk{grid-template-columns:minmax(0,1fr)}
   .sp-tk .r-tk{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
 }
-/* An opened stop: the photo full width in the halftone, the keys in two columns. */
+/* An opened stop: the photo full width, in its own colours (the owner, 2026-12-23: the dots made it hard to make out);
+   the keys in two columns. While it loads, and if it does not (then with the place's name), the frame is a plain tint. */
 .r-ph,.ht img{height:176px}
-.ht-w{display:block;position:relative;overflow:hidden;margin-top:12px;height:176px;background:var(--photo-ink);mix-blend-mode:multiply}
-.ht{display:block;position:relative;overflow:hidden;height:176px;background:#fff;filter:contrast(7);mix-blend-mode:lighten}
-.ht img{display:block;width:100%;margin:0;object-fit:cover;filter:grayscale(1) contrast(.62) brightness(1.42) blur(.3px)}
-.ht::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle at 50% 50%,#5a5a5a 0,#fff 82%) 0 0/3px 3px;transform:rotate(33deg);mix-blend-mode:multiply;pointer-events:none}
-/* A1, the picture develops (Mo 2026-12-21): an opened stop's photo, once loaded (data-ld, js/views/halftone.js),
-   starts as coarse pale dots and settles into the fine print in 0.6 s, each time the stop is opened. Only
-   opacity and the image's filter move, inside the frame; at rest it is the print above, exactly. */
-.ht::before{content:"";position:absolute;inset:-60%;z-index:1;background:radial-gradient(circle at 50% 50%,#2a2a2a 0,#fff 80%) 0 0/9px 9px;transform:rotate(33deg);mix-blend-mode:multiply;pointer-events:none;opacity:0}
-.sp .ht-w[data-ld] .ht::before{animation:ht-coarse 600ms ease-out both}
-.sp .ht-w[data-ld] .ht::after{animation:ed-fade 600ms ease-out both}
-.sp .ht-w[data-ld] .ht img{animation:ht-ink 600ms ease-out both}
-@keyframes ht-coarse{from{opacity:1}to{opacity:0}}
-@keyframes ht-ink{from{filter:grayscale(1) contrast(.62) brightness(1.9) blur(.3px)}to{filter:grayscale(1) contrast(.62) brightness(1.42) blur(.3px)}}
-/* The fallback, if the dots stutter on a phone: the print wipes on from the left in 0.45 s instead.
-.sp .ht-w[data-ld]{animation:ht-wipe 450ms var(--ease) both}
-@keyframes ht-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}} */
-/* A photo that did not load: the frame keeps its room, a tint panel with the place's name. */
-.ht-w:has(>.ht-no){mix-blend-mode:normal;background:var(--tint)}
+.ht-w{display:block;position:relative;overflow:hidden;margin-top:12px;height:176px;background:var(--tint)}
+.ht{display:block;position:relative;overflow:hidden;height:176px}
+.ht img{display:block;width:100%;margin:0;object-fit:cover}
+/* A1, the picture develops (Mo 2026-12-21): an opened stop's photo, once loaded (data-ld, js/views/halftone.js), goes
+   from pale and slightly soft to its full self in 0.6 s, each time the stop is opened. Only the image's opacity and
+   filter move, inside the frame; at rest it has neither. */
+.sp .ht-w[data-ld] .ht img{animation:ht-ink 600ms ease-out}
+@keyframes ht-ink{from{opacity:.25;filter:saturate(.5) blur(2px)}to{opacity:1;filter:saturate(1) blur(0)}}
 .ht-no{display:grid;place-items:center;height:100%;padding:0 16px;text-align:center;font:italic 500 15px/1.3 var(--f);color:var(--muted)}
-/* The stay card's photo: the same print, its own height. */
+/* The stay card's photo: the same frame. */
 .sy .ht-w{margin:0 0 14px}
 /* Held sideways a photo is capped as in css/days.css (.sy-ph 38vh): the hotel's address and an open stop stay on screen. */
 @media (orientation:landscape) and (max-height:520px){ .ht-w,.ht,.ht img,.r-ph{height:38vh} }
@@ -862,7 +851,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
   /* The effects (Mo 2026-12-21): each at its end state at once. */
   .sq span::before,.sq span::after,.sq::before{transition:none !important}
   .eve-lamp,.tk-sun::before{transition:none !important;animation:none !important}
-  .ht::before,.ht::after,.ht img,.ht-w{animation:none !important}
+  .ht img{animation:none !important}
   .stars-k .st,.stars-k .st i{transition:none !important}
   :is(.r,.sp) .nug[data-nug="river"]::after,.nug.is-end b::before,.nug.is-end b::after{animation:none !important}
 }

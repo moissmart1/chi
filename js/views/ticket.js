@@ -164,7 +164,7 @@ function stopPhoto(stop) {
 // A stop, opened (version 13, part 2): a page of its own over Days, not a row that grows.
 // stopPageEl(stop, model) -> a <div class="sp-in" data-id> for the Days view's page (#stopPage):
 // its time and how it stands (Next and the leave-by time, Done, Fixed time), its name, its place
-// in words, the halftone photo, its history line, the ticket (Show ticket, .r-tk), the booking's
+// in words, the photo, its history line, the ticket (Show ticket, .r-tk), the booking's
 // slip (.r-bk) or the place a ticket still to come will stand (.r-tk0), what the Sheet says
 // (The plan, Getting there, Note, Bags), the keys (.r-btns: Directions, Map, Copy meeting details,
 // Edit), and Lost? when the group is out for it. model: the day's (ticketEl's) model. A look-only

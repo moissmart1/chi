@@ -155,7 +155,7 @@ cases.push({
     await openCard(page);
     await photoLoaded(page);
     // The card: photo, name, form (no address, no driver key), the key.
-    // The photo is printed in halftone (js/views/halftone.js): the hotel's picture is inside its frame.
+    // The photo has a frame (js/views/halftone.js): the hotel's picture is inside its frame.
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .sy > *")].map((n) => n.className)), ["ht-w", "sy-name", "bk-form", "sy-note", "r-btns", "bk-key", "sy-tkline"]);
     assert.equal(await page.evaluate(() => !!document.querySelector("#stay .sy > .ht-w > .ht > img.sy-ph")), true, "the photo in its frame");
     assert.equal(await page.getAttribute("#stay .bk-form", "aria-label"), "Booking");

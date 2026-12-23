@@ -189,13 +189,13 @@ module.exports = [
         const imgs = [...document.querySelectorAll("#stay .sy-ph")];
         const body = document.getElementById("stayBody");
         const i = imgs[0];
-        return { n: imgs.length, first: body.firstElementChild === i || (body.firstElementChild.classList.contains("ht-w") && body.firstElementChild.contains(i)) /* in its halftone frame (js/views/halftone.js) */, tag: i.tagName, src: i.getAttribute("src"), alt: i.getAttribute("alt"), ref: i.referrerPolicy, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, bw: body.getBoundingClientRect().width };
+        return { n: imgs.length, first: body.firstElementChild === i || (body.firstElementChild.classList.contains("ht-w") && body.firstElementChild.contains(i)) /* in its frame (js/views/halftone.js) */, tag: i.tagName, src: i.getAttribute("src"), alt: i.getAttribute("alt"), ref: i.referrerPolicy, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height, bw: body.getBoundingClientRect().width };
       });
       assert.equal(got.n, 1);
       assert.equal(got.first, true, "the first thing on the card");
       assert.deepEqual([got.tag, got.src, got.alt, got.ref], ["IMG", PHOTO, "", "no-referrer"]);
       assert.ok(Math.abs(got.w - got.bw) < 1.5, "full width of the card: " + got.w + " of " + got.bw);
-      // 16:9 in the transfer look; look C1 prints every stop and stay photo in halftone, 176 px high (brief 5).
+      // 16:9 in the transfer look; look C1 frames every stop and stay photo, 176 px high (brief 5).
       const c1 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday");
       assert.ok(c1 ? Math.round(got.h) === 176 : Math.abs(got.h - (got.w * 9) / 16) < 2, "16:9: " + got.w + "x" + got.h);
       await expectFullCard(page);

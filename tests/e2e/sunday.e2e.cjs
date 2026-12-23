@@ -1,5 +1,5 @@
 // Look C1, "Sunday Magazine" (css/look-sunday.css, Mo's pick 2026-12-21): the look layer itself, the
-// three-tier head on Days, the halftone photo, the history lines, and the three big moments (a new day's
+// three-tier head on Days, the photos, the history lines, and the three big moments (a new day's
 // edition, All square, the New Year's Extra). Every name, place and time is made up, except Chicago's own
 // facts the app prints (its sunset, its history lines: js/sun.js, js/nuggets.js).
 // Pictures are taken only when MAT_C1_SHOTS names a folder.
@@ -254,7 +254,7 @@ cases.push({
 });
 
 cases.push({
-  name: "an opened stop: its photo in the halftone frame, its keys, at most one history line; a photo that fails keeps its room",
+  name: "an opened stop: its photo in its frame, its keys, at most one history line; a photo that fails keeps its room",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await photos(page);
@@ -352,7 +352,7 @@ cases.push({
 });
 
 cases.push({
-  name: "no drawn objects: no outer shadow and no gradient on Days, Money, Tickets and To-do (the halftone, the placemat, a ticket's picture and the lights aside)",
+  name: "no drawn objects: no outer shadow and no gradient on Days, Money, Tickets and To-do (the placemat, a ticket's picture and the lights aside)",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
     await open(page, { seed: WITH_PLAN, tab: "days" });
@@ -365,8 +365,8 @@ cases.push({
       bad.push(...(await page.evaluate((t) => {
         const out = [];
         for (const n of document.querySelectorAll(".phone *")) {
-          // The halftone's own dots, the placemat, a ticket's picture, and the meter of what is on this phone (.here-c em) aside.
-          if (n.closest(".ht, #book, .tkp, .tstub, svg, .here-c em") || !n.getClientRects().length) continue;
+          // The placemat, a ticket's picture, and the meter of what is on this phone (.here-c em) aside.
+          if (n.closest("#book, .tkp, .tstub, svg, .here-c em") || !n.getClientRects().length) continue;
           // The lights (MAT's, Mo 2026-12-21) glow by design: the lamp on the table (Add tickets), the bar with the lamp on its top, its round lamps,
           // Ring up lit from inside, the day in view, the register's glass display, the boards, the lit Today key
           // and the small lamps. Lit things only: each is named here, so a new shadow elsewhere still fails.
@@ -426,7 +426,7 @@ const legibility = (page, where) => page.evaluate((where) => {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
     const n = t.parentElement;
-    // Aside: the placemat, ticket pictures, the halftone, hidden words, a line's own colours, and the ghost of where a
+    // Aside: the placemat, ticket pictures, a photo's frame, hidden words, a line's own colours, and the ghost of where a
     // stamp will land on the slip (a faint mark of the place, drawn as faint on purpose, not words to read).
     if (!t.textContent.trim() || !n || n.closest("#book, .tkp, .tstub, svg, .ht, [aria-hidden=true], .vh, .tk-vd, .tk-date, [style*='--line'], .ghost")) continue;
     const r = n.getBoundingClientRect();
