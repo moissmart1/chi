@@ -46,8 +46,8 @@ async function drag(page, by) {
     const c = await page.context().newCDPSession(page);
     for (let i = 0; i < 6; i++) {
       const left = by - ((await look(page)).top - before);
-      if (Math.abs(left) < 2) break;
-      await c.send("Input.synthesizeScrollGesture", { x: 200, y: by > 0 ? 700 : 250, yDistance: -Math.sign(left) * Math.min(400, Math.abs(left)), speed: 2000, preventFling: true, gestureSourceType: "touch" });
+      if (Math.abs(left) <= 20) break; // a drag this short is within a finger's slop: Chrome may scroll it late, after what follows
+      await c.send("Input.synthesizeScrollGesture", { x: 200, y: by > 0 ? 560 : 250, yDistance: -Math.sign(left) * Math.min(400, Math.abs(left)), speed: 2000, preventFling: true, gestureSourceType: "touch" });
     }
     await c.detach();
   } else {
