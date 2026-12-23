@@ -60,7 +60,7 @@ import { wetInk, rollingCount } from "../fx.js";
 import { thud, primeSound } from "../sound.js";
 import { tapOnRelease } from "./tap.js";
 import { clock as hhmm, localDay, dayHead } from "../format.js";
-import { homeToday, slipNo, dueLine, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
+import { homeToday, slipNo, dueLine, eventDay, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
 import { paintInk, todayInk } from "./sheetink.js";
 
 // How long a just-ticked row stays stamped in place, at the least.
@@ -228,12 +228,19 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     return v ? v.length + v.slice(-24) : "";
   };
 
+  // The thing itself is over: the day its words name has gone, or the trip has.
+  function passed(t, today) {
+    const trip = store.state.trip;
+    const day = eventDay(t, trip);
+    return (!!day && today > day) || (!!trip && !!trip.end && today > trip.end);
+  }
+
   function dueEl(t, today) {
-    const d = dueLine(t.bookBy, today);
+    const d = dueLine(t.bookBy, today, passed(t, today));
     if (!d) return null;
     const line = el("span", "bw-due" + (d.state === "late" ? " is-late" : ""));
     line.dataset.due = d.state;
-    line.append(d.lead + " ", d.strong ? el("b", "", d.date) : d.date, " · " + d.tail);
+    line.append(d.lead + " ", d.strong ? el("b", "", d.date) : d.date, d.tail ? " · " + d.tail : "");
     return line;
   }
 
@@ -306,7 +313,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     inner.append(ctl);
     more.append(inner);
     r.append(stub(t.id, position, ...stubMarks(t, w)), head, more);
-    drawn.set(r, JSON.stringify(["o", t.id, slipNo(t.id, position), t.item, t.bookBy, today, t.note, href, t.claimedBy, me, personal, picKey(t.claimedBy), !!t.pending, t.who, w, w.names.map(picKey)]));
+    drawn.set(r, JSON.stringify(["o", t.id, slipNo(t.id, position), t.item, t.bookBy, today, t.note, href, t.claimedBy, me, personal, picKey(t.claimedBy), !!t.pending, t.who, w, w.names.map(picKey), passed(t, today)]));
     return r;
   }
 

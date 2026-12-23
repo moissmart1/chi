@@ -232,6 +232,31 @@ module.exports = [
       assert.equal(await page.$("#vDays #todos, #vDays .bw"), null);
     },
   },
+  {
+    name: "Dropped closes an item: it is in the done list in the planner's word and out of the open count",
+    async run({ page }) {
+      await ready(page, { items: [...ITEMS, { "#": 6, Item: "Made-up boat tub", "Book by": "2037-11-01", Status: "Dropped" }] });
+      await expectText(page, "#bwCard .bw-band .num", "4open");
+      assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"]);
+      await expectText(page, "#bwDoneB", "Done (2)");
+      await page.click("#bwDoneB");
+      await expectText(page, '#bwDone .bw-d[data-id="6"] .bw-due', "Dropped in the planner");
+      assert.equal(await page.$$eval("#bwDone button, #bwDone a", (n) => n.length), 0, "no Undo on a row closed in the planner");
+    },
+  },
+  {
+    name: "once the day an item names has gone, it says when it was due and never how late",
+    async run({ page }) {
+      await ready(page, { nowMs: NOON12, items: [{ "#": 1, Item: "Lantern show Fri Dec 11", "Book by": "2037-12-01", Status: "Not booked" }], go: false });
+      await until(() => visible(page, "#ticketsBtn"), "Tickets in the bar");
+      await page.click("#ticketsBtn");
+      await until(() => visible(page, "#pcSlip"), "the slip");
+      await page.click("#pcSlip");
+      await until(() => visible(page, row(1)), "the pad");
+      await expectText(page, row(1) + " .bw-due", "was due Tue Dec 1");
+      assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-late"), row(1) + " .bw-due"), false);
+    },
+  },
   // Three cases, not one: as one case with four phones it took 13 s at the
   // median on GitHub (19 s at worst) and ran past the 30 s budget under load.
   {
