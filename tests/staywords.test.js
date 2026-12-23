@@ -113,10 +113,20 @@ test("hotelBreakfast: null when the note says anything else about breakfast; oth
   assert.equal(hours("No breakfast on Sundays. " + SAID, 12), null, "said before it too");
   assert.equal(hours("Breakfast is on floor 2. " + SAID, 12), null);
   for (const more of ["Pool on the roof.", "Ask at the desk for towels.", "Room 1204, floor 12.", "Quiet street."]) assert.equal(hours(SAID + " " + more, 12), "06:45 09:15", more);
+  // The hours may differ: a wrong hour is worse than none.
+  for (const more of [
+    "Hours differ on Mar 1.", "Times on Mar 1: 8:00–11:00.", "New hours from Mar 3: 7:00–10:00.", "Opens an hour later on weekends.", "Public holidays 8:00–11:00.", "Winter hours 7:00–10:00.", "Hours vary by season.",
+    "New Year’s Day 8 to 11.", "It opens at 8 on the 1st.", "Closed in March.", "Different in summer.", "From noon there is tea.", "Quiet hours after 22:00.",
+    "Check-out 11:00; Sundays 8:00–11:00.", "The bar has breakfast on Sundays.", "Brunch at the bar.", "Served in the bar from 8:00 on Sundays.",
+  ]) assert.equal(hours(SAID + " " + more, 12), null, more);
+  assert.equal(hours("From Mar 2 breakfast included: daily 7:00–10:00.", 12), null);
+  for (const start of ["Rooms with breakfast included: daily 6:45–9:15.", "Check-in 15:00, breakfast included: daily 6:45–9:15."]) assert.equal(hours(start, 12), null, start);
+  for (const first of ["Hours vary by season.", "Times differ on Mar 1.", "Later on weekends.", "Winter 7:00–10:00."]) assert.equal(hours(first + " " + SAID, 12), null, first);
+  for (const first of ["Check-in hours vary.", "Pool 7:00–22:00.", "Front desk all night;"]) assert.equal(hours(first + " " + SAID, 12), "06:45 09:15", first);
   // Hours and days of other things.
   for (const more of [
-    "Check-in 15:00, check-out 11:00.", "Check-out 11:00 Sun Dec 13.", "The desk can hold bags until 15:00.", "Sun terrace open until 21:00.", "Sun loungers from 9:00.", "Sat-nav: use the back gate.",
-    "Pool 7:00–22:00, Sat–Sun to 23:00.", "Quiet hours after 22:00.", "Daily housekeeping until 14:00.", "21 or over to check in.", "24-hour desk.",
+    "Check-in 15:00, check-out 11:00.", "Check-out 11:00 Sun Dec 13.", "The desk can hold bags until 15:00.", "Sun terrace open until 21:00.", "Winter pool hours vary.", "Luggage room open 8:00–20:00, later on Sundays.", "Keys after 23:00: ring the bell.", "Towels are $3.50.",
+    "Pool 7:00–22:00, Sat–Sun to 23:00.", "Daily housekeeping until 14:00.", "21 or over to check in.", "24-hour desk.",
   ]) assert.equal(hours(SAID + " " + more, 12), "06:45 09:15", more);
   const LONG = "Check-in 15:00 Mon Dec 7, check-out 10:30 Sun Dec 13. Breakfast included: Mon–Fri 6:45–9:15, Sat–Sun 7:15–10:45. Bring a photo card to check in; 18 or over. No city fee. Check-in from 15:00. Check-out 10:30. Holding bags isn’t confirmed: ask the desk to hold them until 16:00.";
   assert.deepEqual([8, 9, 10, 11, 12, 13].map((d) => hours(LONG, d)), [...Array(4).fill("06:45 09:15"), "07:15 10:45", "07:15 10:45"], "every morning of a stay whose note goes on to other things");
