@@ -31,7 +31,13 @@ export function mountToTop(root, tabs) {
   let scrolling = false;
   let over = false; // a finger or pointer is on it
   let timer = 0;
-  const scroller = () => document.getElementById(VIEWS[tabs.tab()]);
+  // A stop's own page over Days (version 13, #stopPage): while it is open it is the screen in front, so its own
+  // scroll is the one that counts, and a tap takes it (not Days behind it) to its top.
+  const stopPage = () => {
+    const p = tabs.tab() === "days" ? document.getElementById("stopPage") : null;
+    return p && !p.hidden ? p : null;
+  };
+  const scroller = () => stopPage() || document.getElementById(VIEWS[tabs.tab()]);
   const update = () => {
     const view = scroller();
     const on = wanted({ top: view ? view.scrollTop : 0, scrolling, held: over || document.activeElement === btn });
@@ -65,6 +71,11 @@ export function mountToTop(root, tabs) {
     { capture: true, passive: true },
   );
   tabs.onShown(stop);
+  // The stop's page opening or closing: the circle goes until that screen is itself scrolled (it came up from the
+  // scroll of Days behind it, the designer's request 4).
+  new MutationObserver((list) => {
+    if (list.some((m) => m.target.id === "stopPage")) stop();
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
   // A keyboard user tabbing to it: while hidden it cannot take focus, so Tab shows it first (past THRESHOLD).
   document.addEventListener(

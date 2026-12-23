@@ -313,8 +313,8 @@ module.exports = [
       }
       // ...and the bar behind them is solid, so no paper shows through.
       const nav = await page.evaluate(() => ({ bg: getComputedStyle(document.getElementById("nav")).backgroundColor, image: getComputedStyle(document.getElementById("nav")).backgroundImage }));
-      // The lamp caught on its top: an opaque gradient from --bar-lit to the table (--ground), in either look.
-      assert.equal(nav.image, "linear-gradient(" + tok("--bar-lit") + ", " + tok("--ground") + " 60%)", "the bottom bar is the opaque --bar-lit to --ground gradient (the lamp caught on its top)");
+      // Version 14: the bar is flat paper, one opaque colour with nothing painted over it.
+      assert.equal(nav.image, "none", "the bottom bar is flat: no gradient");
     },
   },
   {

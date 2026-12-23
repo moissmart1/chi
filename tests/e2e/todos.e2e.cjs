@@ -164,7 +164,7 @@ module.exports = [
       // Days has no list in it.
       assert.equal(await page.$("#vDays #todos, #vDays .bw"), null, "no list inside Days");
       await expectText(page, "#vDays #dayCount", /in 24 days/);
-      await expectText(page, "#bwTitle", "Reservation slips · Before we go");
+      await expectText(page, "#bwTitle", "Before you go");
       await expectText(page, "#bwCard .bw-band .num", "4open");
       assert.deepEqual(await rowIds(page), ["1", "2", "3", "4"]);
       await expectText(page, row(1) + " .bw-due", "was due Sat Nov 14 · 2 days late");
@@ -305,7 +305,7 @@ module.exports = [
       await openRow(page, "1");
       await expectText(page, row(1) + " .bw-note", "Window seats for three, both legs.");
       const link = await page.$eval(row(1) + " a.bw-link", (a) => ({ href: a.href, target: a.target, rel: a.rel, text: a.textContent, name: a.getAttribute("aria-label") }));
-      assert.deepEqual(link, { href: "https://rail.example.test/book?leg=1", target: "_blank", rel: "noopener", text: "Open the booking ↗", name: "Open the booking for Rail pass seat reservations" });
+      assert.deepEqual(link, { href: "https://rail.example.test/book?leg=1", target: "_blank", rel: "noopener", text: "Open the booking ↗\uFE0E", name: "Open the booking for Rail pass seat reservations" });
       const names = await page.$$eval(row(1) + " button", (b) => b.map((x) => x.getAttribute("aria-label") || x.textContent.trim()));
       assert.ok(names.every((n) => n.includes("Rail pass seat reservations")), names.join(" | "));
       await expectText(page, row(1) + " .bw-claim", "Assign to me");
@@ -963,7 +963,7 @@ module.exports.push({
 });
 
 module.exports.push({
-  name: "the bar is a strip of keys: a black top border, the lamp's light caught on its top (an inset highlight, a warm-to-ground gradient), no outer shadow, no pseudo-element painting on it, the bar-lit and lamp-off tokens",
+  name: "the bar is flat: its top rule, no gradient, no highlight or shadow, no pseudo-element painting on it, the bar-lit and lamp-off tokens",
   async run({ page }) {
     await ready(page, { go: false });
     const edge = await page.evaluate(() => {
@@ -979,7 +979,9 @@ module.exports.push({
         bg: cs.backgroundImage,
         height: nav.getBoundingClientRect().height,
         barLit: root.getPropertyValue("--bar-lit").trim().toLowerCase(),
+        paper: root.getPropertyValue("--bg").trim().toLowerCase(),
         lampOff: root.getPropertyValue("--lamp-off").trim().toLowerCase(),
+        hair: root.getPropertyValue("--hair").trim().toLowerCase(),
         look: root.getPropertyValue("--look").trim(),
       };
     });
@@ -988,15 +990,16 @@ module.exports.push({
       assert.equal(edge[w].image, "none");
       assert.equal(edge[w].shadow, "none");
     }
-    // The lamp caught on the bar's top in either look: an inset highlight and a gradient from --bar-lit to the table.
-    // The transfer look's rule is black; look C1's is its hairline, its highlight paper-white.
+    // Version 14: a flat bar. The transfer look's rule is black; look C1's is its hairline.
     const c1 = edge.look === "sunday";
     assert.equal(edge.top, "1px solid " + (c1 ? tok("--hair") : "rgb(0, 0, 0)"));
-    assert.equal(edge.shadow, c1 ? "rgba(255, 255, 255, 0.7) 0px 1px 0px 0px inset" : "rgba(255, 214, 160, 0.07) 0px 1px 0px 0px inset", "an inset highlight and no outer shadow");
-    assert.equal(edge.bg, "linear-gradient(" + tok("--bar-lit") + ", " + tok("--ground") + " 60%)");
+    assert.equal(edge.shadow, "none", "no inset highlight and no outer shadow");
+    assert.equal(edge.bg, "none", "no gradient on the bar");
     assert.equal(edge.height, 82);
-    assert.equal(edge.barLit, c1 ? "#fbf0da" : "#241d19");
-    assert.equal(edge.lampOff, c1 ? "#c4b8a2" : "#4a443a");
+    // Look C1's --bar-lit is its standing paper (--bg), the bar's own colour: there is no lit top edge to tint.
+    assert.equal(edge.barLit, c1 ? edge.paper : "#241d19");
+    // Look C1's unlit lamp is its hairline (--lamp-off: var(--hair)), whatever grey the look prints it in.
+    assert.equal(edge.lampOff, c1 ? edge.hair : "#4a443a");
   },
 });
 

@@ -8,7 +8,7 @@
 // drawn by the test (tests/e2e/pictures.cjs); names and data are made up.
 
 const assert = require("node:assert/strict");
-const { WITH_PLAN, makeBackend, open, advance, until, atRest, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, advance, until, atRest, expectText, openStop, stopPageOf, picturesKept } = require("./helpers.cjs");
 const { png } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -43,20 +43,18 @@ async function ready(page, opts) {
 
 // Opens the stop, then Show ticket, and waits for the stub's pictures and its tear.
 async function showTicket(page) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(SKY)))) await page.dispatchEvent(row(SKY) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(SKY)), "the stop opens");
-  await page.dispatchEvent(row(SKY) + " .r-tk", "click");
+  // The pictures on this phone first: a stub opened before them draws "Saving" and is drawn again as they
+  // arrive, from the top, under whatever tap or scroll the case is in the middle of.
+  await picturesKept(page, [SKY]);
+  await openStop(page, SKY); // Show ticket is on the stop's page
+  await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
   await until(() => page.evaluate(() => {
     const t = document.getElementById("tix");
     return !!t && !t.hidden && !!t.querySelector(".tstub");
   }), "the stub is up");
   await until(() => page.evaluate(() => [...document.querySelectorAll("#tix .stub-code")].every((c) => {
     const img = c.querySelector("img");
-    return (img && img.complete && img.naturalWidth > 0) || c.querySelector(".miss");
+    return !!img && img.complete && img.naturalWidth > 0;
   })), "the stub's pictures draw", 10000);
   await torn(page);
 }

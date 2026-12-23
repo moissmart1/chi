@@ -27,6 +27,15 @@ const FLIGHT2 = "dec9stop0903";
 const D1 = '#rail .pg[data-date="2037-12-09"]';
 const D2 = '#rail .pg[data-date="2037-12-10"]';
 const row = (id) => '.r[data-id="' + id + '"]';
+// Version 13 prints the next stop's line in two parts (.r-lv "Leave by 07:25", .r-in "in 25 min"; js/daypage.js
+// leaveParts); read together they are the sentence the row said before ("Leave by 07:25, in 25 min.").
+const lead = (page, id) => page.evaluate((sel) => {
+  const r = document.querySelector(sel);
+  const lv = r && r.querySelector(".r-lv");
+  if (!lv) return null;
+  const rest = r.querySelector(".r-in") ? r.querySelector(".r-in").textContent : "";
+  return (lv.textContent || "Next") + (rest ? ", " + rest : "") + ".";
+}, row(id));
 // The eve's train and the two flights with a ticket picture each: a seat alone is a booking, not a ticket (version 50).
 async function ticketedTwelve(nowMs) {
   const { png } = require("./pictures.cjs");
@@ -92,8 +101,8 @@ async function shot(page, name, opts = {}) {
     // The head of a ticket close up: from its band to its perforation.
     const clip = await page.evaluate((s) => {
       const tk = document.querySelector(s + " .tk").getBoundingClientRect();
-      const perf = document.querySelector(s + " .tk-perf").getBoundingClientRect();
-      return { x: Math.max(0, tk.left - 8), y: Math.max(0, tk.top - 8), width: tk.width + 16, height: perf.bottom - tk.top + 16 };
+      const next = document.querySelector(s + " .tk .d-next").getBoundingClientRect();
+      return { x: Math.max(0, tk.left - 8), y: Math.max(0, tk.top - 8), width: tk.width + 16, height: next.bottom - tk.top + 16 };
     }, opts.head);
     await page.screenshot({ path: SHOTS + "/" + name, clip });
   } else await page.screenshot({ path: SHOTS + "/" + name });
@@ -106,7 +115,7 @@ async function day0700(page) {
   await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
   // Eastern time is home's offset: the strip shows Toronto with Chicago beside it, as before the trip. The ticket says what is next.
   await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Toronto · Wed", "07:00"], ["Chicago · Wed", "06:00"]]), "the strip: Toronto, then Chicago");
-  assert.equal(await text(page, row(SHUTTLE) + " .r-lv"), "Leave by 07:25, in 25 min.");
+  assert.equal(await lead(page, SHUTTLE), "Leave by 07:25, in 25 min.");
   assert.deepEqual(await clocks(page, D1), ["07:00", "06:00Wed"]);
   assert.equal(await text(page, D1 + " .zc small"), "Local · Eastern");
   assert.equal(await text(page, D1 + " .zc.is-dim small"), "Chicago");
@@ -120,16 +129,18 @@ async function day0700(page) {
   }, D1), true, "the clocks fit");
   // The clocks sit at the end of the head, after the date row.
   assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-head").lastElementChild.className, D1), "zs");
-  // The evening before: between the band and the head, two past rows, Local time on the right.
-  assert.deepEqual(await page.evaluate((s) => [...document.querySelector(s + " .tk").children].slice(0, 3).map((n) => n.className), D1), ["tk-band", "eve", "tk-head"]);
+  // The evening before: in the page's next section, under the head (version 13's sections), two past rows, Local time on the right.
+  assert.deepEqual(await page.evaluate((s) => [...document.querySelector(s + " .tk .d-head").children].map((n) => n.className), D1), ["tk-band", "tk-head"]);
+  assert.equal(await count(page, D1 + " .tk .d-next > .eve"), 1, "the eve strip is in the next section");
   assert.equal(await text(page, D1 + " .eve-h"), "The evening before · Tue Dec 8Local time");
   assert.equal(await count(page, D1 + " .eve .r"), 2);
   for (const id of [TRAIN, INN]) assert.equal(await has(page, D1 + " .eve " + row(id), "is-done"), true, id + " is past");
   assert.equal(await count(page, D1 + " .eve .tk-add"), 0, "no Add a stop for the eve");
   // Day 1's own rows: the shuttle next, with its leave line.
   assert.equal(await has(page, row(SHUTTLE), "is-next"), true);
-  assert.equal(await text(page, row(SHUTTLE) + " .r-lv"), "Leave by 07:25, in 25 min.");
-  assert.equal(await has(page, row(SHUTTLE), "is-open"), true, "the next stop is open");
+  assert.equal(await lead(page, SHUTTLE), "Leave by 07:25, in 25 min.");
+  // Version 13: the next stop is the page's one block, printed open (no tap); a stop's own page opens on a tap.
+  assert.equal(await count(page, row(SHUTTLE) + " .r-keys"), 1, "the next stop is the block, with its keys");
   // Only Day 1 carries a zone: Day 2 has no clocks and no line.
   assert.equal(await count(page, D2 + " .zs"), 0);
 }
@@ -156,7 +167,7 @@ const cases = [
       assert.deepEqual(await clocks(page, D1), ["11:45", "10:45Wed"]);
       assert.equal(await has(page, row(FLIGHT1), "is-done"), true);
       assert.equal(await has(page, row(FLIGHT2), "is-next"), true);
-      assert.equal(await text(page, row(FLIGHT2) + " .r-lv"), "Next, in 35 min.");
+      assert.equal(await lead(page, FLIGHT2), "Next, in 35 min.");
       assert.equal(await count(page, '#pager .sq.is-done'), 0, "nothing used yet");
       await shot(page, "day-1145.png", { top: true });
       // The minute timer moves the clocks without redrawing the ticket.
@@ -186,8 +197,10 @@ const cases = [
       await until(async () => (await board(page)) !== null, "the strip is up");
       assert.deepEqual(await board(page), [["Chicago · Thu", "00:30"], ["Toronto · Thu", "01:30"]], "Chicago's clock, then home's");
       assert.equal(await has(page, "#pager .sq[data-i='0']", "is-done"), true, "Day 1 is used");
-      assert.equal(await count(page, D1 + " .insp"), 1, "stamped");
-      assert.equal(await count(page, D1 + " .punch"), 1, "punched");
+      // Version 13's page has no gate stamp and no punch hole (the slip is gone, tests/newspaper-page.test.js): a used
+      // day is told by its square, the counter's "used" and every row done.
+      assert.equal(await count(page, D1 + " .insp, " + D1 + " .punch"), 0, "no stamp or punch on the page");
+      assert.equal(await count(page, D1 + " .d-later .r:not(.is-done)"), 0, "every row of Day 1 is done");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks on a used day");
       assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
       assert.equal(await count(page, D2 + " .zs"), 0);
@@ -206,13 +219,14 @@ const cases = [
       await ready(page, et("2037-12-08T17:00"), { backend: await ticketedTwelve(et("2037-12-08T17:00")) });
       await expectText(page, "#dayCount", /^Day 1 of 12 ?tomorrow$/);
       await until(async () => (await inView(page)) === "2037-12-09", "Day 1 is in view");
-      assert.equal(await text(page, D1 + " .tk-date > span:last-child"), "Valid tomorrow");
+      // Version 13: "tomorrow" is the counter's word (above); the page's kicker names the day.
+      assert.equal(await text(page, D1 + " .tk-kick"), "Arrival day · Wednesday");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks: Day 1 is not today");
       assert.equal(await text(page, D1 + " .zs-say"), "Times on this ticket are local, Eastern.");
       // The eve's rows judged by its own clock: the train next with its line, the inn to come.
       assert.equal(await has(page, row(TRAIN), "is-next"), true);
-      assert.equal(await text(page, row(TRAIN) + " .r-lv"), "Next, in 10 min.");
-      assert.equal(await has(page, row(TRAIN), "is-open"), true, "the eve's next stop is open");
+      assert.equal(await lead(page, TRAIN), "Next, in 10 min.");
+      assert.equal(await count(page, row(TRAIN) + " .r-keys"), 1, "the eve's next stop is the block, with its keys");
       assert.equal(await has(page, row(INN), "is-done"), false);
       assert.equal(await has(page, row(SHUTTLE), "is-next"), false, "Day 1's rows wait for Day 1");
       // That evening the strip shows Toronto with Chicago beside it.
@@ -227,7 +241,10 @@ const cases = [
       // An eve stop's Edit opens the stop sheet reading The evening before, the day kept.
       await page.click('[data-tab="days"]');
       await until(() => page.evaluate(() => document.getElementById("vDays").classList.contains("is-active")), "back on Days");
-      await page.click(row(TRAIN) + " .r-edit");
+      // Version 13: Edit is on the stop's own page.
+      await page.click(row(TRAIN) + " .r-n");
+      await until(() => page.evaluate(() => { const p = document.getElementById("stopPage"); return !!p && !p.hidden && !!p.querySelector(".sp-in .r-edit"); }), "the stop's page opens");
+      await page.click("#stopPage .sp-in .r-edit");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       await expectText(page, "#stDay", "The evening before · Tue Dec 8");
     },
@@ -264,7 +281,7 @@ const cases = [
       await shown("visible");
       await expectText(page, "#dayCount", /^Day 2 of 12 ?today$/);
       assert.equal(await has(page, "#pager .sq[data-i='0']", "is-done"), true, "Day 1 is used");
-      assert.equal(await count(page, D1 + " .insp"), 1, "Day 1 stamped");
+      assert.equal(await count(page, D1 + " .d-later .r:not(.is-done)"), 0, "every row of Day 1 is done");
       assert.equal(await count(page, D1 + " .zc"), 0, "no clocks once used");
       await until(async () => JSON.stringify(await board(page)) === JSON.stringify([["Chicago · Thu", "00:00"], ["Toronto · Thu", "01:00"]]), "the strip shows Chicago's clock and home's");
       assert.equal(await visible(page, "#net"), true, "the no-signal strip");
@@ -456,7 +473,8 @@ cases.push(
       assert.equal(n.bk, true);
       assert.match(n.text, /Reference only/);
       assert.match(n.text, /1 night/);
-      assert.equal(n.label, "Tonight: Lakeside Airport Inn. Booking, 1 night.");
+      // Version 13: the row says it opens (the hotel card).
+      assert.equal(n.label, "Tonight: Lakeside Airport Inn. Booking, 1 night. Open");
       await shot(page, "eve-stay-booked-390.png", { top: true });
       await stayOpens(page);
       await stayClosesToStrip(page);
@@ -478,7 +496,7 @@ cases.push(
       await ready(page, et("2037-12-09T02:00"), { seed: withStay({ lastNight: "2037-12-09" }) });
       assert.equal(await count(page, D1 + " .tk-stay"), 2);
       assert.equal(await count(page, EVE_STAY), 1, "one in the strip");
-      const night = D1 + " .tk > .tk-stay";
+      const night = D1 + " .tk .d-tonight > .tk-stay";
       await page.click(night);
       await atRest(page, "#stay");
       await page.click("#stayDone");
@@ -499,16 +517,16 @@ cases.push(
     timezoneId: ET,
     async run({ page }) {
       const backend = await ready(page, et("2037-12-08T17:00"));
-      assert.equal(await has(page, row(TRAIN), "is-open"), true, "the eve's next stop is open");
-      assert.equal(await text(page, row(TRAIN) + " .r-lv"), "Next, in 10 min.");
+      assert.equal(await count(page, row(TRAIN) + " .r-keys"), 1, "the eve's next stop is the block, with its keys");
+      assert.equal(await lead(page, TRAIN), "Next, in 10 min.");
       await page.evaluate(([sel, r]) => { document.querySelector(sel).__mine = true; document.querySelector(r).__mine = true; }, [EVE_STAY, row(TRAIN)]);
       const mine = (sel) => page.evaluate((x) => !!document.querySelector(x).__mine, sel);
       // A minute passes and a sync brings nothing new: Day 1 redraws (the line moves), the row and the open stop are the same nodes.
       const before = backend.requests.length;
       await advance(page, backend, 60000);
       await until(() => backend.requests.length > before, "a sync went out");
-      await until(async () => (await text(page, row(TRAIN) + " .r-lv")) === "Next, in 9 min.", "Day 1 redrew with the new minute");
-      assert.equal(await has(page, row(TRAIN), "is-open"), true, "the stop is still open");
+      await until(async () => (await lead(page, TRAIN)) === "Next, in 9 min.", "Day 1 redrew with the new minute");
+      assert.equal(await count(page, row(TRAIN) + " .r-keys"), 1, "the stop is still the block");
       assert.equal(await mine(EVE_STAY), true, "the row is the same node when it did not change");
       // Another phone renames the hotel: the row is replaced, the stop above it is the same node and still open.
       const w = await backend.fake({ key: "test-key", actor: "Aron", action: "saveStay", args: { merge: true, stay: { id: "dec9stay0801", name: "Lakeside Airport Inn East" } } });
@@ -519,7 +537,7 @@ cases.push(
       assert.equal((await stayRowShape(page)).last, true, "and still ends the strip");
       assert.equal(await count(page, D1 + " .tk-stay"), 1);
       assert.equal(await mine(row(TRAIN)), true, "the stop above kept its node");
-      assert.equal(await has(page, row(TRAIN), "is-open"), true, "and is still open");
+      assert.equal(await count(page, row(TRAIN) + " .r-keys"), 1, "and is still the block");
     },
   },
   {

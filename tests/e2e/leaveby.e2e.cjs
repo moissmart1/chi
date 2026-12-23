@@ -39,7 +39,16 @@ const hereLine = (page) => page.evaluate((sel) => {
   const fx = document.querySelector(sel + " .r-fx.at");
   return fx ? { box: fx.querySelector(".here").textContent, dist: fx.querySelector(".dist").textContent.replace(/\u00a0/g, " ") } : null;
 }, row(SKY));
-const lead = (page) => text(page, row(SKY) + " .r-lv");
+// Version 13 prints the next stop's line in two parts, "Leave by 13:42" in red and "in 22 min" after it
+// (js/daypage.js leaveParts); read together they are the sentence the row said before.
+const lead = (page) => page.evaluate((sel) => {
+  const r = document.querySelector(sel);
+  const lv = r && r.querySelector(".r-lv");
+  if (!lv) return null;
+  const rest = r.querySelector(".r-in") ? r.querySelector(".r-in").textContent : "";
+  const main = lv.textContent;
+  return (main ? main + (rest ? ", " + rest : "") : "Next" + (rest ? ", " + rest : "")) + ".";
+}, row(SKY));
 
 const SIZES = [
   { tag: "393", viewport: { width: 393, height: 852 } },
@@ -60,7 +69,8 @@ module.exports = [
       const lay = await page.evaluate((sel) => {
         const r = document.querySelector(sel);
         const fx = r.querySelector(".r-fx.at").getBoundingClientRect();
-        const fixed = r.querySelector(".r-fx:not(.at)").getBoundingClientRect();
+        // Version 13: no "Fixed time" line on the row (the day's sentence names fixed times); the line stands under the name.
+        const fixed = r.querySelector(".r-n").getBoundingClientRect();
         const s = r.querySelector(".r-s").getBoundingClientRect();
         const tk = r.closest(".tk").getBoundingClientRect();
         const range = document.createRange();
@@ -74,7 +84,10 @@ module.exports = [
       assert.ok(lay.underFixed && lay.aboveLead && lay.inside && lay.sw <= lay.vw, JSON.stringify(lay));
       // Two lines on a 320 phone, broken only after the dot (hereRow's no-break spaces), in both looks: in look C1 the
       // next stop's panel stands on the page's gutter since version 12 (one left edge), 20 px narrower than before.
-      assert.equal(lay.lines, tag === "320" ? 2 : 1, "one line as drawn; two on a 320 phone: " + JSON.stringify(lay));
+      // Version 13: the next stop's lines run the page's full width (no time column beside them), so at 320 the line
+      // fits on one; it may still break (only after the dot), never more than two.
+      if (tag === "320") assert.ok(lay.lines <= 2, "at most two lines on a 320 phone: " + JSON.stringify(lay));
+      else assert.equal(lay.lines, 1, "one line as drawn: " + JSON.stringify(lay));
       await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), row(SKY));
       await shot(page, "1-leave-on-time-" + tag);
       assert.deepEqual(await leaks(page, backend), []);

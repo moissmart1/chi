@@ -10,15 +10,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { tok, WITH_PLAN, makeBackend, open, until, atRest, expectText, text, advance } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, atRest, expectText, text, advance, openStop, stopPageOf, picturesKept } = require("./helpers.cjs");
 const { png, pngBytes } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
 const SKY = "planstop1203"; // 14:00 on Dec 12
 const NOON12 = Date.parse("2037-12-12T13:20:00-06:00");
 const KEY = "test-key";
-// Another person's code: the band in the darkest green (--shu-deep, #1E2F12).
-const DEEP = tok("--shu-deep");
 // MAT_FLIGHT_SHOT: a folder for the picture of a flight stub on another person's code at 390.
 const SHOT_DIR = process.env.MAT_FLIGHT_SHOT || "";
 
@@ -69,17 +67,9 @@ async function ready(page, opts) {
   await until(() => page.evaluate((sel) => !!document.querySelector(sel), row(SKY)), "the stop draws");
   return backend;
 }
-async function openRow(page) {
-  if (!(await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(SKY)))) await page.dispatchEvent(row(SKY) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(SKY)), "the stop opens");
-}
 async function showTicket(page) {
-  await openRow(page);
-  await page.dispatchEvent(row(SKY) + " .r-tk", "click");
+  await openStop(page, SKY);
+  await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
   await until(() => page.evaluate(() => {
     const t = document.getElementById("tix");
     return !!t && !t.hidden && !!t.querySelector(".tstub");
@@ -106,8 +96,14 @@ const dayNo = (page) => page.evaluate((d) => globalThis.__matTest.store.state.da
 const band = (page) => page.evaluate(() => {
   const stub = document.querySelector("#tix .tstub");
   const b = stub.querySelector(".stub-band");
+  const parts = [...b.children].map((c) => c.textContent);
+  // The page's own tokens, resolved where the band stands: the alarm red and the day's ink.
+  const ink = (v) => { const p = document.createElement("i"); p.style.color = "var(" + v + ")"; b.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   return {
-    parts: [...b.children].map((c) => c.textContent),
+    parts,
+    alarm: ink("--ps-alarm"),
+    day: ink("--ps-accent"),
+    color: getComputedStyle(b).color,
     fl: stub.classList.contains("fl-c"),
     ot: stub.classList.contains("ot-a"),
     bg: getComputedStyle(b).backgroundColor,
@@ -179,8 +175,8 @@ module.exports = [
     async run({ page }) {
       const be = await comingFlight();
       await ready(page, { backend: be, me: "Mika" });
-      await openRow(page);
-      await page.dispatchEvent(row(SKY) + " .r-edit", "click");
+      await openStop(page, SKY);
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-edit", "click");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       await pickPicture(page);
       assert.equal(await pressed(page, "boarding"), "true", "kept as chosen");
@@ -248,26 +244,28 @@ module.exports = [
     },
   },
   {
-    name: "#142 A: on your own code the band is the day's; another's code in view (seal or swipe) turns it the darkest green with the name; back again it is as before",
+    name: "#142 A: on your own code the band is the day's; another's code in view (seal or swipe) turns it the alarm red with the name; back again it is as before",
     async run({ page }) {
       const be = await ticketed({ flight: false });
       await ready(page, { backend: be, me: "Aron" });
       await showTicket(page);
       const own = await band(page);
       assert.equal(own.ot, false);
-      assert.notEqual(own.bg, DEEP);
+      assert.notEqual(own.bg, own.alarm);
+      assert.equal(own.color, own.day, "your own code's band is in the day's ink");
       // A seal tap: Mika's code.
       await pick(page, "Mika");
       await until(async () => (await band(page)).ot, "the band turns");
       const mika = await band(page);
       assert.deepEqual(mika.parts, ["MIKA’S CODE", "Not yours"]);
-      assert.equal(mika.bg, DEEP);
+      assert.equal(mika.bg, mika.alarm);
       await expectText(page, '#tix .pp-pg[data-who="Mika"] .stub-who small', "Mika’s code, not yours");
       // Back on his own: the band as before, the same children.
       await pick(page, "Aron");
       await until(async () => !(await band(page)).ot, "the band goes back");
       assert.deepEqual((await band(page)).parts, own.parts);
       assert.equal((await band(page)).bg, own.bg);
+      assert.equal((await band(page)).color, own.color, "back in the day's ink");
       // A swipe to the last page: Tess's code.
       await page.evaluate(() => {
         const pp = document.querySelector("#tix .pp");
@@ -275,7 +273,8 @@ module.exports = [
       });
       await settled(page, 2, "a swipe to Tess's page");
       assert.equal((await band(page)).parts[0], "TESS’S CODE", "a swipe turns it too");
-      assert.equal((await band(page)).bg, DEEP);
+      const tess = await band(page);
+      assert.equal(tess.bg, tess.alarm);
       await noSideways(page);
     },
   },
@@ -293,7 +292,7 @@ module.exports = [
     },
   },
   {
-    name: "#140 C with #142 A: a flight's stub on another person's code: the band the darkest green with the name, the sentence kept under it",
+    name: "#140 C with #142 A: a flight's stub on another person's code: the band the alarm red with the name, the sentence kept under it",
     async run({ page }) {
       const be = await ticketed();
       // This flight departs 14:00 and it is 13:20: check-in is still open, so tick it off to see the plain stub.
@@ -305,7 +304,7 @@ module.exports = [
       const b = await band(page);
       assert.deepEqual(b.parts, ["ARON’S CODE", "Not yours", "Your boarding pass is in the airline app after check-in."]);
       assert.equal(b.fl, true);
-      assert.equal(b.bg, DEEP);
+      assert.equal(b.bg, b.alarm);
       await expectText(page, "#tix .fl-t", "Boards13:20departs 14:00");
       await noSideways(page);
       if (SHOT_DIR) {
@@ -366,8 +365,11 @@ module.exports = [
       // Boards 12:50, departs 13:40, now 13:20: check-in closed at 13:10.
       const be = await ticketed({ boards: "12:50", time: "13:40" });
       await ready(page, { backend: be, me: "Mika" });
-      await page.waitForTimeout(400);
-      assert.equal(await page.evaluate(() => document.getElementById("net").hidden), true, "at boarding: nothing");
+      // During the trip the strip also says the pictures being saved (js/ready.js), so the look waits until they
+      // are all kept and the phone is ready; a strip still up then is said in the failure.
+      await picturesKept(page, [SKY]);
+      await until(() => page.evaluate(() => document.getElementById("rdy").dataset.kind === "ready"), "the pictures are saved");
+      assert.deepEqual(await page.evaluate(() => { const n = document.getElementById("net"); return { hidden: n.hidden, says: n.hidden ? "" : n.textContent }; }), { hidden: true, says: "" }, "at boarding: nothing");
       await showTicket(page);
       assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .fl-ci").length), 0);
       assert.equal((await band(page)).parts.length, 3, "the stub as before");
@@ -430,8 +432,8 @@ module.exports = [
     async run({ page }) {
       const be = await ticketed({ boards: "" });
       await ready(page, { backend: be, me: "Mika" });
-      await openRow(page);
-      await page.dispatchEvent(row(SKY) + " .r-edit", "click");
+      await openStop(page, SKY);
+      await page.dispatchEvent(stopPageOf(SKY) + " .r-edit", "click");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       assert.equal(await page.getAttribute("#stTix [data-later='boarding']", "aria-pressed"), "true");
       assert.equal(await page.isVisible("#stBoards"), true, "Boards shows with Boarding pass");

@@ -1,0 +1,123 @@
+// A tapped seal on a ticket with a code for each person: the band, the lit seal
+// and the facts change with the page in view, never ahead of it, so one person's
+// name never stands over another's code; and the ticket ends on the person
+// tapped, whatever comes between. The plan is tests/fixtures/plan.json; it is
+// 13:20 on Dec 12 in Chicago, the clock stopped until a case lets it run (frames and timers
+// wait for it). Every picture is drawn by the test (tests/e2e/pictures.cjs).
+
+const assert = require("node:assert/strict");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, openStop, stopPageOf } = require("./helpers.cjs");
+const { png } = require("./pictures.cjs");
+
+const KEY = "test-key";
+const SKY = "planstop1203"; // 14:00, the next stop
+
+// The ticket up, three codes on it, this phone's own first. hold: its pictures wait for release().
+async function ticketUp(page, { hold = false } = {}) {
+  const backend = makeBackend(WITH_PLAN, { now: NOON12 });
+  let n = 0;
+  for (const who of ["Mika", "Aron", "Tess"]) {
+    const r = await backend.fake({ key: KEY, actor: "Aron", action: "addTicket", args: { ticket: { id: "tks" + String(++n).padStart(9, "0"), stop: SKY, who, seat: "", page: 1, mime: "image/png", w: 300, h: 300, data: png(300, 300, 13 * n) } } });
+    assert.equal(r.ok, true, r.message);
+  }
+  let release = () => {};
+  if (hold) {
+    const held = new Promise((r) => (release = r));
+    const plain = backend.handle;
+    backend.handle = async (body) => {
+      if (body && body.action === "ticket") await held;
+      return plain(body);
+    };
+  }
+  await open(page, { tab: "days", backend, storage: { "chi.tixFetch": "open" } });
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length > 0), "the tickets draw");
+  await advance(page, backend, 21000);
+  await openStop(page, SKY);
+  await until(() => page.evaluate((sel) => !!document.querySelector(sel + " .r-tk"), stopPageOf(SKY)), "Show ticket shows");
+  await page.dispatchEvent(stopPageOf(SKY) + " .r-tk", "click");
+  await until(() => page.evaluate(() => document.querySelectorAll("#tix:not([hidden]) .who3 button").length === 3), "the stub is up, a seal each");
+  if (!hold) await until(() => page.evaluate(() => document.querySelectorAll("#tix .stub-code img").length === 3), "the three codes are there");
+  // What the ticket says, and whose page is most in view.
+  await page.evaluate(() => {
+    globalThis.__said = () => {
+      const pp = document.querySelector("#tix [data-pp]");
+      const pages = [...pp.querySelectorAll(".pp-pg")];
+      const at = Math.round(pp.scrollLeft / pp.clientWidth);
+      return {
+        at,
+        who: pages[at].dataset.who,
+        lit: [...document.querySelectorAll("#tix .who3 button")].findIndex((b) => b.querySelector(".is-on")),
+        band: document.querySelector("#tix .stub-band").textContent,
+      };
+    };
+  });
+  return { release };
+}
+
+const said = (page) => page.evaluate(() => globalThis.__said());
+// The band over a page: this phone's own (the first) is not called someone else's; another's says whose.
+const right = (s) => s.lit === s.at && (s.at === 0 ? !/not yours/i.test(s.band) : s.band.toUpperCase().includes(s.who.toUpperCase()) && /not yours/i.test(s.band));
+const endsOn = async (page, at) => {
+  await until(async () => {
+    const s = await said(page);
+    return s.at === at && right(s);
+  }, "the ticket is on page " + at + ", and says so");
+};
+
+module.exports = [
+  {
+    name: "a tapped seal: at every frame of the slide the band and the lit seal are those of the code in view",
+    async run({ page }) {
+      await ticketUp(page);
+      assert.ok(right(await said(page)), "right as it opens");
+      await page.clock.resume();
+      const seen = await page.evaluate(() => new Promise((done) => {
+        const out = [];
+        const pp = document.querySelector("#tix [data-pp]");
+        const till = performance.now() + 4000;
+        document.querySelector("#tix .who3 button:nth-child(3)").click();
+        out.push(globalThis.__said());
+        const look = () => {
+          out.push(globalThis.__said());
+          if (Math.abs(pp.scrollLeft - 2 * pp.clientWidth) <= 1 || performance.now() > till) done(out);
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }));
+      const wrong = seen.filter((s) => !right(s));
+      assert.deepEqual(wrong, [], "a name over another's code, in " + wrong.length + " of " + seen.length + " frames");
+      await endsOn(page, 2);
+    },
+  },
+  {
+    name: "a picture arriving while the ticket slides to a tapped seal: it goes on to the person tapped, not back to the first",
+    async run({ page }) {
+      const { release } = await ticketUp(page, { hold: true });
+      // The slide, stopped just as it sets off: a real one is over before the pictures can be let through.
+      await page.evaluate(() => {
+        const pp = document.querySelector("#tix [data-pp]");
+        pp.style.scrollSnapType = "none";
+        pp.scrollTo = () => { pp.scrollLeft = 20; };
+        document.querySelector("#tix .who3 button:nth-child(3)").click();
+      });
+      release();
+      await until(() => page.evaluate(() => document.querySelectorAll("#tix .stub-code img").length === 3), "the three codes arrive");
+      await page.clock.resume(); // each picture redrew the ticket, and no frame has run between
+      await endsOn(page, 2);
+    },
+  },
+  {
+    name: "a slide the browser drops before it moves: the band stays with the code in view, and the ticket still gets there",
+    async run({ page }) {
+      await ticketUp(page);
+      const now = await page.evaluate(() => {
+        document.querySelector("#tix [data-pp]").scrollTo = () => {};
+        document.querySelector("#tix .who3 button:nth-child(2)").click();
+        return globalThis.__said();
+      });
+      assert.ok(now.at === 0 && right(now), "nothing said ahead of the page: " + JSON.stringify(now));
+      await page.clock.resume();
+      await endsOn(page, 1);
+    },
+  },
+];

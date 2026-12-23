@@ -62,22 +62,17 @@ const waitOpen = (page, id) => atRest(page, "#" + id);
 const waitClosed = (page, id) => atRest(page, "#" + id, { open: false });
 const activeView = (page) => page.evaluate(() => document.querySelector(".view.is-active").id);
 
-// Taps a stop on the Days ticket and waits until it has opened all the way
-// (0.2 s) and today's next stop has closed, so the ticket has stopped moving.
-// A tap on Edit while it still moves fails Playwright's "stable" check, and
-// its retry scrolls Edit into view aligned to the rail's end: the rail snaps
-// to the day before, which un-chooses the stop and leaves Edit inert.
+// Taps a stop on the Days ticket and waits until its own page (version 13) is up and still, so a tap on
+// its Edit is aimed at a page that has stopped moving.
 async function openStop(page, row) {
   await page.dispatchEvent(row + " .r-b", "click");
+  const id = await page.evaluate((sel) => document.querySelector(sel).dataset.id, row);
   await until(
-    () => page.evaluate((sel) => {
-      const r = document.querySelector(sel);
-      return r.classList.contains("is-open") && [...r.closest(".tk").querySelectorAll(".r[data-id]")].every((x) => {
-        const d = x.querySelector(".r-more > div");
-        return !d || d.clientHeight === (x.classList.contains("is-open") ? d.scrollHeight : 0);
-      });
-    }, row),
-    "the stop opens",
+    () => page.evaluate((i) => {
+      const p = document.getElementById("stopPage");
+      return !!p && !p.hidden && !!p.querySelector('.sp-in[data-id="' + i + '"]') && !p.getAnimations({ subtree: true }).some((a) => a.playState === "running");
+    }, id),
+    "the stop's page opens",
   );
 }
 
@@ -153,11 +148,15 @@ for (const size of [...SIZES, TAB]) {
               const v = document.getElementById("vDays");
               const r = v.querySelector('#rail .pg[data-date="2037-12-12"] .r[data-id="planstop1203"]').getBoundingClientRect();
               const vr = v.getBoundingClientRect();
-              return { top: r.top, bottom: r.bottom, viewTop: vr.top, viewBottom: vr.bottom, scrollTop: v.scrollTop };
+              // Version 13: the Days head stays on screen (sticky); a row is read below it.
+              const head = v.querySelector(":scope > .bar");
+              const below = head && getComputedStyle(head).position === "sticky" ? head.getBoundingClientRect().bottom : vr.top;
+              return { top: r.top, bottom: r.bottom, viewTop: Math.max(vr.top, below), viewBottom: vr.bottom, scrollTop: v.scrollTop };
             });
-            // A next stop taller than the view (Chicago's English lines, 320 px high) cannot be whole: its head is then at the view's top.
-            if (sky.bottom - sky.top > sky.viewBottom - sky.viewTop) return sky.top >= sky.viewTop && sky.top - sky.viewTop <= 16;
-            return sky.top >= 0 && sky.bottom <= sky.viewBottom && (sky.scrollTop === 0 || sky.viewBottom - sky.bottom <= 40);
+            // A next stop taller than the room under the head (Chicago's English lines) cannot be whole: its top is then just under the head.
+            // The room is the app's (js/views/days.js readable()): 8 px kept clear under the head and above the foot.
+            if (sky.bottom - sky.top > sky.viewBottom - sky.viewTop - 16) return sky.top >= sky.viewTop - 0.5 && sky.top - sky.viewTop <= 16;
+            return sky.top >= sky.viewTop - 0.5 && sky.bottom <= sky.viewBottom && (sky.scrollTop === 0 || sky.viewBottom - sky.bottom <= 40);
           }, "");
         } catch {
           assert.fail("the next stop is not shown whole near the foot of the view: " + JSON.stringify(sky));
@@ -319,7 +318,7 @@ for (const size of [...SIZES, TAB]) {
         const row = '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + DINNER + '"]';
         // Opened all the way (0.2 s), so Edit is still where it was tapped.
         await openStop(page, row);
-        await page.click(row + " .r-edit");
+        await page.click("#stopPage .r-edit");
         await waitOpen(page, "stop");
         await expectReach(page, "#stDone");
         await expectReach(page, "#stWhat");
@@ -327,6 +326,8 @@ for (const size of [...SIZES, TAB]) {
         await expectReach(page, "#stDone");
         await page.click("#stDone");
         await waitClosed(page, "stop");
+        await page.click("#stopPage .sp-x");
+        await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the stop's page closes");
         await page.click('#rail .pg[data-date="' + D12 + '"] .tk-stay');
         await waitOpen(page, "stay");
         await expectReach(page, "#stayDone");
@@ -463,7 +464,7 @@ cases.push({
     await openStop(page, row);
     // Opening the editor is setup here. An actionability scroll on this
     // partly visible row can snap the rail to yesterday before the click.
-    await page.dispatchEvent(row + " .r-edit", "click");
+    await page.dispatchEvent("#stopPage .r-edit", "click");
     await waitOpen(page, "stop");
     await page.evaluate(() => globalThis.__matTest.store.notify("A notice."));
     await until(() => page.evaluate(() => !document.getElementById("ubar").hidden), "the notice shows");
