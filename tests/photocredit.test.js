@@ -53,6 +53,7 @@ test("a photo's credit is found with the crop or without it", () => {
 });
 
 const UNSPLASH = "https://images.unsplash.com/photo-0000000000000-made0up0test?w=1280&q=80&fm=jpg";
+const SOON = "https://upload.wikimedia.org/wikipedia/commons/0/0b/Made_up_soon.jpg";
 const PEXELS = "https://images.pexels.com/photos/1/made-up-photo-1.jpeg?auto=compress&w=1280";
 
 test("Unsplash and Pexels: the author and the site when the list has the photo, no line when it does not", () => {
@@ -99,7 +100,7 @@ test("the generator's helpers: a file's name from either address form, the autho
   assert.equal(plain("x".repeat(61)), "", "too long: no credit");
 });
 
-test("the generator: Commons from its own pages, the other two from the private list, the crop never in a key", () => {
+test("the generator: Commons from its own pages or the private list with its licence, the other two from the private list, the crop never in a key", () => {
   assert.equal(nameOf(UNSPLASH), "photo-0000000000000-made0up0test");
   assert.equal(nameOf(PEXELS + "#y=12"), "made-up-photo-1.jpeg");
   assert.equal(nameOf(MADE_UP), "Made up test square.jpg");
@@ -107,11 +108,12 @@ test("the generator: Commons from its own pages, the other two from the private 
   const list = authorsFrom([
     { url: UNSPLASH + "#y=12", author: " <b>Una</b> Maker ", licence: "anything", focus: "12%" },
     { url: PEXELS, author: "" },
-    { url: MADE_UP, author: "Not Read" },
+    { url: MADE_UP, author: "Not Read", licence: "All rights reserved" },
+    { url: SOON + "#y=14", author: "B. Maker", licence: "CC BY 2.0" },
     null,
   ]);
-  const { credits, missing } = creditsFor([MADE_UP + "#y=14", UNSPLASH, PEXELS, "https://example.com/x.jpg"], new Map([["Made up test square.jpg", { author: "A. Maker", licence: "CC0" }]]), list);
-  assert.deepEqual(credits, { [photoKey(MADE_UP)]: ["A. Maker", "CC0"], [photoKey(UNSPLASH)]: ["Una Maker", "Unsplash License"] });
+  const { credits, missing } = creditsFor([MADE_UP + "#y=14", SOON, UNSPLASH, PEXELS, "https://example.com/x.jpg"], new Map([["Made up test square.jpg", { author: "A. Maker", licence: "CC0" }]]), list);
+  assert.deepEqual(credits, { [photoKey(MADE_UP)]: ["A. Maker", "CC0"], [photoKey(SOON)]: ["B. Maker", "CC BY 2.0"], [photoKey(UNSPLASH)]: ["Una Maker", "Unsplash License"] });
   assert.equal(missing, 1, "the Pexels photo with no author");
   assert.deepEqual([...authorsFrom({})], [], "a file that is not a list gives none");
 });
