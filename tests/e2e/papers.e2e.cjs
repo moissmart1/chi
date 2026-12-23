@@ -233,6 +233,30 @@ module.exports = [
     },
   },
   {
+    name: "the kind of each document stands clear of the line beside it, at 320 and 393",
+    viewport: { width: 393, height: 852 },
+    async run({ page }) {
+      const kinds = ["insurance", "esim", "pass", "passport", "other"];
+      const backend = await papersBackend({ papers: kinds.map((kind, i) => ({ id: "paperKIND00" + i, kind, title: "Made-up document " + (i + 1), note: "TEST-" + i })) });
+      await ready(page, { backend });
+      await goTickets(page);
+      await openPapers(page);
+      await until(async () => (await rows(page)).length === kinds.length, "a row for each");
+      for (const width of [393, 320]) {
+        await page.setViewportSize({ width, height: 700 });
+        const r = await page.evaluate(() => [...document.querySelectorAll("#papers .pp-r")].map((row) => {
+          const g = document.createRange();
+          g.selectNodeContents(row.querySelector(".ck-d i"));
+          const words = g.getBoundingClientRect(), box = row.getBoundingClientRect(), line = row.querySelector(".ck-b").getBoundingClientRect().left;
+          return { word: g.toString(), left: words.left - box.left, clear: line - words.right, title: row.querySelector(".ck-b b").clientWidth };
+        }));
+        assert.deepEqual(r.map((x) => x.word), ["Insurance", "eSIM", "Transit pass", "Passport", "Document"]);
+        assert.deepEqual(r.filter((x) => x.clear < 4 || x.left < 0 || x.title < 110), [], "at " + width + ": " + JSON.stringify(r));
+        await shot(page, "kinds-" + width + ".png");
+      }
+    },
+  },
+  {
     name: "320 × 568: the slip, the sheet's rows and the paper's sheet fit; every key a full tap",
     viewport: { width: 320, height: 568 },
     async run({ page }) {

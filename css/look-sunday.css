@@ -689,6 +689,8 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .ck-n small.is-not{font:var(--t-detail);font-weight:700} /* "Not opened yet" stands out by its weight alone */
 .ck-l{font:var(--t-lab);letter-spacing:.06em}
 .ck-b b,.ck-none,.ck-fl p + p{font:600 15px/1.38 var(--f)}
+/* Documents: the kind (the longest is "Transit pass") clear of the line beside it. */
+.pp-r{grid-template-columns:104px minmax(0,1fr) auto}
 .ck-n b,.ck-go,.ck-ok,.ck-no{font:var(--t-name)}
 .ck-foot a{font:var(--t-key)}
 .rdy-v{font:var(--t-name)}
