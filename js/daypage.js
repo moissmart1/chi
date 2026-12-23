@@ -69,8 +69,8 @@ export function dayFacts(stops, tix, night = "", spent = "") {
 
 // Where each meal sits among the stops: before the first timed stop at or after
 // 08:30, 12:30 and 18:30, at the end when there is none. Stops keep their order.
-// A meal with picks and a stop of its own (its title has the meal's word, not only "before dinner" or
-// "after dinner"; a booked one wins, else the first): its suggestions follow that stop
+// A meal with picks and a stop of its own (its title has the meal's word, not only "after dinner",
+// "pre-dinner" or "no dinner"; a booked one wins, else the first): its suggestions follow that stop
 // ({ meal, after }), and are left out once the stop is booked.
 // -> [{ stop } | { meal: entry }] for mealsFor(...) entries that have something to show.
 export const MEAL_AT = { breakfast: 510, lunch: 750, dinner: 1110 };
@@ -86,7 +86,7 @@ export function daySlots(stops, meals) {
   for (const e of shown) {
     if (e.status) continue;
     const word = new RegExp("\\b" + e.meal + "\\b", "i");
-    const beside = new RegExp("\\b(?:before|after)[\\s-]+(?:(?:the|a|an|our|your|my)\\s+)?" + e.meal + "\\b", "gi");
+    const beside = new RegExp("\\b(?:before|after|pre|post|no|not|without)[\\s-]+(?:(?:the|a|an|our|your|my)\\s+)?" + e.meal + "\\b|\\b" + e.meal + "\\s+(?:is\\s+)?not\\s+included\\b", "gi");
     const its = all.filter((x) => x && !x.deleted && word.test(str(x.title).replace(beside, " ")));
     const s = its.find(booked) || its[0];
     if (s) own.set(e, s);

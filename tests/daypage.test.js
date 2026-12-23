@@ -154,7 +154,7 @@ test("a meal with a stop of its own: hidden once that stop is booked, else it fo
   assert.deepEqual(order([st("a", "21:00", "Dinnerware market")]), ["dinner", "a"], "another word is not the meal's");
   assert.deepEqual(order([st("x", "09:00", "Dinner out", { deleted: true }), st("a", "21:00", "Walk")]), ["x", "dinner", "a"], "a removed stop is not the meal's");
   // Beside the meal is not the meal: the booked club never hides the suggestions, nor holds them.
-  for (const title of ["Jazz after dinner", "Walk before dinner", "After-dinner jazz", "Drinks before our dinner"]) {
+  for (const title of ["Jazz after dinner", "Walk before dinner", "After-dinner jazz", "Drinks before our dinner", "Pre-dinner drinks", "Boat cruise (no dinner)", "Boat cruise, dinner not included"]) {
     assert.deepEqual(order([st("a", "21:00", title, { booked: true })]), ["dinner", "a"], title);
   }
   assert.deepEqual(order([st("a", "18:00", "Walk before dinner"), st("b", "19:30", "Dinner out"), st("c", "21:30", "Jazz after dinner", { booked: true })]), ["a", "b", "dinner", "c"]);
