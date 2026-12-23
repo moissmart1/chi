@@ -57,7 +57,7 @@ module.exports = [
       // A second tap keeps one note.
       await tap(page);
       assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-memo").length, pg), 1);
-      // 44 px to tap, the look of Edit: just above and below the key still hit it. Plain: drawn slimmer than its target
+      // 44 px to tap (38 drawn and 3 either side), the look of Edit: just above and below the key still hit it. Plain: drawn slimmer than its target
       // (the transfer look), or in look C1 drawn as the whole target itself (brief: keys at least 44 px high).
       const hit = await page.evaluate((s) => {
         const b = document.querySelector(s + " .r-msg");
@@ -65,8 +65,8 @@ module.exports = [
         const x = r.left + r.width / 2;
         const at = (y) => document.elementFromPoint(x, y);
         const edit = document.querySelector(s + " .r-edit").getBoundingClientRect();
-        const bl = at(r.bottom + 5);
-        return { above: b.contains(at(r.top - 5)), below: b.contains(bl) || (bl && bl.outerHTML.slice(0, 80)), plain: r.height < 40 || (getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday" && r.height >= 44), sameAsEdit: Math.abs(r.height - edit.height) < 1 };
+        const bl = at(r.bottom + 3);
+        return { above: b.contains(at(r.top - 3)), below: b.contains(bl) || (bl && bl.outerHTML.slice(0, 80)), plain: r.height < 40 || (getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday" && r.height >= 44), sameAsEdit: Math.abs(r.height - edit.height) < 1 };
       }, pg);
       assert.deepEqual(hit, { above: true, below: true, plain: true, sameAsEdit: true });
       // The note stands after the caption that belongs to Directions.
