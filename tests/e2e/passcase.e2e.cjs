@@ -55,7 +55,8 @@ function seed({ items = ITEMS, stops = true, stay = false } = {}) {
 
 // A backend with every kind of ticket, its Before list pulled five minutes ago.
 // The picture on the tea ceremony is refused when this phone asks for it, so it stays "needs signal once".
-async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay = false } = {}) {
+// refused: false: that one comes too, and no line about it stands over the tab.
+async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay = false, refused = true } = {}) {
   const backend = makeBackend(seed({ items, stay }), { now: nowMs - 300000 });
   const as = (action, args, actor = "Aron") => backend.fake({ key: KEY, actor, action, args });
   if (items) assert.equal((await as("syncTodos", {}, "Mika")).ok, true);
@@ -74,7 +75,8 @@ async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay
     await add(SKY, "Mika", "Car 7 · 10A", 1, png(300, 300, 11));
     await add(SKY, "Aron", "Car 7 · 10B", 1, png(300, 300, 23));
     await add(SKY, "Tess", "Car 7 · 10C", 1, png(300, 300, 37));
-    tea = (await add(TEA, "", "", 1, png(300, 300, 71))).id;
+    const picture = (await add(TEA, "", "", 1, png(300, 300, 71))).id;
+    if (refused) tea = picture;
     await as("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "MIKA", tkPeople: "3" } });
     await add(EXPRESS, "", "", 1, png(300, 300, 81));
   }
@@ -532,12 +534,13 @@ cases.push({
   name: "a booking today with no time stands over today's timed ticket, both on the first screen",
   viewport: { width: 390, height: 844 },
   async run({ page }) {
-    const backend = await caseBackend();
+    // Every picture comes: the 45 px line about one that could not is not part of what this measures.
+    const backend = await caseBackend({ refused: false });
     assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { tkRef: "TEST-0418" } })).ok, true); // Buy gloves
     await ready(page, { backend });
-    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await kept(page, [MEIJI, LUNCH, SKY, TEA, EXPRESS]);
     await goTickets(page);
-    await picturesIn(page);
+    await until(() => page.evaluate(() => !document.getElementById("phone").classList.contains("net-on")), "no line over the tab");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".pc-case .pc-none")].map((b) => b.textContent)), ["Buy glovesSat Dec 12Booking ref TEST-0418"]);
     await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
     const [show, nav] = await page.evaluate(() => [document.getElementById("pcShow").getBoundingClientRect().bottom, document.getElementById("nav").getBoundingClientRect().top]);

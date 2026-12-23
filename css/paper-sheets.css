@@ -372,6 +372,8 @@
 .pc-none{min-height:0;padding:22px 0;border:0;color:var(--ps-text2);text-align:left;justify-items:start}
 .pc-none b{font:var(--t-name);color:var(--ps-text)}
 .pc-none span{font:var(--t-body);color:var(--ps-text2)}
+/* A booking over its Show booking key: no taller than it needs, so a ticket for the same day shows its key too. */
+.pc-win:has(+ .pc-show) .pc-none{padding:12px 0 4px}
 /* The foot: tonight's stay, still to book, documents; plain rows with an underlined word. */
 .pc-foot{margin:14px 0 0;padding-top:0;border-top:1px solid var(--ps-rule)}
 .pc-foot .pc-slip{min-height:52px;padding:12px 0;border-bottom:1px solid var(--ps-rule)}
