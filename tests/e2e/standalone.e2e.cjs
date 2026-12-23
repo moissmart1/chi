@@ -1,6 +1,6 @@
-// A Home Screen app on an iPhone takes the window's height (css/base.css): this app's status bar is
-// "default" (solid), so the whole screen (lvh) overshot by the status bar and cut the bottom bar off
-// (iPhone 17 Pro simulator, 2026-12-22); tests/standalone-height.test.js ties the rule to the style.
+// The app fills the window on a Home Screen icon of either kind and in a browser tab (css/base.css).
+// This browser cannot be put in Home Screen mode: tests/standalone-height.test.js works the sums out,
+// and both kinds of icon were looked at on an iPhone simulator (iOS 26.5, 2026-12-23).
 
 const assert = require("node:assert/strict");
 const { SEED, NOON12, open, until } = require("./helpers.cjs");
@@ -11,22 +11,16 @@ const drawn = (page) => until(() => page.evaluate(() => document.querySelectorAl
 
 module.exports = [
   {
-    // This browser cannot be put in Home Screen mode, so the rule is read from the stylesheet;
-    // the dvh rule was seen to fit on an iPhone 17 Pro simulator (2026-12-22).
-    name: "the stylesheet gives a Home Screen app the window's own height (dvh), and a browser tab is unchanged",
+    name: "the app is exactly as tall as the window, its bar at the foot, and nothing scrolls",
     viewport: SHORT,
     screen: SCREEN,
     async run({ page }) {
       await open(page, { seed: SEED, nowMs: NOON12 });
       await drawn(page);
-      const seen = await page.evaluate(async () => {
-        const css = await (await fetch("css/base.css")).text();
-        const at = css.indexOf("@media (display-mode: standalone)");
-        return { rule: at < 0 ? "" : css.slice(at, css.indexOf("}", css.indexOf("}", at) + 1) + 1).replace(/\s+/g, " "), html: getComputedStyle(document.documentElement).height, nav: Math.round(document.querySelector(".nav").getBoundingClientRect().bottom) };
-      });
-      assert.equal(seen.rule, "@media (display-mode: standalone){ html{height:100%;height:max(100%, 100dvh)} }");
+      const seen = await page.evaluate(() => ({ html: getComputedStyle(document.documentElement).height, nav: Math.round(document.querySelector(".nav").getBoundingClientRect().bottom), over: document.documentElement.scrollHeight - innerHeight }));
       assert.equal(seen.html, "878px");
       assert.equal(seen.nav, 878);
+      assert.equal(seen.over, 0);
     },
   },
 ];
