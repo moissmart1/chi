@@ -1526,7 +1526,7 @@ function start() {
   const sunday = isSunday();
   const vDays = document.getElementById("vDays");
   const punch = sunday
-    ? mountEdition(vDays, { ticketAt: days.ticketAt, onEnd: () => frameAfter(), hourOf: (ms) => Math.floor(tripClock(ms, store.state.trip && store.state.trip.tz ? store.state.trip.tz : TRIP_TZ).minutes / 60) })
+    ? mountEdition(vDays, { ticketAt: days.ticketAt, rest: days.rest, onEnd: () => frameAfter(), hourOf: (ms) => Math.floor(tripClock(ms, store.state.trip && store.state.trip.tz ? store.state.trip.tz : TRIP_TZ).minutes / 60) })
     : mountPunch(vDays, { ticketAt: days.ticketAt, onEnd: () => frameAfter() });
   let punchWaits = false; // tried while a stamp was up: tried again when it is put down
   let punchTimer = 0;

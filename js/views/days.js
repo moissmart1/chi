@@ -82,7 +82,7 @@ import { TRIP_TZ, TRIP_PLACE, TRIP_CENTRE, HOME_PLACE, HOME_TZ } from "../trip.j
 import { sunsetAt } from "../sun.js";
 import { fillerEl, endMarkEl } from "./filler.js";
 import { endMarkDue } from "../effects.js";
-import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, stubUsed, outId, paidAskId, oneAsk, minutesOf, stopMin } from "../plan.js";
+import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, stubUsed, outId, paidAskId, oneAsk, minutesOf, stopMin, isPast } from "../plan.js";
 import { issuer, dayShort, dayHead, folioDate, weekLetter } from "../format.js";
 import { tripClock } from "../extra.js";
 import { ticketEl, stopPageEl, sectionEl } from "./ticket.js";
@@ -464,10 +464,10 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     doorSig = sig;
     doorId = shown ? shown.stay.id : "";
     doorKey = shown ? shown.key : "";
-    door.hidden = !shown;
-    if (!shown) {
-      door.replaceChildren();
-    } else {
+    // It comes on a minute's tick too: the rows someone is reading stay where they are.
+    keepRail(() => {
+      door.hidden = !shown;
+      if (!shown) return door.replaceChildren();
       const head = el("div", "door-h");
       const lead = el("span");
       lead.append(shown.back ? "Back to the hotel" : "Tonight");
@@ -477,7 +477,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       const nights = nightsShort(shown.night);
       if (nights) head.append(el("i", "", nights));
       door.replaceChildren(head, doorPaper(shown.stay, shown.entry, owner));
-    }
+    });
     drawSlip();
   }
   door.addEventListener("click", (ev) => {
@@ -661,7 +661,13 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // Where today's page rests (version 13): when the next stop's block is not all on screen, the row
   // before it just under the head, so the page reads on from what was just done; then the block's
   // foot (its keys) is made to show, and its top kept below the head whatever else.
+  // While the slip at the head of Days shows (tonight's stay, or the way back to the hotel after midnight), the
+  // page rests at its top, on it: gone past, nothing would say it is there.
   function revealNext() {
+    if (!door.hidden && dates[cur] === (seen && seen.date)) {
+      root.scrollTop = 0;
+      return;
+    }
     if (cur < 0 || !autoId || (chosen && openId !== autoId)) return;
     const pg = rail.children[cur];
     const r = pg ? pg.querySelector('.r[data-id="' + CSS.escape(autoId) + '"]') : null;
@@ -799,10 +805,12 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // that day's top or today's next stop); otherwise a move through the days
   // (a swipe at rest, a square, an arrow key), which keeps the reader's place.
   let settledOn = -1;
+  let placedTop = false; // the last placing was the edition's (place, below)
   function settle(named, smooth) {
     settledOn = cur;
     recheck = !named;
     if (named) {
+      placedTop = false;
       steerFrom = null; // a glide still under way for the day left is not made again on this one
       unblank();
       revealNext();
@@ -811,6 +819,106 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       noteReader();
       placedAt = root.scrollTop;
     } else keepPlace(smooth);
+  }
+
+  // Today's page placed as an opening places it, from its top (js/views/edition.js, when the new day's edition
+  // is gone). fromTop: before the day's first stop it stays at the top, once something is over it goes to Next.
+  function place(fromTop) {
+    clearTimeout(steerTimer);
+    steer = null;
+    root.scrollTop = 0;
+    if (!rail.children[cur]) return;
+    const m = judged.get(dates[cur]);
+    const begun = !!m && m.state === "today" && m.stops.some((st) => isPast(st, m.minutes, m.nextId));
+    if (!fromTop || begun) settle(true);
+    else {
+      settledOn = cur;
+      recheck = false;
+      noteReader();
+      placedAt = root.scrollTop;
+    }
+    placedTop = fromTop;
+  }
+
+  // The plan as the Sheet has it now lands a moment after the page was placed from the saved one, and may be
+  // another plan: a stop gone above Next left Next half under the head. The first load after an opening (the
+  // page's start, or the app back on screen) places the page again when nobody has touched it since. Any other
+  // time a load changes the day in view, the first row being read stays where it was, and Next is never left
+  // half under the head. Never while a finger is on the page or it is still moving, and never on a minute's tick.
+  let awaiting = false; // the first load since the opening has not come
+  let used = false; // the page was touched since then
+  let loadsSeen = 0;
+  let checkedSeen = null;
+  let moving = false; // the view is being scrolled, or still glides from it
+  let movingTimer = null;
+  const awaitLoad = (s, on) => {
+    awaiting = on;
+    used = false;
+    loadsSeen = s.loads;
+    checkedSeen = s.checkedAt;
+  };
+  for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) root.addEventListener(type, () => { used = true; }, { capture: true, passive: true });
+  root.addEventListener("scroll", () => {
+    moving = true;
+    clearTimeout(movingTimer);
+    movingTimer = setTimeout(() => { moving = false; }, 200);
+  }, { passive: true });
+  root.addEventListener("scrollend", () => { moving = false; });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") awaitLoad(store.state, true);
+  });
+  const rowsOf = (pg) => [...pg.querySelectorAll(".r, .r-ml")].filter((r) => rowKey(r) && r.offsetHeight);
+  const nextRow = (pg) => (autoId ? pg.querySelector('.r[data-id="' + CSS.escape(autoId) + '"]') : null);
+  const planOf = (stops, date) => JSON.stringify(list(stops).filter((x) => x && x.date === date));
+  let drawnStops = []; // the plan as last drawn
+  const topOf = (n) => (n ? n.getBoundingClientRect().top : null);
+  // Read before a redraw: how the day in view stands. null: no load has landed, or there is nothing to keep.
+  function standing(s) {
+    if (awaiting && s.loads === loadsSeen && s.checkedAt !== checkedSeen) awaiting = false; // asked, and nothing was new
+    const pg = rail.children[cur];
+    if (!opened || s.loads === loadsSeen || s.status !== "ready") return null;
+    const first = awaiting;
+    awaiting = false;
+    loadsSeen = s.loads;
+    if (!pg || !root.clientHeight || !root.classList.contains("is-active")) return null;
+    const still = steer === null && placedAt !== null && Math.abs(root.scrollTop - placedAt) <= 1;
+    const busy = finger || touching || steering || aim !== null || steer !== null || (moving && !still);
+    const edge = readable().top - 8;
+    const top = topOf(root);
+    const next = nextRow(pg);
+    return {
+      date: dates[cur], plan: planOf(drawnStops, dates[cur]), busy, still,
+      // The rail's own rest after the opening's jump does not count: it goes sideways.
+      again: first && still && !used && !chosen && states[cur] === "today" && !finger && !touching && aim === null,
+      next: next ? autoId : null, nextTop: topOf(next),
+      rows: rowsOf(pg).filter((r) => offsetIn(r) + r.offsetHeight > edge + 1).map((r) => [rowKey(r), topOf(r) - top]),
+    };
+  }
+  // After it.
+  function stand(was, s) {
+    if (!was || (was.busy && !was.again) || was.date !== dates[cur]) return;
+    const pg = rail.children[cur];
+    const next = nextRow(pg);
+    const changed = was.plan !== planOf(s.stops, dates[cur]);
+    if (was.again) {
+      if (changed || (next ? autoId : null) !== was.next || (next && Math.abs(topOf(next) - was.nextTop) > 1)) place(placedTop);
+      return;
+    }
+    const stood = root.scrollTop;
+    const now = new Map(rowsOf(pg).map((r) => [rowKey(r), r]));
+    const kept = was.rows.find(([k]) => now.has(k));
+    const by = kept ? topOf(now.get(kept[0])) - topOf(root) - kept[1] : 0;
+    if (by) root.scrollTop += by;
+    if (changed && next) {
+      const w = readable();
+      const y = offsetIn(next);
+      if (y < w.top - 8 && y + next.offsetHeight > w.top - 8) root.scrollTop += y - w.top;
+    }
+    // A shorter day: no further down than it goes, never back to its top.
+    if (changed && root.scrollTop > most()) root.scrollTop = most();
+    if (root.scrollTop === stood) return;
+    noteReader();
+    if (was.still) placedAt = root.scrollTop;
   }
 
   // A jump to a day: named (the default) for one that names it, false for a
@@ -1649,6 +1757,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   }
 
   function render(s) {
+    const was = standing(s);
     showDemo();
     drawDoor(s, clock.now());
     if (s.status === "nokey") {
@@ -1908,6 +2017,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       // coming to it on a later day moves the rail on (R32).
       if (!timer) leftOn = now.date;
       jump(openDayIndex({ ...s.trip, tz }, days, nowMs, now.date));
+      awaitLoad(s, !s.loads);
+      drawnStops = s.stops;
       return;
     }
     // Keep the day in view where it was, without animation.
@@ -1918,6 +2029,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     // glide there, between two days, with no snap and no scrollend).
     else if (rail.scrollLeft !== left) goDay(cur);
     else showDay();
+    stand(was, s);
+    drawnStops = s.stops;
   }
 
   const tzOf = (s) => s.trip.tz || TRIP_TZ;
@@ -2074,6 +2187,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       if (same) keptDay = true;
     },
     arrival,
+    // The new day's edition is gone: today's page, placed (js/views/edition.js).
+    rest: () => place(true),
     goStop,
     // The frame prompt: js/app.js draws it (a frame) or takes it away (null), only at an open.
     frameSlip: (f) => frameSlip(f || null),

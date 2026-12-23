@@ -1,0 +1,261 @@
+// Where the day's page stands, on long days (the rehearsal of 2026-12-23: the made-up trip's short days had hidden
+// all three): the way back to the hotel is on the screen after midnight; a plan that changed in the Sheet while the
+// app was shut does not leave Next half under the head, nor move what someone is reading; the new day's edition,
+// put away late in the day, leaves the page on Next. Every name, place and time is made up.
+
+const assert = require("node:assert/strict");
+const { WITH_PLAN, makeBackend, open, advance, until } = require("./helpers.cjs");
+
+const at = (iso) => Date.parse(iso + ":00-06:00");
+const PHONE = { width: 393, height: 852 };
+const WORDS = "Two lines of what to know about this one, long enough to wrap on a phone, and then a little more of it, as a real plan has: where to queue, what to carry and when the doors shut.";
+const day = (d, times) => times.map((time, i) => ({ id: "longstop" + d + String(i + 1).padStart(2, "0"), date: "2037-12-" + d, time, title: "Made up place number " + (i + 1) + " by the river", detail: WORDS, gettingThere: "Four stops on a made up line. " + WORDS, travelMin: 20, place: "Made up place " + (i + 1) }));
+const D12 = ["00:10", "09:00", "10:30", "12:00", "13:30", "15:00", "16:30", "18:00", "20:30"];
+const D13 = ["09:30", "12:00", "15:30"];
+const D20 = ["00:05", "00:15", "11:00", "12:30", "15:00"];
+const ID = (n) => "longstop12" + String(n).padStart(2, "0");
+const seed = () => ({ ...WITH_PLAN, stops: [...WITH_PLAN.stops.filter((s) => s.date !== "2037-12-12" && s.date !== "2037-12-20"), ...day("12", D12), ...day("13", D13), ...day("20", D20)], stays: [...WITH_PLAN.stays.filter((s) => s.id !== "planstay0002"), { id: "planstay0002", name: "Niseko lodge", firstNight: "2037-12-13", lastNight: "2037-12-19" }] });
+
+const ready = (page) => until(() => page.evaluate(() => globalThis.__matTest && globalThis.__matTest.started === true && document.querySelectorAll("#rail .pg .tk").length === 11), "the days draw");
+const phone = async (page, now, { backend = makeBackend(seed(), { now }), storage = {} } = {}) => {
+  await open(page, { backend, nowMs: now, tab: "days", own: "Mika", storage: { "chi.where": "off", ...storage } });
+  await ready(page);
+  return backend;
+};
+// The page as a person sees it: how far down it is, the head's foot, the slip, Next, and the rows not wholly under the head.
+const look = (page) => page.evaluate(() => {
+  const v = document.getElementById("vDays"), foot = document.querySelector("#vDays > .bar").getBoundingClientRect().bottom;
+  const slip = document.querySelector(".door-slip:not([hidden])");
+  const nx = document.querySelector("#rail .r.is-next");
+  const mid = innerWidth / 2;
+  const pg = [...document.querySelectorAll("#rail .pg")].find((p) => { const r = p.getBoundingClientRect(); return r.left < mid && r.right > mid; });
+  const up = (n) => (n ? Math.round((n.getBoundingClientRect().top - foot) * 10) / 10 : null);
+  const nav = document.getElementById("nav").getBoundingClientRect().top;
+  const rows = [...pg.querySelectorAll(".r[data-id]")].filter((r) => r.getBoundingClientRect().bottom > foot + 1);
+  return {
+    top: Math.round(v.scrollTop), date: pg.dataset.date, slip: slip ? slip.querySelector(".door-h span").textContent : null, slipTop: up(slip),
+    next: nx ? nx.dataset.id : null, nextTop: up(nx), nextFoot: nx ? nav - nx.getBoundingClientRect().bottom : null,
+    first: rows.length ? rows[0].dataset.id : null, at: Object.fromEntries(rows.map((r) => [r.dataset.id, up(r)])),
+  };
+});
+// A finger drags the page by this much: a real one in Chrome; WebKit has none to give, so the touch is told and the view scrolled.
+const chrome = (page) => page.context().browser().browserType().name() === "chromium";
+async function drag(page, by) {
+  const before = (await look(page)).top;
+  if (chrome(page)) {
+    const c = await page.context().newCDPSession(page);
+    for (let i = 0; i < 6; i++) {
+      const left = by - ((await look(page)).top - before);
+      if (Math.abs(left) < 2) break;
+      await c.send("Input.synthesizeScrollGesture", { x: 200, y: by > 0 ? 700 : 250, yDistance: -Math.sign(left) * Math.min(400, Math.abs(left)), speed: 2000, preventFling: true, gestureSourceType: "touch" });
+    }
+    await c.detach();
+  } else {
+    await page.evaluate((by) => {
+      const v = document.getElementById("vDays");
+      v.dispatchEvent(new Event("touchstart", { bubbles: true }));
+      v.scrollTop += by;
+      v.dispatchEvent(new Event("touchend", { bubbles: true }));
+    }, by);
+  }
+  await until(async () => Math.abs((await look(page)).top - before - by) <= 20, "the page scrolls by " + by);
+  await page.waitForTimeout(250); // the scroll's own end, in real time
+  await page.clock.runFor(300);
+}
+// The saved plan is on the screen and the load is held back; let() lets it answer.
+async function reopened(page, backend, change) {
+  await page.evaluate(() => globalThis.__matTest.store.refresh && globalThis.__matTest.store.refresh());
+  change(backend.fake.tables.Stops);
+  const handle = backend.handle;
+  let go;
+  const gate = new Promise((ok) => (go = ok));
+  let asked = 0;
+  backend.handle = async (body) => {
+    if (body.action === "load") { asked += 1; await gate; }
+    return handle(body);
+  };
+  await page.reload();
+  await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg .tk").length === 11), "the saved plan draws");
+  await until(() => asked > 0, "the load has gone out");
+  await page.waitForTimeout(250); // the opening's own scroll has been told of (real time)
+  await page.clock.runFor(300);
+  return async (seen) => {
+    go();
+    await until(() => page.evaluate(seen), "the new plan draws");
+    await page.waitForTimeout(150);
+    await page.clock.runFor(300);
+  };
+}
+const drop = (rows, id) => { const r = rows.find((x) => x.id === id); assert.ok(r, "the Sheet has " + id); r.deleted_at = "2037-12-12T00:00:00.000Z"; };
+const move = (rows, id, time) => { const r = rows.find((x) => x.id === id); assert.ok(r, "the Sheet has " + id); r.time = time; };
+const GONE = (id) => "!document.querySelector('#rail .r[data-id=\"" + id + "\"]')";
+const setHidden = (page, hidden) => page.evaluate((h) => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, hidden);
+const same = (a, b, what) => assert.ok(a !== null && b !== null && Math.abs(a - b) <= 1.5, what + ": " + a + " and " + b);
+
+module.exports = [
+  {
+    name: "after midnight on a long day the page opens on Back to the hotel, not on tomorrow's first stop: a later night, and the last day",
+    viewport: { width: 390, height: 664 }, // Safari with its bars: Next does not fit under the slip
+    async run({ page, newPhone }) {
+      for (const [p, now, date] of [[page, "2037-12-12T00:20", "2037-12-12"], [await newPhone(), "2037-12-20T00:20", "2037-12-20"]]) {
+        await phone(p, at(now));
+        const g = await look(p);
+        assert.deepEqual([g.date, g.slip, g.top], [date, "Back to the hotel", 0], JSON.stringify(g));
+        assert.ok(g.slipTop >= 0 && g.slipTop < 60, "whole, right under the head: " + g.slipTop);
+        // The day is long: Next is not on this screen, which is what took the page away from the slip.
+        assert.ok(g.nextFoot < 0, "Next runs past the foot: " + JSON.stringify(g));
+      }
+    },
+  },
+  {
+    name: "open at 23:50: midnight comes on the clock's tick and nothing being read moves; put away at 23:50 and back at 00:25, the page is on Back to the hotel",
+    viewport: { width: 390, height: 664 },
+    async run({ page, newPhone }) {
+      const be = await phone(page, at("2037-12-12T23:50"));
+      const none = await look(page);
+      assert.deepEqual([none.date, none.slip, none.next], ["2037-12-12", null, null]);
+      await drag(page, 500);
+      const was = await look(page);
+      await advance(page, be, 10 * 60000 + 20000);
+      await page.clock.runFor(16000);
+      await until(async () => (await look(page)).slip === "Tonight" || (await look(page)).slip === "Back to the hotel", "the slip has come");
+      const now = await look(page);
+      assert.equal(now.first, was.first);
+      same(now.at[was.first], was.at[was.first], "the row being read, over midnight");
+      const two = await newPhone();
+      const be2 = await phone(two, at("2037-12-12T23:50"));
+      await drag(two, 500);
+      await setHidden(two, true);
+      await advance(two, be2, 35 * 60000);
+      await setHidden(two, false);
+      await two.clock.runFor(500);
+      await until(async () => (await look(two)).date === "2037-12-13", "the new day comes up");
+      const g = await look(two);
+      assert.deepEqual([g.slip, g.top], ["Back to the hotel", 0], JSON.stringify(g));
+    },
+  },
+  {
+    name: "the plan changed in the Sheet while the app was shut (a stop gone, another moved): untouched, the page is placed again and stands as a fresh opening would",
+    viewport: PHONE,
+    async run({ page, newPhone }) {
+      const now = at("2037-12-12T15:30");
+      const be = await phone(page, now);
+      assert.equal((await look(page)).next, ID(7));
+      const land = await reopened(page, be, (rows) => { drop(rows, ID(3)); drop(rows, ID(5)); move(rows, ID(9), "21:15"); });
+      assert.ok((await look(page)).top > 0, "the saved plan is placed on Next");
+      await land(GONE(ID(3)));
+      const g = await look(page);
+      const fresh = await newPhone();
+      await phone(fresh, now, { backend: be });
+      const want = await look(fresh);
+      assert.equal(g.next, ID(7));
+      assert.ok(g.nextTop >= 0, "Next is below the head: " + JSON.stringify(g));
+      same(g.nextTop, want.nextTop, "as a fresh opening");
+      // Nothing moves on the clock's tick, nor on a later load.
+      await advance(page, be, 61000);
+      await page.clock.runFor(16000);
+      same((await look(page)).nextTop, g.nextTop, "a minute later");
+    },
+  },
+  {
+    name: "the same with the page already scrolled by hand: the first row being read stays where it was; and one that becomes Next is not left half under the head",
+    viewport: PHONE,
+    async run({ page, newPhone }) {
+      const now = at("2037-12-12T15:30");
+      const be = await phone(page, now);
+      const land = await reopened(page, be, (rows) => { drop(rows, ID(3)); move(rows, ID(4), "12:15"); });
+      await drag(page, -240);
+      const was = await look(page);
+      assert.ok(was.first > ID(3) && was.first < ID(7), "a row gone by is being read: " + JSON.stringify(was));
+      await land(GONE(ID(3)));
+      const g = await look(page);
+      assert.equal(g.first, was.first);
+      same(g.at[was.first], was.at[was.first], "the row being read");
+      assert.ok(g.top < was.top - 50, "the page above it is shorter: " + was.top + " to " + g.top);
+
+      const two = await newPhone();
+      const be2 = await phone(two, now);
+      const land2 = await reopened(two, be2, (rows) => { drop(rows, ID(3)); drop(rows, ID(7)); });
+      // The row after Next is read, its first lines gone under the head.
+      const from = await look(two);
+      await drag(two, Math.round(from.at[ID(8)] + 60));
+      const cut = await look(two);
+      assert.ok(cut.first === ID(8) && cut.at[ID(8)] < -20, "half under the head: " + JSON.stringify(cut));
+      await land2(GONE(ID(7)));
+      const h = await look(two);
+      assert.equal(h.next, ID(8));
+      assert.ok(h.nextTop >= 0 && h.nextFoot >= 0, "brought down whole: " + JSON.stringify(h));
+      assert.ok(h.top > 200, "and the page is not sent back to its top: " + h.top);
+    },
+  },
+  {
+    name: "a finger on the page while the new plan lands: the page is not scrolled under it",
+    viewport: PHONE,
+    async run({ page }) {
+      const be = await phone(page, at("2037-12-12T15:30"));
+      const land = await reopened(page, be, (rows) => drop(rows, ID(9)));
+      const real = chrome(page) ? await page.context().newCDPSession(page) : null;
+      if (real) {
+        await real.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 600 }] });
+        for (let y = 590; y >= 480; y -= 10) await real.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200, y }] });
+      } else await page.evaluate(() => { const v = document.getElementById("vDays"); v.dispatchEvent(new Event("touchstart", { bubbles: true })); v.scrollTop += 100; });
+      await page.waitForTimeout(100);
+      const was = await look(page);
+      await page.evaluate(() => {
+        const v = document.getElementById("vDays"), d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+        globalThis.__sets = 0;
+        Object.defineProperty(v, "scrollTop", { configurable: true, get() { return d.get.call(this); }, set(x) { globalThis.__sets += 1; d.set.call(this, x); } });
+      });
+      await land(GONE(ID(9)));
+      assert.equal(await page.evaluate(() => globalThis.__sets), 0, "nothing scrolls the page");
+      same((await look(page)).at[was.first], was.at[was.first], "the row under the finger");
+      if (real) await real.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    },
+  },
+  {
+    name: "Open today's page: before the day's first stop, the top; late in the day, on Next as any opening; on the first evening of a stay, on the slip",
+    viewport: PHONE,
+    async run({ page, newPhone }) {
+      const edition = async (p, now) => {
+        const be = await phone(p, at(now), { storage: { "chi.punch": "" } });
+        await p.clock.runFor(1);
+        await until(() => p.evaluate(() => !!document.getElementById("edGo")), "the edition comes");
+        await p.click("#edGo");
+        await p.clock.runFor(400);
+        await until(() => p.evaluate(() => !document.getElementById("edition")), "the edition lifts away");
+        return be;
+      };
+      const be = await edition(page, "2037-12-12T15:30");
+      const g = await look(page);
+      assert.equal(g.next, ID(7));
+      assert.ok(g.top > 0 && g.nextTop >= 0 && g.nextFoot >= 0, "Next is whole on the screen: " + JSON.stringify(g));
+      await page.reload();
+      await ready(page);
+      await page.clock.runFor(1);
+      same(g.nextTop, (await look(page)).nextTop, "as any opening that day");
+      // The first load after it leaves it there.
+      await page.evaluate(() => globalThis.__matTest.store.checkRev().catch(() => {}));
+      same(g.nextTop, (await look(page)).nextTop, "after a check");
+      assert.ok(be);
+
+      const early = await newPhone();
+      const s = seed();
+      s.stops = s.stops.filter((x) => x.id !== ID(1));
+      await phone(early, at("2037-12-12T08:30"), { backend: makeBackend(s, { now: at("2037-12-12T08:30") }), storage: { "chi.punch": "" } });
+      await early.clock.runFor(1);
+      await until(() => early.evaluate(() => !!document.getElementById("edGo")), "the edition comes");
+      await early.click("#edGo");
+      await early.clock.runFor(400);
+      const e = await look(early);
+      assert.deepEqual([e.top, e.next], [0, ID(2)], "nothing is over: the top");
+
+      const eve = await newPhone();
+      await edition(eve, "2037-12-13T20:00");
+      const n = await look(eve);
+      assert.deepEqual([n.slip, n.top], ["Tonight", 0], JSON.stringify(n));
+    },
+  },
+];

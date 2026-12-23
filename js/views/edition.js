@@ -6,11 +6,13 @@
 // a time, two facts (yesterday; the first thing today) and one
 // key, Open today's page. Yesterday's head is greyed at the very top. About
 // 1.6 s, then it stays until the key (or any tap, or Escape): it lifts away
-// and Days is on the new day at its top. No sound. Whether it plays, and its
+// and Days is on the new day: at its top before the first stop, on Next once
+// something is over (rest). No sound. Whether it plays, and its
 // once-only mark, are js/app.js's (js/punch.js punchDue), as for the punch.
 //
-// mountEdition(root, { ticketAt, onEnd }) -> { play(i, { today, yesterday, nowMs }), cancel(), isPlaying(), turning(i) }
+// mountEdition(root, { ticketAt, rest, onEnd }) -> { play(i, { today, yesterday, nowMs }), cancel(), isPlaying(), turning(i) }
 // The same contract as mountPunch:
+// - rest(): places today's page under it (js/views/days.js); without it, the top.
 // - onEnd(): called once each time an edition that played is gone, however it ended.
 // - ticketAt(i): the .tk of day i on the rail, read only (its words are copied).
 // - play: false (nothing drawn) when either day's page is missing or not the day it should be.
@@ -67,7 +69,7 @@ export function factsOf(prev, now) {
   return { yesterday: y.join(" · "), first: first ? (time ? time + " " : "") + name : "Nothing planned yet." };
 }
 
-export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => new Date().getHours() } = {}) {
+export function mountEdition(root, { ticketAt, rest = null, onEnd = () => {}, hourOf = () => new Date().getHours() } = {}) {
   let layer = null;
   let timers = [];
   let off = null;
@@ -81,7 +83,8 @@ export function mountEdition(root, { ticketAt, onEnd = () => {}, hourOf = () => 
     const gone = layer;
     layer = null;
     root.classList.remove("ed-under");
-    root.scrollTop = 0;
+    if (rest) rest();
+    else root.scrollTop = 0;
     // The lift is drawn by the layer on its way out; it is no longer the edition (isPlaying is false at once).
     gone.inert = true;
     gone.classList.add("is-lift");
