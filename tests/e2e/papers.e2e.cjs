@@ -10,7 +10,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, expectText, visible } = require("./helpers.cjs");
+const { WITH_PLAN, NOON12, makeBackend, open, advance, until, atRest, expectText, visible, touchBoxes } = require("./helpers.cjs");
 const { png, pngBytes } = require("./pictures.cjs");
 
 const SHOTS = process.env.MAT_TAB_SHOTS || "";
@@ -207,7 +207,7 @@ module.exports = [
       assert.equal(await visible(page, "#ticketsBtn"), false);
       await page.click("#youBtn");
       await until(() => visible(page, "#setPapers"), "You shows the Papers row");
-      await expectText(page, "#setPapers", "Documentsinsurance, eSIM, transit passOpen");
+      await expectText(page, "#setPapers", "DocumentsInsurance, eSIM, transit passOpen");
       const ids = await page.$$eval("#you .set-r", (els) => els.map((e) => e.id));
       // Papers sits in the add group under Add tickets; the owner's Take from the planner (#157) may sit between them.
       const between = ids.slice(ids.indexOf("setBulk") + 1, ids.indexOf("setPapers"));
@@ -246,11 +246,12 @@ module.exports = [
       const r = await page.evaluate(() => {
         const sh = document.getElementById("papers");
         const over = [...sh.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className);
-        const small = [...sh.querySelectorAll("button")].filter((b) => { const x = b.getBoundingClientRect(); return x.height < 44 || x.width < 44; }).map((b) => b.id || b.className + ":" + Math.round(b.getBoundingClientRect().height));
         const title = sh.querySelector(".pp-r .ck-b b");
-        return { over, small, ellipsis: title.scrollWidth > title.clientWidth };
+        return { over, ellipsis: title.scrollWidth > title.clientWidth };
       });
-      assert.deepEqual(r, { over: [], small: [], ellipsis: true });
+      assert.deepEqual(r, { over: [], ellipsis: true });
+      // Done is drawn smaller than it is to touch (version 16).
+      assert.deepEqual((await touchBoxes(page, "#papers button")).filter((b) => b.h < 44 || b.w < 44), []);
       assert.equal(await noSideways(page), true);
       await shot(page, "94-320-list.png");
       await page.click("#papersAdd");
