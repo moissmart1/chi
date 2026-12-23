@@ -117,6 +117,7 @@ import { detailShown } from "../tickets.js";
 import { bagsFor, cutoffs, flightNoOf } from "../flightbags.js";
 import { boxLabel } from "../meals.js";
 import { photoCredit } from "../photocredit.js";
+import { placePhoto } from "../photofocus.js";
 import { daySlots, mealRow, leaveParts, dayParts, DAY_PARTS } from "../daypage.js";
 
 // The leave-by line's class: is-late once late, is-close in the "Leave now" stretch before it (js/plan.js
@@ -146,7 +147,7 @@ const failedPhotos = new Set();
 
 // The stop's photo as an <img>, or null.
 function stopPhoto(stop) {
-  const photo = safeHref(stop.photo);
+  const photo = safeHref(stop.photo); // may end in its crop: js/photofocus.js
   if (!photo || failedPhotos.has(photo)) return null;
   const img = el("img", "r-ph");
   img.alt = "";
@@ -157,7 +158,7 @@ function stopPhoto(stop) {
     failedPhotos.add(photo);
     img.remove();
   }, { once: true });
-  img.src = photo;
+  placePhoto(img, photo);
   return img;
 }
 

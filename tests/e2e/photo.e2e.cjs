@@ -10,6 +10,11 @@ const PHOTO = "https://example.test/flat-photo.svg";
 // Left a light sky, right a dark brick.
 const FLAT = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="400" height="400" fill="#dce8f4"/><rect x="400" width="400" height="400" fill="#6e2f22"/></svg>';
 
+// A tall one in three flat bands: red to 35% down, green to 65%, blue to the foot.
+const TALL = "https://example.test/tall-photo.svg";
+const BANDS = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="1000"><rect width="400" height="350" fill="#c83232"/><rect y="350" width="400" height="300" fill="#32a050"/><rect y="650" width="400" height="350" fill="#3250c8"/></svg>';
+const RED = [200, 50, 50], GREEN = [50, 160, 80], BLUE = [50, 80, 200];
+
 const seed = () => ({
   ...WITH_PLAN,
   stops: WITH_PLAN.stops.map((s) => (s.id === SKY ? { ...s, photo: PHOTO } : s)),
@@ -71,6 +76,43 @@ module.exports = [
       await page.click('#rail .pg[data-date="2037-12-12"] .tk-stay');
       await atRest(page, "#stay", { message: "the hotel card opens" });
       await check("#stay .ht-w", 176);
+    },
+  },
+  {
+    name: "a tall photo is cropped from where its address says (#y=14, #y=100), from the middle without it or with any other fragment, on a stop's page and the hotel's card",
+    viewport: { width: 393, height: 852 },
+    async run({ page }) {
+      const ask = [];
+      await page.context().route(TALL, (route) => { ask.push(route.request().url()); return route.fulfill({ status: 200, contentType: "image/svg+xml", body: BANDS }); });
+      // [the end of the address, what is at the middle of the frame, how the picture is placed, its address]
+      const CROPS = [["#y=14", RED, "50% 14%", TALL], ["", GREEN, "50% 50%", TALL], ["#y=100", BLUE, "50% 100%", TALL], ["#y=140", GREEN, "50% 50%", TALL + "#y=140"]];
+      const ids = WITH_PLAN.stops.filter((s) => s.date === "2037-12-12").slice(0, CROPS.length).map((s) => s.id);
+      assert.equal(ids.length, CROPS.length, "the day has a stop for each");
+      const plan = {
+        ...WITH_PLAN,
+        stops: WITH_PLAN.stops.map((s) => (ids.includes(s.id) ? { ...s, photo: TALL + CROPS[ids.indexOf(s.id)][0] } : s)),
+        stays: WITH_PLAN.stays.map((s) => (s.id === "planstay0001" ? { ...s, photo: TALL + "#y=12" } : s)),
+      };
+      await open(page, { money: false, seed: plan, tab: "days", storage: { "chi.where": "off" } });
+      await until(() => page.evaluate(() => document.querySelectorAll("#rail .r[data-id]").length > 0), "the stops draw");
+      const check = async (frame, colour, place, src) => {
+        await until(() => page.evaluate((f) => !!document.querySelector(f + "[data-ld]"), frame), "the photo has loaded: " + frame);
+        await ended(page, frame, "its development");
+        assert.deepEqual(await page.evaluate((f) => { const i = document.querySelector(f + " img"); return [getComputedStyle(i).objectPosition, i.src]; }, frame), [place, src]);
+        const c = await colours(page, frame);
+        assert.ok(near(c.sky, colour) && near(c.brick, colour), frame + " " + place + ": " + JSON.stringify(c));
+      };
+      for (const [i, id] of ids.entries()) {
+        await openStop(page, id);
+        await ended(page, "#stopPage", "the stop's page");
+        await check(stopPageOf(id) + " .ht-w", ...CROPS[i].slice(1));
+      }
+      await page.keyboard.press("Escape");
+      await until(() => page.evaluate(() => document.getElementById("stopPage").hidden || !document.querySelector("#stopPage .sp-in")), "the page closes");
+      await page.click('#rail .pg[data-date="2037-12-12"] .tk-stay');
+      await atRest(page, "#stay", { message: "the hotel card opens" });
+      await check("#stay .ht-w", RED, "50% 12%", TALL);
+      assert.ok(ask.length > 0 && ask.every((u) => u === TALL), "the photo is asked for by its plain address");
     },
   },
 ];

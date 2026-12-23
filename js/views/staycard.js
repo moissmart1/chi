@@ -60,6 +60,7 @@ import { stayMark } from "../tickets.js";
 import { nightsShort, nightsLong, nightLabel, stayArrow, cardCell, entryWords } from "../staywords.js";
 import { ownerOf } from "../check.js";
 import { halftone } from "./halftone.js";
+import { placePhoto } from "../photofocus.js";
 import { paintInk, todayInk } from "./sheetink.js";
 
 const MARKUP = `
@@ -216,7 +217,7 @@ function card(stay, far = "", tag = null, entry = null, owner = false) {
       failedPhotos.add(photo);
       img.remove();
     }, { once: true });
-    img.src = photo;
+    placePhoto(img, photo);
     nodes.push(halftone(img, str(stay.name)));
   }
   const name = str(stay.name);
