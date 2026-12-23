@@ -82,7 +82,7 @@ import { TRIP_TZ, TRIP_PLACE, TRIP_CENTRE, HOME_PLACE, HOME_TZ } from "../trip.j
 import { sunsetAt } from "../sun.js";
 import { fillerEl, endMarkEl } from "./filler.js";
 import { endMarkDue } from "../effects.js";
-import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, stubUsed, outId, paidAskId, oneAsk, minutesOf, stopMin, isPast } from "../plan.js";
+import { openDayIndex, dayState, daysToGo, tripNow, zoneOf, zoneWord, zoneClocks, eveBefore, stopsFor, nextStopId, header, dayTotalTrip, stayShownFor, hereLine, nearStops, stubUsed, outId, paidAskId, oneAsk, minutesOf, stopMin, isPast, NIGHT_ENDS_MIN } from "../plan.js";
 import { issuer, dayShort, dayHead, folioDate, weekLetter } from "../format.js";
 import { tripClock } from "../extra.js";
 import { ticketEl, stopPageEl, sectionEl } from "./ticket.js";
@@ -661,12 +661,16 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // Where today's page rests (version 13): when the next stop's block is not all on screen, the row
   // before it just under the head, so the page reads on from what was just done; then the block's
   // foot (its keys) is made to show, and its top kept below the head whatever else.
-  // While the slip at the head of Days shows (tonight's stay, or the way back to the hotel after midnight), the
-  // page rests at its top, on it: gone past, nothing would say it is there.
+  // After midnight, while the slip at the head of Days shows (the way back to the hotel), the page rests at its
+  // top, on it: gone past, nothing would say it is there. In the evening what is still to come goes first; with
+  // nothing left today, the page rests on tonight's stay: that slip, or the Tonight line at the day's foot.
   function revealNext() {
-    if (!door.hidden && dates[cur] === (seen && seen.date)) {
-      root.scrollTop = 0;
-      return;
+    if (seen && dates[cur] === seen.date && (!door.hidden || !autoId)) {
+      if (!door.hidden && (seen.minutes < NIGHT_ENDS_MIN || !autoId)) {
+        root.scrollTop = 0;
+        return;
+      }
+      if (!autoId) return revealStay();
     }
     if (cur < 0 || !autoId || (chosen && openId !== autoId)) return;
     const pg = rail.children[cur];
@@ -681,6 +685,18 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (y + h - by > w.bottom) by = y + h - w.bottom;
     if (y - by < w.top) by = y - w.top;
     if (by) root.scrollTop += by;
+    wholeHeads(pg, y, h);
+  }
+
+  function revealStay() {
+    const pg = rail.children[cur];
+    const b = pg ? pg.querySelector(".tk-stay") : null;
+    if (!b || !b.offsetHeight) return;
+    const y = offsetIn(b);
+    const h = b.offsetHeight;
+    const w = readable();
+    if (y + h > w.bottom) root.scrollTop += Math.min(y + h - w.bottom, y - w.top);
+    else if (y < w.top) root.scrollTop += y - w.top;
     wholeHeads(pg, y, h);
   }
 
@@ -741,6 +757,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // still stands there may something arriving later (the slot, the strip)
   // bring the next stop clear: the reader's place is theirs (v48).
   let placedAt = null;
+  let placedOn = ""; // the day that was
   function noteReader(i = cur) {
     if (placedAt !== null && Math.abs(root.scrollTop - placedAt) > 1) placedAt = null;
     steerLeft = null;
@@ -779,7 +796,11 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     if (steer !== null) steered();
   });
   root.addEventListener("touchstart", () => { finger = true; steerFrom = null; }, { passive: true });
-  const fingerUp = (ev) => { if (!ev.touches || !ev.touches.length) finger = false; };
+  const fingerUp = (ev) => {
+    if (ev.touches && ev.touches.length) return;
+    finger = false;
+    settleOwed();
+  };
   root.addEventListener("touchend", fingerUp, { passive: true });
   root.addEventListener("touchcancel", fingerUp, { passive: true });
   root.addEventListener("wheel", (ev) => { if (ev.deltaY) steerFrom = null; }, { passive: true });
@@ -818,7 +839,12 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       // when it did not have to move.
       noteReader();
       placedAt = root.scrollTop;
-    } else keepPlace(smooth);
+      placedOn = dates[cur];
+    } else {
+      back();
+      keepPlace(smooth);
+    }
+    if (owed === dates[cur]) owed = null;
   }
 
   // Today's page placed as an opening places it, from its top (js/views/edition.js, when the new day's edition
@@ -836,6 +862,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
       recheck = false;
       noteReader();
       placedAt = root.scrollTop;
+      placedOn = dates[cur];
     }
     placedTop = fromTop;
   }
@@ -851,6 +878,56 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   let checkedSeen = null;
   let moving = false; // the view is being scrolled, or still glides from it
   let movingTimer = null;
+  // A plan that changed under a finger, or while another day was in view, is not acted on there: the day whose
+  // Next may then stand half under the head is kept (its date) until the page is at rest again, or that day is
+  // come back to.
+  let owed = null;
+  let owedTimer = null;
+  // The finger is off and the page has come to rest: Next is brought down whole, no more. A moment later, so that
+  // a tap's own click still finds what was under it.
+  const settleOwed = () => {
+    clearTimeout(owedTimer);
+    if (owed) owedTimer = setTimeout(payOwed, 350);
+  };
+  function payOwed() {
+    if (!owed || finger || touching) return; // the lift comes back here
+    if (moving || steering || steer !== null || aim !== null) return settleOwed();
+    if (owed !== dates[cur]) return; // another day: when it is come back to (back)
+    owed = null;
+    const stood = root.scrollTop;
+    wholeNext(nextRow(rail.children[cur]));
+    if (root.scrollTop !== stood) noteReader();
+  }
+  // The day come back to by a move through the days: where the reader's place there would cut Next, the place is
+  // moved up to Next's top first; a page nobody had scrolled is placed as an opening places it.
+  function back() {
+    if (!owed || owed !== dates[cur]) return;
+    if (placedAt !== null && placedOn === dates[cur] && Math.abs(want - placedAt) <= 1) {
+      const to = root.scrollTop;
+      root.scrollTop = 0;
+      revealNext();
+      want = root.scrollTop;
+      placedAt = want;
+      root.scrollTop = to; // keepPlace takes it there, alongside the rail
+    } else {
+      const next = nextRow(rail.children[cur]);
+      if (!next) return;
+      const w = readable();
+      const at = atEnd ? most() : Math.min(want, most());
+      const y = offsetIn(next);
+      const top = w.top - root.scrollTop + at;
+      if (y < top - 8 && y + next.offsetHeight > top - 8) want = at + y - top;
+      else return;
+    }
+    atEnd = false;
+  }
+  // Next, half under the head, brought down whole.
+  function wholeNext(next) {
+    if (!next) return;
+    const w = readable();
+    const y = offsetIn(next);
+    if (y < w.top - 8 && y + next.offsetHeight > w.top - 8) root.scrollTop += y - w.top;
+  }
   const awaitLoad = (s, on) => {
     awaiting = on;
     used = false;
@@ -861,7 +938,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   root.addEventListener("scroll", () => {
     moving = true;
     clearTimeout(movingTimer);
-    movingTimer = setTimeout(() => { moving = false; }, 200);
+    movingTimer = setTimeout(() => { moving = false; settleOwed(); }, 200);
   }, { passive: true });
   root.addEventListener("scrollend", () => { moving = false; });
   document.addEventListener("visibilitychange", () => {
@@ -889,7 +966,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const top = topOf(root);
     const next = nextRow(pg);
     return {
-      date: dates[cur], plan: planOf(drawnStops, dates[cur]), busy, still, down: root.scrollTop > 1,
+      date: dates[cur], plan: planOf(drawnStops, dates[cur]), today: seen ? [seen.date, planOf(drawnStops, seen.date)] : null, busy, still, down: root.scrollTop > 1,
       // The rail's own rest after the opening's jump does not count: it goes sideways.
       again: first && still && !used && !chosen && states[cur] === "today" && !finger && !touching && aim === null,
       next: next ? autoId : null, nextTop: topOf(next),
@@ -898,7 +975,12 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   }
   // After it.
   function stand(was, s) {
-    if (!was || (was.busy && !was.again) || was.date !== dates[cur]) return;
+    if (!was) return;
+    if (seen && was.today && was.today[0] === seen.date && was.today[1] !== planOf(s.stops, seen.date) && (dates[cur] !== seen.date || (was.busy && !was.again))) {
+      owed = seen.date;
+      settleOwed();
+    }
+    if ((was.busy && !was.again) || was.date !== dates[cur]) return;
     const pg = rail.children[cur];
     const next = nextRow(pg);
     const changed = was.plan !== planOf(s.stops, dates[cur]);
@@ -912,11 +994,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     const by = kept ? topOf(now.get(kept[0])) - topOf(root) - kept[1] : 0;
     // At the page's top the top is what is being read (the slip, the day's first lines): it stays there.
     if (by && was.down) root.scrollTop += by;
-    if (changed && next) {
-      const w = readable();
-      const y = offsetIn(next);
-      if (y < w.top - 8 && y + next.offsetHeight > w.top - 8) root.scrollTop += y - w.top;
-    }
+    if (changed) wholeNext(next);
     // A shorter day: no further down than it goes, never back to its top.
     if (changed && root.scrollTop > most()) root.scrollTop = most();
     if (root.scrollTop === stood) return;
