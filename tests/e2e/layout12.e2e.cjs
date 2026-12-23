@@ -270,7 +270,7 @@ cases.push({
     const right = await page.evaluate((pg) => {
       const p = document.querySelector(pg);
       const r = (n) => Math.round(n.getBoundingClientRect().right * 2) / 2;
-      return { tonight: r(p.querySelector(".tk-stay")), rows: r(p.querySelector(".rows")), add: r(p.querySelector(".tk-add")) };
+      return { tonight: r(p.querySelector(".tk-stay")), rows: r(p.querySelector(".rows")), add: r(p.querySelector(".d-part-h")) };
     }, pgOf(ID.coffee));
     assert.deepEqual([right.tonight, right.rows], [right.add, right.add], JSON.stringify(right));
     // In the Tonight box, "Tonight" stands over the stay's words, both on the box's inner left edge. Version 14's

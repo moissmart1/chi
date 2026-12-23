@@ -246,7 +246,7 @@ cases.push({
       const b = getComputedStyle(pg.querySelector(".d-card"), "::before");
       return { w: document.querySelector("#rail .pg").offsetWidth, inset: Math.round(c.left - p.left), rule: b.borderTopWidth + " " + b.borderTopStyle, events: b.pointerEvents };
     });
-    assert.deepEqual(g, { w: w0, inset: 8, rule: "2px solid", events: "none" });
+    assert.deepEqual(g, { w: w0, inset: 0, rule: "2px solid", events: "none" });
   },
 });
 

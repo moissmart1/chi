@@ -128,7 +128,7 @@ cases.push({
       };
     });
     // Menu B: the phone is the table (--ground, the linen behind each day's card), not the page's ivory.
-    assert.deepEqual(got, { look: "sunday", phone: tok("--ground"), name: tok("--ink"), route: "Bodoni Moda", body: "Newsreader", key: "Libre Franklin" });
+    assert.deepEqual(got, { look: "sunday", phone: tok("--ground"), name: tok("--ink"), title: "Bodoni Moda", body: "Newsreader", key: "Libre Franklin" });
   },
 });
 

@@ -17,7 +17,10 @@ const look = (page, i) => page.evaluate((i) => {
   const box = (n) => { if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, h: r.height }; };
   const bar = document.querySelector("#vDays > .bar");
   const pg = document.querySelectorAll("#rail .pg")[i];
-  const floor = document.getElementById("nav").getBoundingClientRect().top;
+  // The bottom bar's edge; held sideways and on a computer the bar stands beside the view, not over its foot.
+  const nav = document.getElementById("nav").getBoundingClientRect();
+  const view = document.getElementById("vDays").getBoundingClientRect();
+  const floor = nav.left < view.right && nav.right > view.left ? Math.min(nav.top, view.bottom) : view.bottom;
   const roof = bar.getBoundingClientRect().bottom;
   const rows = [...pg.querySelectorAll(".d-later :is(.r, .r-ml)")].map(box);
   const whole = (r) => !!r && r.t >= roof - 0.5 && r.b <= floor + 0.5;
@@ -143,14 +146,16 @@ cases.push({
 
 // Every change of the page under a glide: cards drawn again and the head's height.
 const watch = (page) => page.evaluate(() => {
-  const w = (globalThis.__watch = { drawn: 0, heights: new Set(), on: true });
+  const w = (globalThis.__watch = { drawn: 0, what: [], heights: new Set(), on: true });
   const bar = document.querySelector("#vDays > .bar");
-  const o = new MutationObserver((l) => { w.drawn += l.filter((m) => m.type === "childList" && m.target.closest && m.target.closest("#rail .d-card")).length; });
+  const o = new MutationObserver((l) => { const cards = l.filter((m) => m.target.closest && m.target.closest("#rail .d-card"));
+    w.drawn += cards.length;
+    for (const m of cards) w.what.push(m.target.className + ": " + m.target.textContent.slice(0, 40)); });
   o.observe(document.getElementById("rail"), { childList: true, subtree: true });
   const tick = () => { w.heights.add(Math.round(bar.getBoundingClientRect().height)); if (w.on) requestAnimationFrame(tick); };
   tick();
 });
-const watched = (page) => page.evaluate(() => { const w = globalThis.__watch; w.on = false; return { drawn: w.drawn, heights: [...w.heights] }; });
+const watched = (page) => page.evaluate(() => { const w = globalThis.__watch; w.on = false; return { drawn: w.drawn, what: w.what, heights: [...w.heights] }; });
 const landed = (page) => page.evaluate(() => {
   const rail = document.getElementById("rail");
   const pages = [...rail.querySelectorAll(".pg")];
@@ -183,7 +188,7 @@ cases.push({
     const l = await landed(page);
     assert.deepEqual({ i: l.i, off: Math.abs(l.off) <= 1, centre: Math.abs(l.centre) <= 1 }, { i: 0, off: true, centre: true }, JSON.stringify(l));
     const w = await watched(page);
-    assert.equal(w.drawn, 0, "cards drawn again under a glide");
+    assert.equal(w.drawn, 0, "drawn again under a glide: " + w.what);
     assert.equal(w.heights.length, 1, "the head's heights: " + w.heights);
     // The reader's place is kept from day to day, as with a date in the week.
     await page.evaluate(() => { document.getElementById("vDays").scrollTop = 120; });
