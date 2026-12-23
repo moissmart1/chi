@@ -1,8 +1,8 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
 // The shape of the trip: a sheet listing every day, opened from the day
-// counter on Days. Each day is a stub of its ticket: the day number, the
-// day's main thing (js/plan.js dayMain) over its date and city, and "today"
-// or "used".
+// counter on Days. Each day is a row as on the day's page: the date where a
+// stop's time would be, the day's main thing (js/plan.js dayMain) over its
+// city, and "today" or "used". Close (it only shows) puts it away.
 //
 // mountAllDays(root, store, { clock, onPick(index) })
 //   -> { open(), close(restoreFocus), isOpen(), typing() }
@@ -21,11 +21,13 @@
 import { dayState, tripNow, header, dayMain } from "../plan.js";
 import { dayHead, weekdayOf } from "../format.js";
 import { findStops, MAX_HITS } from "../find.js";
+import { paintInk, todayInk } from "./sheetink.js";
+import { dayInk } from "../dayinks.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const MARKUP = `
-<div class="sheet-top"><span>All days</span><button type="button" id="allDaysDone">Done</button></div>
+<div class="sheet-top"><span>All days</span><button type="button" id="allDaysDone">Close</button></div>
 <label class="ad-find"><input type="search" id="allDaysFind" placeholder="Find a stop by name or place" aria-label="Find a stop by name or place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" id="allDaysClear" hidden>Clear</button></label>
 <p class="ad-n" id="allDaysCount" role="status"></p>
 <div class="ad" id="allDaysHits" hidden></div>
@@ -40,34 +42,34 @@ function el(tag, cls, text) {
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
-// The row turns over (#102): the day's main thing is the big line (the owner's own
-// line, else the day's main stop with its time, else the title; dayMain), the
-// date and city under it. A day with none of them leads with its date.
+// The row turns over (#102), set as a page's row (version 13, the newspaper): the
+// date in the time's column (the weekday small over "Dec 26"), then the day's main
+// thing (the owner's own line, else the day's main stop with its time, else the
+// title; dayMain) over the city. A day with none of them leads with its city.
+// Today says so in red; a day that has passed says "used", in the label colour,
+// and is never faded. No day tags, no colour bars (the owner, 2026-12-22).
 function dayRow(day, i, state, m) {
   const h = header(day);
   const b = el("button", "ad-row is-b");
   b.type = "button";
   b.dataset.i = String(i);
-  if (h.colour) b.style.setProperty("--line", h.colour);
   if (state === "used") b.classList.add("is-used");
+  b.style.setProperty("--spot", dayInk(i + 1)); // each row's bar in its own day's ink (js/dayinks.js)
   if (state === "today") {
     b.classList.add("is-today");
     b.setAttribute("aria-current", "date");
   }
-  const num = el("span", "num");
-  num.append(el("small", "", "D"), " " + String(i + 1).padStart(2, "0"));
-  const date = dayHead(day.date).en;
+  const date = dayHead(day.date).en; // "Sat Dec 26"
+  const sp = date.indexOf(" ");
+  const when = el("span", "ad-d");
+  when.setAttribute("aria-hidden", "true");
+  when.append(el("small", "", date.slice(0, sp)), " ", el("b", "", date.slice(sp + 1)));
   const main = el("span", "ad-main2");
-  const hd = el("span", "ad-hd", m.text || date);
+  const hd = el("span", "ad-hd", m.text || h.city || date);
   if (m.text && m.from === "stop" && m.time) hd.append(el("small", "", m.time));
   main.append(hd);
-  if (m.text) {
-    const sub = el("span", "ad-sub");
-    sub.append(el("b", "", date));
-    if (h.city) sub.append(" \u00b7 " + h.city);
-    main.append(sub);
-  } else if (h.city) main.append(el("span", "ad-sub", h.city));
-  b.append(num, main);
+  if (m.text && h.city) main.append(cityLine(h.city));
+  b.append(when, main);
   if (state === "today" || state === "used") b.append(el("i", "ad-st", state));
   // "Day 6, Monday December 14, Niseko. Lantern workshop, 10:30. Today."
   const [, mo, d] = day.date.split("-").map(Number);
@@ -75,6 +77,15 @@ function dayRow(day, i, state, m) {
   const what = m.text ? " " + m.text + (m.from === "stop" && m.time ? ", " + m.time : "") + "." : "";
   b.setAttribute("aria-label", said + what + (state === "today" ? " Today." : state === "used" ? " Used." : ""));
   return b;
+}
+
+// The city under the main thing; a journey's arrow ("Toronto → Chicago") in red, as on the day's page.
+function cityLine(city) {
+  const sub = el("span", "ad-sub");
+  const at = city.indexOf("\u2192");
+  if (at < 0) sub.textContent = city;
+  else sub.append(city.slice(0, at), el("i", "ad-arr", "\u2192"), city.slice(at + 1));
+  return sub;
 }
 
 // A text with its match underlined: text nodes and one <mark>, never markup.
@@ -103,6 +114,8 @@ function hitRow(h) {
   b.lastChild.setAttribute("aria-hidden", "true");
   return b;
 }
+
+export { dayRow, hitRow };
 
 export function mountAllDays(root, store, { clock, onPick = () => {}, onFind = () => {} } = {}) {
   const scrim = el("div", "scrim");
@@ -159,6 +172,7 @@ export function mountAllDays(root, store, { clock, onPick = () => {}, onFind = (
     const days = list(s.days).filter((d) => d && typeof d.date === "string" && d.date);
     // Today by the Days clock (a day in its own zone is that place's).
     const today = tripNow(s, clock.now()).date;
+    paintInk(sheet, todayInk(s, clock.now())); // the head's rule in today's ink (js/views/sheetink.js)
     // Each day's main thing (the owner's line, the main stop, the title): a Sheet
     // edit, a new stop or a ticket can change it.
     const mains = days.map((d) => dayMain(d, s.stops, s.tickets));

@@ -896,6 +896,25 @@ module.exports = [
       assert.equal(await text(page, "#gateNote"), "With signal it fetches the trip and every ticket picture, once. No signal? Paste anyway: it keeps the link and opens by itself when signal is back.");
       assert.equal(await page.evaluate(() => document.body.innerText.includes("opens by itself")), true); // true since issue 85
       assert.equal(await height(page, "#gateGlass"), 60);
+      // The iPhone check of version 12: SETTING UP wrapped to two lines, cut by the glass, its glow blurring it.
+      // One line inside the glass, no glow on its words, at 390 and at 320.
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 740 });
+        const g = await page.evaluate(() => {
+          const glass = document.getElementById("gateGlass").getBoundingClientRect();
+          const b = document.querySelector("#gateGlass b");
+          const r = document.createRange();
+          r.selectNodeContents(b);
+          const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+          return {
+            lines: new Set(rects.map((x) => Math.round(x.top))).size,
+            inside: rects.every((x) => x.left >= glass.left - 0.5 && x.right <= glass.right + 0.5 && x.top >= glass.top - 0.5 && x.bottom <= glass.bottom + 0.5),
+            shadows: ["#gateGlass b", "#gateGlass span", "#gateGlass span i"].map((s) => getComputedStyle(document.querySelector(s)).textShadow),
+          };
+        });
+        assert.deepEqual(g, { lines: 1, inside: true, shadows: ["none", "none", "none"] }, width + " px");
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
       await shot(page, "gate-home");
     },
   },
@@ -997,6 +1016,8 @@ module.exports = [
       assert.equal(await visible(page, "#setPhone"), true);
       assert.equal(await text(page, "#setPhone"), "This phoneWorks with no signal: the trip and all 12 ticketsReady");
       assert.equal(await page.evaluate(() => document.getElementById("setPhone").classList.contains("is-not")), false);
+      // The menu-b Settings rows are taller, so the row is below the first screen: bring it up, as a thumb would.
+      await page.evaluate(() => document.getElementById("setPhone").scrollIntoView({ block: "center" }));
       assert.ok(await touch44(page, "#setPhone"), "44 px to touch");
       await shot(page, "you-row-ready");
       await page.click("#setPhone");

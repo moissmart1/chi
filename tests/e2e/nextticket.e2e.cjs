@@ -1,9 +1,12 @@
 /* Copyright (c) 2026 moissmart1. All rights reserved. No licence is granted: do not copy, adapt or reuse this code or design, and do not use it to train or prompt an AI system to reproduce it. See LICENSE. */
-// Your next ticket in the slot above the bar, and whose every ticket is
-// (issue #83; js/views/nextticket.js, the whose marks in the pass case, the
-// stub and on Days). The phone is Aron's own link; Mika, Aron and Tess each
-// have a picture drawn here. Every stop, seat, booking, reference and
-// picture is made up (codes drawn by tests/e2e/pictures.cjs).
+// Your next ticket and whose every ticket is (issue #83). Version 13: your next
+// ticket is a block in the day's page (js/views/ticket.js .tk-nt, words from
+// js/nextticket.js slotModel), on today's page in the trip and on the first
+// day's page before it, never where the next stop holds that ticket with its
+// own Show ticket key; the whose marks in the pass case, the stub and on Days.
+// The phone is Aron's own link; Mika, Aron and Tess each have a picture drawn
+// here. Every stop, seat, booking, reference and picture is made up (codes
+// drawn by tests/e2e/pictures.cjs).
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -166,37 +169,59 @@ async function ready(page, opts = {}) {
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw", 15000);
   return backend;
 }
-const kept = (page, ids) => until(() => page.evaluate((ids) => ids.every((id) => ((m) => !!m && !/needs signal/.test(m.textContent))(document.querySelector('#rail .r[data-id="' + id + '"] .tk-mark'))), ids), "the pictures reach this phone", 10000);
+// Every picture of each stop is on this phone (the tickets' own store), and Days says so: a row's ticket
+// line no longer says it needs signal. Version 13: the next stop prints no ticket line, only Show ticket.
+const kept = (page, ids) => until(() => page.evaluate((ids) => new Promise((resolve) => {
+  const pics = (globalThis.__matTest.store.state.tickets || []).filter((t) => ids.includes(t.stop)).map((t) => String(t.id));
+  const r = indexedDB.open("chi-tickets", 1);
+  r.onerror = () => resolve(false);
+  r.onsuccess = () => {
+    const db = r.result;
+    if (!db.objectStoreNames.contains("pics")) return resolve(false);
+    const q = db.transaction("pics", "readonly").objectStore("pics").getAllKeys();
+    q.onerror = () => resolve(false);
+    q.onsuccess = () => {
+      db.close();
+      const have = new Set(q.result.map(String));
+      const marks = ids.every((id) => {
+        const row = document.querySelector('#rail .r[data-id="' + id + '"]');
+        const m = row && row.querySelector(".tk-mark");
+        return !!row && (m ? !/needs signal/.test(m.textContent) : row.classList.contains("is-next") && !!row.querySelector(".r-k-tk"));
+      });
+      resolve(marks && pics.length > 0 && pics.every((x) => have.has(x)));
+    };
+  };
+}), ids), "the pictures reach this phone", 10000);
 const ALL_KEPT = [LUNCH, SKY, TEA, EXPRESS, SNOW, KAISEKI];
 
-// The slot as the person sees it.
-const slotShown = (page) => page.evaluate(() => {
-  const n = document.getElementById("nextTicket");
-  return !!n && !n.hidden && getComputedStyle(n).visibility === "visible" && n.getBoundingClientRect().height > 0;
-});
-const slotGone = (page) => page.evaluate(() => {
-  const n = document.getElementById("nextTicket");
-  return !n || n.hidden || getComputedStyle(n).visibility === "hidden";
-});
-const waitSlot = (page, msg = "the slot shows") => until(() => slotShown(page), msg);
-const slot = (page) => page.evaluate(() => {
-  const n = document.getElementById("nextTicket");
-  const b = document.getElementById("ntBtn");
+// Your next ticket as the person sees it: the block in the day's page (one page holds it at most).
+const BLK = "#rail .tk-nt";
+const slotShown = (page) => page.evaluate((q) => {
+  const n = document.querySelector(q);
+  return !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility === "visible";
+}, BLK);
+const slotGone = (page) => page.evaluate((q) => !document.querySelector(q), BLK);
+const waitSlot = (page, msg = "the block shows") => until(() => slotShown(page), msg);
+const slot = (page) => page.evaluate((q) => {
+  const n = document.querySelector(q);
   const t = (s) => (n.querySelector(s) ? n.querySelector(s).textContent.replace(/\s+/g, " ").trim() : null);
-  const seal = n.querySelector(".ntk-seal .wh-s");
+  const lab = n.querySelector(".tk-lab");
   return {
-    whose: n.dataset.whose,
-    label: t(".ntk-l"),
-    warn: n.querySelector(".ntk-w").hidden ? "" : t(".ntk-w"),
-    tag: n.querySelector(".ntk-tag").hidden ? "" : t(".ntk-tag"),
-    title: t(".ntk-tt"),
-    line: t(".ntk-ln"),
-    go: t(".ntk-go"),
-    aria: b.getAttribute("aria-label"),
-    seal: seal ? seal.className : "",
-    sealText: seal ? seal.textContent : "",
-    sealImg: seal && seal.querySelector("img") ? seal.querySelector("img").getAttribute("src") : "",
+    tag: n.tagName,
+    stop: n.dataset.stop,
+    label: t(".tk-lab"),
+    warn: lab.classList.contains("is-red"),
+    title: t(":scope > b"),
+    line: t(".tk-blk-s"),
+    go: t(".r-k"),
+    aria: n.getAttribute("aria-label"),
+    date: n.closest(".pg").dataset.date,
   };
+}, BLK);
+// The open (next) stop's own Show ticket key, on its row.
+const nextKey = (page) => page.evaluate(() => {
+  const r = document.querySelector("#rail .r.is-next");
+  return r ? r.dataset.id + ":" + (r.querySelector(".r-k-tk") ? r.querySelector(".r-k-tk").textContent : "") : "";
 });
 const stubUp = (page) => until(() => page.evaluate(() => {
   const t = document.getElementById("tix");
@@ -220,8 +245,10 @@ async function settle(page) {
   try {
     await until(async () => {
       const now = await page.evaluate(() => {
-        const sig = document.fonts.status + "|" + [...document.querySelectorAll("#nextTicket, #rail .pg, .r.is-open, #tix .tstub, #vDays, #vTickets, .sheet.is-open, #ubar")].map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.height, b.width].join(","); }).join(";") + "|" + document.getElementById("vDays").scrollTop;
-        const run = document.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.animationName !== "fan" && a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => (a.animationName || a.transitionProperty || "?") + "@" + (a.effect.target ? a.effect.target.className : ""));
+        const sig = document.fonts.status + "|" + [...document.querySelectorAll("#rail .pg, #stopPage, #tix .tstub, #vDays, #vTickets, .sheet.is-open, #ubar")].map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.height, b.width].join(","); }).join(";") + "|" + document.getElementById("vDays").scrollTop;
+        // Only animations on the document's clock can end: the face's scroll-linked ones (the week's ring, the
+        // sheets and titles riding the day's view timeline, and the tickets' fan) run for as long as they are drawn.
+        const run = document.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.timeline === document.timeline && a.animationName !== "fan" && a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => (a.animationName || a.transitionProperty || "?") + "@" + (a.effect.target ? a.effect.target.className : ""));
         const faded = [...document.querySelectorAll(".view")].every((v) => getComputedStyle(v).opacity === (v.classList.contains("is-active") ? "1" : "0"));
         return { sig, still: !run.length && faded && document.fonts.status === "loaded", run };
       });
@@ -242,71 +269,69 @@ async function shot(page, name) {
   await page.screenshot({ path: SHOTS + "/" + name, type: "jpeg", quality: 88 });
 }
 
-// Opens a stop's row on Days by keyboard (the slot may stand over it).
+// Opens a stop's own page from its row on Days (version 13), by keyboard.
 async function openRow(page, id) {
+  // Its day first, by the week's square (the rail shows one day).
+  const i = await page.evaluate((x) => {
+    const pg = document.querySelector('#rail .r[data-id="' + x + '"]').closest(".pg");
+    return [...document.querySelectorAll("#rail .pg")].indexOf(pg);
+  }, id);
+  await page.click('#pager .sq[data-i="' + i + '"]');
+  await until(() => page.evaluate((x) => {
+    const r = document.querySelector('#rail .r[data-id="' + x + '"]').getBoundingClientRect();
+    const rail = document.getElementById("rail").getBoundingClientRect();
+    // No glide under way: an animation on the document's clock (the scroll-linked ones of the face never end).
+    return Math.abs(r.left - rail.left) < rail.width / 2 && !document.querySelector("#rail").getAnimations({ subtree: true }).some((a) => a.timeline === document.timeline);
+  }, id), "the stop's day is in view");
   await page.evaluate((i) => {
     const b = document.querySelector('#rail .r[data-id="' + i + '"] .r-b');
     b.scrollIntoView({ block: "center" });
     b.focus();
   }, id);
-  const isOpen = () => page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"]').classList.contains("is-open"), id);
-  if (!(await isOpen())) await page.keyboard.press("Enter");
-  await until(isOpen, "the stop opens");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate((i) => {
+    const p = document.getElementById("stopPage");
+    return !!p && !p.hidden && !!p.querySelector('.sp-in[data-id="' + i + '"]');
+  }, id), "the stop's page opens");
   await settle(page);
 }
-// The bottom edge of a stop's last button and the slot's top edge.
-const lastButtonAndSlot = (page, id) => page.evaluate((i) => {
-  const r = document.querySelector('#rail .r[data-id="' + i + '"]');
-  const btns = [...r.querySelectorAll(".r-more button, .r-more a")].filter((b) => b.getClientRects().length);
-  const last = btns[btns.length - 1];
-  return { last: last.getBoundingClientRect().bottom, slot: document.getElementById("nextTicket").getBoundingClientRect().top, label: last.textContent };
-}, id);
+async function closePage(page) {
+  await page.click("#stopPage .sp-x");
+  await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the stop's page closes");
+}
 
 const cases = [];
 
 cases.push({
-  name: "before the trip: the slot on Days shows your next ticket with your picture, date, time and seat; one tap opens your code; focus comes back",
+  name: "before the trip: your next ticket is a block on the first day's page with its date, time and seat; one tap opens your code; focus comes back",
   async run({ page }) {
-    const backend = await ready(page, { nowMs: BEFORE, only: [SKY, TEA, DINNER, EXPRESS, SNOW] });
+    await ready(page, { nowMs: BEFORE, only: [SKY, TEA, DINNER, EXPRESS, SNOW] });
     await kept(page, [SKY, TEA, EXPRESS, SNOW]);
     await waitSlot(page);
     const s = await slot(page);
-    assert.deepEqual(
-      { whose: s.whose, label: s.label, tag: s.tag, title: s.title, line: s.line, go: s.go, aria: s.aria },
-      {
-        whose: "mine",
-        label: "Your next ticket",
-        tag: "",
-        title: "Shibuya Sky",
-        line: "Sat Dec 12 · 14:00 · Car 7 · 10B",
-        go: "Show",
-        aria: "Show your ticket: Shibuya Sky, Sat Dec 12 14:00, Car 7 · 10B",
-      },
-    );
-    assert.equal(s.sealImg, backend.photos.Aron, "your own picture in the seal");
-    assert.ok(s.seal.includes("is-me"), "the heavier ring");
-    // It stands directly above the bar, 76 px high, one button.
-    const g = await page.evaluate(() => {
-      const n = document.getElementById("nextTicket").getBoundingClientRect();
-      const nav = document.getElementById("nav").getBoundingClientRect();
-      const b = document.getElementById("ntBtn").getBoundingClientRect();
-      const hidden = [...document.querySelectorAll("#nextTicket [aria-hidden=true]")].map((e) => e.textContent);
-      return { gap: Math.round(nav.top - n.bottom), h: Math.round(n.height), bh: b.height, buttons: document.querySelectorAll("#nextTicket button").length, hidden, ring: getComputedStyle(document.querySelector("#nextTicket .wh-s")).borderTopColor };
+    assert.deepEqual(s, {
+      tag: "BUTTON",
+      stop: SKY,
+      label: "Your next ticket",
+      warn: false,
+      title: "Shibuya Sky",
+      line: "Sat Dec 12 · 14:00 · Car 7 · 10B",
+      go: "Show",
+      aria: "Show your ticket: Shibuya Sky, Sat Dec 12 14:00, Car 7 · 10B",
+      date: "2037-12-10",
     });
-    assert.deepEqual({ gap: g.gap, h: g.h, buttons: g.buttons }, { gap: 0, h: 76, buttons: 1 });
-    assert.ok(g.bh >= 44, "a full tap target");
-    assert.equal(g.ring, tok("--text"));
-    // No rise: it simply shows.
-    assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest("#nextTicket")).length), 0);
-    // Before the trip the Before key is there, and the slot is on Days only.
-    await until(() => visible(page, "#beforeBtn"), "the Before key");
-    await page.click("#beforeBtn");
-    await until(() => slotGone(page), "not on Before");
-    await page.click('#nav [data-tab="days"]');
-    await waitSlot(page, "back on Days");
-    await shot(page, "slot-before.jpg");
+    assert.equal(await page.locator(BLK).count(), 1, "one page holds it");
+    assert.equal(await page.evaluate(() => !!document.getElementById("nextTicket")), false, "no slot above the bar");
+    const g = await page.evaluate((q) => {
+      const n = document.querySelector(q);
+      const k = n.querySelector(".r-k");
+      return { h: n.getBoundingClientRect().height, keyHidden: k.getAttribute("aria-hidden"), buttons: n.querySelectorAll("button").length };
+    }, BLK);
+    assert.ok(g.h >= 44, "a full tap target");
+    assert.deepEqual([g.keyHidden, g.buttons], ["true", 0], "one button, its key printed inside it");
+    await shot(page, "block-before.jpg");
     // One tap: the stub, on your own code.
-    await page.click("#ntBtn");
+    await page.click(BLK);
     await stubUp(page);
     await expectText(page, "#tix .stub-t", "Shibuya Sky");
     const first = await page.evaluate(() => {
@@ -315,62 +340,47 @@ cases.push({
       return { who: pg.dataset.who, at: pp.scrollLeft, head: pg.querySelector(".stub-who").textContent.replace(/\s+/g, " ").trim() };
     });
     assert.deepEqual(first, { who: "Aron", at: 0, head: "ARONYour codeCar 7 · 10B" });
-    assert.equal(await slotGone(page), true, "the slot is not over the stub");
     await torn(page);
     await shot(page, "stub-yours.jpg");
     await closeStub(page);
-    await waitSlot(page, "back after the stub");
-    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), "ntBtn", "focus back on the slot");
+    assert.equal(await page.evaluate((q) => document.activeElement === document.querySelector(q), BLK), true, "focus back on the block");
   },
 });
 
 cases.push({
-  name: "a trip day at 13:20: Next and the leave line; past the stop, the next ticket; past the last, gone",
+  name: "a trip day at 13:20: the next stop holds your ticket, so no block, its own Show ticket key; past it the tea's ticket is the next stop's too; past the last, gone",
   async run({ page }) {
     const backend = await ready(page, { nowMs: NOON12 });
     await kept(page, ALL_KEPT);
-    await waitSlot(page);
-    const s = await slot(page);
-    assert.deepEqual([s.whose, s.tag, s.title, s.line], ["mine", "Next", "Shibuya Sky", "Leave by 13:30 · in 10 min"]);
-    assert.equal(s.aria, "Show your ticket: Shibuya Sky, Leave by 13:30 · in 10 min, Car 7 · 10B");
-    await shot(page, "slot-today.jpg");
-    // The minute passes: the words change in place; focus stays on the button.
-    await page.focus("#ntBtn");
-    await page.evaluate(() => (window.__nt = document.getElementById("ntBtn")));
-    await advance(page, backend, 2 * 60 * 1000);
-    await until(async () => (await slot(page)).line === "Leave by 13:30 · in 8 min", "the line counts down");
-    assert.equal(await page.evaluate(() => document.activeElement === window.__nt && window.__nt.isConnected), true);
-    // 14:31: Sky is over; the tea ceremony (one code for all of us) is next.
-    await advance(page, backend, 69 * 60 * 1000);
-    await until(async () => (await slot(page)).title === "Tea ceremony", "the slot moves on");
-    const t = await slot(page);
-    assert.deepEqual([t.whose, t.label, t.tag, t.sealText], ["all", "Next ticket · all of us", "Next", "All"]);
-    // 17:31: the dinner booking (a number alone) is not a ticket: the slot passes over it.
+    await until(async () => (await nextKey(page)) === SKY + ":Show ticket", "Sky is next, with Show ticket");
+    assert.equal(await slotGone(page), true, "no block: the next stop's key is the one");
+    // 14:31: Sky is over; the tea ceremony (one code for all of us) is the next stop and holds it.
+    await advance(page, backend, 71 * 60 * 1000);
+    await until(async () => (await nextKey(page)) === TEA + ":Show ticket", "the tea is next");
+    assert.equal(await slotGone(page), true);
+    // 17:31: the dinner booking (a number alone) is not a ticket: the next stop has no Show ticket, and the
+    // block on the page is not the dinner.
     await advance(page, backend, 180 * 60 * 1000);
-    await until(async () => (await slot(page)).title !== "Tea ceremony", "the slot moves on");
-    assert.notEqual((await slot(page)).title, "Dinner", "a booking is never your next ticket");
+    await until(async () => (await nextKey(page)).startsWith(DINNER + ":"), "the dinner is next");
+    assert.equal(await nextKey(page), DINNER + ":", "a booking is never Show ticket");
+    if (await slotShown(page)) assert.notEqual((await slot(page)).title, "Dinner", "a booking is never your next ticket");
   },
 });
 
 cases.push({
-  name: "whose: one code for all of us (All); the dinner booking is passed over; the slot opens your ticket",
+  name: "whose: your next ticket is a later day's: the block on today's page names it and its day; a tap opens it",
   async run({ page }) {
-    // 15:00 on Dec 12: the tea ceremony, one code for all of us.
-    const backend = await ready(page, { nowMs: at("2037-12-12T15:00:00") });
-    await kept(page, ALL_KEPT);
+    // 20:00 on Dec 12: Sky is behind; the express on Sun Dec 13 (three per-person codes) is next.
+    await ready(page, { nowMs: at("2037-12-12T20:00:00"), only: [SKY, EXPRESS] });
+    await kept(page, [SKY, EXPRESS]);
     await waitSlot(page);
-    const all = await slot(page);
-    assert.deepEqual([all.whose, all.label, all.title, all.sealText], ["all", "Next ticket · all of us", "Tea ceremony", "All"]);
-    assert.match(all.aria, /^Show the ticket for all of us: Tea ceremony, In 2 h/);
-    await shot(page, "slot-all.jpg");
-    // 17:31: Dinner is a booking (a number alone): never in the slot.
-    await advance(page, backend, 151 * 60 * 1000);
-    await until(async () => (await slot(page)).title !== "Tea ceremony", "the slot moves on");
-    const next = await slot(page);
-    assert.notEqual(next.title, "Dinner");
-    await page.click("#ntBtn");
+    const s = await slot(page);
+    assert.deepEqual([s.date, s.label, s.title, s.line, s.warn], ["2037-12-12", "Your next ticket", "Limited express to Nara", "Sun Dec 13 · 10:08 · Car 5 · 3B", false]);
+    assert.match(s.aria, /^Show your ticket: Limited express to Nara, Sun Dec 13 10:08/);
+    await shot(page, "block-today.jpg");
+    await page.click(BLK);
     await stubUp(page);
-    await expectText(page, "#tix .stub-t", next.title);
+    await expectText(page, "#tix .stub-t", "Limited express to Nara");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .ref-big").length), 0);
     await torn(page);
     await closeStub(page);
@@ -378,51 +388,59 @@ cases.push({
 });
 
 cases.push({
-  name: "yours first: the lift pass where only Mika and Tess have codes is passed over for your next ticket, and said in the warning ink in the label's place; past it, no warning",
+  name: "yours first: the lift pass where only Mika and Tess have codes is passed over for your next ticket, and said in red in the label's place; past it, no warning",
   async run({ page }) {
     const backend = await ready(page, { nowMs: at("2037-12-13T12:00:00") });
     await kept(page, [SNOW, KAISEKI]);
     await waitSlot(page);
     const w = await slot(page);
     assert.deepEqual(
-      [w.whose, w.warn, w.label, w.title, w.line, w.sealText],
-      ["all", "No code for you at Snow park lift pass · Mon 14", "No code for you at Snow park lift pass · Mon 14", "Kaiseki dinner", "All of us · Tue Dec 15 · 18:00", "All"],
+      [w.date, w.warn, w.label, w.title, w.line],
+      ["2037-12-13", true, "No code for you at Snow park lift pass · Mon 14", "Kaiseki dinner", "All of us · Tue Dec 15 · 18:00"],
     );
     assert.equal(w.aria, "Show the ticket for all of us: Kaiseki dinner, Tue Dec 15 18:00. No code for you at Snow park lift pass, Mon Dec 14 09:30");
-    const look = await page.evaluate(() => {
-      const st = getComputedStyle(document.querySelector("#nextTicket .ntk-w"));
-      return { colour: st.color, weight: st.fontWeight };
-    });
-    assert.deepEqual(look, { colour: tok("--warn-lt"), weight: "800" });
-    await shot(page, "slot-none.jpg");
+    // The look has no red: the warning label prints in its day's ink (css/look-sunday.css .tk-lab.is-red), apart
+    // from the other labels' muted grey.
+    const look = await page.evaluate((q) => {
+      const lab = document.querySelector(q + " .tk-lab");
+      const st = getComputedStyle(lab);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--ink-day)";
+      lab.parentElement.append(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      return { colour: st.color, ink, size: parseFloat(st.fontSize) };
+    }, BLK);
+    assert.equal(look.colour, look.ink, "the day's ink");
+    assert.notEqual(look.colour, tok("--muted"));
+    assert.ok(look.size >= 12);
+    await shot(page, "block-warn.jpg");
     // One tap opens your ticket, not the lift pass.
-    await page.click("#ntBtn");
+    await page.click(BLK);
     await stubUp(page);
     await expectText(page, "#tix .stub-t", "Kaiseki dinner");
     await torn(page);
     await closeStub(page);
     // Dec 14, 10:31: the lift pass is used; the warning goes, your ticket stays.
     await advance(page, backend, (22 * 60 + 31) * 60 * 1000);
-    await until(async () => (await slot(page)).warn === "", "the warning goes once the lift pass is past");
+    await until(async () => (await slotShown(page)) && !(await slot(page)).warn, "the warning goes once the lift pass is past");
     const after = await slot(page);
-    assert.deepEqual([after.title, after.label, after.line], ["Kaiseki dinner", "Next ticket · all of us", "Tue Dec 15 · 18:00"]);
+    assert.deepEqual([after.date, after.title, after.label, after.line], ["2037-12-14", "Kaiseki dinner", "Next ticket · all of us", "Tue Dec 15 · 18:00"]);
   },
 });
 
 cases.push({
-  name: "none for you yet, with no ticket of yours at all: a dashed seal and the words; the stub opens on Mika’s code, not yours, in the warning ink; past it the slot goes",
+  name: "none for you yet, with no ticket of yours at all: the block says so; the stub opens on Mika’s code, not yours, in the alarm red; past it the block goes",
   async run({ page }) {
     const backend = await ready(page, { nowMs: at("2037-12-13T12:00:00"), only: [SNOW] });
     await kept(page, [SNOW]);
     await waitSlot(page);
     const none = await slot(page);
     assert.deepEqual(
-      [none.whose, none.warn, none.label, none.title, none.line, none.aria],
-      ["none", "", "Next ticket", "Snow park lift pass", "Mon Dec 14 · 09:30 · none for you yet", "Show ticket: Snow park lift pass, Mon Dec 14 09:30, no code for you yet"],
+      [none.warn, none.label, none.title, none.line, none.aria],
+      [false, "Next ticket", "Snow park lift pass", "Mon Dec 14 · 09:30 · none for you yet", "Show ticket: Snow park lift pass, Mon Dec 14 09:30, no code for you yet"],
     );
-    assert.ok(none.seal.includes("is-none"), "the empty dashed seal");
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#nextTicket .wh-s")).borderTopStyle), "dashed");
-    await page.click("#ntBtn");
+    await page.click(BLK);
     await stubUp(page);
     const head = await page.evaluate(() => {
       const pg = document.querySelector("#tix .pp-pg");
@@ -430,7 +448,9 @@ cases.push({
       const st = getComputedStyle(small);
       return { who: pg.dataset.who, words: small.textContent, colour: st.color, weight: st.fontWeight, size: parseFloat(st.fontSize), img: pg.querySelector(".wh-head .wh-s img").getAttribute("src") };
     });
-    assert.deepEqual({ who: head.who, words: head.words, colour: head.colour, weight: head.weight }, { who: "Mika", words: "Mika’s code, not yours", colour: tok("--warn"), weight: "800" });
+    // Menu-b (lane H): the warning is --ps-alarm, a fixed red (#A8151B, css/paper-sheets.css; the look's --warn is a
+    // brown), and no label is heavier than 700 (review of fca2e60, item 5).
+    assert.deepEqual({ who: head.who, words: head.words, colour: head.colour, weight: head.weight }, { who: "Mika", words: "Mika’s code, not yours", colour: "rgb(168, 21, 27)", weight: "700" });
     assert.ok(head.size >= 12, "12 px or more");
     assert.equal(head.img, backend.photos.Mika, "Mika’s own picture by his name");
     await torn(page);
@@ -438,8 +458,7 @@ cases.push({
     await closeStub(page);
     // Dec 14, 10:31: the lift pass is used; no ticket is left.
     await advance(page, backend, (22 * 60 + 31) * 60 * 1000);
-    await until(() => page.evaluate(() => document.getElementById("nextTicket").hidden), "after the last ticket the slot is gone");
-    assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("has-slot")), false);
+    await until(() => slotGone(page), "after the last ticket the block is gone");
   },
 });
 
@@ -447,21 +466,19 @@ cases.push({
   name: "no seat: the line ends at the time",
   async run({ page }) {
     await ready(page, { nowMs: BEFORE, only: [MEIJI] });
-    // Waited on what is asserted, not on the slot showing (review I5).
-    await until(async () => (await slotShown(page)) && (await slot(page)).title === "Meiji Shrine", "the slot holds Meiji Shrine");
+    // Waited on what is asserted, not on the block showing (review I5).
+    await until(async () => (await slotShown(page)) && (await slot(page)).title === "Meiji Shrine", "the block holds Meiji Shrine");
     const s = await slot(page);
     assert.deepEqual([s.title, s.line, s.aria], ["Meiji Shrine", "Sat Dec 12 · 09:00", "Show your ticket: Meiji Shrine, Sat Dec 12 09:00"]);
   },
 });
 
-// The three phones of one case are three cases now, one phone each (review I5:
-// it failed once, 2026-11-28, with its message lost; not reproduced since).
 cases.push({
   name: "no time, before the trip: the line is the date alone",
   async run({ page }) {
     // The gloves: no time; one code for all of us.
     await ready(page, { nowMs: BEFORE, only: [GLOVES] });
-    await until(async () => (await slotShown(page)) && (await slot(page)).title === "Buy gloves", "the slot holds the gloves");
+    await until(async () => (await slotShown(page)) && (await slot(page)).title === "Buy gloves", "the block holds the gloves");
     const g = await slot(page);
     assert.deepEqual([g.title, g.line, g.aria], ["Buy gloves", "Sat Dec 12", "Show the ticket for all of us: Buy gloves, Sat Dec 12"]);
   },
@@ -471,293 +488,61 @@ cases.push({
   name: "no time, on the day: Today",
   async run({ page }) {
     await ready(page, { nowMs: at("2037-12-12T10:00:00"), only: [GLOVES] });
-    await until(async () => (await slotShown(page)) && (await slot(page)).line === "Today", "the slot says Today");
+    await until(async () => (await slotShown(page)) && (await slot(page)).line === "Today", "the block says Today");
     const t = await slot(page);
-    // No tag (version 12): Days calls only a timed stop next (plan.js nextStopId), so an untimed ticket is never "Next".
-    assert.deepEqual([t.title, t.tag, t.line, t.aria], ["Buy gloves", "", "Today", "Show the ticket for all of us: Buy gloves, today"]);
-  },
-});
-
-// Hidden: whether the slot can be seen and reached.
-const reach = (page) => page.evaluate(() => {
-  const n = document.getElementById("nextTicket");
-  const st = getComputedStyle(n);
-  return { seen: !n.hidden && st.visibility === "visible", focusable: (document.getElementById("ntBtn").focus(), document.activeElement && document.activeElement.id === "ntBtn") };
-});
-
-cases.push({
-  name: "hidden on Money and Tickets, and under the stop sheet (keyboard up), the stay card, You, Ring up and the stub; back afterwards; not reachable by Tab while hidden",
-  async run({ page }) {
-    await ready(page);
-    await kept(page, ALL_KEPT);
-    await waitSlot(page);
-    // Tab: the day, then the slot, then the bar.
-    await page.focus("#ntBtn");
-    await page.keyboard.press("Tab");
-    assert.equal(await page.evaluate(() => document.activeElement.closest("#nav") !== null), true, "after the slot, the bar");
-    await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement.id), "ntBtn");
-    await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement.closest("#vDays") !== null), true, "before the slot, the day");
-    const away = async (what) => {
-      await until(() => slotGone(page), "hidden: " + what);
-      assert.deepEqual(await reach(page), { seen: false, focusable: false }, what + ": not seen, not reachable");
-    };
-    const back = async (what) => until(() => slotShown(page), "back after " + what);
-    // Money and Tickets.
-    await page.click('#nav [data-tab="money"]');
-    await away("Money");
-    await page.focus('#nav [data-tab="days"]');
-    await page.keyboard.press("Shift+Tab");
-    assert.notEqual(await page.evaluate(() => document.activeElement.id), "ntBtn");
-    await page.click("#ticketsBtn");
-    await away("Tickets");
-    await page.click('#nav [data-tab="days"]');
-    await back("Tickets");
-    // The stop sheet, a field focused (the keyboard up).
-    await openRow(page, SKY);
-    await page.click('#rail .r[data-id="' + SKY + '"] .r-edit');
-    await atRest(page, "#stop", { message: "the stop sheet opens" });
-    await page.focus("#stop input[type=text], #stop input:not([type]), #stop textarea");
-    await away("the stop sheet with the keyboard up");
-    await page.keyboard.press("Escape");
-    await atRest(page, "#stop", { open: false, message: "the stop sheet closes" });
-    await back("the stop sheet");
-    // The stay card.
-    await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-12"] .tk-stay').scrollIntoView({ block: "center" }));
-    await page.click('#rail .pg[data-date="2037-12-12"] .tk-stay');
-    await atRest(page, "#stay", { message: "the stay card opens" });
-    await away("the stay card");
-    await page.keyboard.press("Escape");
-    await atRest(page, "#stay", { open: false, message: "the stay card closes" });
-    await back("the stay card");
-    // You.
-    await page.click("#youBtn");
-    await atRest(page, "#you", { message: "You opens" });
-    await away("You");
-    await page.keyboard.press("Escape");
-    await atRest(page, "#you", { open: false, message: "You closes" });
-    await back("You");
-    // Ring up.
-    await page.click("#ring");
-    await atRest(page, "#reg", { message: "the register opens" });
-    await away("Ring up");
-    await page.keyboard.press("Escape");
-    await atRest(page, "#reg", { open: false, message: "the register closes" });
-    await back("Ring up");
-    // The stub.
-    await page.click("#ntBtn");
-    await stubUp(page);
-    await away("the stub");
-    await torn(page);
-    await closeStub(page);
-    await back("the stub");
+    assert.deepEqual([t.date, t.title, t.line, t.aria], ["2037-12-12", "Buy gloves", "Today", "Show the ticket for all of us: Buy gloves, today"]);
   },
 });
 
 cases.push({
-  name: "the undo line keeps its place over You and the stay card while the slot shows (at the top, its own height)",
+  name: "the minute passes: the block's words change in place; focus stays on it",
   async run({ page }) {
-    await ready(page);
-    await kept(page, ALL_KEPT);
+    // 08:00 with only the tea's code (17:00): the tea is not the next stop yet, so the block holds it.
+    const backend = await ready(page, { nowMs: at("2037-12-12T08:00:00"), only: [TEA] });
+    await kept(page, [TEA]);
     await waitSlot(page);
-    const change = async (what, n) => {
-      await page.evaluate((note) => globalThis.__matTest.store.updateStop("planstop1102", { note }), "Made-up note " + n);
-      await until(() => page.evaluate(() => !document.getElementById("ubar").hidden), "the undo line shows over " + what);
+    const was = await slot(page);
+    assert.equal(was.title, "Tea ceremony");
+    await page.focus(BLK);
+    await page.evaluate((q) => (window.__nt = document.querySelector(q)), BLK);
+    await advance(page, backend, 60 * 60 * 1000);
+    await until(async () => (await slot(page)).aria !== was.aria, "the words move on");
+    assert.equal(await page.evaluate(() => document.activeElement === window.__nt && window.__nt.isConnected), true, "the same block, still focused");
+  },
+});
+
+// The block in the page at 320 px and held sideways: nothing runs off the side, the key a full tap target, the
+// title and its line whole.
+for (const vp of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
+  cases.push({
+    name: "your next ticket's block at " + vp.width + " × " + vp.height + ": inside the day's page, nothing runs off the side, its words whole, the key 44 px",
+    viewport: vp,
+    mobile: vp.width < 1000,
+    async run({ page }) {
+      await ready(page, { nowMs: at("2037-12-13T12:00:00") });
+      await kept(page, [SNOW, KAISEKI]);
+      await waitSlot(page);
+      await page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: "center" }), BLK);
       await settle(page);
-      const r = await page.evaluate(() => document.getElementById("ubar").getBoundingClientRect().toJSON());
-      assert.ok(r.height < 80, what + ": the undo line is " + r.height + " px high");
-      assert.ok(r.top < 120, what + ": the undo line stands at the top (" + r.top + ")");
-    };
-    await page.click("#youBtn");
-    await atRest(page, "#you", { message: "You opens" });
-    await change("You", 1);
-    await page.keyboard.press("Escape");
-    await atRest(page, "#you", { open: false, message: "You closes" });
-    await page.evaluate(() => document.querySelector('#rail .pg[data-date="2037-12-12"] .tk-stay').scrollIntoView({ block: "center" }));
-    await page.click('#rail .pg[data-date="2037-12-12"] .tk-stay');
-    await atRest(page, "#stay", { message: "the stay card opens" });
-    await change("the stay card", 2);
-  },
-});
-
-// Nothing behind it: the last stop of a long day open and scrolled to its end,
-// and today's next stop brought into view by the day itself; the undo line above it.
-async function nothingBehind(page, name, picture = "") {
-  await ready(page, { nowMs: at("2037-12-12T18:40:00") });
-  await kept(page, ALL_KEPT);
-  await waitSlot(page);
-  // Dinner is a booking (a number alone): the slot holds the gloves, the day's last ticket.
-  assert.equal((await slot(page)).title, "Buy gloves");
-  await settle(page);
-  // The day scrolled itself to its next stop (Dinner, open by itself).
-  await until(() => page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"]').classList.contains("is-open"), DINNER), "Dinner is open by itself");
-  await settle(page);
-  const auto = await lastButtonAndSlot(page, DINNER);
-  assert.ok(auto.last <= auto.slot + 0.5, name + ": the next stop's last button (" + auto.label + ", " + auto.last + ") clears the slot (" + auto.slot + ")");
-  if (picture) await shot(page, picture);
-  // The last stop of the day, open, the day scrolled to its end.
-  await openRow(page, GLOVES);
-  await page.evaluate(() => {
-    const v = document.getElementById("vDays");
-    v.scrollTop = v.scrollHeight;
+      const g = await page.evaluate((q) => {
+        const n = document.querySelector(q);
+        const b = n.getBoundingClientRect();
+        const pg = n.closest(".pg").getBoundingClientRect();
+        const whole = (e) => e.scrollWidth <= e.clientWidth + 0.5;
+        return {
+          inside: b.left >= pg.left - 0.5 && b.right <= pg.right + 0.5,
+          off: [...n.querySelectorAll("*")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > b.right + 0.5).map((e) => e.className),
+          words: [...n.querySelectorAll(".tk-lab, :scope > b, .tk-blk-s")].every(whole),
+          key: n.querySelector(".r-k").getBoundingClientRect().height,
+          doc: document.scrollingElement.scrollWidth <= innerWidth,
+        };
+      }, BLK);
+      assert.deepEqual([g.inside, g.off, g.words, g.doc], [true, [], true, true], JSON.stringify(g));
+      assert.ok(g.key >= 44, "the key " + g.key);
+      await shot(page, "block-" + vp.width + ".jpg");
+    },
   });
-  await settle(page);
-  const end = await lastButtonAndSlot(page, GLOVES);
-  assert.ok(end.last <= end.slot + 0.5, name + ": the last stop's last button (" + end.label + ", " + end.last + ") clears the slot (" + end.slot + ")");
-  // The undo line stands above the slot.
-  await page.evaluate(() => globalThis.__matTest.store.updateStop("planstop1102", { note: "Made-up note" }));
-  await until(() => page.evaluate(() => !document.getElementById("ubar").hidden), "the undo line shows");
-  await settle(page);
-  const u = await page.evaluate(() => ({ bar: document.getElementById("ubar").getBoundingClientRect().bottom, slot: document.getElementById("nextTicket").getBoundingClientRect().top }));
-  assert.ok(u.bar <= u.slot + 0.5, name + ": the undo line (" + u.bar + ") stands above the slot (" + u.slot + ")");
-  // No sideways scroll; the slot's words end in an ellipsis rather than run off.
-  const side = await page.evaluate(() => {
-    const out = [...document.querySelectorAll("#nextTicket *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className);
-    return { doc: document.scrollingElement.scrollWidth <= innerWidth, out };
-  });
-  assert.deepEqual(side, { doc: true, out: [] });
 }
-
-cases.push({ name: "nothing behind the slot, upright at 390", async run({ page }) { await nothingBehind(page, "390"); } });
-// The reader's place is theirs (v48, review I1): the strip coming later (here: signal lost) does not move a reader who scrolled.
-cases.push({
-  name: "the strip coming does not move a reader who has scrolled: at the top of the day, signal drops, the view stays",
-  async run({ page }) {
-    const backend = await ready(page, { nowMs: at("2037-12-12T18:40:00"), only: ALL_KEPT });
-    await kept(page, ALL_KEPT);
-    await waitSlot(page);
-    await settle(page);
-    assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("net-on")), false, "no strip yet");
-    assert.ok((await page.evaluate(() => document.getElementById("vDays").scrollTop)) > 0, "the day put its next stop in view");
-    // The reader goes back to the top of the day.
-    await page.evaluate(() => document.getElementById("vDays").scrollTo(0, 0));
-    await until(() => page.evaluate(() => document.getElementById("vDays").scrollTop === 0), "at the top");
-    await settle(page);
-    // Signal drops: the green strip comes.
-    backend.failWith = "network";
-    await page.evaluate(() => globalThis.__matTest.store.checkRev().catch(() => {}));
-    await until(() => page.evaluate(() => document.getElementById("phone").classList.contains("net-on")), "the strip comes");
-    await settle(page);
-    assert.equal(await page.evaluate(() => document.getElementById("vDays").scrollTop), 0, "the reader's place is kept");
-    backend.failWith = null;
-  },
-});
-// At 320 × 568: what the slot holds is read the same way in each of the three cases below.
-const look320 = (p) => p.evaluate(() => ({ seal: document.querySelector("#nextTicket .wh-s").getBoundingClientRect().width, h: document.getElementById("ntBtn").getBoundingClientRect().height }));
-cases.push({
-  name: "nothing behind the slot at 320 × 568; seal 34 px",
-  viewport: { width: 320, height: 568 },
-  async run({ page }) {
-    await nothingBehind(page, "320");
-    const g = await look320(page);
-    assert.equal(g.seal, 34);
-    assert.ok(g.h >= 44);
-  },
-});
-cases.push({
-  name: "320 × 568, your own ticket: seal 34 px; nothing runs off the side",
-  viewport: { width: 320, height: 568 },
-  async run({ page }) {
-    await ready(page, { nowMs: BEFORE, only: [SKY] });
-    await kept(page, [SKY]);
-    await waitSlot(page);
-    const g = await look320(page);
-    assert.equal(g.seal, 34);
-    assert.ok(g.h >= 44);
-    const off = await page.evaluate(() => [...document.querySelectorAll("#nextTicket *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className));
-    assert.deepEqual(off, []);
-    await shot(page, "slot-320.jpg");
-  },
-});
-cases.push({
-  name: "320 × 568, the warning: the stop's name ends in an ellipsis; the words, the day and whose your ticket is stay whole",
-  viewport: { width: 320, height: 568 },
-  async run({ page }) {
-    await ready(page, { nowMs: at("2037-12-13T12:00:00") });
-    await kept(page, [SNOW, KAISEKI]);
-    await waitSlot(page);
-    await settle(page);
-    const wf = await page.evaluate(() => {
-      const r = (s) => document.querySelector(s).getBoundingClientRect();
-      const go = r("#nextTicket .ntk-go");
-      const lw = document.querySelector("#nextTicket .ntk-lw");
-      const w1 = document.querySelector("#nextTicket .ntk-w1");
-      return {
-        day: document.querySelector("#nextTicket .ntk-w3").textContent,
-        dayIn: r("#nextTicket .ntk-w3").right <= go.left + 0.5 && r("#nextTicket .ntk-w3").width > 0,
-        h: r("#nextTicket .ntk-l").height,
-        words: w1.textContent + (w1.scrollWidth <= w1.clientWidth + 0.5 ? "" : " (cut)"),
-        whose: lw.textContent,
-        whoseWhole: lw.scrollWidth <= lw.clientWidth + 0.5 && r("#nextTicket .ntk-lw").right <= go.left + 0.5,
-        off: [...document.querySelectorAll("#nextTicket *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className),
-      };
-    });
-    assert.deepEqual(
-      { day: wf.day, dayIn: wf.dayIn, words: wf.words, whose: wf.whose, whoseWhole: wf.whoseWhole, off: wf.off },
-      { day: " · Mon 14", dayIn: true, words: "No code for you at ", whose: "All of us · ", whoseWhole: true, off: [] },
-    );
-    assert.ok(wf.h < 20, "one line");
-    await shot(page, "slot-warn-320.jpg");
-  },
-});
-cases.push({
-  name: "nothing behind the slot held sideways (844 × 390): one line, 52 px, beside the rail",
-  viewport: { width: 844, height: 390 },
-  async run({ page }) {
-    await nothingBehind(page, "sideways", "slot-sideways.jpg");
-    const g = await page.evaluate(() => {
-      const n = document.getElementById("nextTicket").getBoundingClientRect();
-      const nav = document.getElementById("nav").getBoundingClientRect();
-      const t = document.querySelector("#nextTicket .ntk-t").getBoundingClientRect();
-      const l = document.querySelector("#nextTicket .ntk-ln").getBoundingClientRect();
-      return { h: n.height, right: Math.round(nav.left - n.right), bottom: Math.round(innerHeight - n.bottom), oneLine: Math.abs(t.top - l.top) < 8 && l.left > t.left, label: getComputedStyle(document.querySelector("#nextTicket .ntk-l")).display, bh: document.getElementById("ntBtn").getBoundingClientRect().height };
-    });
-    assert.deepEqual({ h: g.h, right: g.right, bottom: g.bottom, oneLine: g.oneLine, label: g.label }, { h: 52, right: 0, bottom: 0, oneLine: true, label: "none" });
-    assert.ok(g.bh >= 44);
-  },
-});
-cases.push({
-  name: "sideways with a warning: shortened to No code: <stop> · <day>; your ticket's title and line stay whole, the warning gives way first, its day always shows",
-  viewport: { width: 844, height: 390 },
-  async run({ page }) {
-    await ready(page, { nowMs: at("2037-12-13T12:00:00") });
-    await kept(page, [SNOW, KAISEKI]);
-    await waitSlot(page);
-    await settle(page);
-    const w = await page.evaluate(() => {
-      const q = (s) => document.querySelector("#nextTicket " + s);
-      const whole = (e) => e.scrollWidth <= e.clientWidth + 0.5;
-      const go = q(".ntk-go").getBoundingClientRect();
-      return {
-        title: q(".ntk-t").textContent, line: q(".ntk-ln").textContent, warn: q(".ntk-w").textContent,
-        titleWhole: whole(q(".ntk-t")), lineWhole: whole(q(".ntk-ld")),
-        warnShown: getComputedStyle(q(".ntk-l")).display !== "none", dayIn: q(".ntk-w3").getBoundingClientRect().right <= go.left + 0.5,
-        wordsWhole: whole(q(".ntk-w1")), nameShown: q(".ntk-w2").clientWidth >= 30 ? true : "only " + q(".ntk-w2").clientWidth + " px of the stop's name",
-      };
-    });
-    assert.deepEqual(w, { title: "Kaiseki dinner", line: "All of us · Tue Dec 15 · 18:00", warn: "No code: Snow park lift pass · Mon 14", titleWhole: true, lineWhole: true, warnShown: true, dayIn: true, wordsWhole: true, nameShown: true });
-    await shot(page, "slot-warn-sideways.jpg");
-  },
-});
-cases.push({
-  name: "nothing behind the slot on a computer (1280 × 800): at the foot of the Days pane, gone while Tickets stands in it",
-  viewport: { width: 1280, height: 800 },
-  mobile: false,
-  async run({ page }) {
-    await nothingBehind(page, "two panes", "slot-wide.jpg");
-    const g = await page.evaluate(() => {
-      const n = document.getElementById("nextTicket").getBoundingClientRect();
-      const d = document.getElementById("vDays").getBoundingClientRect();
-      return { h: n.height, left: Math.round(n.left - d.left), right: Math.round(d.right - n.right), bottom: Math.round(d.bottom - n.bottom) };
-    });
-    assert.deepEqual(g, { h: 76, left: 0, right: 0, bottom: 0 });
-    await page.click("#ticketsBtn");
-    await until(() => slotGone(page), "gone while Tickets stands in the Days pane");
-    await page.click('#nav [data-tab="days"]');
-    await waitSlot(page, "back with Days");
-  },
-});
 
 async function goTickets(page) {
   await until(() => visible(page, "#ticketsBtn"), "the Tickets key is in the bar");
@@ -883,47 +668,40 @@ cases.push({
 });
 
 cases.push({
-  name: "Days: the ticket line and Show ticket say whose, for every kind",
+  name: "Days: the ticket line under each stop and the ticket on its page say whose, for every kind",
   async run({ page }) {
-    const backend = await ready(page, { nowMs: at("2037-12-12T15:00:00") });
+    await ready(page, { nowMs: BEFORE });
     await kept(page, ALL_KEPT);
+    // Whose, on the row, as version 12 said it (the seal's letters, then the words): a friend finds their ticket by it.
     const mark = (id) => text(page, '#rail .r[data-id="' + id + '"] .tk-mark');
     await until(async () => (await mark(GLOVES)) === "AllAll of us · needs signal once", "the gloves still need signal");
     assert.equal(await mark(MEIJI), "Yours · needs signal once");
     assert.equal(await mark(LUNCH), "All2 pages for all of us");
     assert.equal(await mark(SKY), "Yours · Car 7 · 10B");
     assert.equal(await mark(TEA), "AllOne code for all of us");
-    assert.equal(await mark(DINNER), "Booking · TEST-0412", "a number alone is a booking");
+    assert.equal(await mark(DINNER), "Booked · TEST-0412", "a number alone is a booking");
     assert.equal(await mark(EXPRESS), "Yours · Car 5 · 3B");
     assert.equal(await mark(SNOW), "None for you yet");
-    const seal = (id) => page.evaluate((i) => {
-      const x = document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark .wh-s');
-      return x ? { cls: x.className, img: x.querySelector("img") ? x.querySelector("img").getAttribute("src") : "", w: x.getBoundingClientRect().width, style: getComputedStyle(x).borderTopStyle } : null;
-    }, id);
-    const sky = await seal(SKY);
-    // Your picture, from a short blob: address (never the picture's data in the day's markup).
-    assert.match(sky.img, /^blob:/);
-    assert.equal(sky.w, 20);
-    assert.equal(await page.evaluate((i) => {
-      const img = document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark .wh-s img');
-      return img.complete && img.naturalWidth > 0 && !document.getElementById("rail").innerHTML.includes("data:image/jpeg");
-    }, SKY), true, "it draws, and no picture data is in the day");
-    assert.ok(sky.cls.includes("is-me"));
-    assert.equal((await seal(SNOW)).style, "dashed");
-    assert.equal(await seal(DINNER), null, "a booking has no seal");
-    assert.match(await page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"] .tk-mark').textContent, MEIJI), /needs signal once/, "the line says it needs signal");
-    // Show ticket's right side.
-    const key = (id) => text(page, '#rail .r[data-id="' + id + '"] .r-tk i');
-    assert.equal(await key(SKY), "Yours · 1 of 3");
-    assert.equal(await key(TEA), "1 code");
-    assert.equal(await key(LUNCH), "2 pages");
-    assert.equal(await page.evaluate((i) => document.querySelectorAll('#rail .r[data-id="' + i + '"] .r-tk').length, DINNER), 0, "a booking has no Show ticket");
-    assert.equal(await page.evaluate((i) => !!document.querySelector('#rail .r[data-id="' + i + '"] .r-bk'), DINNER), true, "its slip instead");
-    assert.equal(await key(SNOW), "Not yours · 2 codes");
-    assert.equal(await key(EXPRESS), "Yours · 1 of 3");
-    await openRow(page, SKY);
-    await page.evaluate((i) => document.querySelector('#rail .r[data-id="' + i + '"]').scrollIntoView({ block: "start" }), MEIJI);
-    await shot(page, "days-marks.jpg");
+    assert.equal(await page.evaluate(() => !document.getElementById("rail").innerHTML.includes("data:image/"), SKY), true, "no picture data in the day");
+    // The ticket on the stop's own page: whose in bold, what this phone has under it.
+    const tk = async (id) => {
+      await openRow(page, id);
+      const r = await page.evaluate(() => {
+        const t = document.querySelector("#stopPage .sp-tk");
+        return t ? [t.querySelector("b").textContent, t.querySelector(".sp-tk-s").textContent, !!t.querySelector(".r-tk")] : null;
+      });
+      await closePage(page);
+      return r;
+    };
+    assert.deepEqual(await tk(SKY), ["Yours · 1 of 3", "Yours is on this phone (Car 7 · 10B). It works with no signal.", true]);
+    assert.deepEqual(await tk(TEA), ["1 code", "It is on this phone. It works with no signal.", true]);
+    assert.deepEqual(await tk(LUNCH), ["2 pages", "It is on this phone. It works with no signal.", true]);
+    assert.deepEqual(await tk(SNOW), ["Not yours · 2 codes", "None of these is yours yet.", true]);
+    assert.deepEqual(await tk(MEIJI), ["Yours", "Not on this phone yet. It needs signal once, then works with none.", true]);
+    await openRow(page, DINNER);
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll("#stopPage .r-tk").length, !!document.querySelector("#stopPage .r-bk")]), [0, true], "a booking: its slip, no Show ticket");
+    await shot(page, "page-booking.jpg");
+    await closePage(page);
   },
 });
 
@@ -974,32 +752,32 @@ const MIXED_ORDERS = [["booking", "mika", "all", "aron"], ["aron", "all", "mika"
 
 for (const order of MIXED_ORDERS) {
   cases.push({
-    name: "issue #127, uploaded " + order.join(", ") + ": no code of yours, so “Show the ticket for all of us” opens on the code for everyone (picture, seal and seat agree) from the slot, the row and the Tickets tab; Mika’s is a swipe away; a booking page is never a page",
+    name: "issue #127, uploaded " + order.join(", ") + ": no code of yours, so “Show the ticket for all of us” opens on the code for everyone (picture, seal and seat agree) from the next stop's Show ticket, the stop's page and the Tickets tab; Mika’s is a swipe away; a booking page is never a page",
     async run({ page }) {
       const backend = await mixedBackend(page, order);
       const ids = backend.ids;
       await ready(page, { backend, nowMs: at("2037-12-15T12:00:00") });
       await kept(page, [KAISEKI]);
-      await waitSlot(page);
-      const s = await slot(page);
-      assert.equal(s.whose, "all");
-      assert.match(s.aria, /^Show the ticket for all of us: Kaiseki dinner/);
+      // The dinner is the next stop and holds the ticket: its own Show ticket key, no block.
+      await until(async () => (await nextKey(page)) === KAISEKI + ":Show ticket", "the dinner is next, with Show ticket");
+      assert.equal(await slotGone(page), true);
       const want = { who: "", pic: ids.all, at: 0, on: ["AllAll"], seat: "Counter 1–3", pages: [ids.all, ids.mika] };
-      // From the slot.
-      await page.click("#ntBtn");
+      // From the next stop's Show ticket.
+      await page.click("#rail .r.is-next .r-k-tk");
       await stubUp(page);
-      assert.deepEqual(await stubFirst(page), want, "from the slot");
+      assert.deepEqual(await stubFirst(page), want, "from the next stop's key");
       // Switching by hand still works: Mika's code, his seat.
       await page.click('#tix .who3 button[data-k="1"]');
       await until(() => page.evaluate(() => document.querySelectorAll("#tix .who3 .seal")[1].classList.contains("is-on")), "Mika's seal is on");
       await until(async () => (await stubFirst(page)).seat === "Counter 1", "Mika's seat in the facts");
       await closeStub(page);
-      // From the row's Show ticket.
+      // From Show ticket on the stop's own page.
       await openRow(page, KAISEKI);
-      await page.click('#rail .r[data-id="' + KAISEKI + '"] .r-tk');
+      await page.click("#stopPage .r-tk");
       await stubUp(page);
-      assert.deepEqual(await stubFirst(page), want, "from the row");
+      assert.deepEqual(await stubFirst(page), want, "from the stop's page");
       await closeStub(page);
+      await closePage(page);
       // From the Tickets tab: the window's picture and Show ticket.
       await goTickets(page);
       await expectText(page, "#pcWin .wh-name", "AllALL OF USCounter 1–3");
@@ -1012,18 +790,17 @@ for (const order of MIXED_ORDERS) {
     },
   });
   cases.push({
-    name: "issue #127, uploaded " + order.join(", ") + ": with a code of your own, the stub opens on yours (picture, seal and seat agree) from the slot and the Tickets tab, then everyone’s, then Mika’s",
+    name: "issue #127, uploaded " + order.join(", ") + ": with a code of your own, the stub opens on yours (picture, seal and seat agree) from the next stop's Show ticket and the Tickets tab, then everyone’s, then Mika’s",
     async run({ page }) {
       const backend = await mixedBackend(page, order, { own: true });
       const ids = backend.ids;
       await ready(page, { backend, nowMs: at("2037-12-15T12:00:00") });
       await kept(page, [KAISEKI]);
-      await waitSlot(page);
-      assert.equal((await slot(page)).whose, "mine");
+      await until(async () => (await nextKey(page)) === KAISEKI + ":Show ticket", "the dinner is next, with Show ticket");
       const want = { who: "Aron", pic: ids.aron, at: 0, on: ["You"], seat: "Counter 2", pages: [ids.aron, ids.all, ids.mika] };
-      await page.click("#ntBtn");
+      await page.click("#rail .r.is-next .r-k-tk");
       await stubUp(page);
-      assert.deepEqual(await stubFirst(page), want, "from the slot");
+      assert.deepEqual(await stubFirst(page), want, "from the next stop's key");
       await expectText(page, "#tix .who3", "YouAllAllMika");
       await closeStub(page);
       await goTickets(page);

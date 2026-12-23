@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tripMoney, dollars, typed, tripTime, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers } from "../js/format.js";
+import { tripMoney, dollars, typed, tripTime, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers, codeForAll } from "../js/format.js";
 
 test("issue 103: allOf and theOthers follow the number of people, 0 to 6", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((n) => allOf(n)), ["everyone", "everyone", "both", "all three", "all four", "all five", "all six", "everyone"]);
@@ -121,4 +121,10 @@ test("#94: the undo bar's line for a paper for the whole trip", () => {
   assert.equal(changeText({ kind: "paper", action: "edit", item }), "Changed eSIM.");
   assert.equal(changeText({ kind: "paper", action: "delete", item }), "Removed eSIM.");
   assert.equal(changeText({ kind: "paper", action: "undo", item }), "Undone.");
+});
+
+test("one code for the whole trip: two people read Both of us, three or more keep ALL and the number", () => {
+  assert.equal(codeForAll(2), "Both of us");
+  assert.equal(codeForAll(3), "ALL THREE");
+  assert.deepEqual([0, 1, 4, 5, 6, 7].map(codeForAll), ["ALL", "ALL", "ALL FOUR", "ALL FIVE", "ALL SIX", "ALL 7"]);
 });

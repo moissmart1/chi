@@ -18,6 +18,7 @@
 
 import { mealsFor, mapsUrl, LABEL } from "../meals.js";
 import { dayHead } from "../format.js";
+import { paintInk, dateInk } from "./sheetink.js";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -101,7 +102,7 @@ export function mountMealSheet(phone, store) {
       p.append(r);
     }
     const keys = el("div", "mls-keys");
-    const map = el("a", "r-map alt", "Map ↗");
+    const map = el("a", "r-map alt", "Map ↗\uFE0E"); // text arrow, never the iOS emoji
     map.href = mapsUrl(pick);
     map.target = "_blank";
     map.rel = "noopener";
@@ -145,6 +146,7 @@ export function mountMealSheet(phone, store) {
     opened = true;
     sig = "";
     draw();
+    paintInk(sheet, dateInk(store.state, date)); // a meal's picks print in their day's ink (js/views/sheetink.js)
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;

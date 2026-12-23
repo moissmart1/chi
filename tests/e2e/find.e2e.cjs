@@ -17,8 +17,8 @@ const SEED = {
   ],
 };
 
-async function ready(page, opts = {}) {
-  const backend = makeBackend(SEED, { now: NOON12 });
+async function ready(page, opts = {}, seed = SEED) {
+  const backend = makeBackend(seed, { now: NOON12 });
   await open(page, { backend, tab: "days", ...opts });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .pg").length === 11), "the tickets draw");
   return backend;
@@ -32,6 +32,36 @@ async function openList(page) {
 const rowsShown = (page) => page.evaluate(() => [...document.querySelectorAll("#allDaysList .ad-row")].filter((r) => r.offsetParent).length);
 
 module.exports = [
+  {
+    // Review item 7 (2026-12-22): a stop opened from Find opens its page over the top of its day; on a short
+    // screen its row is further down, and Close left it out of sight.
+    name: "a short screen: a stop chosen in Find, then Close: the stop is on screen under Days' head, focus on it",
+    viewport: { width: 390, height: 568 },
+    async run({ page }) {
+      // A full morning on Dec 15 before the workshop, so its row is well down the day.
+      const busy = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00"].map((t, i) => ({ id: "findbusy150" + i, date: "2037-12-15", time: t, title: "Made-up stop " + (i + 1), place: "Made-up place " + (i + 1) }));
+      await ready(page, {}, { ...SEED, stops: [...SEED.stops, ...busy] });
+      // Days read from its top (changing day keeps that place, version 48), so the workshop is out of sight.
+      await page.evaluate(() => { document.getElementById("vDays").scrollTop = 0; });
+      await until(() => page.evaluate(() => document.getElementById("vDays").scrollTop === 0), "Days at its top");
+      await openList(page);
+      await page.fill("#allDaysFind", "lan");
+      await expectText(page, "#allDaysCount", /^2 stops match “lan”$/);
+      await page.click('#allDaysHits .ad-hit[data-id="findstop1501"]');
+      await atRest(page, "#allDays", { open: false, message: "the list closes" });
+      await until(() => page.evaluate(() => { const p = document.getElementById("stopPage"); const i = p && !p.hidden && p.querySelector(".sp-in"); return !!i && i.dataset.id === "findstop1501"; }), "the stop's own page is open");
+      await page.click("#stopPage .sp-x");
+      await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the stop's page closes");
+      await until(() => page.evaluate(() => {
+        const r = document.querySelector('#rail .pg[data-date="2037-12-15"] .r[data-id="findstop1501"]').getBoundingClientRect();
+        const head = document.querySelector("#vDays > .bar").getBoundingClientRect();
+        const nav = document.getElementById("nav");
+        const floor = nav && nav.offsetHeight ? nav.getBoundingClientRect().top : innerHeight;
+        return r.top >= head.bottom - 1 && r.bottom <= floor + 1;
+      }), "the found stop is on screen, under the head and above the bar");
+      assert.equal(await page.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains("r-b") && a.closest(".r").dataset.id; }), "findstop1501", "focus is back on the stop");
+    },
+  },
   {
     name: "with no signal, part of a name finds the stop on each day, and choosing one opens that day with the stop open",
     async run({ page }) {
@@ -67,7 +97,22 @@ module.exports = [
         const view = document.getElementById("vDays").getBoundingClientRect();
         return r.top >= view.top && r.bottom <= view.bottom;
       }), "the stop is in sight");
-      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.closest(".r") && document.activeElement.closest(".r").dataset.id), "findstop1501", "focus is on the opened stop");
+      // Version 13: the stop opens as its own page over Days, focus on its Close, as for any tap on a stop.
+      await until(() => page.evaluate(() => { const p = document.getElementById("stopPage"); const i = p && !p.hidden && p.querySelector(".sp-in"); return !!i && i.dataset.id === "findstop1501"; }), "the stop's own page is open");
+      const focus = await page.evaluate(() => { const a = document.activeElement; return a ? (a.id || "") + "." + a.className + (a.closest("#stopPage") ? " in the stop's page" : "") : null; });
+      assert.equal(focus, ".r-k sp-x in the stop's page", "focus is on the stop's page's Close");
+      // Review item 7 (2026-12-22): Close, and the found stop is on screen under Days' head with the focus on it
+      // (it opened from the top of the day, the row further down, out of sight).
+      await page.click("#stopPage .sp-x");
+      await until(() => page.evaluate(() => document.getElementById("stopPage").hidden), "the stop's page closes");
+      await until(() => page.evaluate(() => {
+        const r = document.querySelector('#rail .pg[data-date="2037-12-15"] .r[data-id="findstop1501"]').getBoundingClientRect();
+        const head = document.querySelector("#vDays > .bar").getBoundingClientRect();
+        const nav = document.getElementById("nav");
+        const floor = nav && nav.offsetHeight ? nav.getBoundingClientRect().top : innerHeight;
+        return r.top >= head.bottom - 1 && r.bottom <= floor + 1;
+      }), "the found stop is on screen, under the head and above the bar");
+      assert.equal(await page.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains("r-b") && a.closest(".r").dataset.id; }), "findstop1501", "focus is back on the stop");
     },
   },
   {

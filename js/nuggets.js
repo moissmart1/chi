@@ -5,8 +5,8 @@
 // the same check before it is added. Wording stays inside what the source
 // supports ("credited to" for deep dish, "nobody can show" for Burnham).
 //
-// at: "stop" (inside an opened stop whose name or line name contains one of
-// match, lower-cased; first entry wins), or the foot of a screen:
+// at: "stop" (on a stop whose name or line name, else its place, contains one
+// of match, lower-cased; first entry wins), or the foot of a screen:
 // "days-foot", "money-foot", "tickets-foot", "todo-foot", "todo-empty",
 // "extra" (the New Year's Extra), "last-foot" (the "– 30 –" end mark under the
 // last stop of the trip, B3). kicker: the small caps line over a filler.
@@ -38,6 +38,22 @@ export const NUGGETS = [
   { id: "canal", at: "days-foot", on: "01-01", kicker: "On the river", text: "On January 2, 1900, the canal opened that turned the river around.", src: "https://en.wikipedia.org/wiki/Chicago_Sanitary_and_Ship_Canal ; https://interactive.wttw.com/node/7085" },
   { id: "thirty", at: "last-foot", kicker: "– 30 –", text: "Reporters ended their copy with 30. Nobody is sure why.", src: "https://en.wikipedia.org/wiki/-30-" },
   { id: "standardtime", at: "extra", kicker: "On the clock", text: "Standard time was agreed in Chicago on October 11, 1883. It is why Toronto is an hour ahead tonight.", src: "https://www.hmdb.org/m.asp?m=47759 ; https://www.chipublib.org/standardtimelarge/" },
+  // Version 13 (2026-12-22): each checked against a second source that is not Wikipedia
+  // (chi-v13 nuggets-verified.md); copied word for word. After the older lines: the first match wins.
+  { id: "mart", at: "stop", match: ["art on the mart", "merchandise mart"], text: "The Merchandise Mart opened in 1930 as the biggest building in the world.", src: "https://en.wikipedia.org/wiki/Merchandise_Mart ; https://www.architecture.org/online-resources/buildings-of-chicago/merchandise-mart" },
+  { id: "athletic", at: "stop", match: ["cindy", "athletic association"], text: "The Chicago Athletic Association opened in 1893. Its Venetian Gothic front borrows from the Doge’s Palace.", src: "https://en.wikipedia.org/wiki/Chicago_Athletic_Association ; https://savingplaces.org/stories/inside-the-chicago-athletic-club-hotel" },
+  { id: "buddyguy", at: "stop", match: ["buddy guy"], text: "Buddy Guy opened Legends in 1989. In 2010 it moved a block up Wabash, to number 700.", src: "https://en.wikipedia.org/wiki/Buddy_Guy%27s_Legends ; https://buddyguy.com/?p=484 ; https://buddyguy.com/faq/" },
+  { id: "citymodel", at: "stop", match: ["architecture center"], text: "The Center’s model of downtown went on show in 2009, its buildings 3D-printed. It grew past 4,000 buildings in 2018.", src: "https://en.wikipedia.org/wiki/Chicago_Architecture_Center ; https://architecture.org/visit-the-center/exhibitions/chicago-city-model-experience ; https://www.chicagoist.com/2009/06/09/mini_city_unveiled_by_chicago_archi.php ; https://smithgill.com/news/chicago_business_journal_29_aug_18/" },
+  { id: "conservatory", at: "stop", match: ["garfield park"], text: "Jens Jensen designed the Conservatory. Its shape is meant to look like a Midwest haystack.", src: "https://en.wikipedia.org/wiki/Garfield_Park_Conservatory ; https://tclf.org/landscapes/garfield-park-conservatory" },
+  { id: "portillos", at: "stop", match: ["portillo"], text: "Portillo’s began in 1963 as The Dog House, a hot dog stand in a trailer in Villa Park.", src: "https://en.wikipedia.org/wiki/Portillo%27s_Restaurants ; https://www.discoverdupage.com/blog/post/portillos-dupages-own-taste-of-chicago/ ; https://www.cbsnews.com/chicago/news/made-in-chicago-portillos" },
+  { id: "wrigleybldg", at: "stop", match: ["wrigley building", "ghirardelli"], text: "The Wrigley Building is clad in white terra cotta. Its second tower was finished in 1924.", src: "https://en.wikipedia.org/wiki/Wrigley_Building ; https://www.architecture.org/online-resources/buildings-of-chicago/wrigley-building" },
+  { id: "christkindl", at: "stop", match: ["christkindl"], text: "Christkindlmarket began in 1996 at Pioneer Court. The idea came from the Christmas market in Nuremberg.", src: "https://en.wikipedia.org/wiki/Christkindlmarket,_Chicago ; https://loopchicago.com/in-the-loop/history-of-chicago-loops-christkindlmarket" },
+  { id: "ginos", at: "stop", match: ["gino"], text: "Gino’s East opened in 1966. It is known for letting diners write on its walls.", src: "https://en.wikipedia.org/wiki/Gino%27s_East ; https://www.chowhound.com/2103756/ginos-east-chicago-deep-dish-pizza" },
+  { id: "redline", at: "stop", match: ["red line"], text: "The subway under State Street opened on October 17, 1943. The Red Line runs through it all night.", src: "https://en.wikipedia.org/wiki/State_Street_subway ; https://chicago-l.org/operations/lines/state_subway.html ; https://www.transitchicago.com/redline/" },
+  { id: "ohare", at: "stop", match: ["o’hare", "o'hare"], text: "O’Hare took its name in 1949 from Edward “Butch” O’Hare, a Navy pilot.", src: "https://en.wikipedia.org/wiki/O%27Hare_International_Airport ; https://www.yahoo.com/news/today-chicago-history-butch-o-100000492.html (Chicago Tribune)" },
+  { id: "malnati", at: "stop", match: ["lou malnati"], text: "The first Lou Malnati’s opened in Lincolnwood on March 17, 1971, St. Patrick’s Day.", src: "https://en.wikipedia.org/wiki/Lou_Malnati%27s_Pizzeria ; https://www.cbsnews.com/chicago/news/lou-malnatis-pizza-celebrates-55-years ; https://www.loumalnatis.com/the-history-of-lous/" },
+  { id: "homeinsurance", at: "days-foot", kicker: "Up high", text: "The Home Insurance Building, finished in 1885, is counted among the world’s first skyscrapers.", src: "https://en.wikipedia.org/wiki/Home_Insurance_Building ; https://www.architecture.org/online-resources/buildings-of-chicago/home-insurance-building" },
+  { id: "loopname", at: "days-foot", kicker: "On the Loop", text: "Many trace the Loop’s name to cable cars that turned around downtown in the 1880s. The L’s loop came in the 1890s.", src: "https://en.wikipedia.org/wiki/Chicago_Loop ; https://ecuip.lib.uchicago.edu/diglib/social/cityofneighborhoods/loop/con_loop-history-08.html ; https://www.cbsnews.com/chicago/news/what-is-loop-chicago" },
 ];
 
 // The four stars of Chicago's flag, in the flag's order (C1, the four stars at the foot of a screen,
@@ -52,10 +68,17 @@ export const FLAG_STARS = [
 ];
 
 // The nugget for a stop: the first whose match is found in the stop's name
-// or its line's name, lower-cased; null when none matches.
+// or its line's name, lower-cased; else (version 13) the first found in its
+// place, when the place is words and not a link ("Marina City" under "Hot tub
+// boat tour"). The name is asked first, so a row whose place is somewhere else
+// keeps its own name's line. null when none matches.
 export function stopNugget(stop, lineName = "") {
-  const hay = (String((stop && (stop.name || stop.title)) || "") + " " + String(lineName || "")).toLowerCase();
-  return NUGGETS.find((n) => n.at === "stop" && n.match.some((m) => hay.includes(m))) || null;
+  const low = (v) => String(v || "").toLowerCase();
+  const find = (hay) => (hay.trim() ? NUGGETS.find((n) => n.at === "stop" && n.match.some((m) => hay.includes(m))) || null : null);
+  const byName = find(low(stop && (stop.name || stop.title)) + " " + low(lineName));
+  if (byName) return byName;
+  const place = stop && typeof stop.place === "string" ? stop.place.trim() : "";
+  return place && !/^[a-z][a-z0-9+.-]*:/i.test(place) ? find(low(place)) : null;
 }
 
 // The filler for the foot of a screen: with more than one, the trip day's

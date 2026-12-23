@@ -52,6 +52,7 @@ import { HOW_LINES, standalone } from "./first.js";
 import { copyText } from "../clip.js";
 import { heldLine } from "../store.js";
 import { fillSeal, choosePicture, isPicture } from "../picture.js";
+import { paintInk, todayInk } from "./sheetink.js";
 
 const NOT_YET = "Not updated yet";
 const HISTORY_UNAVAILABLE = "history unavailable";
@@ -124,7 +125,7 @@ const MARKUP = `
   <button type="button" class="set-r" id="setClaude"><span>Claude link<small>Lets your Claude add stops and expenses. Keep it to yourself.</small></span><b id="setClaudeV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setPlanner" data-money hidden><span>Planner payments<small>Brings in what’s been paid from the planner sheet</small></span><b id="setPlannerV" aria-live="polite" data-w="Needs a look">Import</b></button>
   <div class="set-pp" id="setPlannerP" data-money hidden></div>
-  <a class="set-r" id="setSheet" target="_blank" rel="noopener" hidden><span>Google Sheet<small>Where all of this is kept</small></span><b>Open ↗</b></a>
+  <a class="set-r" id="setSheet" target="_blank" rel="noopener" hidden><span>Google Sheet<small>Where all of this is kept</small></span><b>Open ↗\uFE0E</b></a>
   <button type="button" class="set-r" id="setReport"><span>Report a problem<small id="setReportS">Copies a short note to paste to the organiser or Claude</small></span><b id="setReportV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setForget"><span>Sign out<small id="setForgetS">Takes the trip and your link off this phone</small></span><b id="setForgetV" aria-live="polite" data-w="Signing out…">Sign out</b></button>
 </div>`;
@@ -502,6 +503,7 @@ export function mountYou(root, store, { storage = null, onHistory = () => {}, on
     setHow(false);
     setDemo(false);
     render(store.state);
+    paintInk(sheet, todayInk(store.state, Date.now())); // Settings prints in today's ink (js/views/sheetink.js)
     sheet.classList.add("is-open");
     sheet.inert = false;
     scrim.hidden = false;

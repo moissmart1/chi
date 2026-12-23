@@ -215,7 +215,9 @@ export function mountBookingSheet(phone, store, keep, { onPage = () => {}, befor
     opener = null;
     if (!restoreFocus) return;
     // The slip on Days, found again if a redraw replaced it.
-    const back = was && was.isConnected ? was : id ? document.querySelector('#rail .r[data-id="' + CSS.escape(id) + '"] .r-bk') : null;
+    // On the stop's page first (version 13, review item 6), else its row.
+    const q = id ? CSS.escape(id) : "";
+    const back = was && was.isConnected ? was : q ? document.querySelector('#stopPage:not([hidden]) .sp-in[data-id="' + q + '"] .r-bk') || document.querySelector('#rail .r[data-id="' + q + '"] .r-bk') : null;
     if (back && back.getClientRects().length) back.focus({ preventScroll: true });
   }
 

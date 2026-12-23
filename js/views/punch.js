@@ -117,7 +117,8 @@ export function mountPunch(root, { ticketAt, onEnd = () => {} } = {}) {
     const now = ticketAt(i);
     const prev = ticketAt(i - 1);
     if (!now || !prev || !root.isConnected) return false;
-    const dateOf = (tk) => (tk.parentElement ? tk.parentElement.dataset.date : "");
+    // The day's page holds its card, which holds the article (lane D: .pg > .d-card > .tk).
+    const dateOf = (tk) => { const pg = tk.closest(".pg"); return pg ? pg.dataset.date || "" : ""; };
     if (dateOf(now) !== today || dateOf(prev) !== yesterday) return false;
     const t = now.getBoundingClientRect();
     if (!t.width || !t.height || turned(now)) return false;

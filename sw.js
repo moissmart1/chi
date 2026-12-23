@@ -26,7 +26,7 @@
 // js/config.js CACHE_PREFIX and NEW_VERSION_MESSAGE say the same (a worker
 // cannot import it).
 const PREFIX = "chi-";
-const SW_VERSION = "cb2dc5a546";
+const SW_VERSION = "a23de19628";
 const SHELL_CACHE = PREFIX + "shell-" + SW_VERSION;
 const FONT_CACHE = PREFIX + "fonts";
 const NEW_VERSION = PREFIX + "new-version";
@@ -72,6 +72,7 @@ const SHELL = [
   "css/tickets.css",
   "css/totop.css",
   "css/look-sunday.css",
+  "css/paper-sheets.css",
   "js/api.js",
   "js/photokeep.js",
   "js/photos.js",
@@ -103,6 +104,7 @@ const SHELL = [
   "js/passcase.js",
   "js/picture.js",
   "js/meals.js",
+  "js/photocredit.js",
   "js/flightbags.js",
   "js/plan.js",
   "js/ride.js",
@@ -151,6 +153,9 @@ const SHELL = [
   "js/look.js",
   "js/sun.js",
   "js/nuggets.js",
+  "js/daypage.js",
+  "js/dayinks.js",
+  "js/views/sheetink.js",
   "js/extra.js",
   "js/effects.js",
   "js/views/ready.js",

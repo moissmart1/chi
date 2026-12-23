@@ -1,6 +1,6 @@
 // A picture is a ticket or a booking (version 50, 1A, the owner's pick on
 // 2026-11-28). A ticket is torn off as before (Show ticket); a booking is
-// the buff slip of the reservation pad on an open stop (.r-bk, Booking and its
+// the buff slip of the reservation pad on a stop's page (#stopPage) (.r-bk, Booking and its
 // number) that opens a sheet of the pad (#bks), never a stub. A stop with only
 // a booking has Booking under its name; a number alone is a booking too. At the
 // four sizes the owner uses. The plan is tests/fixtures/plan.json; 13:20 on Dec 12
@@ -11,7 +11,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText } = require("./helpers.cjs");
+const { WITH_PLAN, makeBackend, open, until, atRest, text, expectText, stopPageOf, openStop, picturesKept, printed, GONE, FULL } = require("./helpers.cjs");
 const { png, pngBytes } = require("./pictures.cjs");
 
 const D12 = "2037-12-12";
@@ -69,36 +69,25 @@ async function ready(page, opts) {
   return backend;
 }
 const row = (id) => '#rail .pg[data-date="' + D12 + '"] .r[data-id="' + id + '"]';
-// Every picture of the day reached this phone's keep (the slips say their pages, the ticket lines no longer say needs signal).
-const allKept = (page) => until(() => page.evaluate((sels) => {
-  const solid = (s) => { const m = document.querySelector(s + " .tk-mark"); return !!m && !/needs signal/.test(m.textContent); };
-  const lunch = document.querySelector(sels.lunch + " .tk-mark span");
-  return solid(sels.meiji) && solid(sels.sky) && !!lunch && lunch.textContent === "Booking · 2 pages";
-}, { meiji: row(MEIJI), sky: row(SKY), lunch: row(LUNCH) }), "every picture is on this phone", 10000);
-async function openRow(page, id) {
-  const isOpen = await page.evaluate((sel) => document.querySelector(sel).classList.contains("is-open"), row(id));
-  if (!isOpen) await page.dispatchEvent(row(id) + " .r-b", "click");
-  await until(() => page.evaluate((sel) => {
-    const r = document.querySelector(sel);
-    const d = r.querySelector(".r-more > div");
-    return r.classList.contains("is-open") && d && d.clientHeight === d.scrollHeight;
-  }, row(id)), "the stop opens");
-}
-// The parts of an open stop after its note, in order (Show ticket, the slip, the keys).
-const parts = (page, id) => page.evaluate((sel) => [...document.querySelector(sel + " .r-more > div").children].map((n) => n.className.split(" ")[0]), row(id));
+const sp = stopPageOf; // a stop opened: its page over Days
+// Every picture of the day reached this phone's keep.
+const allKept = (page) => picturesKept(page, [MEIJI, SKY, LUNCH]);
+// The parts of the stop's page that are its ticket, booking and keys, in order (the ticket's box, the
+// empty place, the slip, the keys and the caption under them).
+const parts = (page, id) => page.evaluate((sel) => [...document.querySelector(sel).children].map((n) => n.className.split(" ")[0]).filter((c) => /^(sp-tk|r-tk0|r-tk0n|r-bk|r-btns|r-why)$/.test(c)), sp(id));
 const sheetUp = (page) => atRest(page, "#bks", { message: "the booking sheet opens" });
 const sheetDown = (page) => atRest(page, "#bks", { open: false, message: "the booking sheet closes" });
 const pagesDrawn = (page, n) => until(() => page.evaluate((k) => {
   const imgs = [...document.querySelectorAll("#bks .bks-pages img")];
   return imgs.length === k && imgs.every((i) => i.complete && i.naturalWidth > 0);
 }, n), n + " pages drawn");
-// Nothing runs off the side: the page, the open stop's rows on the day in view, the sheet.
+// Nothing runs off the side: the screen, the stop's page, the sheet.
 const noSideways = (page) => page.evaluate((stop) => {
   const s = document.getElementById("bks");
   const over = (root, edge) => [...root.querySelectorAll("*")].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > edge + 0.5).map((x) => x.className || x.tagName);
   const r = document.querySelector(stop);
   return { doc: document.scrollingElement.scrollWidth <= innerWidth, rail: over(r, r.getBoundingClientRect().right).length === 0, sheet: s.classList.contains("is-open") ? over(s, Math.min(innerWidth, s.getBoundingClientRect().right)) : [] };
-}, row(LUNCH));
+}, "#stopPage");
 // Every pill matching sel is 44 px to touch: a tap 6 px above its top edge and 6 px below its
 // bottom edge (at its middle) lands on it (review I4). Returns the ones that do not.
 const short44 = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length).filter((b) => {
@@ -113,40 +102,36 @@ const cases = [];
 for (const size of SIZES) {
   const base = { viewport: size.viewport, ...(size.mobile === false ? { mobile: false } : {}) };
   cases.push({
-    name: size.tag + ": a booking alone has its Booking line and the slip, no Show ticket; a stop with both has Show ticket then the slip; a number alone has the slip with its number; the slip opens the sheet of the pad",
+    name: size.tag + ": a booking alone has its Booking line and the slip, no Show ticket; a stop with both has Show ticket then the slip; a number alone has the slip with its number; on a stop gone by the line is grey, not faded, and the booking still opens",
     ...base,
     async run({ page }) {
       const backend = await booked();
       await ready(page, { backend });
       await allKept(page);
-      // Closed: the booking words in the booking ink (--ai); a number alone says its number; the stop with both reads as a ticket.
-      await expectText(page, row(LUNCH) + " .tk-mark", "Booking · 2 pages");
+      // Closed: the booking words, grey on a stop gone by and never faded, not grey on one to come; a number
+      // alone says its number; the stop with both reads as a ticket.
+      await expectText(page, row(LUNCH) + " .tk-mark", "Booked · TEST-1230");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark").classList.contains("bk-mark"), row(LUNCH)), true);
-      await expectText(page, row(DINNER) + " .tk-mark", "Booking · TEST6K");
+      await expectText(page, row(DINNER) + " .tk-mark", "Booked · TEST6K");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark").classList.contains("bk-mark"), row(SKY)), false);
-      const ink = await page.evaluate((s) => {
-        const probe = document.createElement("div");
-        probe.style.color = "var(--ai)";
-        document.body.append(probe);
-        const ai = getComputedStyle(probe).color;
-        probe.remove();
-        return { mark: getComputedStyle(document.querySelector(s + " .bk-mark")).color, ai };
-      }, row(LUNCH));
-      assert.equal(ink.mark, ink.ai, "the booking ink");
+      assert.equal(await page.evaluate((s) => document.querySelector(s).classList.contains("is-done"), row(LUNCH)), true, "lunch has gone by at 13:20");
+      assert.deepEqual(await printed(page, row(LUNCH), ".tk-mark > span"), GONE, "the past stop's booking line is grey, not faded");
+      assert.deepEqual(await printed(page, row(DINNER), ".tk-mark > span"), FULL, "dinner's, still to come, is not grey");
       await page.evaluate(() => document.getElementById("vDays").scrollTo(0, 0));
       await shot(page, "1A-closed-" + size.tag);
 
-      // Lunch: the slip, no Show ticket.
-      await openRow(page, LUNCH);
-      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(LUNCH)), 0, "no Show ticket for a booking");
-      await expectText(page, row(LUNCH) + " .r-bk", "BookingTEST-12302 pages ›");
-      assert.equal(await page.getAttribute(row(LUNCH) + " .r-bk", "aria-label"), "Booking, reference TEST-1230, 2 pages. Open");
-      assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-bk").getBoundingClientRect().height, row(LUNCH))) >= 44, "44 px to touch");
-      assert.deepEqual((await parts(page, LUNCH)).filter((c) => c !== "r-go" && c !== "r-note" && c !== "r-ph"), ["r-bk", "r-btns", "r-why"]);
+      // Lunch: the slip, no Show ticket. A real tap on the past row still opens it, and its booking below.
+      await page.click(row(LUNCH) + " .r-b");
+      await until(() => page.evaluate((s) => { const p = document.getElementById("stopPage"); return !p.hidden && !!document.querySelector(s); }, sp(LUNCH)), "the past stop's page opens");
+      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, sp(LUNCH)), 0, "no Show ticket for a booking");
+      await expectText(page, sp(LUNCH) + " .r-bk", "BookingTEST-12302 pages ›");
+      assert.equal(await page.getAttribute(sp(LUNCH) + " .r-bk", "aria-label"), "Booking, reference TEST-1230, 2 pages. Open");
+      assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-bk").getBoundingClientRect().height, sp(LUNCH))) >= 44, "44 px to touch");
+      assert.deepEqual(await parts(page, LUNCH), ["r-bk", "r-btns", "r-why"]);
       await shot(page, "1A-lunch-open-" + size.tag);
 
       // The sheet: focus on Done, the slip's facts, the sentence for staff, the pages from the keep.
-      await page.click(row(LUNCH) + " .r-bk");
+      await page.click(sp(LUNCH) + " .r-bk");
       await sheetUp(page);
       assert.equal(await focusIs(page, "#bksDone"), true, "focus on Done");
       assert.equal(await page.evaluate(() => document.getElementById("phone").classList.contains("bk-open")), true);
@@ -163,29 +148,27 @@ for (const size of SIZES) {
       await expectText(page, "#bks .bks-kept", "On this phone. Works with no signal.");
       assert.deepEqual(await noSideways(page), { doc: true, rail: true, sheet: [] });
       await shot(page, "1A-sheet-" + size.tag);
-      // The next ticket's slot hides while it is open.
-      assert.equal(await page.evaluate(() => { const s = document.getElementById("nextTicket"); return !s || s.hidden || getComputedStyle(s).visibility === "hidden"; }), true);
       if (size.mobile === false) {
         const box = await page.evaluate(() => ({ s: document.getElementById("bks").getBoundingClientRect().right, d: document.getElementById("vDays").getBoundingClientRect().right }));
         assert.ok(box.s <= box.d + 1, "the sheet stands over the Days pane");
       }
       await page.keyboard.press("Escape");
       await sheetDown(page);
-      assert.equal(await focusIs(page, row(LUNCH) + " .r-bk"), true, "focus back on the slip");
+      assert.equal(await focusIs(page, sp(LUNCH) + " .r-bk"), true, "focus back on the slip");
 
       // Sky: Show ticket, then the slip right under it.
-      await openRow(page, SKY);
-      assert.deepEqual((await parts(page, SKY)).filter((c) => c === "r-tk" || c === "r-bk"), ["r-tk", "r-bk"]);
-      assert.equal(await page.evaluate((s) => !!document.querySelector(s + " .r-tk + .r-bk"), row(SKY)), true, "the slip right under Show ticket");
-      await expectText(page, row(SKY) + " .r-bk", "BookingTEST-30011 page ›");
-      await expectText(page, row(SKY) + " .r-tk", /^Show ticket/);
+      await openStop(page, SKY);
+      assert.deepEqual((await parts(page, SKY)).filter((c) => c === "sp-tk" || c === "r-bk"), ["sp-tk", "r-bk"]); // Show ticket stands in the ticket's box
+      assert.equal(await page.evaluate((s) => !!document.querySelector(s + " .sp-tk + .r-bk"), sp(SKY)), true, "the slip right under Show ticket");
+      await expectText(page, sp(SKY) + " .r-bk", "BookingTEST-30011 page ›");
+      await expectText(page, sp(SKY) + " .r-tk", /^Show ticket/);
       await shot(page, "1A-sky-open-" + size.tag);
 
       // Dinner: a number alone is a booking: the slip with the number, no pages, Text only.
-      await openRow(page, DINNER);
-      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0);
-      await expectText(page, row(DINNER) + " .r-bk", "BookingTEST6K›");
-      await page.click(row(DINNER) + " .r-bk");
+      await openStop(page, DINNER);
+      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, sp(DINNER)), 0);
+      await expectText(page, sp(DINNER) + " .r-bk", "BookingTEST6K›");
+      await page.click(sp(DINNER) + " .r-bk");
       await sheetUp(page);
       assert.equal(await page.locator("#bks .bks-say b").count(), 0, "English only");
       await expectText(page, "#bks .bks-say span", "We have a booking for 3 at 19:00 under SAM.");
@@ -193,11 +176,58 @@ for (const size of SIZES) {
       await expectText(page, "#bks .bks-kept", "Text only, always on this phone.");
       await page.click("#bksDone");
       await sheetDown(page);
-      assert.equal(await focusIs(page, row(DINNER) + " .r-bk"), true);
+      assert.equal(await focusIs(page, sp(DINNER) + " .r-bk"), true);
       void backend;
     },
   });
 }
+
+// Its own cases, so their result does not hang on anything checked before the sheet opens above.
+for (const size of SIZES) {
+  cases.push({
+    name: size.tag + ": over the open booking sheet, no next ticket or Show ticket key of Days or the stop's page is seen or tapped",
+    viewport: size.viewport,
+    ...(size.mobile === false ? { mobile: false } : {}),
+    async run({ page }) {
+      const backend = await booked();
+      await ready(page, { backend });
+      await allKept(page);
+      await openStop(page, LUNCH);
+      await page.click(sp(LUNCH) + " .r-bk");
+      await sheetUp(page);
+      // What a point on each would hit is the sheet or its scrim. Those on Days are inert too, under the stop's page.
+      const behind = await page.evaluate(() => [...document.querySelectorAll("#rail .tk-nt, #rail .r-k-tk, #stopPage .r-tk")].map((k) => {
+        const r = k.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const hit = r.width && x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
+        return { key: k.className, days: !!k.closest("#rail"), inert: !!k.closest("[inert]"), over: !!hit && !hit.closest("#bks, #bksScrim") };
+      }));
+      assert.ok(behind.some((b) => b.days), "Days has a next-ticket key behind to look for");
+      assert.deepEqual(behind.filter((b) => b.over || (b.days && !b.inert)), [], "none of them over the sheet, none on Days in reach");
+    },
+  });
+}
+
+// Its own case: the box round a past stop's booking line is part of the mark, grey with its words.
+cases.push({
+  name: "on a stop gone by the booking mark's box is ruled grey too, as its words are",
+  viewport: SIZES[0].viewport,
+  async run({ page }) {
+    const backend = await booked();
+    await ready(page, { backend });
+    const box = await page.evaluate((s) => {
+      const row = document.querySelector(s);
+      const probe = row.appendChild(document.createElement("span"));
+      probe.style.color = "var(--done)";
+      const done = getComputedStyle(probe).color;
+      probe.remove();
+      const m = getComputedStyle(row.querySelector(".tk-mark"));
+      return { done: row.classList.contains("is-done"), ruled: parseFloat(m.borderTopWidth) > 0, grey: m.borderTopColor === done };
+    }, row(LUNCH));
+    assert.deepEqual(box, { done: true, ruled: true, grey: true });
+  },
+});
 
 cases.push({
   name: "with no signal the sheet's pages draw from the keep; a page enlarges alone; Back gives focus to it and the sheet stays; the scrim closes the sheet",
@@ -210,8 +240,8 @@ cases.push({
     await page.evaluate(() => globalThis.__matTest.store.checkRev().catch(() => {}));
     await until(() => page.evaluate(() => globalThis.__matTest.store.state.online === false), "the phone knows it has no signal");
     const asked = backend.requests.filter((b) => b.action === "ticket").length;
-    await openRow(page, LUNCH);
-    await page.click(row(LUNCH) + " .r-bk");
+    await openStop(page, LUNCH);
+    await page.click(sp(LUNCH) + " .r-bk");
     await sheetUp(page);
     await pagesDrawn(page, 2);
     assert.equal(backend.requests.filter((b) => b.action === "ticket").length, asked, "nothing asked: from the keep");
@@ -273,8 +303,8 @@ cases.push({
     const backend = await booked();
     await ready(page, { backend, me: "Aron" });
     await allKept(page);
-    await openRow(page, SKY);
-    await page.dispatchEvent(row(SKY) + " .r-tk", "click");
+    await openStop(page, SKY);
+    await page.dispatchEvent(sp(SKY) + " .r-tk", "click");
     await until(() => page.evaluate(() => !document.getElementById("tix").hidden && !!document.querySelector("#tix .tstub")), "the stub is up");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#tix .stub-code").length), 3, "three codes, no booking page");
     await expectText(page, "#tix .stub-k > span:first-child", "Ticket");
@@ -308,8 +338,8 @@ cases.push({
     const backend = await booked();
     await ready(page, { backend });
     await allKept(page);
-    await openRow(page, MEIJI);
-    await page.dispatchEvent(row(MEIJI) + " .r-edit", "click");
+    await openStop(page, MEIJI);
+    await page.dispatchEvent(sp(MEIJI) + " .r-edit", "click");
     await atRest(page, "#stop", { message: "the stop sheet opens" });
     await expectText(page, "#stTix .tkp-h", /^Ticket or booking/);
     const pill = (v) => "#stTix .tkp-have .file .file-role [data-setrole$='|" + v + "']";
@@ -339,8 +369,8 @@ cases.push({
   async run({ page, newPhone }) {
     const backend = await booked();
     await ready(page, { backend });
-    await openRow(page, SKY);
-    await page.dispatchEvent(row(SKY) + " .r-edit", "click");
+    await openStop(page, SKY);
+    await page.dispatchEvent(sp(SKY) + " .r-edit", "click");
     await atRest(page, "#stop", { message: "the stop sheet opens" });
     await page.setInputFiles("#stTkFile", [{ name: "confirmation.png", mimeType: "image/png", buffer: pngBytes(300, 424, 81) }]);
     await until(() => page.evaluate(() => document.querySelectorAll("#stTix .tkp-picked .file").length === 1), "picked");
@@ -356,14 +386,14 @@ cases.push({
     await atRest(page, "#stop", { open: false, timeout: 15000, message: "the sheet closes" });
     const rows = backend.fake.tables.Tickets.filter((r) => r.stop === SKY && r.role === "booking" && r.gone === "");
     assert.deepEqual(rows.map((r) => [r.page, r.who, r.seat]), [["1", "", ""], ["2", "", ""]], "a second booking page");
-    await openRow(page, SKY);
-    await expectText(page, row(SKY) + " .r-bk", /2 pages ›$|needs signal ›$/);
+    await openStop(page, SKY);
+    await expectText(page, sp(SKY) + " .r-bk", /2 pages ›$|needs signal ›$/);
     // Another phone sees it as a booking.
     const other = await newPhone();
     await ready(other, { backend, me: "Tess" });
-    await openRow(other, SKY);
-    await until(async () => /TEST-3001/.test(await text(other, row(SKY) + " .r-bk")), "the slip on the other phone");
-    await until(async () => /2 pages ›$/.test(await text(other, row(SKY) + " .r-bk")), "with its two pages", 10000);
+    await openStop(other, SKY);
+    await until(async () => /TEST-3001/.test(await text(other, sp(SKY) + " .r-bk")), "the slip on the other phone");
+    await until(async () => /2 pages ›$/.test(await text(other, sp(SKY) + " .r-bk")), "with its two pages", 10000);
   },
 });
 
@@ -379,18 +409,18 @@ for (const size of [SIZES[0], SIZES[1]]) {
       await ready(page, { backend });
       await expectText(page, row(DINNER) + " .tk-mark", "Boarding pass comes at check-in");
       assert.equal(await page.evaluate((s) => document.querySelector(s + " .tk-mark b"), row(DINNER)), null, "the words alone, no box");
-      await openRow(page, DINNER);
-      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, row(DINNER)), 0);
-      await expectText(page, row(DINNER) + " .r-tk0", "Boarding passNot yet");
-      assert.equal(await page.getAttribute(row(DINNER) + " .r-tk0", "aria-label"), "Boarding pass, not issued yet. Add it");
-      await expectText(page, row(DINNER) + " .r-tk0n", "It comes from the airline’s app when you check in. Add it here then, and this becomes Show ticket.");
-      assert.deepEqual((await parts(page, DINNER)).filter((c) => /^r-(tk0|tk0n|bk|tk)$/.test(c)), ["r-tk0", "r-tk0n", "r-bk"]);
-      await expectText(page, row(DINNER) + " .r-bk", "BookingTEST6K›");
-      assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-tk0").getBoundingClientRect().height, row(DINNER))) >= 44);
+      await openStop(page, DINNER);
+      assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk").length, sp(DINNER)), 0);
+      await expectText(page, sp(DINNER) + " .r-tk0", "Boarding passNot yet");
+      assert.equal(await page.getAttribute(sp(DINNER) + " .r-tk0", "aria-label"), "Boarding pass, not issued yet. Add it");
+      await expectText(page, sp(DINNER) + " .r-tk0n", "It comes from the airline’s app when you check in. Add it here then, and this becomes Show ticket.");
+      assert.deepEqual((await parts(page, DINNER)).filter((c) => /^(r-tk0|r-tk0n|r-bk|sp-tk)$/.test(c)), ["r-tk0", "r-tk0n", "r-bk"]);
+      await expectText(page, sp(DINNER) + " .r-bk", "BookingTEST6K›");
+      assert.ok((await page.evaluate((s) => document.querySelector(s + " .r-tk0").getBoundingClientRect().height, sp(DINNER))) >= 44);
       assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
       await shot(page, "1A-flight-" + size.tag);
       // The empty place opens the stop's Edit sheet at its Ticket part.
-      await page.click(row(DINNER) + " .r-tk0");
+      await page.click(sp(DINNER) + " .r-tk0");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
       const at = await page.evaluate(() => {
         const s = document.getElementById("stop").getBoundingClientRect();
@@ -413,8 +443,8 @@ cases.push({
     const backend = await booked();
     await ready(page, { backend });
     const editDinner = async () => {
-      await openRow(page, DINNER);
-      await page.dispatchEvent(row(DINNER) + " .r-edit", "click");
+      await openStop(page, DINNER);
+      await page.dispatchEvent(sp(DINNER) + " .r-edit", "click");
       await atRest(page, "#stop", { message: "the stop sheet opens" });
     };
     const save = async () => {
@@ -428,15 +458,15 @@ cases.push({
     await save();
     await until(() => dinnerRow().tk_later === "pickup", "saved");
     await expectText(page, row(DINNER) + " .tk-mark", "Ticket is collected there");
-    await openRow(page, DINNER);
-    await expectText(page, row(DINNER) + " .r-tk0", "Ticket to collectNot yet");
-    await expectText(page, row(DINNER) + " .r-tk0n", "You collect it there, with the booking below.");
+    await openStop(page, DINNER);
+    await expectText(page, sp(DINNER) + " .r-tk0", "Ticket to collectNot yet");
+    await expectText(page, sp(DINNER) + " .r-tk0n", "You collect it there, with the booking below.");
     // Cleared: a number alone again.
     await editDinner();
     await page.click("#stTix [data-later='']");
     await save();
     await until(() => dinnerRow().tk_later === "", "cleared");
-    await expectText(page, row(DINNER) + " .tk-mark", "Booking · TEST6K");
+    await expectText(page, row(DINNER) + " .tk-mark", "Booked · TEST6K");
     // Later, then a picture added as a ticket: Show ticket, no empty place; tk_later is kept.
     await editDinner();
     await page.click("#stTix [data-later='later']");
@@ -448,9 +478,9 @@ cases.push({
     await until(() => page.evaluate(() => document.querySelectorAll("#stTix .tkp-picked .file").length === 1), "picked");
     await save();
     await until(() => backend.fake.tables.Tickets.some((r) => r.stop === DINNER && r.role === "" && r.gone === ""), "the ticket is saved");
-    await openRow(page, DINNER);
-    await until(() => page.evaluate((s) => !!document.querySelector(s + " .r-tk"), row(DINNER)), "Show ticket");
-    assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk0, " + s + " .r-tk0n").length, row(DINNER)), 0, "no empty place");
+    await openStop(page, DINNER);
+    await until(() => page.evaluate((s) => !!document.querySelector(s + " .r-tk"), sp(DINNER)), "Show ticket");
+    assert.equal(await page.evaluate((s) => document.querySelectorAll(s + " .r-tk0, " + s + " .r-tk0n").length, sp(DINNER)), 0, "no empty place");
     assert.equal(dinnerRow().tk_later, "later", "kept, not cleared");
   },
 });

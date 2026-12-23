@@ -94,10 +94,10 @@ cases.push({
     await page.clock.resume(); // pdf.js waits on timers, and the sheets slide
     // The stay line with no booking is as it always was.
     assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").className, tk(D10)), "tk-stay");
-    assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").childElementCount, tk(D10)), 2);
+    assert.equal(await page.evaluate((sel) => document.querySelector(sel + " .tk-stay").childElementCount, tk(D10)), 3); // version 13: Tonight, the words, the arrow
     await openCard(page);
     // The card with no booking: Edit is the last key (after the compass), no booking form, no Show booking.
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .r-btns > *")].map((b) => b.textContent)), ["Map ↗", "Booking ↗", "Compass", "Edit"]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#stay .r-btns > *")].map((b) => b.textContent)), ["Map ↗\uFE0E", "Booking ↗\uFE0E", "Compass", "Edit"]);
     assert.equal(await page.evaluate(() => !!document.querySelector("#stay .bk-form, #stay .bk-key, #stay .sy-tkline")), false);
     assert.equal(await page.evaluate(() => !!document.querySelector("#stay .sy > .sy-name")), true);
     await shot(page, "card-plain.png");
@@ -190,13 +190,13 @@ cases.push({
     await page.click("#stayDone");
     await atRest(page, "#stay", { open: false, message: "the card closes" });
     const line = tk(D10) + " .tk-stay";
-    await until(() => page.evaluate((sel) => !!document.querySelector(sel + ".has-bk .tk-stay-nt"), line), "the night on the stay line");
-    assert.equal(await page.getAttribute(line, "aria-label"), "Tonight: Tsubame-so Guest House. Booking, night 1 of 3.");
-    await expectText(page, line + " .tk-stay-n", "Tsubame-so Guest House");
-    await expectText(page, line + " .r-fx", "Booking · on this phone");
-    await expectText(page, line + " .tk-stay-nt", "1 / 3 nights");
-    await expectText(page, tk("2037-12-11") + " .tk-stay .tk-stay-nt", "2 / 3 nights");
-    await expectText(page, tk("2037-12-13") + " .tk-stay", "TonightRyokan by the river");
+    // Version 13: the night and where the booking is are in the line's words.
+    await until(() => page.evaluate((sel) => !!document.querySelector(sel + ".has-bk .tk-stay-w"), line), "the night on the stay line");
+    assert.equal(await page.getAttribute(line, "aria-label"), "Tonight: Tsubame-so Guest House. Booking, night 1 of 3. Open");
+    await expectText(page, line + " .tk-stay-n", "Tsubame-so Guest House."); // version 13: the name ends its sentence
+    await expectText(page, line + " .tk-stay-w", "Tsubame-so Guest House. Night 1 of 3. Booking on this phone. Address, map and compass.");
+    await expectText(page, tk("2037-12-11") + " .tk-stay .tk-stay-w", /\bNight 2 of 3\./);
+    await expectText(page, tk("2037-12-13") + " .tk-stay", /^TonightRyokan by the river\. Night 1 of 3\. Address, map and compass\.›$/);
     await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "end" }), line);
     await shot(page, "day.png");
 

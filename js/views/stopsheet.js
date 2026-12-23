@@ -610,7 +610,9 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     if (part) part.clear();
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus !== true) return;
-    const edit = id ? root.querySelector('.r[data-id="' + CSS.escape(id) + '"] .r-edit') : null;
+    // Edit on the stop's page (version 13, review item 6), else on its row.
+    const q = id ? CSS.escape(id) : "";
+    const edit = q ? root.querySelector('#stopPage:not([hidden]) .sp-in[data-id="' + q + '"] .r-edit') || root.querySelector('.r[data-id="' + q + '"] .r-edit') : null;
     const back = edit || (day ? root.querySelector('.pg[data-date="' + CSS.escape(day) + '"] .tk-add') : null);
     if (back) back.focus({ preventScroll: true });
   }

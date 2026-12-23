@@ -11,19 +11,18 @@ module.exports = [{
     const route = page.locator('#rail .pg[data-date="2037-12-09"] .tk-route');
     await route.waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => true));
+    // Version 13: the title is the two names with a red arrow between them, in running print (.tk-route > .tk-arr).
+    // It may wrap, but neither name breaks in the middle and nothing runs off the side.
     const names = await route.evaluate(el => {
-      const arrow = el.querySelector(".arr").getBoundingClientRect();
-      return [...el.querySelectorAll(".stn b")].map((name, i) => {
+      const box = el.getBoundingClientRect();
+      return [...el.childNodes].filter((n) => n.nodeType === 3).map((t) => {
         const range = document.createRange();
-        range.selectNodeContents(name);
-        const rect = range.getBoundingClientRect();
-        return { text: name.textContent, lines: range.getClientRects().length,
-          // Beside the arrow; look C1's route may wrap to two lines (brief 4.2), the second name then wholly under it.
-          clear: (i === 0 ? rect.right <= arrow.left : rect.left >= arrow.right) ||
-            (i === 1 && getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday" && rect.top >= arrow.bottom - 0.5),
-          complete: name.scrollWidth <= name.clientWidth + 1 };
+        range.selectNodeContents(t);
+        const rects = [...range.getClientRects()];
+        return { text: t.textContent, lines: rects.length, inside: rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.right <= innerWidth) };
       });
     });
-    assert.deepEqual(names, ["Lakeport", "Tokyo"].map(text => ({ text, lines: 1, clear: true, complete: true })));
+    assert.deepEqual(names, ["Lakeport", "Tokyo"].map(text => ({ text, lines: 1, inside: true })));
+    assert.equal(await route.evaluate(el => !!el.querySelector(".tk-arr")), true, "the arrow is between them");
   },
 }];
