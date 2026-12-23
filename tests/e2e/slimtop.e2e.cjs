@@ -247,6 +247,7 @@ cases.push({
   name: "the day's name keeps the whole of its g, y, f and p, drawn, on every day and at 320, with clear paper over the coloured rule",
   viewport: PHONE,
   sharp: 3, // at one pixel to a point the head's box rounds up past the tails, and the cut an iPhone shows is not drawn
+  timeout: 60000, // seven days at two sizes, 28 pictures at 3x: 10 to 30 s on a GitHub Mac (step 13 of 14 at 30 s, 2026-12-23)
   async run({ page }) {
     await ready(page, "2026-12-28T09:10:00", PHONE, { names: NAMES });
     for (const size of [PHONE, { width: 320, height: 568 }]) {
