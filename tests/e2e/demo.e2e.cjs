@@ -216,14 +216,14 @@ module.exports = [
     async run({ page }) {
       const backend = await ready(page);
       await tryDay(page, "Sat 12");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const stamps = () => page.$$eval("#allDaysList .ad-row", (rows) => rows.map((r) => (r.querySelector(".ad-st") || {}).textContent || ""));
       const s = await stamps();
       assert.deepEqual(s.slice(0, 4), ["used", "used", "today", ""]);
       await page.keyboard.press("Escape");
       await page.click("#demoStop");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await until(async () => (await stamps()).every((x) => x === "" ), "the list is back to the real day");
       void backend;
     },
@@ -325,7 +325,7 @@ module.exports = [
     async run({ page }) {
       await ready(page, { seed: LONG });
       await tryDay(page, "Sat 12");
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const hit = await page.evaluate(() => {
         const r = document.getElementById("demo").getBoundingClientRect();

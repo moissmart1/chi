@@ -83,14 +83,6 @@ export function dateline(place, day) {
   return (place ? place + ", " : "") + AP_MON[m - 1] + " " + d;
 }
 
-// The line under the nameplate: "Chicago · Winter 2026", the season and year of the trip's first day.
-export function plateLine(place, first) {
-  if (typeof first !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(first)) return place || "";
-  const [y, m] = parts(first);
-  const season = m === 12 || m <= 2 ? "Winter" : m <= 5 ? "Spring" : m <= 8 ? "Summer" : "Fall";
-  return (place ? place + " · " : "") + season + " " + y;
-}
-
 // The trip's dates in short: "Dec 10 to 20", or "Dec 28 to Jan 3".
 export function tripSpan(trip) {
   const [, m1, d1] = parts(trip.start);

@@ -26,6 +26,7 @@ const WEBKIT_FILES = [
   "passcase", // the pass case friends open at the ticket gate
   "photodesk", // Photos
   "slip", // the settlement slip
+  "slimtop", // the head of Days, its day keys, the neighbours' edges and the foot
   "stamp", // the PAID stamp on a payment
   "tickets", // the Tickets tab
   "tickets-seal", // a tapped seal slides to that person's code (WebKit can drop a slide)

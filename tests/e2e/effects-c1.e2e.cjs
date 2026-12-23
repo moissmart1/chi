@@ -244,7 +244,7 @@ cases.push({
 });
 
 cases.push({
-  name: "B1: at 320 px in the evening, with today's bulb: the folio one line each side, the sunset with its bulb on one line in the day's quiet line",
+  name: "B1: at 320 px in the evening, with today's bulb: the running head one line each part, the sunset with its bulb on one line in the day's quiet line",
   viewport: { width: 320, height: 700 },
   async run({ page, context }) {
     const sun = await readSunset(context);
@@ -253,10 +253,10 @@ cases.push({
     assert.equal((await sunSpan(page)).bulb, true);
     const fits = () => page.evaluate(() => {
       const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
-      const fol = document.querySelector("#vDays .fol");
+      const head = document.querySelector("#vDays .bar-3");
       const sun = document.querySelector("#vDays .tk.is-today .tk-sun");
       const quiet = sun.parentElement;
-      return { over: fol.scrollWidth > fol.clientWidth + 0.5 || quiet.scrollWidth > quiet.clientWidth + 0.5, lines: [...fol.querySelectorAll(".fol-d, .fol-r > b"), sun].map(lines) };
+      return { over: head.scrollWidth > head.clientWidth + 0.5 || quiet.scrollWidth > quiet.clientWidth + 0.5, lines: [...head.querySelectorAll(".dh-d, .rh-k > span"), sun].map(lines) };
     });
     let fit = await fits();
     assert.equal(fit.over, false, "nothing overflows");

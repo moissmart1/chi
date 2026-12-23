@@ -23,7 +23,8 @@ const sid = (date, i) => "v13st" + date.slice(5).replace("-", "") + String(i).pa
 const NEXT = sid(D[2], 2);
 
 let tk = 0;
-async function trip(nowMs) {
+// names: the owner's word for each day (Days.main), none unless a case gives them. before: the to-do rows.
+async function trip(nowMs, { names = [] } = {}) {
   const stops = [];
   for (const d of D) T[d][1].forEach(([time, title, detail, k, place], i) => stops.push({ id: sid(d, i), date: d, time, title, ...(detail ? { detail } : {}), place: place || title, gettingThere: "Two stops on the train, then 6 min on foot.", travelMin: 25, ...(k === "tk" ? { fixed: true } : {}), _k: k }));
   const P = [["Test Bagels", "Test Griddle"], ["Test Soup", "Test Noodles"], ["Test Dumplings", "Test Grill"]];
@@ -33,7 +34,7 @@ async function trip(nowMs) {
     seedRows: {
       Trip: [["name", "Test trip"], ["start", D[0]], ["end", D[6]], ["home", "CAD"], ["currency", "USD"], ["tz", "America/Chicago"]].map(([key, value]) => ({ key, value })),
       People: [{ name: "Mika", initials: "MI", order: 1, etransfer: "", simplify: true, email: "", photo: "" }, { name: "Aron", initials: "AR", order: 2, etransfer: "", simplify: true, email: "", photo: "" }],
-      Days: D.map((date) => ({ date, city: date === D[0] ? "Home → Chicago" : "The Loop", title: T[date][0] })),
+      Days: D.map((date) => ({ date, city: date === D[0] ? "Home → Chicago" : "The Loop", title: T[date][0], ...(names[D.indexOf(date)] ? { main: names[D.indexOf(date)] } : {}) })),
     },
     stops: stops.map(({ _k, ...x }) => x),
     stays: [{ id: "v13stay00001", name: "The Test Inn", addressEn: "1 Test St, Chicago, IL 60600", firstNight: D[0], lastNight: D[5], place: "Test Inn" }],
@@ -49,10 +50,10 @@ async function trip(nowMs) {
   return b;
 }
 
-async function ready(page, iso, size = { width: 390, height: 844 }) {
+async function ready(page, iso, size = { width: 390, height: 844 }, opts = {}) {
   await page.setViewportSize(size);
   const nowMs = ct(iso);
-  const backend = await trip(nowMs);
+  const backend = await trip(nowMs, opts);
   await open(page, { backend, nowMs, tab: "days", own: "Mika", money: false, storage: { "chi.where": "off" } });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .r[data-id]").length > 0), "the stops draw", 15000);
   await ended(page, "#vDays", "Days");

@@ -324,7 +324,7 @@ module.exports = [
     name: "the shape of the trip",
     async run({ page }) {
       await ready(page);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       const rows = await dayRows(page);
       assert.equal(rows.length, 11);
@@ -342,7 +342,7 @@ module.exports = [
     name: "the list's today and used follow the clock when it opens",
     async run({ page }) {
       const backend = await ready(page, { nowMs: Date.parse("2037-12-12T23:40:00-06:00") });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       assert.ok((await dayRows(page))[2].includes("today"));
       await page.click("#allDaysDone");
@@ -360,7 +360,7 @@ module.exports = [
     name: "the open list is only redrawn when it changes",
     async run({ page }) {
       const backend = await ready(page);
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await page.evaluate(() => { document.querySelector("#allDays .ad-row:nth-child(3)").__kept = 1; });
       const kept = () => page.evaluate(() => document.querySelector("#allDays .ad-row:nth-child(3)").__kept === 1);
@@ -393,7 +393,7 @@ module.exports = [
       await ready(page);
       // Settings is under the list's and the card's dimmed area: a person
       // closes the sheet first, then taps it.
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await page.click("#allDaysDone");
       await atRest(page, "#allDays", { open: false, message: "the list closed" });
@@ -444,7 +444,7 @@ module.exports = [
       await expectReach(page, "#stay .sy-map", true);
       await page.click("#stayDone");
       await atRest(page, "#stay", { open: false, message: "the card closed" });
-      await page.click("#dayCount");
+      await page.click("#allDaysKey");
       await atRest(page, "#allDays", { message: "the list opens" });
       await expectReach(page, "#allDaysDone");
       await expectReach(page, "#allDays .ad-row:last-child", true);

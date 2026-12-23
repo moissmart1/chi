@@ -62,6 +62,7 @@ import { tapOnRelease } from "./tap.js";
 import { clock as hhmm, localDay, dayHead } from "../format.js";
 import { homeToday, slipNo, dueLine, eventDay, byBookBy, doneTodos, isDone, plannerPending, tickedLine, isStale, showBeforeTab, todoProblemHead, waitsOn, waitLine, waitWords, mineCount } from "../todos.js";
 import { paintInk, todayInk } from "./sheetink.js";
+import { daysKey } from "../shape.js";
 
 // How long a just-ticked row stays stamped in place, at the least.
 const HOLD_MS = 1600;
@@ -509,7 +510,7 @@ export function mountTodos(root, store, { clock, now = () => Date.now(), onState
     if (!show) {
       // Focus in the list goes to the day counter before the list goes.
       if (!section.hidden && section.contains(document.activeElement)) {
-        const head = document.getElementById("dayCount");
+        const head = daysKey();
         if (head) head.focus({ preventScroll: true });
       }
       section.hidden = true;

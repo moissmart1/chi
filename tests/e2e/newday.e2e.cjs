@@ -122,8 +122,7 @@ const copy = (page) => page.evaluate(([y, t]) => {
   const v = document.getElementById("vDays").getBoundingClientRect();
   return {
     hidden: layer.getAttribute("aria-hidden") === "true" && layer.inert === true,
-    band: clone.querySelector(".tk-band").textContent === real.querySelector(".tk-band").textContent,
-    date: clone.querySelector(".tk-title").textContent === real.querySelector(".tk-title").textContent,
+    date: !!real.querySelector(".tk-day").textContent && clone.querySelector(".tk-day").textContent === real.querySelector(".tk-day").textContent,
     ids: clone.querySelectorAll("[id]").length + (clone.id ? 1 : 0),
     punchDot: clone.querySelectorAll(".punch").length,
     focusable: [...clone.querySelectorAll("button, a, input, [tabindex]")].some((n) => n === document.activeElement),
@@ -200,7 +199,7 @@ module.exports = [
       await run(page, 1);
       assert.equal(await pn(page), 1, "the layer is up");
       const c = await copy(page);
-      assert.deepEqual({ ...c, clip: !!c.clip }, { hidden: true, band: true, date: true, ids: 0, punchDot: 0, focusable: false, clip: false, left: true, width: true });
+      assert.deepEqual({ ...c, clip: !!c.clip }, { hidden: true, date: true, ids: 0, punchDot: 0, focusable: false, clip: false, left: true, width: true });
       assert.equal(await mark(page), D11, "written when it starts");
       await run(page, 299);
       await shot(page, "2B-390x844-0-yesterday", 300);
@@ -307,7 +306,7 @@ module.exports = [
       assert.equal(await pn(page), 1, "the punch plays");
       TODAY_OF.set(page, D13);
       const c = await copy(page);
-      assert.equal(c.band && c.left && c.width, true, "Dec 12's ticket over Dec 13's");
+      assert.equal(c.date && c.left && c.width, true, "Dec 12's ticket over Dec 13's");
       assert.equal(await mark(page), D13);
     },
   },
@@ -334,7 +333,7 @@ module.exports = [
       }, "the punch plays once today's ticket stands still");
       TODAY_OF.set(page, D13);
       const c = await copy(page);
-      assert.equal(c.band && c.left && c.width, true, "Dec 12's ticket exactly over Dec 13's");
+      assert.equal(c.date && c.left && c.width, true, "Dec 12's ticket exactly over Dec 13's");
       assert.equal(await mark(page), D13);
     },
   },

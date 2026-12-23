@@ -14,8 +14,7 @@ const atOpen = (page) => page.evaluate((id) => {
   const seen = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.top >= v.top - 1 && r.bottom <= bottom + 1; };
   const r = document.querySelector('#rail .r[data-id="' + id + '"]');
   return {
-    date: seen(document.querySelector("#vDays .fol-d")) && document.querySelector("#vDays .fol-d").textContent,
-    time: seen(document.querySelector("#vDays .fol-t")) && document.querySelector("#vDays .fol-t").textContent,
+    date: seen(document.querySelector("#vDays .dh-d")) && document.querySelector("#vDays .dh-d").textContent,
     next: !!r && r.classList.contains("is-next"),
     open: !!r && r.classList.contains("is-open"),
     lead: seen(r && r.querySelector(".r-nx")) && r.querySelector(".r-nx").textContent,
@@ -34,13 +33,13 @@ const nextWords = (page) => page.evaluate(() => [...document.querySelectorAll("#
 const cases = [];
 
 cases.push({
-  name: "opened at 13:10 on a trip day: the date and the time, the next stop with Next and its leave-by time, its history line and its two keys, all on screen without scrolling",
+  name: "opened at 13:10 on a trip day: the date, the next stop with Next and its leave-by time, its history line and its two keys, all on screen without scrolling",
   async run({ page }) {
     await ready(page, "2026-12-28T13:10:00");
     const g = await atOpen(page);
     // Version 12: the next stop opened itself and its leave-by line and keys fell below the fold.
-    assert.equal(g.date, "Mon Dec 28");
-    assert.equal(g.time, "13:10");
+    // Version 16: no clock in the head (the phone has one); the time at home is on the day's line of facts.
+    assert.equal(g.date, "Today · Mon Dec 28");
     assert.ok(g.next, "the next stop is marked");
     assert.equal(g.open, false, "the next stop does not open by itself");
     // The " · " after Next is the look's (css/look-sunday.css .r-lv::before), not a word.
@@ -173,8 +172,8 @@ cases.push({
         // The week's days: its scroll box less its padding (the room kept for the lit day's light).
         const inner = (s) => { const n = document.querySelector(s); const r = box(s); if (!r) return null; const c = getComputedStyle(n); return { l: r.l + parseFloat(c.paddingLeft), r: r.r - parseFloat(c.paddingRight), t: r.t + parseFloat(c.paddingTop), b: r.b - parseFloat(c.paddingBottom) }; };
         const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
-        const parts = { clock: box("#vDays .fol"), plate: box("#vDays .plate"), placemat: box("#stampBtn"), week: inner("#pager"), all: box("#allDaysKey") };
-        for (const [a, b] of [["clock", "plate"], ["plate", "placemat"], ["week", "all"]]) if (hit(parts[a], parts[b])) out.push(a + " meets " + b);
+        const parts = { before: box("#vDays .rh-prev"), day: box("#vDays .rh-m"), after: box("#vDays .rh-next"), plate: box("#rail .pg:has(#stampBtn) .d-plate"), placemat: box("#stampBtn"), week: inner("#pager"), all: box("#allDaysKey") };
+        for (const [a, b] of [["before", "day"], ["day", "after"], ["plate", "placemat"], ["week", "all"]]) if (hit(parts[a], parts[b])) out.push(a + " meets " + b);
         if (!parts.placemat) out.push("no Placemat key");
         return out;
       });

@@ -47,8 +47,8 @@ test("the rules that paint them read the tokens, not the ink, the red or the tin
   assert.ok(rule(".tk").includes("background:var(--page)"));
   assert.ok(rule(".tk-lab,.tk-stay-l,.r-ml-l").includes("var(--sec-head)"));
   // The space above the day's sections. Menu B's block of the next ticket (.tk-blk) is drawn with its own margin, a ruled
-  // block inside its section, so only the title reads it now (the face's first cut, chi-g-face 7ea0fa6).
-  assert.ok(rule(".tk-title").includes("var(--sec-gap)"));
+  // block inside its section; the sheets of stops and Before you go read it (version 16: the day has no title over them).
+  assert.ok(rule(".d-part").includes("var(--sec-gap)"));
 });
 
 test("the day's card reads its tokens and prints in its day's ink: a stock and a double rule (lane D: the menu's card on its ground)", () => {

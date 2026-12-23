@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { folioDate, weekLetter, dateline, plateLine } from "../js/format.js";
+import { folioDate, weekLetter, dateline } from "../js/format.js";
 
 const css = readFileSync(new URL("../css/look-sunday.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const root = {};
@@ -55,7 +55,7 @@ test("a filled key (the page's colour on ink) is at least 7:1", () => {
   assert.ok(ratio(root["--bg"], root["--ink"]) >= 7);
 });
 
-test("the head's words: the folio date, the week letter, the dateline and the nameplate's line", () => {
+test("the head's words: the folio date, the week letter and the dateline", () => {
   assert.equal(folioDate("2026-12-26"), "Sat Dec 26");
   assert.equal(folioDate("2027-01-01"), "Fri Jan 1");
   assert.deepEqual(["2026-12-26", "2026-12-27", "2026-12-28", "2027-01-01"].map(weekLetter), ["S", "S", "M", "F"]);
@@ -63,9 +63,6 @@ test("the head's words: the folio date, the week letter, the dateline and the na
   assert.equal(dateline("Chicago", "2027-01-01"), "Chicago, Jan. 1");
   assert.equal(dateline("Lima", "2027-04-08"), "Lima, April 8");
   assert.equal(dateline("Cusco", "2027-09-02"), "Cusco, Sept. 2");
-  assert.equal(plateLine("Chicago", "2026-12-26"), "Chicago · Winter 2026");
-  assert.equal(plateLine("Lima", "2027-04-08"), "Lima · Spring 2027");
-  assert.equal(plateLine("Chicago", ""), "Chicago");
 });
 
 test("the look never styles the placemat: no rule in the look layer names #book or a class of the placemat's", () => {

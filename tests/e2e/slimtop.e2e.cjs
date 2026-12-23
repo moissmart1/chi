@@ -1,0 +1,324 @@
+// Version 16, the slim top of Days (the owner's pick, 2026-12-22): over the stops there are two lines, the week and
+// the running head (the day before, the day on screen, the day after); each card shows 11 px of its neighbours; the
+// facts, the house's name and the Placemat key are at the day's foot. The trip and its days' names are made up.
+
+const assert = require("node:assert/strict");
+const { until, railOn, touchBoxes, text, atRest, ended } = require("./helpers.cjs");
+const { D, ready } = require("./v13trip.cjs");
+
+const PHONE = { width: 393, height: 852 };
+const NAMES = ["Landing day", "Lakefront & blues", "Lincoln Park", "Skyline & comedy", "Garden & shops", "New Year’s Eve", "Flying home"];
+const SHORT = ["Sat 26", "Sun 27", "Mon 28", "Tue 29", "Wed 30", "Thu 31", "Fri 1"];
+const BEFORE = "2026-12-23T08:16:00";
+const NO_TOUCH_SWIPE = "Playwright's mobile WebKit cannot make a native touch swipe (CDP is Chrome's)";
+
+// The head, and the day in view against it and the bottom bar.
+const look = (page, i) => page.evaluate((i) => {
+  const box = (n) => { if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, h: r.height }; };
+  const bar = document.querySelector("#vDays > .bar");
+  const pg = document.querySelectorAll("#rail .pg")[i];
+  const floor = document.getElementById("nav").getBoundingClientRect().top;
+  const roof = bar.getBoundingClientRect().bottom;
+  const rows = [...pg.querySelectorAll(".d-later :is(.r, .r-ml)")].map(box);
+  const whole = (r) => !!r && r.t >= roof - 0.5 && r.b <= floor + 0.5;
+  // A line is cut when the head's edge runs through it.
+  const cut = [...pg.querySelectorAll(".d-part-h")].filter((h) => { const r = box(h); return r && r.t < roof - 0.5 && r.b > roof + 0.5; }).map((h) => h.textContent);
+  const next = box(pg.querySelector(".r.is-next"));
+  return {
+    bar: bar.getBoundingClientRect().height,
+    plate: !!bar.querySelector(".plate, .d-plate, .bar-stamp"),
+    day: bar.querySelector(".dh-d").textContent, name: bar.querySelector(".dh-t").textContent,
+    nameCut: bar.querySelector(".dh-t").scrollWidth > bar.querySelector(".dh-t").clientWidth + 0.5,
+    prev: [...bar.querySelectorAll(".rh-prev")].filter(box).map((k) => k.textContent + "|" + k.getAttribute("aria-label")).join(),
+    next: [...bar.querySelectorAll(".rh-next")].filter(box).map((k) => k.textContent + "|" + k.getAttribute("aria-label")).join(),
+    first: whole(rows[0]), second: !!rows[1] && rows[1].t < floor, cut, nextWhole: next ? whole(next) : null, scroll: document.getElementById("vDays").scrollTop,
+  };
+}, i);
+
+// Which day's card is under a point at the screen's edge, 1 to 7, or 0 for none.
+const edges = (page) => page.evaluate(() => {
+  const v = document.getElementById("vDays").getBoundingClientRect();
+  const y = Math.round((document.querySelector("#vDays > .bar").getBoundingClientRect().bottom + document.getElementById("nav").getBoundingClientRect().top) / 2);
+  const at = (x) => { const c = document.elementFromPoint(x, y)?.closest("#rail .pg > .d-card"); return c ? [...document.querySelectorAll("#rail .pg")].indexOf(c.parentElement) + 1 : 0; };
+  return [at(v.left + 4), at(v.right - 4)];
+});
+
+const goTo = async (page, i) => {
+  await page.click("#pager .sq:nth-child(" + (i + 1) + ")");
+  await railOn(page, i + 1);
+};
+// The day in view wears the ring, and only it.
+const ringOn = (page, i) => until(() => page.evaluate((i) => {
+  const on = [...document.querySelectorAll("#pager .sq")].map((q) => getComputedStyle(q, "::before").opacity === "1" && q.classList.contains("is-cur"));
+  return on.indexOf(true) === i && on.lastIndexOf(true) === i;
+}, i), "the ring is on day " + (i + 1));
+
+const cases = [];
+
+for (const [label, when] of [["before the trip", BEFORE], ["on the trip's third day", "2026-12-28T09:10:00"]]) {
+  cases.push({
+    name: "every day " + label + ": the first stop whole under two lines of head, the second in sight, the day between its two neighbours' keys and edges",
+    viewport: PHONE,
+    async run({ page }) {
+      await ready(page, when, PHONE, { names: NAMES });
+      const start = when === BEFORE ? 0 : 2;
+      await railOn(page, start + 1);
+      const trouble = [];
+      for (let k = 0; k < 7; k++) {
+        const i = (start + k) % 7;
+        if (k) await goTo(page, i);
+        await page.evaluate(() => { document.getElementById("vDays").scrollTop = 0; });
+        await ringOn(page, i);
+        const g = await look(page, i);
+        const say = (w) => trouble.push(SHORT[i] + ": " + w);
+        if (Math.abs(g.bar - 97) > 1) say("the head is " + g.bar + " px");
+        if (g.plate) say("the name or the Placemat key is in the head");
+        if (!g.first) say("the first stop is not whole");
+        if (!g.second) say("the second stop is out of sight");
+        const date = ["Sat Dec 26", "Sun Dec 27", "Mon Dec 28", "Tue Dec 29", "Wed Dec 30", "Thu Dec 31", "Fri Jan 1"][i];
+        const want = when === BEFORE ? date + ", in " + (3 + i) + " days" : (i === 2 ? "Today · " : "") + date;
+        if (g.day !== want) say("the date reads " + g.day);
+        if (g.name !== NAMES[i] || g.nameCut) say("the name reads " + g.name + (g.nameCut ? ", cut" : ""));
+        if (g.prev !== (i ? "‹" + SHORT[i - 1].slice(0, 3) + "|Day before, " + SHORT[i - 1] : "")) say("the key at the left reads " + g.prev);
+        if (g.next !== (i < 6 ? SHORT[i + 1].slice(0, 3) + "›|Next day, " + SHORT[i + 1] : "")) say("the key at the right reads " + g.next);
+        const e = await edges(page);
+        if (e[0] !== i || e[1] !== (i < 6 ? i + 2 : 0)) say("the edges show days " + e);
+        for (const b of await touchBoxes(page, "#vDays .rh-k:not([hidden])")) if (b.h < 44 || b.w < 44) say("a day key is " + b.w + " x " + b.h + " to touch");
+      }
+      assert.deepEqual(trouble, []);
+    },
+  });
+}
+
+for (const size of [PHONE, { width: 320, height: 568 }, { width: 375, height: 667 }]) {
+  cases.push({
+    name: "opened at 09:10 on each of the seven days at " + size.width + ": the next stop whole, and no part heading cut by the head",
+    viewport: size,
+    timeout: 180000,
+    async run({ page, context }) {
+      const trouble = [];
+      for (let i = 0; i < 7; i++) {
+        const p = i ? await context.newPage() : page;
+        await ready(p, D[i] + "T09:10:00", size, { names: NAMES });
+        await railOn(p, i + 1);
+        const g = await look(p, i);
+        if (g.cut.length) trouble.push(SHORT[i] + ": the head cuts " + g.cut);
+        if (g.nextWhole !== true) trouble.push(SHORT[i] + ": the next stop is not whole in sight: " + g.nextWhole);
+        if (i) await p.close();
+      }
+      assert.deepEqual(trouble, []);
+    },
+  });
+}
+
+cases.push({
+  name: "with no name typed for any day the head is the date alone, on the same two lines' height, the date on the keys' line",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE);
+    await railOn(page, 3);
+    const g = await look(page, 2);
+    assert.equal(g.day, "Today · Mon Dec 28");
+    assert.equal(g.name, "");
+    assert.ok(Math.abs(g.bar - 97) <= 1, g.bar + " px");
+    const mids = await page.evaluate(() => [".rh-prev > span", ".dh-d", ".rh-next > span"].map((s) => { const r = document.querySelector("#vDays " + s).getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
+    assert.ok(Math.max(...mids) - Math.min(...mids) <= 1.5, "one line: " + mids);
+  },
+});
+
+cases.push({
+  name: "a day's name too long for its room is cut on its one line, and the keys either side do not move",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE, { names: ["", "", "A garden, a tower, two museums and a show"] });
+    await railOn(page, 3);
+    const g = await page.evaluate(() => {
+      const r = (s) => document.querySelector("#vDays " + s).getBoundingClientRect();
+      const n = document.querySelector("#vDays .dh-t");
+      return { cut: n.scrollWidth > n.clientWidth, over: getComputedStyle(n).textOverflow, h: r(".dh-t").height, bar: r(".bar").height, clear: r(".dh-t").left >= r(".rh-prev > span").right && r(".dh-t").right <= r(".rh-next > span").left };
+    });
+    assert.deepEqual({ ...g, h: g.h < 30, bar: Math.abs(g.bar - 97) <= 1 }, { cut: true, over: "ellipsis", h: true, bar: true, clear: true }, JSON.stringify(g));
+  },
+});
+
+// Every change of the page under a glide: cards drawn again and the head's height.
+const watch = (page) => page.evaluate(() => {
+  const w = (globalThis.__watch = { drawn: 0, heights: new Set(), on: true });
+  const bar = document.querySelector("#vDays > .bar");
+  const o = new MutationObserver((l) => { w.drawn += l.filter((m) => m.type === "childList" && m.target.closest && m.target.closest("#rail .d-card")).length; });
+  o.observe(document.getElementById("rail"), { childList: true, subtree: true });
+  const tick = () => { w.heights.add(Math.round(bar.getBoundingClientRect().height)); if (w.on) requestAnimationFrame(tick); };
+  tick();
+});
+const watched = (page) => page.evaluate(() => { const w = globalThis.__watch; w.on = false; return { drawn: w.drawn, heights: [...w.heights] }; });
+const landed = (page) => page.evaluate(() => {
+  const rail = document.getElementById("rail");
+  const pages = [...rail.querySelectorAll(".pg")];
+  const i = [...document.querySelectorAll("#pager .sq")].findIndex((q) => q.classList.contains("is-cur"));
+  const v = document.getElementById("vDays").getBoundingClientRect();
+  const c = pages[i].querySelector(".d-card").getBoundingClientRect();
+  return { i, off: Math.round((rail.scrollLeft - i * (pages[1].offsetLeft - pages[0].offsetLeft)) * 10) / 10, centre: Math.round(((c.left + c.right) / 2 - (v.left + v.right) / 2) * 10) / 10 };
+});
+
+cases.push({
+  name: "the day keys: a tap moves one day, two quick taps two; a tap while a date's glide runs, and a date far away, land exactly; the head never changes height, no card is drawn again, and the page keeps its place",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, BEFORE, PHONE, { names: NAMES });
+    await railOn(page, 1);
+    await watch(page);
+    await page.click("#vDays .rh-next");
+    await railOn(page, 2);
+    await ringOn(page, 1);
+    await page.evaluate(() => { const k = document.querySelector("#vDays .rh-next"); k.click(); k.click(); });
+    await railOn(page, 4);
+    await ringOn(page, 3);
+    // During a glide to the last day the key goes on from the day the glide is going to: one back from it.
+    await page.evaluate(() => { document.querySelector("#pager .sq:nth-child(7)").click(); requestAnimationFrame(() => document.querySelector("#vDays .rh-prev").click()); });
+    await railOn(page, 6);
+    await ringOn(page, 5);
+    await page.click("#pager .sq:nth-child(1)");
+    await railOn(page, 1);
+    await ringOn(page, 0);
+    const l = await landed(page);
+    assert.deepEqual({ i: l.i, off: Math.abs(l.off) <= 1, centre: Math.abs(l.centre) <= 1 }, { i: 0, off: true, centre: true }, JSON.stringify(l));
+    const w = await watched(page);
+    assert.equal(w.drawn, 0, "cards drawn again under a glide");
+    assert.equal(w.heights.length, 1, "the head's heights: " + w.heights);
+    // The reader's place is kept from day to day, as with a date in the week.
+    await page.evaluate(() => { document.getElementById("vDays").scrollTop = 120; });
+    await page.click("#vDays .rh-next");
+    await railOn(page, 2);
+    await until(() => page.evaluate(() => Math.abs(document.getElementById("vDays").scrollTop - 120) <= 1), "the page keeps its place");
+  },
+});
+
+cases.push({
+  name: "two fast swipes: the week, the running head and its keys follow, the rail lands exactly on a day, nothing is drawn again",
+  viewport: PHONE,
+  skip: { webkit: NO_TOUCH_SWIPE },
+  async run({ page }) {
+    await ready(page, BEFORE, PHONE, { names: NAMES });
+    await railOn(page, 1);
+    await watch(page);
+    const touch = await page.context().newCDPSession(page);
+    const swipe = () => touch.send("Input.synthesizeScrollGesture", { x: 330, y: 400, xDistance: -240, yDistance: 0, speed: 1600, gestureSourceType: "touch", preventFling: true });
+    await swipe();
+    await swipe();
+    await until(() => page.evaluate(() => { const r = document.getElementById("rail"); return r.dataset.rest !== undefined && +r.dataset.rest >= 1; }), "the rail rests past the first day");
+    const i = await page.evaluate(() => +document.getElementById("rail").dataset.rest);
+    await railOn(page, i + 1);
+    await ringOn(page, i);
+    const l = await landed(page);
+    assert.deepEqual({ i: l.i, off: Math.abs(l.off) <= 1, centre: Math.abs(l.centre) <= 1 }, { i, off: true, centre: true }, JSON.stringify(l));
+    const g = await look(page, i);
+    assert.equal(g.name, NAMES[i]);
+    assert.deepEqual(await edges(page), [i, i < 6 ? i + 2 : 0]);
+    const w = await watched(page);
+    assert.deepEqual([w.drawn, w.heights.length], [0, 1], JSON.stringify(w));
+  },
+});
+
+cases.push({
+  name: "a tap on a neighbour's edge goes to that day and opens nothing, on either side",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T13:10:00", PHONE, { names: NAMES });
+    await railOn(page, 3);
+    for (const [right, day] of [[true, 4], [false, 3], [false, 2]]) {
+      const spot = await page.evaluate((right) => {
+        const v = document.getElementById("vDays").getBoundingClientRect();
+        const roof = document.querySelector("#vDays > .bar").getBoundingClientRect().bottom;
+        // Over one of its stops where there is one, the spot a stray thumb would open.
+        const x = right ? v.right - 4 : v.left + 4;
+        let y = roof + 60;
+        for (let t = roof + 10; t < innerHeight - 100; t += 6) { const n = document.elementFromPoint(x, t); if (n && n.closest(".r")) { y = t; break; } }
+        return { x, y };
+      }, right);
+      await page.touchscreen.tap(spot.x, spot.y);
+      await railOn(page, day);
+      assert.equal(await page.evaluate(() => !!document.querySelector("#stopPage:not([hidden]), .sheet.is-open")), false, "nothing opened on the way to day " + day);
+    }
+  },
+});
+
+cases.push({
+  name: "the day's foot, every day: Wendy's on the card's centre line and the screen's, the Placemat key under it on the same line, 44 px to touch, lit while today's stamp is open, never under the back-to-top circle",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE, { names: NAMES });
+    await railOn(page, 3);
+    const trouble = [];
+    for (let i = 0; i < 7; i++) {
+      await goTo(page, i);
+      await page.evaluate(() => { document.getElementById("vDays").scrollTop = 1e6; });
+      await page.waitForTimeout(150);
+      const g = await page.evaluate((i) => {
+        const pg = document.querySelectorAll("#rail .pg")[i];
+        const v = document.getElementById("vDays").getBoundingClientRect();
+        const word = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+        const mid = (r) => (r.left + r.right) / 2;
+        const plate = pg.querySelector(".d-plate");
+        const key = pg.querySelector(".bar-stamp");
+        const c = (v.left + v.right) / 2;
+        const up = document.querySelector(".to-top");
+        const u = up && !up.hidden && up.getClientRects().length ? up.getBoundingClientRect() : null;
+        const meet = (a, b) => !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const nav = document.getElementById("nav").getBoundingClientRect().top;
+        return { plate: mid(word(plate)) - c, key: mid(key.getBoundingClientRect()) - c, words: plate.textContent, id: key.id, lit: key.classList.contains("is-lit"), aria: key.getAttribute("aria-label"),
+          gap: key.getBoundingClientRect().top - word(plate).bottom, seen: key.getBoundingClientRect().bottom <= nav, under: meet(key.getBoundingClientRect(), u) || meet(word(plate), u) };
+      }, i);
+      const say = (w) => trouble.push(SHORT[i] + ": " + w + " " + JSON.stringify(g));
+      if (Math.abs(g.plate) > 1 || Math.abs(g.key) > 1) say("off the centre line");
+      if (g.words !== "Wendy’s" || g.id !== "stampBtn" || !g.lit || !/Today’s stamp is open$/.test(g.aria)) say("the words, the lamp or the way in");
+      if (g.gap < 4 || g.gap > 24) say("the name and the key are not together");
+      if (!g.seen) say("the key is under the bottom bar at the day's end");
+      if (g.under) say("the back-to-top circle covers it");
+      const [t] = await touchBoxes(page, "#stampBtn");
+      if (!t || t.h < 44 || t.w < 44) say("to touch " + JSON.stringify(t));
+    }
+    assert.deepEqual(trouble, []);
+    await page.click("#stampBtn");
+    await atRest(page, "#book", { message: "the placemat opens" });
+    await page.keyboard.press("Escape");
+    await atRest(page, "#book", { open: false });
+    assert.equal(await page.evaluate(() => document.activeElement.id), "stampBtn", "focus comes back to the key");
+  },
+});
+
+cases.push({
+  name: "Tonight says the hotel and what its card holds: no count of nights and no Reference only; the facts follow it, once",
+  viewport: PHONE,
+  async run({ page }) {
+    await ready(page, "2026-12-28T09:10:00", PHONE, { names: NAMES });
+    assert.equal(await text(page, "#rail .pg:nth-child(3) .tk-stay-w"), "The Test Inn. Address, map and compass.");
+    assert.doesNotMatch(await page.evaluate(() => document.getElementById("rail").textContent), /Night \d|Reference only|\d stops\b/);
+    const g = await page.evaluate(() => {
+      const pg = document.querySelectorAll("#rail .pg")[2];
+      return [".d-later", ".d-tonight", ".d-facts", ".d-plate"].map((s) => pg.querySelector(s).getBoundingClientRect().top);
+    });
+    assert.deepEqual(g, [...g].sort((a, b) => a - b), "in order down the page: " + g);
+  },
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+  cases.push({
+    name: "at " + size.width + " x " + size.height + ": the running head whole, the keys 44 px, the first stop in sight, no sideways scroll",
+    viewport: size,
+    mobile: size.width < 1000,
+    async run({ page }) {
+      await ready(page, BEFORE, size, { names: NAMES });
+      await railOn(page, 1);
+      await goTo(page, 1);
+      await ended(page, "#vDays", "Days");
+      const g = await look(page, 1);
+      assert.equal(g.name, NAMES[1]);
+      assert.equal(g.nameCut, false, "the longest name fits");
+      assert.equal(g.first, true, "the first stop is whole in sight " + JSON.stringify(g));
+      assert.ok((await touchBoxes(page, "#vDays .rh-k:not([hidden])")).every((b) => b.h >= 44 && b.w >= 44));
+      assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth && document.getElementById("vDays").scrollWidth <= document.getElementById("vDays").clientWidth), true);
+    },
+  });
+}
+
+module.exports = cases;

@@ -23,6 +23,7 @@ import { dayHead, weekdayOf } from "../format.js";
 import { findStops, MAX_HITS } from "../find.js";
 import { paintInk, todayInk } from "./sheetink.js";
 import { dayInk } from "../dayinks.js";
+import { daysKey } from "../shape.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -215,8 +216,8 @@ export function mountAllDays(root, store, { clock, onPick = () => {}, onFind = (
     root.classList.remove("days-open");
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     if (restoreFocus === true) {
-      const btn = document.getElementById("dayCount");
-      if (btn && !btn.hidden) btn.focus({ preventScroll: true });
+      const btn = daysKey();
+      if (btn) btn.focus({ preventScroll: true });
     }
   }
 

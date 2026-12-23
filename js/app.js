@@ -53,7 +53,7 @@ import { tabName } from "./todos.js";
 import { rollingCount } from "./fx.js";
 import { createUpdater, otherVersionIn } from "./update.js";
 import { APP_VERSION } from "./config.js";
-import { isWide, onWide } from "./shape.js";
+import { isWide, onWide, daysKey } from "./shape.js";
 import { createWhere } from "./where.js";
 import { createKeep, fetchMissing, isFetching, ticketMark, stayMark, whoseOf, bookingOnly, sameName, fetchesAll, pruneKeep, readKept } from "./tickets.js";
 import { createPhotoKeep } from "./photokeep.js";
@@ -797,7 +797,7 @@ function start() {
       if (viewer()) return;
       stub.close(false);
       const back = document.querySelector('#rail .r-fr[data-frame="' + n + '"]');
-      openPhotoDesk(back || document.getElementById("dayCount"), { frame: n });
+      openPhotoDesk(back || daysKey(), { frame: n });
     },
     onAdd: (id) => {
       closeForDays();
@@ -1900,7 +1900,7 @@ function start() {
       const pager = document.getElementById("pager");
       if (pager && pager.querySelectorAll(".sq").length >= 2) tip("squares", pager, "below");
       // The day-number tag (#190) takes its turn once the squares tag is spent (one tag at a time).
-      if (!tipsOff && !tipDue("squares")) tip("dayCount", document.getElementById("dayCount"), "below");
+      if (!tipsOff && !tipDue("squares")) tip("dayCount", daysKey(), "below");
     }, 1500);
   };
   // The receipt's Find tag: Money shown, six lines or more, the Find line whole inside the phone. Looked at on a tab change,
@@ -1951,8 +1951,8 @@ function start() {
     findItemSoon();
   });
   phone.addEventListener("click", (ev) => {
-    if (ev.target.closest("#pager .sq, #dayCount")) tips.used("squares");
-    if (ev.target.closest("#dayCount")) tips.used("dayCount");
+    if (ev.target.closest("#pager .sq, #dayCount, #allDaysKey")) tips.used("squares");
+    if (ev.target.closest("#dayCount, #allDaysKey")) tips.used("dayCount");
     // Got it on the squares tag: the day-number tag may follow.
     else if (ev.target.closest(".tip button")) squaresSoon();
   });

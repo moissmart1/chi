@@ -364,14 +364,14 @@ function visible(page, selector) {
   }, selector);
 }
 
-// Whether the day's clocks are on screen: in look C1 (css/look-sunday.css) they are on the folio line of the
-// head (.fol, its time filled in); in the transfer look on the board strip (the given selector).
+// Whether the day's clocks are on screen: in the look (css/look-sunday.css) they are on the line of
+// facts at the foot of the day's page (.tk-here, .tk-home, their times filled in; version 16); in the transfer look on the board strip (the given selector).
 function clocksShown(page, strip = "#vDays .brd.clk") {
   return page.evaluate((sel) => {
     const drawn = (el) => !!el && !el.closest("[hidden]") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden";
     if (getComputedStyle(document.documentElement).getPropertyValue("--look").trim() === "sunday") {
-      const t = document.querySelector("#vDays .fol .fol-t");
-      return drawn(document.querySelector("#vDays .fol")) && !!t && /^\d{2}:\d{2}$/.test(t.textContent);
+      const line = [".tk-here", ".tk-home"].map((q) => document.querySelector("#rail .d-facts " + q));
+      return line.every((n) => drawn(n) && / \d{2}:\d{2}$/.test(n.textContent));
     }
     return drawn(document.querySelector(sel));
   }, strip);
