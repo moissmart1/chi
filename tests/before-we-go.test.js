@@ -268,13 +268,13 @@ test("#91 waitWords: who it waits on in words for this phone, you first", () => 
   assert.equal(waitWords(null, "Mika"), "");
 });
 
-test("the planner's Done, Dropped and Cancelled close an item as Booked does; Mo buying and Pending stay open", () => {
-  for (const status of ["Done", "Dropped", "Cancelled", "Canceled", "done ", "Booked"]) {
+test("the planner's Done, Dropped and Cancelled close an item as the whole cell, as Booked does; Aron buying and Pending stay open", () => {
+  for (const status of ["Done", "Dropped", "Cancelled", "Canceled", "done ", " Done.", "dropped .", "Booked", "Booked, paid by Aron"]) {
     assert.equal(isDone(item({ status })), true, status);
     assert.equal(plannerPending(item({ status, tickedBy: "Mika" })), false, status);
   }
-  for (const status of ["Mika buying", "Pending", "To book", "Decide", "Not booked", "Doneness unknown", ""]) assert.equal(isDone(item({ status })), false, status);
-  assert.equal(isClosed("Dropped, too dear"), true);
+  for (const status of ["Aron buying", "Done for Aron, Mika’s still open", "Dropped? decide", "Dropped, too dear", "Cancelled one, one to go", "Done?", "Pending", "To book", "Decide", "Not booked", "Doneness unknown", ""]) assert.equal(isDone(item({ status })), false, status);
+  assert.equal(isClosed("Dropped? decide"), false);
 });
 
 test("a done row with no tick says the planner's own word", () => {

@@ -63,8 +63,9 @@ const str = (v) => (typeof v === "string" ? v.trim() : "");
 // The planner's word for done (the backend's isBooked).
 export const isBooked = (status) => /^booked\b/i.test(str(status));
 
-// The planner's words that close an item: booked, done, dropped, cancelled.
-export const isClosed = (status) => /^(booked|done|dropped|cancell?ed)\b/i.test(str(status));
+// The planner's words that close an item: booked as above, or done, dropped or cancelled as the whole cell
+// ("Done for Aron, Mika’s still open" and "Dropped? decide" are still open).
+export const isClosed = (status) => isBooked(status) || /^(done|dropped|cancell?ed)\s*\.?$/i.test(str(status));
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
