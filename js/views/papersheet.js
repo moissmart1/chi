@@ -351,8 +351,9 @@ export function mountPaperSheet(root, store, keep, { onClose = () => {}, clock =
   });
   tixBox.addEventListener("input", update);
   const edited = () => {
-    if (asked) asked = false;
-    if (refused) refused = "";
+    if (!asked && !refused) return; // as the other sheets: a field's change comes mid-tap, and a key drawn again there loses the tap
+    asked = false;
+    refused = "";
     update();
   };
   sheet.addEventListener("input", edited);

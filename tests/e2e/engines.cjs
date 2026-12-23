@@ -24,6 +24,7 @@ const WEBKIT_FILES = [
   "flightbags", // a flight's cut-off ladder and bags on its stub
   "frames", // the photo frames on the stop and ride cards
   "netinset", // the no-signal strip below the clock of a Home Screen app
+  "papers", // the documents (WebKit drops a tap whose key is drawn again under it)
   "passcase", // the pass case friends open at the ticket gate
   "photo", // a place's photo in its own colours
   "photodesk", // Photos

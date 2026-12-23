@@ -199,6 +199,31 @@ module.exports = [
     },
   },
   {
+    // A field tells of its change as it loses the focus, in the middle of the tap: keys drawn again there lose it.
+    name: "after typing in a document's fields the first tap works: a kind key, Delete, Save",
+    async run({ page }) {
+      const backend = await papersBackend({ papers: [{ id: "paperESIM001", kind: "esim", title: "eSIM", note: "Scan it when we land" }] });
+      await ready(page, { backend });
+      await goTickets(page);
+      await openPapers(page);
+      await page.click('#papers .pp-r[data-id="paperESIM001"]');
+      await stubUp(page);
+      await page.click("#tix .stub-ed button");
+      await atRest(page, "#paperSheet", { message: "Edit opens its sheet" });
+      await page.fill("#ppNote", "One");
+      await page.click('#ppKinds [data-kind="pass"]');
+      assert.equal(await page.evaluate(() => document.querySelector("#ppKinds .is-on").dataset.kind), "pass", "the kind is picked");
+      await page.fill("#ppNote", "Two");
+      await page.click("#ppDel");
+      await expectText(page, "#ppDel", "Tap again to delete");
+      await page.fill("#ppNote", "Three");
+      await expectText(page, "#ppDel", "Delete");
+      await page.click("#ppSave");
+      await atRest(page, "#paperSheet", { open: false });
+      assert.deepEqual(backend.requests.filter((b) => b.action === "updatePaper").map((b) => b.args.patch.note), ["Three"], "sent once");
+    },
+  },
+  {
     name: "fix 1: before the trip papers are in You (Documents, next to Add tickets); adding the first one leaves the Before key and brings no Tickets key",
     async run({ page }) {
       const backend = await papersBackend({ nowMs: BEFORE, before: true });
