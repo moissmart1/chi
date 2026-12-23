@@ -63,6 +63,7 @@ import { span, tripOver, dayBefore, stubUsed } from "../plan.js";
 import { sealFor, photoSig } from "./nextticket.js";
 import { sameName, letGoUrls } from "../tickets.js";
 import { rideSay } from "./ridecard.js";
+import { otherSay } from "./ticket.js";
 import { dayHead } from "../format.js";
 import { nightsShort, nightsLong } from "../staywords.js";
 import { copyText } from "../clip.js";
@@ -499,19 +500,21 @@ export function mountPassCase(root, store, { clock, keep, where = null, onTicket
   }
 
   // The next booking (a stop with a booking and no ticket): its name, when, its ref, and the key that
-  // opens its booking sheet.
+  // opens its booking sheet. One for another traveller alone says whose, as Days does (js/views/ticket.js).
   function bookingEls(k, today) {
     const day = dayHead(k.date, []).en;
     const win = el("div", "pc-win");
     const box = el("div", "pc-none");
     box.append(el("b", "", k.title), el("span", "", [day, k.time].filter(Boolean).join(" · ")));
-    const ref = [k.ref ? "Booking ref " + k.ref : "", k.name ? "under " + k.name : ""].filter(Boolean).join(" · ");
+    const whose = k.other ? k.other + "’s booking" : "";
+    const ref = (whose ? [whose, k.ref] : [k.ref ? "Booking ref " + k.ref : "", k.name ? "under " + k.name : ""]).filter(Boolean).join(" · ");
     if (ref) box.append(el("span", "", ref));
+    if (whose) box.append(el("span", "", otherSay(k, k.other)));
     win.append(box);
     const show = button("pc-show");
     show.dataset.act = "booking";
     show.dataset.id = k.id;
-    show.setAttribute("aria-label", "Show booking: " + (k.title || "the booking"));
+    show.setAttribute("aria-label", "Show booking: " + [k.title || "the booking", whose].filter(Boolean).join(", "));
     show.append(el("span", "", "Show booking"));
     return { head: foil("Next booking", k.date === today ? "Today" : day), win, show };
   }

@@ -89,7 +89,7 @@ async function caseBackend({ nowMs = NOON12, items = ITEMS, tickets = true, stay
 // Opens the app on Days and waits for the trip; on a trip day, for the Tickets key.
 async function ready(page, opts = {}) {
   const backend = opts.backend || (await caseBackend(opts));
-  await open(page, { backend, nowMs: opts.nowMs || NOON12, tab: "days", ...(opts.look === false ? { look: false } : {}) });
+  await open(page, { backend, nowMs: opts.nowMs || NOON12, tab: "days", ...(opts.look === false ? { look: false } : {}), ...(opts.own ? { own: opts.own } : {}) });
   await until(() => page.evaluate(() => document.querySelectorAll("#rail .tk").length > 0), "the tickets draw");
   return backend;
 }
@@ -487,6 +487,61 @@ cases.push({
     await shot(page, "booking-first.png");
     await advance(page, backend, 150 * 60 * 1000); // 21:00
     await until(async () => (await foils())[0] === "Next ticketNothing left today", "the booking is over");
+  },
+});
+
+cases.push({
+  name: "another traveller's booking says whose and where yours is, at 320; on their own phone it reads as theirs",
+  viewport: { width: 320, height: 568 },
+  async run({ page, newPhone }) {
+    const backend = await caseBackend({ tickets: false, items: null });
+    assert.equal((await backend.call("updateStop", { id: DINNER, patch: { tkRef: "TEST-0412", tkName: "ARON", tkPeople: "Aron" } })).ok, true);
+    const lines = (p) => p.evaluate(() => [...document.querySelectorAll("#pcWin .pc-none > *")].map((n) => n.textContent));
+    await ready(page, { backend, own: "Mika" });
+    await goTickets(page);
+    assert.deepEqual(await lines(page), ["Dinner", "Sat Dec 12 · 19:00", "Aron’s booking · TEST-0412", "This is Aron’s booking. Yours is in your own email."]);
+    assert.equal(await page.getAttribute('.pc-show[data-act="booking"]', "aria-label"), "Show booking: Dinner, Aron’s booking");
+    assert.deepEqual(await noSideways(page), { doc: true, view: true, over: [] });
+    await shot(page, "next-booking-other.png");
+    const own = await newPhone();
+    await ready(own, { backend, own: "Aron" });
+    await goTickets(own);
+    assert.deepEqual(await lines(own), ["Dinner", "Sat Dec 12 · 19:00", "Booking ref TEST-0412 · under ARON"]);
+  },
+});
+
+cases.push({
+  name: "a booking that has begun gives way to the next one 30 minutes before it, with the tab open",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const at = Date.parse("2037-12-12T18:00:00-06:00");
+    const backend = await caseBackend({ nowMs: at, tickets: false, items: null });
+    const patch = async (id, p) => assert.equal((await backend.call("updateStop", { id, patch: p })).ok, true);
+    await patch(TEA, { tkRef: "TEST-0417" }); // 17:00, begun
+    await patch(DINNER, { tkRef: "TEST-0412" }); // 19:00
+    await ready(page, { backend, nowMs: at });
+    await goTickets(page);
+    const name = () => page.evaluate(() => document.querySelector(".pc-case .pc-none b").textContent);
+    assert.equal(await name(), "Tea ceremony", "18:00: the two hours are not up");
+    await advance(page, backend, 31 * 60 * 1000);
+    await until(async () => (await name()) === "Dinner", "18:31: dinner is near");
+  },
+});
+
+cases.push({
+  name: "a booking today with no time stands over today's timed ticket, both on the first screen",
+  viewport: { width: 390, height: 844 },
+  async run({ page }) {
+    const backend = await caseBackend();
+    assert.equal((await backend.call("updateStop", { id: "planstop1205", patch: { tkRef: "TEST-0418" } })).ok, true); // Buy gloves
+    await ready(page, { backend });
+    await kept(page, [MEIJI, LUNCH, SKY, EXPRESS]);
+    await goTickets(page);
+    await picturesIn(page);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".pc-case .pc-none")].map((b) => b.textContent)), ["Buy glovesSat Dec 12Booking ref TEST-0418"]);
+    await expectText(page, "#pcWin .pc-title", "Shibuya Sky");
+    const [show, nav] = await page.evaluate(() => [document.getElementById("pcShow").getBoundingClientRect().bottom, document.getElementById("nav").getBoundingClientRect().top]);
+    assert.ok(show <= nav, "Show ticket is above the bar: " + show + " of " + nav);
   },
 });
 

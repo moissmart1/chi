@@ -46,12 +46,16 @@
 //   ticket's, null with no picture yet), first, whose (null with none) }.
 //   Never in toCome, todayLeft or the badge; never next or used.
 // - booking: the next stop that is a booking alone (no ticket picture, none to
-//   come), or null: { id, date, time ("" with none), title, ref, name }. It is
-//   there with no ticket at all, and stays until BOOKING_OVER_MIN after its time
-//   (so a few minutes late at the door still see it), or its day's end with no
-//   time. Never counted, in no pocket, not the window.
-// - bookingFirst: true when that booking comes before the next ticket (an
-//   earlier day, or the same day at an earlier or the same time).
+//   come), or null: { id, date, time ("" with none), title, ref, name, other }.
+//   It is there with no ticket at all, and stays until BOOKING_OVER_MIN after
+//   its time (so a few minutes late at the door still see it), or its day's end
+//   with no time. Once begun it gives way sooner, BOOKING_NEXT_MIN before that
+//   day's next booking. other: the one traveller it is for (js/tickets.js
+//   bookingOnly) when that is not this phone's person, else "". Never counted,
+//   in no pocket, not the window.
+// - bookingFirst: true when that booking comes before the next ticket: an
+//   earlier day, or the same day at an earlier or the same time. One today with
+//   no time always does: its hour is not known, so a timed ticket never hides it.
 // Each ticket: { id, date, time, title, detail, seat, day, line, colour,
 //   status: { kind: "have" | "needs" | "later", label, ref }, first, lead,
 //   whose, ago, later, ref, name, ride }
@@ -79,7 +83,7 @@
 //   are never in the window, a pocket or a count.
 
 import { tripNow, stopsFor, nextStopId, isPast, minutesOf, stopMin, nextLine, hereLine, header, stayShownFor, nightOf, dayBefore, NIGHT_ENDS_MIN, tidyLine } from "./plan.js";
-import { ticketMark, stayMark, detailShown, whoseOf, openOrder, sameName, lineSeatFor, paperPictures, paperMark, paperWhose } from "./tickets.js";
+import { ticketMark, stayMark, detailShown, whoseOf, openOrder, sameName, bookingOnly, lineSeatFor, paperPictures, paperMark, paperWhose } from "./tickets.js";
 import { rideCard } from "./ride.js";
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
@@ -123,6 +127,8 @@ const livePapers = (s) => (s && s.status === "ready" ? list(s.papers).filter((p)
 
 // A booking alone is over this long after its time (as a used stub, js/plan.js stubUsed).
 export const BOOKING_OVER_MIN = 120;
+// One that has begun gives way to that day's next booking this long before it.
+export const BOOKING_NEXT_MIN = 30;
 
 export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
   const now = tripNow(s, nowMs);
@@ -165,7 +171,7 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
 
   // Every ticket, in the order of the trip: by day, then the Days screen's order.
   const all = [];
-  let bookingMin = null; // the booking's minutes past its day's midnight (null with no time)
+  const bookings = []; // the bookings alone not over yet, in the same order: { b, min } (min: past its day's midnight, null with no time)
   for (const date of dates) {
     const dayStops = stopsFor(stops, date);
     const nextId = date === now.date ? nextStopId(dayStops, now.minutes) : null;
@@ -176,12 +182,13 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
       // A booking alone is not a ticket; a real ticket still to come has its place (issue #125).
       if (!mark) continue;
       if (mark.kind === "bk" && !mark.later) {
-        // The first booking not over yet, for the case to show by name.
+        // Not over yet: for the case to show by name.
         const m = stopMin(stop);
         const over = date < now.date || (date === now.date && m !== null && now.minutes >= m + BOOKING_OVER_MIN);
-        if (mark.bk && !over && !out.booking) {
-          out.booking = { id: stop.id, date, time: minutesOf(stop.time) === null ? "" : stop.time, title: str(stop.title), ref: mark.bk.ref, name: mark.bk.name };
-          bookingMin = m;
+        if (mark.bk && !over) {
+          const only = bookingOnly(stop, people);
+          const other = only && me && !sameName(only, me) ? only : "";
+          bookings.push({ b: { id: stop.id, date, time: minutesOf(stop.time) === null ? "" : stop.time, title: str(stop.title), ref: mark.bk.ref, name: mark.bk.name, other }, min: m });
         }
         continue;
       }
@@ -222,6 +229,11 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
       });
     }
   }
+  // The one to show: the first, unless it has begun and the day's next is near.
+  const today = bookings.filter((x) => x.b.date === now.date);
+  const givesWay = (x) => x.b.date === now.date && x.min !== null && now.minutes >= x.min && today.some((y) => y.min !== null && y.min > x.min && now.minutes >= y.min - BOOKING_NEXT_MIN);
+  const lead = bookings.find((x) => !givesWay(x));
+  if (lead) out.booking = lead.b;
   if (!all.length) return out;
   out.empty = false;
   out.tickets = true;
@@ -239,10 +251,13 @@ export function passCase(s, nowMs, { have = () => false, here = null } = {}) {
       first.t.lead = line ? tidyLine(line) : null;
     }
     out.next = first.t;
-    const b = out.booking;
-    if (b) {
-      const m = stopMin(first.stop);
-      out.bookingFirst = b.date < first.t.date || (b.date === first.t.date && bookingMin !== null && (m === null || bookingMin <= m));
+    const m = stopMin(first.stop);
+    const before = ({ b, min }) => b.date < first.t.date || (b.date === first.t.date && (min === null ? b.date === now.date : m === null || min <= m));
+    // A later booking today never keeps back one with no time.
+    const shown = lead && (before(lead) ? lead : today.find((x) => x.min === null));
+    if (shown) {
+      out.booking = shown.b;
+      out.bookingFirst = true;
     }
     for (const x of ahead.slice(1)) (x.t.date === now.date ? out.today : out.later).push(x.t);
   }

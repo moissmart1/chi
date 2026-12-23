@@ -535,7 +535,7 @@ const clockOn = (day, hm) => at("2037-12-" + day + "T" + hm + ":00+09:00");
 test("booking: with no picture at all, the next stop with a booking, until two hours after its time", () => {
   const s = state({ stops: [lunch, show, stop("plain", "2037-12-12", "19:30")] });
   const c = passCase(s, clockOn(12, "19:20"), { have });
-  assert.deepEqual(c.booking, { id: "show", date: "2037-12-12", time: "20:00", title: "Made-up lantern show", ref: "TEST-0412", name: "Mika" });
+  assert.deepEqual(c.booking, { id: "show", date: "2037-12-12", time: "20:00", title: "Made-up lantern show", ref: "TEST-0412", name: "Mika", other: "" });
   assert.deepEqual([c.next, c.empty, c.tickets, c.toCome, c.todayLeft, c.bookingFirst], [null, true, undefined, 0, 0, false], "it is no ticket: not counted, not the window's");
   assert.equal(passCase(s, clockOn(12, "21:59"), { have }).booking.id, "show", "late at the door");
   assert.equal(passCase(s, clockOn(12, "22:00"), { have }).booking.id, "lunch");
@@ -567,8 +567,31 @@ test("bookingFirst: a ticket for a later flight does not hide tonight's booking;
   assert.deepEqual([toCome.next.id, toCome.booking.id, toCome.bookingFirst], ["fly", "show", true], "a boarding pass still to come does not either");
   const first = (time) => passCase(state({ stops: [show, stop("tk", "2037-12-12", time)], tickets: [pic("p", "tk")] }), NOON, { have }).bookingFirst;
   assert.deepEqual([first("19:59"), first("20:00"), first("20:01"), first("")], [false, true, true, true], "the same day: by time, an equal time first");
-  const untimed = state({ stops: [{ ...show, time: "" }, stop("tk", "2037-12-12", "20:00")], tickets: [pic("p", "tk")] });
-  assert.equal(passCase(untimed, NOON, { have }).bookingFirst, false, "a booking with no time never goes before that day's timed ticket");
+});
+
+test("bookingFirst: a booking today with no time is never hidden behind today's timed ticket", () => {
+  const any = { ...show, time: "" };
+  const ticket = stop("tk", "2037-12-12", "18:00");
+  const seen = (stops, now = NOON) => { const c = passCase(state({ stops, tickets: [pic("p", "tk")] }), now, { have }); return [c.next.id, c.booking && c.booking.id, c.bookingFirst]; };
+  assert.deepEqual(seen([any, ticket]), ["tk", "show", true]);
+  const late = stop("late", "2037-12-12", "21:00", { tkRef: "TEST-0501" });
+  assert.deepEqual(seen([any, ticket, late]), ["tk", "show", true], "nor by a booking later than that ticket");
+  const soon = stop("soon", "2037-12-12", "17:00", { tkRef: "TEST-0502" });
+  assert.deepEqual(seen([any, ticket, soon]), ["tk", "soon", true], "a timed booking before the ticket comes first");
+  const next = { ...any, date: "2037-12-13" };
+  assert.deepEqual(seen([next, { ...ticket, date: "2037-12-13" }]), ["tk", "show", false], "another day's waits for its day");
+});
+
+test("booking: one that has begun gives way 30 minutes before that day's next; with none due it stays two hours", () => {
+  const early = stop("early", "2037-12-12", "14:30", { title: "Kiri Soba", tkRef: "TEST-0414" });
+  const desk = stop("desk", "2037-12-12", "16:00", { title: "Made-up inn desk", tkRef: "TEST-0415" });
+  const seen = (stops, hm) => passCase(state({ stops }), clockOn(12, hm), { have }).booking.id;
+  assert.deepEqual(["14:29", "15:29", "15:30", "16:00", "17:59"].map((hm) => seen([early, desk], hm)), ["early", "early", "desk", "desk", "desk"]);
+  assert.equal(seen([early, show], "16:29"), "early", "the next one hours away: the two hours");
+  assert.equal(seen([early, show], "16:30"), "show");
+  assert.equal(seen([early, { ...desk, time: "14:45" }], "14:20"), "early", "not begun yet: it never gives way");
+  assert.equal(seen([early, stop("any", "2037-12-12", "", { tkRef: "TEST-0416" }), { ...desk, date: "2037-12-13" }], "16:00"), "early", "none due that day");
+  assert.equal(seen([early, desk, { ...show, time: "16:20" }], "15:50"), "desk", "the next one, not the one after it");
 });
 
 // The tab drawn into the stand-in page: its parts, in order, and their words.
@@ -600,6 +623,20 @@ test("Tickets with tonight's booking and a later ticket: the booking first, then
   assert.deepEqual(parts.slice(0, 6), ["pc-foil", "pc-win", "pc-show", "pc-foil", "pc-win#pcWin", "pc-show#pcShow"]);
   assert.deepEqual([words[0], words[3]], ["Next bookingToday", "Next ticketSun Dec 20"], "never Nothing left today under tonight's booking");
   assert.equal(box.querySelectorAll(".pc-say").length, 0);
+});
+
+test("another traveller's booking says whose, alone and over the next ticket; on their own phone it is theirs", async () => {
+  const theirs = { ...show, tkName: "Aron Sample", tkPeople: "Aron" };
+  const fly = stop("fly", "2037-12-20", "16:45");
+  const look = async (more, me) => {
+    const { box } = await drawn(state({ me, people: [{ name: "Mika" }, { name: "Aron" }], ...more }), clockOn(12, "19:20"));
+    return [box.querySelector(".pc-foil").textContent, ...box.querySelector(".pc-none").children.map((n) => n.textContent), box.querySelector(".pc-show").at["aria-label"]];
+  };
+  const others = ["Next bookingToday", "Made-up lantern show", "Sat Dec 12 · 20:00", "Aron’s booking · TEST-0412", "This is Aron’s booking. Yours is in your own email.", "Show booking: Made-up lantern show, Aron’s booking"];
+  assert.deepEqual(await look({ stops: [theirs] }, "Mika"), others);
+  assert.deepEqual(await look({ stops: [theirs, fly], tickets: [pic("p", "fly")] }, "Mika"), others, "over the next ticket too");
+  assert.equal((await look({ stops: [{ ...theirs, tkRef: "" }] }, "Mika"))[3], "Aron’s booking", "no ref, and no name under it");
+  assert.deepEqual(await look({ stops: [theirs] }, "Aron"), ["Next bookingToday", "Made-up lantern show", "Sat Dec 12 · 20:00", "Booking ref TEST-0412 · under Aron Sample", "Show booking: Made-up lantern show"]);
 });
 
 test("Tickets with nothing to show: No tickets yet, and how to add one", async () => {
