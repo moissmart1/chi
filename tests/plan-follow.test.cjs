@@ -416,8 +416,9 @@ test("tickPlanner: off does nothing; on, it pulls like a phone's auto ask, keeps
   assert.ok((await call("rev")).rev > rev0);
   const logged = call.fake.tables.Log.filter((l) => l.via === "planner").map((l) => l.who);
   assert.ok(logged.length > 0 && logged.every((w) => w === "Mo"), "in the trip's first person's name, via the planner");
-  // Within a minute: skipped, as a phone's auto ask is (PLAN_PULLED_AT).
+  // Within a minute, the planner changed: skipped, as a phone's auto ask is (PLAN_PULLED_AT).
   later(call, 30);
+  setPlan(call, { ...COCOA, what: GHOST.title, notes: "Open late." }, { ...OLIVE, notes: OLIVE.notes });
   const rev1 = (await call("rev")).rev;
   const two = call.fake.world.tickPlanner();
   assert.equal(two.pulled.data.skipped, true);
@@ -760,4 +761,108 @@ test("follow-up review: per person, a person, fee and late alone do not keep a p
     "$16.99 at the door.",
     "US$15 adult; US$10 student with ID at the desk.",
   ]) assert.equal(P.planScrub(kept), kept, kept);
+});
+
+// ---------- the timer's fingerprint (gmail.com: 90 min of trigger time a day) ----------
+
+function ticking(opts = {}) {
+  const lock = { busy: false, asked: 0 };
+  const call = linked({ ...opts, lockFails: () => { lock.asked++; return lock.busy; } });
+  call.fake.tables.Days.forEach((d) => { d.lat = "41.88"; d.lng = "-87.63"; });
+  call.fake.geocoder.answer = () => ({ lat: 41.885, lng: -87.649 });
+  call.lock = lock;
+  return call;
+}
+const reads = (call) => call.fake.planner.calls.filter((c) => c.op === "read").length;
+
+test("tickPlanner fingerprint: an unchanged planner, with nothing left to locate, stops after one read of each tab: no lock, no write, rev stays; the run's milliseconds are logged", async () => {
+  const call = ticking();
+  setPlan(call, { ...COCOA, what: GHOST.title, notes: "" }, { ...OLIVE, notes: OLIVE.notes });
+  const r0 = reads(call);
+  const one = call.fake.world.tickPlanner();
+  assert.equal(one.pulled.ok, true, JSON.stringify(one.pulled));
+  assert.equal(reads(call) - r0, 5, "Plan, Tickets, Itinerary, Activities and Eats, each read once");
+  assert.equal(typeof call.fake.props.PLAN_TICK_PRINT, "string");
+  later(call, 300);
+  const props = JSON.stringify(call.fake.props);
+  const rev = (await call("rev")).rev;
+  const locks = call.lock.asked;
+  const r1 = reads(call);
+  const two = call.fake.world.tickPlanner();
+  assert.equal(JSON.stringify(two), JSON.stringify({ pulled: null, located: null, unchanged: true }));
+  assert.equal(reads(call) - r1, 5);
+  assert.equal(call.lock.asked, locks, "no lock");
+  assert.equal(JSON.stringify(call.fake.props), props, "no Script Property written");
+  assert.equal((await call("rev")).rev, rev);
+  assert.ok(call.fake.consoleLines.some((l) => /^tickPlanner \d+ ms \(unchanged\)$/.test(l)), call.fake.consoleLines.join("\n"));
+  assert.ok(call.fake.consoleLines.some((l) => /^tickPlanner \d+ ms \(pulled\)$/.test(l)));
+  clean(call);
+});
+
+test("tickPlanner fingerprint: a changed planner pulls; a stop a phone adds is located on the next tick without a pull", async () => {
+  const call = ticking();
+  setPlan(call, { ...COCOA, what: GHOST.title, notes: "" }, { ...OLIVE, notes: "" });
+  call.fake.world.tickPlanner();
+  later(call, 300);
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: "" });
+  const two = call.fake.world.tickPlanner();
+  assert.equal(two.pulled.ok, true);
+  assert.equal(two.pulled.data.changed, 1);
+  assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
+  later(call, 300);
+  assert.equal(call.fake.world.tickPlanner().unchanged, true);
+  // A phone adds a stop of its own (REV moves): locate runs, the pull does not.
+  const add = await call("addStop", { stop: { id: "teastop00001", date: "2026-12-30", title: "Tea", place: "Tea Room, 100 N Pretend St, Chicago" } });
+  assert.equal(add.ok, true, JSON.stringify(add));
+  later(call, 300);
+  const r0 = call.fake.planner.calls.length;
+  const three = call.fake.world.tickPlanner();
+  assert.equal(three.pulled, null, "the planner is the same: no pull");
+  assert.equal(three.located.data.found, 1);
+  assert.equal(stored(call, "teastop00001").lat, "41.885");
+  assert.equal(call.fake.planner.calls.length - r0, 5, "still one read of each tab");
+  later(call, 300);
+  assert.equal(call.fake.world.tickPlanner().unchanged, true, "then quiet again");
+  clean(call);
+});
+
+test("tickPlanner fingerprint: a pull that fails is tried again on the next tick; the fingerprint is saved only when a pull lands", async () => {
+  const call = ticking();
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: "" });
+  call.lock.busy = true;
+  const one = call.fake.world.tickPlanner();
+  assert.equal(one.pulled.error, "busy");
+  assert.equal(call.fake.props.PLAN_TICK_PRINT, undefined, "not saved after a failed pull");
+  call.lock.busy = false;
+  later(call, 300);
+  const two = call.fake.world.tickPlanner();
+  assert.equal(two.pulled.ok, true, "the same planner is pulled again");
+  assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
+  const saved = call.fake.props.PLAN_TICK_PRINT;
+  assert.match(saved, /^[0-9a-f]{64}$/);
+  // A Plan tab that cannot be read: nothing saved, and the next tick reads it again.
+  later(call, 300);
+  const read = call.fake.world.plannerTab_;
+  call.fake.world.plannerTab_ = (tab) => { if (tab === "Plan") throw new Error("down"); return read(tab); };
+  const three = call.fake.world.tickPlanner();
+  assert.equal(three.pulled.ok, false);
+  assert.equal(call.fake.props.PLAN_TICK_PRINT, saved);
+  call.fake.world.plannerTab_ = read;
+  clean(call);
+});
+
+test("tickPlanner fingerprint: a new backend stamp forces one full pull", async () => {
+  const call = ticking();
+  setPlan(call, { ...COCOA, what: GHOST.title, notes: "" }, { ...OLIVE, notes: "" });
+  call.fake.world.tickPlanner();
+  later(call, 300);
+  assert.equal(call.fake.world.tickPlanner().unchanged, true);
+  call.fake.world.BACKEND_STAMP = "0123abcdef";
+  later(call, 300);
+  const after = call.fake.world.tickPlanner();
+  assert.equal(after.unchanged, undefined);
+  assert.equal(after.pulled.ok, true);
+  later(call, 300);
+  assert.equal(call.fake.world.tickPlanner().unchanged, true, "and then it is quiet again");
+  clean(call);
 });

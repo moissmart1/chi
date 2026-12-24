@@ -1638,6 +1638,7 @@ function locate_(opts) {
   var missing = 0;
   var more = false;
   var day = today_();
+  var placed = {};
   order.forEach(function (o) {
     var row = o.row;
     var p = row.pin || null;
@@ -1675,10 +1676,19 @@ function locate_(opts) {
     updateWhere_(row.tab, row.col, row.ref, { lat: p.lat, lng: p.lng });
     if (row.day) dayAt[row.day] = p;
     delete tried[row.key];
+    placed[row.key] = true;
     found++;
   });
   setProp_(LOCATE_KEY_, JSON.stringify(tried));
-  return ok_({ found: found, missing: missing, more: more }, found > 0 ? bumpRev_() : rev_());
+  // idle (the timer's runs only): no row left that today's ticks would still ask about (tickPlanner).
+  var data = { found: found, missing: missing, more: more };
+  if (tick) data.idle = !more && rows.every(function (row) {
+    if (placed[row.key]) return true;
+    if (row.pin) return false;
+    var t = tried[row.key];
+    return !row.queries.length || (t && t.d === day && (Number(t.n) || 0) >= row.queries.length);
+  });
+  return ok_(data, found > 0 ? bumpRev_() : rev_());
 }
 
 // A new id adds the stay; a known one edits it. With merge: true (the Claude
@@ -3543,10 +3553,54 @@ function planZero_(extra) {
   return ok_(out, rev_());
 }
 
+// A planner tab, or the copy the timer read already (pre: planReadAll_);
+// throws as plannerTab_ does when that read failed.
+function planTab_(pre, tab) {
+  if (pre && Object.prototype.hasOwnProperty.call(pre, tab)) {
+    if (pre[tab].error) throw new Error("The planner’s " + tab + " tab couldn’t be read.");
+    return pre[tab].rows;
+  }
+  return plannerTab_(tab);
+}
+
+// The tabs a pull reads, in the order it reads them.
+function planTabs_() {
+  return [PLAN_TAB_, PLAN_TICKETS_TAB_, PLAN_ITIN_TAB_].concat(PLAN_PLACE_TABS_);
+}
+
+// The timer's one read of every tab a pull uses, with no lock held (the pull
+// then takes them from here, so nothing is read twice): { tab: { rows } |
+// { error: true } }. A Plan tab that cannot be read ends it there, as a pull does.
+function planReadAll_() {
+  var pre = {};
+  var tabs = planTabs_();
+  for (var i = 0; i < tabs.length; i++) {
+    try {
+      pre[tabs[i]] = { rows: plannerTab_(tabs[i]) };
+    } catch (e) {
+      pre[tabs[i]] = { error: true };
+      if (tabs[i] === PLAN_TAB_) break;
+    }
+  }
+  return pre;
+}
+
+// The fingerprint of what the timer read (SHA-256, hex) with the backend's
+// stamp, so a new release pulls once; "" when a tab could not be read.
+function planTickPrint_(pre) {
+  var tabs = planTabs_();
+  var all = [];
+  for (var i = 0; i < tabs.length; i++) {
+    if (!pre[tabs[i]] || pre[tabs[i]].error) return "";
+    all.push(pre[tabs[i]].rows);
+  }
+  return sha256Hex_(JSON.stringify(all) + "|" + (typeof BACKEND_STAMP === "string" ? BACKEND_STAMP : ""));
+}
+
 // The planner's Plan tab, read with no lock held. -> { rows } | { error }.
-function planRead_() {
+function planRead_(pre) {
   try {
-    return { rows: plannerTab_(PLAN_TAB_) };
+    return { rows: planTab_(pre, PLAN_TAB_) };
   } catch (e) {
     return { error: err_("planner_unreadable", MSG_.plannerUnreadable) };
   }
@@ -3555,9 +3609,9 @@ function planRead_() {
 // The planner's Tickets tab as planTicketsFromRows reads it, read with no
 // lock held. A read that fails is not linked this time, with one problem:
 // the stops still come in, and no ticket detail is let go.
-function planTickets_(names) {
+function planTickets_(names, pre) {
   try {
-    return planTicketsFromRows(plannerTab_(PLAN_TICKETS_TAB_), names);
+    return planTicketsFromRows(planTab_(pre, PLAN_TICKETS_TAB_), names);
   } catch (e) {
     return { linked: false, byStop: {}, problems: [{ id: "", message: "The planner’s Tickets tab couldn’t be read this time.", row: null, what: "" }] };
   }
@@ -3567,19 +3621,19 @@ function planTickets_(names) {
 // with no lock held. A tab that is not there gives nothing; a read that fails
 // gives nothing this time and one problem: the stops still come in, and only
 // what is empty waits for the next read (A3).
-function planSources_(dayDates) {
+function planSources_(dayDates, pre) {
   var src = { itinerary: {}, places: [], problems: [] };
   var failed = function (tab) {
     src.problems.push({ id: "", message: "The planner’s " + tab + " tab couldn’t be read this time.", row: null, what: "" });
   };
   try {
-    src.itinerary = itineraryFromRows(plannerTab_(PLAN_ITIN_TAB_), dayDates).byDate;
+    src.itinerary = itineraryFromRows(planTab_(pre, PLAN_ITIN_TAB_), dayDates).byDate;
   } catch (e) {
     failed(PLAN_ITIN_TAB_);
   }
   PLAN_PLACE_TABS_.forEach(function (tab) {
     try {
-      src.places = src.places.concat(planPlacesFromRows(plannerTab_(tab), dayDates));
+      src.places = src.places.concat(planPlacesFromRows(planTab_(pre, tab), dayDates));
     } catch (e) {
       failed(tab);
     }
@@ -3605,7 +3659,8 @@ function planSince_(keys) {
   return Date.parse(nowIso_()) - last;
 }
 
-function syncPlan_(args, ctx) {
+// pre: the timer's read (planReadAll_), so the pull reads nothing again; a phone gives none.
+function syncPlan_(args, ctx, pre) {
   if (args.auto !== undefined && typeof args.auto !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (args.dry !== undefined && typeof args.dry !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
@@ -3620,14 +3675,14 @@ function syncPlan_(args, ctx) {
   if (since >= 0 && (since < PLAN_FORCE_GAP_MS_ || (args.auto === true && since < PLAN_AUTO_GAP_MS_))) return planZero_({ skipped: true });
 
   var started = nowIso_();
-  var got = planRead_();
+  var got = planRead_(pre);
   if (got.error) {
     setProp_("PLAN_TRIED_AT", started);
     return got.error;
   }
-  var tix = planTickets_(ctx.names);
+  var tix = planTickets_(ctx.names, pre);
   var dayDates = tripDates_();
-  var src = planSources_(dayDates);
+  var src = planSources_(dayDates, pre);
   // When the reads were done: their data is from between started and this.
   var finished = nowIso_();
   var read = planFromRows(got.rows, dayDates);
@@ -3677,21 +3732,63 @@ function syncPlan_(args, ctx) {
 // no coordinates. REV moves only when either changed something, so open
 // phones fetch. Made in the trip's first person's name, via the planner.
 // Never throws: a failure goes to the executions log, blanked of secrets.
-// -> { pulled, located } (each the action's envelope, or null when not run).
+// A gmail.com account has 90 minutes of trigger time a day (version 17's
+// first run took 17.6 s), so it reads the planner's tabs once and compares
+// their fingerprint (planTickPrint_) with the one saved after the last pull
+// that landed (PLAN_TICK_PRINT): the same, and locate has nothing left to try
+// today since the last write (LOCATE_IDLE: the day and REV), it stops there,
+// with no lock, no write and REV left alone. The same fingerprint alone skips
+// the pull and runs only locate. Each run logs its milliseconds (Executions).
+// -> { pulled, located } (each the action's envelope, or null when not run),
+// with unchanged: true when it stopped early.
 function tickPlanner() {
+  var t0 = Date.now();
+  var how = "pulled";
   try {
-    if (!planFollow_()) return { pulled: null, located: null };
+    if (!planFollow_()) {
+      how = "off";
+      return { pulled: null, located: null };
+    }
+    var pre = planReadAll_();
+    var print = planTickPrint_(pre);
+    var same = print !== "" && getProp_("PLAN_TICK_PRINT") === print;
+    if (same && getProp_("LOCATE_IDLE") === today_() + "|" + rev_()) {
+      how = "unchanged";
+      return { pulled: null, located: null, unchanged: true };
+    }
     var names = peopleNames_();
     var ctx = { actor: names[0], via: "planner", names: names, holder: "timer" };
-    var pulled = syncPlan_({ auto: true }, ctx);
+    var pulled = null;
+    if (same) {
+      how = "locate only";
+    } else {
+      pulled = syncPlan_({ auto: true }, ctx, pre);
+      // Saved only once a pull has landed (or found nothing to change), so a
+      // failed, dropped or cut-short pull is tried again on the next tick.
+      var d = pulled && pulled.ok ? pulled.data : null;
+      if (print !== "" && d && (d.unchanged === true || (!d.skipped && !d.more && !d.off))) setProp_("PLAN_TICK_PRINT", print);
+    }
     var located = null;
     if (hasColumn_("Stops", "lat") && hasColumn_("Stops", "lng")) {
-      located = withLock_(function () { return locate_({ tick: true }); });
+      located = withLock_(function () {
+        var r = locate_({ tick: true });
+        if (r.ok && r.data.idle) setProp_("LOCATE_IDLE", today_() + "|" + rev_());
+        return r;
+      });
+    } else {
+      setProp_("LOCATE_IDLE", today_() + "|" + rev_());
     }
     return { pulled: pulled, located: located };
   } catch (e) {
+    how = "failed";
     reportError_("tickPlanner", e, []);
     return { pulled: null, located: null };
+  } finally {
+    try {
+      if (typeof console !== "undefined" && console.log) console.log("tickPlanner " + (Date.now() - t0) + " ms (" + how + ")");
+    } catch (e2) {
+      // the log is best effort
+    }
   }
 }
 
