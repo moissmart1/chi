@@ -3299,10 +3299,27 @@ function planJobs(read, tix, current, dayDates, appStops, src) {
       fill.problems.forEach(function (m) { out.problems.push({ id: p.id, message: m, row: p.row, what: what }); });
     }
     var v = validateStop(want, dayDates, { planner: true });
+    // A field the planner fills that will not pass (a detail or directions
+    // too long, often typed by hand into the Sheet) is left as it was on its
+    // own; the rest of the stop's changes still come across.
+    var skipped = [];
+    for (var tries = 0; fill && !v.ok && tries < PLAN_FILLED_.length; tries++) {
+      var ks = planSkippable_(v.message);
+      if (!ks || ks.some(function (k) { return skipped.indexOf(k) !== -1; })) break;
+      out.problems.push({ id: p.id, message: v.message + (c ? " Only that was left as it was." : " Only that was left out."), row: p.row, what: what });
+      ks.forEach(function (k) { skipped.push(k); want[k] = c ? c.stop[k] : k === "travelMin" ? 0 : ""; });
+      v = validateStop(want, dayDates, { planner: true });
+      // The app's own value fails too: blank only for the check, never written.
+      if (!v.ok && String(planSkippable_(v.message)) === String(ks)) {
+        ks.forEach(function (k) { want[k] = k === "travelMin" ? 0 : ""; });
+        v = validateStop(want, dayDates, { planner: true });
+      }
+    }
     if (!v.ok) {
       out.problems.push({ id: p.id, message: v.message + kept, row: p.row, what: what });
       return;
     }
+    if (c) skipped.forEach(function (k) { v.value[k] = c.stop[k]; });
     var f = factsOf(p.id);
     if (!c) {
       out.adds.push({ id: p.id, row: p.row, what: what, value: v.value, tk: f, noteLed: fill ? fill.noteLed : false });
@@ -3463,6 +3480,20 @@ var SCRUB_PAID_RE_ = /\b(?:paid|prepaid|pre-paid|deposit|charged)\b/i;
 var SCRUB_NOT_PAID_RE_ = /\bno\s+(?:deposit|prepayment|charge)\b/gi;
 // Otherwise a sentence with one of these is a price still to pay: its amounts stay.
 var SCRUB_TO_PAY_RE_ = /\b(?:door|desk|counter|each|about|approx\w*|around|cash|on site|onsite|cover|menu|ticket window)\b|~/i;
+// A clause with one of these is a fee they may still pay: its amounts stay
+// (a cancellation or no-show fee, follow-up after version 17).
+// "Per person", "fee" and "late" alone are not enough (review: "US$64 a
+// person" or "Booking fee US$12.40" was paid).
+var SCRUB_FEE_RE_ = /\b(?:no-show|no show|cancel\w*|penalty|charge if)\b/i;
+// A price at the door: with SCRUB_FEE_RE_, the amounts the backstop lets stay.
+var SCRUB_DOOR_RE_ = /\b(?:door|desk|counter|ticket window|box office|cover|on site|onsite)\b/i;
+// The backstop's words: a reference ("order", "booking" and "reservation"
+// only when a number word follows) and a paid word.
+var SCRUB_REF_WORD_RE_ = /\b(?:confs?|confirmations?|pnrs?|locators?|ticket (?:numbers?|nos?))\b|\b(?:orders?|bookings?|reservations?)\b(?=\s*(?:numbers?\b|nos?\b|#|ids?\b|codes?\b|refs?\b|references?\b|confirmations?\b|:))/i;
+var SCRUB_STRONG_AT_RE_ = /\b(?:confs?|confirmations?|pnrs?|locators?|ticket (?:numbers?|nos?))\b/i;
+// An amount that leaves this word just before or after it leaves the clause without its noun.
+var SCRUB_DANGLE_BEFORE_RE_ = /(?:^|[\s(])(?:or|and|a|an|the|of|for|at|is|are|was|were|costs?|plus|from|to|with|only|just|extra|by|per|in|be)\s*$/i;
+var SCRUB_DANGLE_AFTER_RE_ = /^\s*(?:per|for|a|an|each|plus|or|and)\b|^\s*\//i;
 var SCRUB_CARD_RE_ = /\b(?:card on file|credit card|debit card|link card|visa|mastercard|amex|american express|card ending|paid with|charged to|charged on|payment|apple pay|google pay|paypal)\b/i;
 // What a removal leaves behind until the sentence is tidied.
 var SCRUB_MARK_ = "\u0001";
@@ -3500,22 +3531,45 @@ function planTidy_(s) {
 
 function planScrubSentence_(sent) {
   if (SCRUB_CARD_RE_.test(sent)) return "";
+  // After conf, confirmation, PNR, locator or ticket number, a code anywhere
+  // later in the sentence ("PNR from Air Co is ZZ9PLZ") drops the sentence.
+  var strong = sent.search(SCRUB_STRONG_AT_RE_);
+  if (strong !== -1 && (sent.slice(strong).match(/[A-Za-z0-9][A-Za-z0-9\/-]{3,}/g) || []).slice(1).some(scrubRefToken_)) return "";
   var t = sent.replace(SCRUB_HASH_RE_, function (m, ref) { return /\d/.test(ref) && ref.replace(/\D/g, "").length >= 4 ? SCRUB_MARK_ : m; });
   t = t.replace(SCRUB_CONVERTED_RE_, SCRUB_MARK_).replace(SCRUB_CAD_RE_, SCRUB_MARK_);
   var toPay = SCRUB_TO_PAY_RE_.test(t);
+  var whole = function (c) { return SCRUB_MARK_ + ((c.match(/[.!?]+\s*$/) || [""])[0]); };
   // Clause by clause ("1,200" is not split): a paid clause with a number
-  // goes whole, its end mark kept; elsewhere amounts go unless the sentence
-  // is a price still to pay.
+  // goes whole, its end mark kept; a fee clause keeps its amounts; elsewhere
+  // amounts go unless the sentence is a price still to pay, and a clause an
+  // amount leaves without its noun ("no-show per person", one word) goes whole.
   var parts = t.split(/([,;])(?=\s|$)/);
   for (var i = 0; i < parts.length; i += 2) {
     var c = parts[i];
     if (SCRUB_PAID_RE_.test(c.replace(SCRUB_NOT_PAID_RE_, "")) && (/\d/.test(c) || c.indexOf(SCRUB_MARK_) !== -1)) {
-      parts[i] = SCRUB_MARK_ + ((c.match(/[.!?]+\s*$/) || [""])[0]);
-    } else if (!toPay) {
-      parts[i] = c.replace(SCRUB_AMOUNT_RE_, SCRUB_MARK_);
+      parts[i] = whole(c);
+    } else if (!toPay && !SCRUB_FEE_RE_.test(c)) {
+      var dangle = false;
+      var left = c.replace(SCRUB_AMOUNT_RE_, function (m, off) {
+        if (SCRUB_DANGLE_BEFORE_RE_.test(c.slice(0, off)) || SCRUB_DANGLE_AFTER_RE_.test(c.slice(off + m.length))) dangle = true;
+        return SCRUB_MARK_;
+      });
+      if (left !== c && (dangle || left.split(SCRUB_MARK_).join("").split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length < 2)) left = whole(c);
+      parts[i] = left;
     }
   }
   t = parts.join("");
+  // The backstop (follow-up after version 17): a reference or paid word still
+  // there with a run of five digits or an amount drops the sentence, unless
+  // no reference word is there and every amount left is a fee or door price.
+  var rest = t.split(SCRUB_MARK_).join("");
+  var refWord = SCRUB_REF_WORD_RE_.test(rest);
+  if (refWord || SCRUB_PAID_RE_.test(rest.replace(SCRUB_NOT_PAID_RE_, ""))) {
+    var amountOk = function (c) { return !new RegExp(SCRUB_AMOUNT_RE_.source, "i").test(c) || SCRUB_FEE_RE_.test(c) || SCRUB_DOOR_RE_.test(c); };
+    var clauses = rest.split(/[,;](?=\s|$)/);
+    var amount = clauses.some(function (c) { return new RegExp(SCRUB_AMOUNT_RE_.source, "i").test(c); });
+    if (/\d{5,}/.test(rest) || (amount && (refWord || !clauses.every(amountOk)))) return "";
+  }
   if (t.indexOf(SCRUB_MARK_) === -1) return planTidy_(t);
   // Something was taken out: what it leaves is tidied, and a lone word left over ("Tickets.") goes too.
   t = planTidy_(t.split(SCRUB_MARK_).join("").replace(/\s*\b(?:is\s+)?on file\b/gi, "")).replace(/^\(([^()]*)\)([.!?]?)$/, "$1$2");
@@ -3789,7 +3843,25 @@ function planEntryBody(text, title) {
   return b.replace(/^[\s,;:\u2013\u2014-]+/, "").trim();
 }
 
-// s cut to max at a sentence boundary, else a semicolon, else a word ("…").
+// The fields a pull fills that a validateStop message is about, or null.
+function planSkippable_(message) {
+  var m = {
+    "Keep the detail under 120 letters.": ["detail"],
+    "Keep the directions under 300 letters.": ["gettingThere"],
+    "Keep the note under 300 letters.": ["note"],
+    "Keep the place under 200 letters.": ["place"],
+    "That map link didn’t come through properly.": ["place"],
+    "That link has to start with https://.": ["link"],
+    "That photo link has to start with https://.": ["photo"],
+    "Minutes to get there must be a whole number from 0 to 600.": ["travelMin"],
+  };
+  m[COORD_BAD_] = ["lat", "lng"];
+  return Object.prototype.hasOwnProperty.call(m, message) ? m[message] : null;
+}
+
+// s cut to max at a sentence boundary, else a semicolon, else a word ("…"),
+// with no comma, dash or open bracket left at its end; "" when no cut keeps
+// three words or more (the field is then left as it was).
 function planCutAt_(s, max) {
   var t = String(s || "").replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
@@ -3807,7 +3879,17 @@ function planCutAt_(s, max) {
     if (more.length > max) break;
     out = more;
   }
-  return out || plannerCut_(t, max);
+  if (out) return planTrimEnd_(out);
+  var cut = t.slice(0, max - 1);
+  if (t.charAt(max - 1) !== " ") cut = cut.lastIndexOf(" ") > 0 ? cut.slice(0, cut.lastIndexOf(" ")) : "";
+  var open = cut.lastIndexOf("(");
+  if (open > cut.lastIndexOf(")")) cut = cut.slice(0, open);
+  cut = planTrimEnd_(cut);
+  return cut.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length < 3 ? "" : cut + "\u2026";
+}
+
+function planTrimEnd_(s) {
+  return String(s).replace(/[\s,;:(\u2013\u2014-]+$/, "");
 }
 
 // The detail an Itinerary body gives (≤120).
