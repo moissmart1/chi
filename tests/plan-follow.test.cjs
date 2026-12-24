@@ -525,7 +525,7 @@ test("review 1: amounts already paid go whatever else the sentence says; number-
     ["2 adult tickets, US$64.00. Great seats.", "2 adult tickets. Great seats."],
     ["Paid US$100.00 at the box office. Row C.", "Row C."],
     ["Prepaid $85 each. Coats allowed.", "Coats allowed."],
-    ["Total 400 USD for the room. Late checkout.", "Total for the room. Late checkout."],
+    ["Total 400 USD for the room. Late checkout.", "Late checkout."],
     ["Deposit of 575 CAD made. Quiet room.", "Quiet room."],
     ["£40 paid online. Arrive early.", "Arrive early."],
     ["Dinner for two, $120. Window table.", "Dinner for two. Window table."],
@@ -623,7 +623,7 @@ test("review 2-3: scrub leaks: currency before or after the number, any case aft
 test("review 2-4: a paid clause goes, not the sentence: an address, a door price and a locker stay", () => {
   assert.equal(P.planScrub("302 N Fernwood St, West Side, table for two, about $30 each."), "302 N Fernwood St, West Side, table for two, about $30 each.");
   assert.equal(P.planScrub("No deposit needed, $15 cover at the door."), "No deposit needed, $15 cover at the door.");
-  assert.equal(P.planScrub("Total time 2 h; $5 locker."), "Total time 2 h; locker.");
+  assert.equal(P.planScrub("Total time 2 h; $5 locker."), "Total time 2 h.", "a clause left as one word goes (follow-up 1)");
   assert.equal(P.planScrub("302 N Fernwood St, paid US$40 online, window table."), "302 N Fernwood St, window table.");
   assert.equal(P.planScrub("Seats 1,200 strong, $1,200 paid."), "Seats 1,200 strong.");
 });
@@ -653,4 +653,40 @@ test("review 2-5: the two-addresses line reaches the pull's list, and goes when 
   const fixed = await call("syncPlan", {});
   assert.deepEqual(fixed.data.problems, []);
   clean(call);
+});
+
+// ---------- follow-up after version 17 (2026-12-24) ----------
+
+test("follow-up 1: a fee they may still pay keeps its amount; a clause an amount leaves without its noun goes whole", () => {
+  for (const kept of [
+    "Free to cancel until 19:30 Dec 30; later or no-show US$25 per person.",
+    "Free to cancel until 19:30; later or no-show US$25 per person",
+    "Late check-in fee $20.",
+    "Cancellation penalty US$40 a person.",
+    "There is a charge if you are late: $15.",
+  ]) assert.equal(P.planScrub(kept), kept, kept);
+  assert.equal(P.planScrub("Quiet room; US$75 for the suite. Breakfast at 8."), "Quiet room. Breakfast at 8.");
+  assert.equal(P.planScrub("Great view, tickets are US$30 per adult, bring a coat."), "Great view, bring a coat.");
+  assert.equal(P.planScrub("Walk 15 min; $3 coffee on the way."), "Walk 15 min; coffee on the way.");
+});
+
+test("follow-up 2: the backstop: a reference or paid word with a long number, a code after PNR or an amount drops the sentence; fees and door prices stay", () => {
+  for (const gone of [
+    "conf from Hotelco: 778899",
+    "Confirmation sent, number 778899",
+    "PNR from Air Co is ZZ9PLZ",
+    "Order number is in the email: 100000001",
+    "Paid in advance, $64 each",
+    "Paid, about $64",
+    "Booking ref below: 12345678",
+    "Locator for the train is QX7RT2.",
+  ]) assert.equal(P.planScrub(gone + (/[.!?]$/.test(gone) ? "" : ".") + " Arrive early."), "Arrive early.", gone);
+  for (const kept of [
+    "Free to cancel until 19:30; later or no-show US$25 per person",
+    "$16.99 at the door",
+    "US$15 adult; US$10 student with ID at the desk",
+    "Order at the counter, $5 each.",
+    "Deposit paid; no-show fee US$25 per person.",
+    "Confirmation email comes the day before.",
+  ]) assert.equal(P.planScrub(kept), kept, kept);
 });
