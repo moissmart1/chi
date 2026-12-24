@@ -661,7 +661,6 @@ test("follow-up 1: a fee they may still pay keeps its amount; a clause an amount
   for (const kept of [
     "Free to cancel until 19:30 Dec 30; later or no-show US$25 per person.",
     "Free to cancel until 19:30; later or no-show US$25 per person",
-    "Late check-in fee $20.",
     "Cancellation penalty US$40 a person.",
     "There is a charge if you are late: $15.",
   ]) assert.equal(P.planScrub(kept), kept, kept);
@@ -688,5 +687,77 @@ test("follow-up 2: the backstop: a reference or paid word with a long number, a 
     "Order at the counter, $5 each.",
     "Deposit paid; no-show fee US$25 per person.",
     "Confirmation email comes the day before.",
+  ]) assert.equal(P.planScrub(kept), kept, kept);
+});
+
+// ---------- follow-up: a long detail or directions no longer blocks a stop (2026-12-24) ----------
+
+const BAGS = { stop_id: "testplan0006", date: "2026-12-30", time: "10:00", what: "Drop bags: Sample Inn Riverside", notes: "Sample Inn Riverside, 410 N Maplewood Ave, 8 min walk from Pretend/Station. Hotelco conf 11112222" };
+const LUNCH = { stop_id: "testplan0007", date: "2026-12-30", time: "13:30", what: "Lunch: Twin Oaks Grill", notes: "2207 N Cloverleaf Ave, Made-up Park. Booked: table for 2 at 13:30 (moved from 13:00), Tock conf TOCK-R-AB12CD34, no card. Cancel any time before; restaurant asks for 24 h notice. Leave the Glass Museum by 12:20 (45 min door to door, about 25 min to spare). Weekday lunch special until 15:00" };
+const LONG_ITIN = itinerary({
+  "2026-12-30": [
+    "10:00 Drop bags: Sample Inn Riverside - the front desk holds bags from 7:00, ask for the luggage room by the lifts, then coffee across the street at the corner cafe, which opens early, has seats by the window, and sells pastries until they run out",
+    "13:30 Lunch: Twin Oaks Grill - walk 10 min from the Brown Line stop, take the side entrance on the alley because the front door is under repair this month, the host stand is upstairs past the bar, ask for the window booth and the lunch special menu, and leave by 15:00 for the next stop, a short bus ride along the main road towards the lake, where the bus stops at the corner by the park gate and the walk from there takes about 6 min along the path",
+    "",
+    "",
+  ],
+});
+const BAGS_STOP = { id: BAGS.stop_id, date: BAGS.date, time: BAGS.time, title: BAGS.what, place: "", note: "", detail: "Typed by hand into the Sheet: " + "bags go to the luggage room and the desk gives a tag for each one, ".repeat(2), gettingThere: "", fromPlanner: true };
+const LUNCH_STOP = { id: LUNCH.stop_id, date: LUNCH.date, time: LUNCH.time, title: LUNCH.what, place: "", note: "", detail: "", gettingThere: "Typed by hand: " + "take the Brown Line two stops, then walk past the market hall and the old theatre, ".repeat(4), fromPlanner: true };
+
+test("follow-up: a derived detail or directions is cut at a sentence, semicolon or word to fit, with no dangling punctuation; nothing sensible leaves it empty", () => {
+  const d = P.planDetail("First part of the line, which runs on and on past the window seats and the long bar, then turns (towards the back room where");
+  assert.ok(d.length <= 120, d);
+  assert.doesNotMatch(d, /[,;:(\u2013\u2014-]\s*…?$/, d);
+  assert.doesNotMatch(d, /\([^)]*$/, "no open bracket left: " + d);
+  assert.equal(P.planDetail("Short one; " + "x".repeat(130)), "Short one");
+  assert.equal(P.planDetail("y".repeat(130)), "", "one long word: nothing sensible fits");
+  const there = P.planDirections(["Walk 10 min from the station, " + "past the shops and the square, ".repeat(12) + "to the door."]);
+  assert.ok(there.length <= 300 && there.length > 100, there);
+  assert.doesNotMatch(there, /[,;:]\s*…?$/, there);
+});
+
+test("follow-up: the drop-bags and lunch stops take their scrubbed note and place even when a detail or directions would be too long; the list names only that field", async () => {
+  const call = linked({ stops: [BAGS_STOP, LUNCH_STOP], plan: [HEAD, prow(BAGS), prow(LUNCH)], tabs: { Itinerary: LONG_ITIN, Activities: [], Eats: [] } });
+  const r = await call("syncPlan", {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const bags = stored(call, BAGS.stop_id);
+  const lunch = stored(call, LUNCH.stop_id);
+  assert.equal(bags.note, "Sample Inn Riverside, 410 N Maplewood Ave, 8 min walk from Pretend/Station.");
+  assert.equal(bags.place, "Sample Inn Riverside, 410 N Maplewood Ave, Chicago");
+  assert.equal(bags.detail, BAGS_STOP.detail, "the hand-typed detail is left as it was");
+  assert.equal(lunch.note.includes("TOCK-R-AB12CD34"), false);
+  assert.match(lunch.note, /^2207 N Cloverleaf Ave, Made-up Park\. Booked: table for 2 at 13:30 \(moved from 13:00\), no card\./);
+  assert.equal(lunch.place, "Twin Oaks Grill, 2207 N Cloverleaf Ave, Chicago");
+  assert.equal(lunch.getting_there, LUNCH_STOP.gettingThere, "the hand-typed directions are left as they were");
+  assert.ok(lunch.detail.length > 0 && lunch.detail.length <= 120, lunch.detail);
+  for (const s of [bags, lunch]) for (const k of Object.keys(s)) assert.equal(String(s[k]).includes("11112222"), false, k);
+  const lines = r.data.problems.map((p) => [p.id, p.message]);
+  assert.deepEqual(lines, [
+    [BAGS.stop_id, "Keep the detail under 120 letters. Only that was left as it was."],
+    [LUNCH.stop_id, "Keep the directions under 300 letters. Only that was left as it was."],
+  ]);
+  clean(call);
+});
+
+test("follow-up review: per person, a person, fee and late alone do not keep a paid price; no-show, cancel, penalty and charge if do", () => {
+  for (const [given, amount] of [
+    ["Tasting menu US$200 per person, prepaid.", "200"],
+    ["US$200 per person, card charged Dec 2.", "200"],
+    ["Tickets US$64 a person.", "64"],
+    ["2 tickets, US$32 per person.", "32"],
+    ["Late checkout US$50, already paid.", "50"],
+    ["Booking fee US$12.40.", "12.40"],
+    ["Late check-in fee $20.", "20"],
+  ]) {
+    const got = P.planScrub(given + " Arrive early.");
+    assert.equal(got.includes(amount), false, given + " -> " + got);
+    assert.match(got, /Arrive early\.$/, given);
+  }
+  for (const kept of [
+    "Free to cancel until 19:30 Dec 30; later or no-show US$25 per person.",
+    "Cancellation penalty US$40 a person.",
+    "$16.99 at the door.",
+    "US$15 adult; US$10 student with ID at the desk.",
   ]) assert.equal(P.planScrub(kept), kept, kept);
 });
