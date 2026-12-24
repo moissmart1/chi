@@ -393,12 +393,14 @@ test("each kind of change lands once, logged via the planner in the first person
   const first = await call("syncPlan", {}, "Izzah");
   assert.deepEqual(counts(first.data), [0, 0, 0, 0, 3, 0]);
   assert.deepEqual(others(stored(call, FULL.id)), full, "adoption: the app's own columns are byte-identical");
+  // The rename is a change of case only, which is no rename for R2 (2026-12-24):
+  // a real rename clears the app's own place and directions (tests/plan-follow.test.cjs).
   const steps = [
-    ["change", [{ ...MUSEUM, time: "11:30", what: "Corner museum, east wing" }, PIER, SHOW], [0, 1, 0, 0, 0, 2], "edit", "renamed Corner museum to Corner museum, east wing"],
-    ["move", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner museum, east wing" }, PIER, SHOW], [0, 1, 0, 0, 0, 2], "edit", "moved Corner museum, east wing to Thu Dec 31 11:30"],
-    ["add", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner museum, east wing" }, PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [1, 0, 0, 0, 0, 3], "add", "added Breakfast counter to Sun Dec 27"],
-    ["removal", [PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [0, 0, 1, 0, 0, 3], "delete", "removed Corner museum, east wing from Thu Dec 31"],
-    ["return", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner museum, east wing" }, PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [0, 0, 0, 1, 0, 3], "restore", "put back Corner museum, east wing on Thu Dec 31"],
+    ["change", [{ ...MUSEUM, time: "11:30", what: "Corner Museum" }, PIER, SHOW], [0, 1, 0, 0, 0, 2], "edit", "renamed Corner museum to Corner Museum"],
+    ["move", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner Museum" }, PIER, SHOW], [0, 1, 0, 0, 0, 2], "edit", "moved Corner Museum to Thu Dec 31 11:30"],
+    ["add", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner Museum" }, PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [1, 0, 0, 0, 0, 3], "add", "added Breakfast counter to Sun Dec 27"],
+    ["removal", [PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [0, 0, 1, 0, 0, 3], "delete", "removed Corner Museum from Thu Dec 31"],
+    ["return", [{ ...MUSEUM, date: "2026-12-31", time: "11:30", what: "Corner Museum" }, PIER, SHOW, { stop_id: "teststop0009", date: "Dec 27", time: "9:00 am", what: "Breakfast counter" }], [0, 0, 0, 1, 0, 3], "restore", "put back Corner Museum on Thu Dec 31"],
   ];
   for (const [name, rows, want, action, summary] of steps) {
     later(call, 20);
@@ -417,7 +419,7 @@ test("each kind of change lands once, logged via the planner in the first person
     assert.deepEqual(counts((await call("syncPlan", {})).data).slice(0, 5), [0, 0, 0, 0, 0], name + " twice");
   }
   const museum = (await loadStops(call)).find((s) => s.id === FULL.id);
-  assert.deepEqual([museum.date, museum.time, museum.title, museum.deleted, museum.fromPlanner, museum.movedFrom], ["2026-12-31", "11:30", "Corner museum, east wing", false, true, "2026-12-28"]);
+  assert.deepEqual([museum.date, museum.time, museum.title, museum.deleted, museum.fromPlanner, museum.movedFrom], ["2026-12-31", "11:30", "Corner Museum", false, true, "2026-12-28"]);
   const added = (await loadStops(call)).find((s) => s.id === "teststop0009");
   assert.deepEqual([added.date, added.time, added.title, added.fromPlanner, added.detail, added.photo], ["2026-12-27", "09:00", "Breakfast counter", true, "", ""]);
   // History: each planner line says so and has no Undo.
@@ -505,11 +507,13 @@ test("overlapping reads: a read that began before another landed pull's read end
   call.fake.world.plannerTab_ = (tab) => {
     const rows = read(tab);
     tick++;
-    call.at.now = new Date(Date.parse(clock) + tick * 500).toISOString(); // the reads take a second
+    call.at.now = new Date(Date.parse(clock) + tick * 500).toISOString(); // each read takes half a second
     return rows;
   };
   assert.equal((await call("syncPlan", {})).data.changed, 1);
-  assert.equal(call.fake.props.PLAN_READ_AT, new Date(Date.parse(clock) + 1000).toISOString(), "the end of its reads");
+  // Plan, Tickets, Itinerary, Activities and Eats (2026-12-24): the end of the last of them.
+  assert.equal(tick, 5);
+  assert.equal(call.fake.props.PLAN_READ_AT, new Date(Date.parse(clock) + tick * 500).toISOString(), "the end of its reads");
   call.fake.world.plannerTab_ = read;
   clean(call);
 });
@@ -740,8 +744,8 @@ test("planDiff: for the check key and the first person on their own link only; i
   const d = asCheck.data;
   assert.deepEqual(d.adds, [{ id: "teststop0009", row: 4, date: "2026-12-27", time: "09:00", title: "Breakfast counter", booked: false, fixed: true }]);
   assert.deepEqual(d.edits, [
-    { id: "teststop0001", row: 2, title: "Corner museum", action: "edit", changes: { date: ["2026-12-28", "2026-12-29"], time: ["10:00", "11:00"] } },
-    { id: "teststop0005", row: 5, title: "Gone stop", action: "restore", changes: { deleted: [true, false] } },
+    { id: "teststop0001", row: 2, title: "Corner museum", action: "edit", changes: { date: ["2026-12-28", "2026-12-29"], time: ["10:00", "11:00"] }, filled: [] },
+    { id: "teststop0005", row: 5, title: "Gone stop", action: "restore", changes: { deleted: [true, false] }, filled: [] },
   ]);
   assert.deepEqual(d.removals, [{ id: "teststop0003", date: "2026-12-30", time: "19:30", title: "Late show" }]);
   assert.deepEqual(d.onlyInApp, [{ id: "teststop0004", date: "2026-12-28", time: "", title: "Our own extra" }]);
