@@ -1544,7 +1544,9 @@ function updateStop_(args, ctx) {
 // A day's answer more than LOCATE_NEAR_M_ from every other located day and
 // stay is another place of that name too (chi#30), and a day also asks
 // "<city>, Chicago". A stop whose place the planner wrote ("<venue>,
-// <address>, Chicago", 2026-12-24 R5) asks that place alone first.
+// <address>, Chicago", 2026-12-24 R5) asks that place alone first. A stop in
+// its own zone (Stops.tz, the home airport) asks its place alone and refuses
+// an answer near the trip's days and stays (2026-12-24, its pin was River North).
 // opts.tick (the planner timer, tickPlanner): a row that has had every one of
 // its forms tried today waits for tomorrow, so the timer never spends the
 // geocoder's day on rows nothing can find.
@@ -1560,6 +1562,13 @@ function locateNearTrip_(p, date, dayAt, stayAt) {
   var refs = stayAt.slice();
   Object.keys(dayAt).forEach(function (d) { if (d !== date) refs.push(dayAt[d]); });
   if (!refs.length) return true;
+  return refs.some(function (q) { return metresBetween_(p, q) <= LOCATE_NEAR_M_; });
+}
+
+// Whether a point is within LOCATE_NEAR_M_ of any located day or stay.
+function locateNearAny_(p, dayAt, stayAt) {
+  var refs = stayAt.slice();
+  Object.keys(dayAt).forEach(function (d) { refs.push(dayAt[d]); });
   return refs.some(function (q) { return metresBetween_(p, q) <= LOCATE_NEAR_M_; });
 }
 
@@ -1617,9 +1626,13 @@ function locate_(opts) {
     var city = cityOf[cellDate_(r.date)] || "";
     var place = placeText(r.place);
     var whole = cellText_(r.planner) === "yes" && place.slice(-(TRIP_CITY_.length + 2)) === ", " + TRIP_CITY_ ? place : "";
+    // A stop in its own zone is in another city (the home airport): its place
+    // alone, never with the day's city (which is the trip's), and no title.
+    var zone = dayZone_(r.tz);
+    var away = zone !== "" && zone !== TRIP_TZ_;
     rows.push({
-      key: "stop:" + id, tab: "Stops", col: "id", ref: id, pin: pointFromLink(cellText_(r.place)), on: cellDate_(r.date),
-      queries: clean([whole, place ? place + " " + city : "", cellText_(r.title).trim() + " " + city]),
+      key: "stop:" + id, tab: "Stops", col: "id", ref: id, pin: pointFromLink(cellText_(r.place)), on: away ? "" : cellDate_(r.date), away: away,
+      queries: away ? clean([place]) : clean([whole, place ? place + " " + city : "", cellText_(r.title).trim() + " " + city]),
     });
   });
   // Keep only rows still waiting; untried first (in sheet order), then the longest ago.
@@ -1667,6 +1680,8 @@ function locate_(opts) {
       if (p && row.on && dayAt[row.on] && !(metresBetween_(p, dayAt[row.on]) <= LOCATE_NEAR_M_)) p = null;
       // So is a day's far from every other located day and stay (chi#30).
       if (p && row.day && !locateNearTrip_(p, row.day, dayAt, stayAt)) p = null;
+      // And an away stop's answer near the trip (a day or a stay) is the trip's city, not its own.
+      if (p && row.away && locateNearAny_(p, dayAt, stayAt)) p = null;
     }
     if (!p) {
       missing++;
