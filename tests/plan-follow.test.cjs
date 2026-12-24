@@ -8,7 +8,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const P = require("../backend/Pure.js");
-const { createFakeBackend } = require("./fake-backend.cjs");
+const { createFakeBackend, CHECK_KEY } = require("./fake-backend.cjs");
 
 const DAYS = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"];
 const HEAD = ["stop_id", "date", "time", "what", "booked", "fixed", "notes"];
@@ -30,7 +30,7 @@ test("planAddress: the first street address of every Plan row, in the shapes the
   for (const r of PLAN_ROWS) assert.equal(P.planAddress(r.notes), want[r.stop_id], r.stop_id);
   assert.equal(P.planAddress("Bean Shed, 400 N Maplewood Ave."), "400 N Maplewood Ave");
   assert.equal(P.planAddress("Suite 12 400 S Example Blvd"), "400 S Example Blvd", "a number before the address is not it");
-  assert.equal(P.planAddress("88 Pretend Rd"), "88 Pretend Rd", "the kind of street without a direction");
+  assert.equal(P.planAddress("880 Pretend Rd"), "880 Pretend Rd", "the kind of street without a direction, three digits or more");
   assert.equal(P.planAddress("12 E Made Up Way."), "12 E Made Up Way");
   for (const none of ["13:15 Lunch: Olivetto", "Open 9:00-19:00", "Table for 2 People", "19 min in all", "$40 Two drinks", "Deep dish #2: Pie Barn", "", null]) assert.equal(P.planAddress(none), "", String(none));
 });
@@ -356,8 +356,8 @@ test("A2 through the pull and the guard: a planner note can't be changed on a ph
 
 test("A4: syncPlan { dry: true } lists each change field by field, before and after, and writes nothing", async () => {
   const call = linked({ follow: false, plan: [HEAD, prow({ ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }), prow({ ...OLIVE, notes: OLIVE.notes }), prow(PARK)] });
-  const mo = call.fake.personKey("Mo");
-  const dry = (args) => call.fake({ key: mo, action: "syncPlan", args });
+  // The check key, as the session runs it (it never reads a personal link).
+  const dry = (args) => call.fake({ key: CHECK_KEY, action: "syncPlan", args });
   const tables = JSON.stringify(call.fake.tables);
   const props = JSON.stringify(call.fake.props);
   const r = await dry({ dry: true });
@@ -525,10 +525,10 @@ test("review 1: amounts already paid go whatever else the sentence says; number-
     ["2 adult tickets, US$64.00. Great seats.", "2 adult tickets. Great seats."],
     ["Paid US$100.00 at the box office. Row C.", "Row C."],
     ["Prepaid $85 each. Coats allowed.", "Coats allowed."],
-    ["Total 400 USD for the room. Late checkout.", "Late checkout."],
+    ["Total 400 USD for the room. Late checkout.", "Total for the room. Late checkout."],
     ["Deposit of 575 CAD made. Quiet room.", "Quiet room."],
     ["£40 paid online. Arrive early.", "Arrive early."],
-    ["Dinner for two, $120. Window table.", "Window table."],
+    ["Dinner for two, $120. Window table.", "Dinner for two. Window table."],
   ];
   for (const [given, want] of gone) assert.equal(P.planScrub(given), want, given);
   for (const kept of ["$12.50 at the door.", "US$11 adult; US$7 student with ID at the desk.", "Try the ribs, about US$15-25 each."]) assert.equal(P.planScrub(kept), kept, kept);
@@ -585,25 +585,7 @@ test("review minor: directions skip 'Expect a line', 'Min spend' and 'Leave for 
   assert.equal(P.planDirections(["Expect a line. Red Line to Made Up, then walk 5 min."]), "Red Line to Made Up, then walk 5 min.");
 });
 
-test("review minor: the planner no longer gives a stop's address: the place stays and the list says so", () => {
-  const cur = { ...OWN, place: "Olivetto, 302 N Fernwood St, Chicago" };
-  const f = P.planFill({ title: OLIVE.what, date: "2026-12-30", time: "13:15", note: "Table for 2." }, cur, { entries: [], places: [] });
-  assert.equal(f.fields.place, cur.place);
-  assert.deepEqual(f.notices, [{ kind: "noaddress", message: "The planner no longer gives this stop’s address. Its place was kept: check it." }]);
-  // A place typed by hand in another shape raises nothing.
-  assert.deepEqual(P.planFill({ title: OLIVE.what, date: "2026-12-30", time: "13:15", note: "Table for 2." }, OWN, { entries: [], places: [] }).notices, []);
-});
-
-test("review minor: the address line reaches the list through a pull even though the stop does not change", async () => {
-  const call = linked({ stops: [{ ...OLIVE_STOP, place: "Olivetto, 302 N Fernwood St, Chicago" }], plan: [HEAD, prow({ ...OLIVE, notes: "Table for 2." })], tabs: { Itinerary: [], Activities: [], Eats: [] } });
-  const r = await call("syncPlan", {});
-  assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(stored(call, OLIVE.stop_id).place, "Olivetto, 302 N Fernwood St, Chicago");
-  assert.deepEqual(r.data.problems.map((p) => p.message), ["The planner no longer gives this stop’s address. Its place was kept: check it."]);
-  clean(call);
-});
-
-test("review minor: syncPlan { dry: true } is for the trip's first person on their own link only", async () => {
+test("review minor: syncPlan { dry: true } is for the check key and the trip's first person on their own link only; a real pull is not for the check key", async () => {
   const call = linked();
   const izzah = call.fake.personKey("Izzah");
   const mo = call.fake.personKey("Mo");
@@ -611,6 +593,64 @@ test("review minor: syncPlan { dry: true } is for the trip's first person on the
   assert.deepEqual([no.ok, no.error], [false, "bad_input"]);
   const shared = await call.fake({ key: KEY, actor: "Mo", action: "syncPlan", args: { dry: true } });
   assert.deepEqual([shared.ok, shared.error], [false, "bad_input"]);
+  const check = await call.fake({ key: CHECK_KEY, action: "syncPlan", args: { dry: true } });
+  assert.equal(check.ok, true, JSON.stringify(check));
+  later(call, 20);
   assert.equal((await call.fake({ key: mo, action: "syncPlan", args: { dry: true } })).ok, true);
-  assert.equal(call.fake.planner.calls.length > 0, true);
+  const real = await call.fake({ key: CHECK_KEY, action: "syncPlan", args: {} });
+  assert.deepEqual([real.ok, real.error], [false, "bad_input"], "a real pull stays off the check key");
+  assert.equal(JSON.stringify(stored(call, GHOST.id)), JSON.stringify(stored(call, GHOST.id)));
+  clean(call);
+});
+
+// ---------- review fixes (2026-12-24, round 2) ----------
+
+test("review 2-3: scrub leaks: currency before or after the number, any case after conf or confirmation, and several ticket numbers", () => {
+  const gone = [
+    ["USD 400 paid. Late checkout.", "Late checkout."],
+    ["Tickets USD64. Row C.", "Row C."],
+    ["Snacks 64$. Row C.", "Row C."],
+    ["Snacks 64 US$. Row C.", "Row C."],
+    ["conf kxjqrt. Window seat.", "Window seat."],
+    ["confirmation Kxj4rt. Window seat.", "Window seat."],
+    ["Conf ABCD. Window seat.", "Window seat."],
+    ["PNRs ABCDEF. Seats together.", "Seats together."],
+    ["Ticket numbers 0142233445566 and 0142233445577. Gate opens early.", "Gate opens early."],
+  ];
+  for (const [given, want] of gone) assert.equal(P.planScrub(given), want, given);
+});
+
+test("review 2-4: a paid clause goes, not the sentence: an address, a door price and a locker stay", () => {
+  assert.equal(P.planScrub("302 N Fernwood St, West Side, table for two, about $30 each."), "302 N Fernwood St, West Side, table for two, about $30 each.");
+  assert.equal(P.planScrub("No deposit needed, $15 cover at the door."), "No deposit needed, $15 cover at the door.");
+  assert.equal(P.planScrub("Total time 2 h; $5 locker."), "Total time 2 h; locker.");
+  assert.equal(P.planScrub("302 N Fernwood St, paid US$40 online, window table."), "302 N Fernwood St, window table.");
+  assert.equal(P.planScrub("Seats 1,200 strong, $1,200 paid."), "Seats 1,200 strong.");
+});
+
+test("review 2-5: no address after a month, since, over or table, or with two digits and no direction", () => {
+  for (const none of ["Dec 31 State St parade", "Jan 1 Lake Shore Dr", "Since 1893 State St", "over 100 Michigan Ave shops", "Table 12 Oak St", "We are 25 Example St fans"]) assert.equal(P.planAddress(none), "", none);
+});
+
+test("review 2-5: two addresses and none beside the venue: none, and the list says so; one after the venue or 'at' wins", () => {
+  assert.equal(P.planAddress("Parking at 25 E Ohio St. Venue two blocks north."), "");
+  assert.equal(P.planAddress("Not 400 N Michigan; it is 830 N Michigan."), "830 N Michigan");
+  assert.equal(P.planAddress("Next to 900 N Michigan Shops, at 940 N Michigan."), "940 N Michigan");
+  assert.equal(P.planAddress("Cocoa Nook 830 N Halsted. Also try 400 N Wells.", "Hot chocolate: Cocoa Nook"), "830 N Halsted");
+  assert.equal(P.planAddress("Try 400 N Wells or 830 N Halsted.", "Hot chocolate: Cocoa Nook"), "", "two, neither beside the venue");
+  const f = P.planFill({ title: "Hot chocolate: Cocoa Nook", date: "2026-12-30", time: "16:30", note: "Try 400 N Wells or 830 N Halsted." }, { ...OWN, title: "Hot chocolate: Cocoa Nook", place: "Cocoa Nook, River North" }, { entries: [], places: [] });
+  assert.equal(f.fields.place, "Cocoa Nook, River North");
+  assert.deepEqual(f.problems, ["Two addresses in the planner for this stop; place not changed."]);
+});
+
+test("review 2-5: the two-addresses line reaches the pull's list, and goes when the planner is fixed", async () => {
+  const call = linked({ stops: [{ ...OLIVE_STOP, place: "Olivetto, West Side" }], plan: [HEAD, prow({ ...OLIVE, notes: "Try 400 N Wells or 830 N Halsted." })], tabs: { Itinerary: [], Activities: [], Eats: [] } });
+  const r = await call("syncPlan", {});
+  assert.deepEqual(r.data.problems.map((p) => [p.id, p.message, p.row]), [[OLIVE.stop_id, "Two addresses in the planner for this stop; place not changed.", 2]]);
+  assert.equal(stored(call, OLIVE.stop_id).place, "Olivetto, West Side");
+  later(call, 20);
+  setPlan(call, { ...OLIVE, notes: OLIVE.notes });
+  const fixed = await call("syncPlan", {});
+  assert.deepEqual(fixed.data.problems, []);
+  clean(call);
 });

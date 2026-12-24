@@ -323,7 +323,9 @@ function dispatch_(body, holder, pre) {
   if (holder.kind === "viewer" && VIEWER_ACTIONS_.indexOf(action) === -1) return err_("bad_input", MSG_.viewOnly);
   var args = body.args === undefined || body.args === null ? {} : body.args;
   if (!isObj_(args)) return err_("bad_input", MSG_.badRequest);
-  if (holder.kind === "check" && CHECK_ACTIONS_.indexOf(action) === -1) return err_("bad_input", MSG_.checkOnly);
+  // The check key may also ask for the plan's dry run (syncPlan { dry: true }),
+  // which reads only, as planDiff; a real pull stays refused.
+  if (holder.kind === "check" && CHECK_ACTIONS_.indexOf(action) === -1 && !(action === "syncPlan" && args.dry === true)) return err_("bad_input", MSG_.checkOnly);
   if (holder.kind === "claude" && CLAUDE_ACTIONS_.indexOf(action) === -1) return err_("bad_input", MSG_.badAction);
   // The Photo Desk (Photos.js): no lock, no Log, no rev moved, never the trip Sheet.
   if (PHOTO_ACTIONS_.indexOf(action) !== -1) return photoAction_(action, args, holder, pre);
@@ -384,6 +386,12 @@ function dispatch_(body, holder, pre) {
     var diffOwner = peopleNames_()[0];
     if (holder.kind !== "check" && !(holder.kind === "person" && holder.name === diffOwner)) return err_("bad_input", MSG_.planDiffOwnerOnly.replace("{owner}", diffOwner || "the trip’s organiser"));
     return planDiff_();
+  }
+  // The follow dry run (syncPlan { dry: true }) on the check key: read only,
+  // as planDiff. The organiser on their own link reaches it through syncPlan_.
+  if (action === "syncPlan" && holder.kind === "check") {
+    if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
+    return planDry_({ names: peopleNames_() });
   }
   if (action === "planDiffs") {
     if (!ownerOnly_(holder)) return err_("bad_input", "Only the organiser on their own link can take changes from the planner.");
@@ -3601,7 +3609,8 @@ function syncPlan_(args, ctx) {
   if (args.auto !== undefined && typeof args.auto !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (args.dry !== undefined && typeof args.dry !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
-  // The dry run shows values: the trip's first person on their own link only, as planDiff.
+  // The dry run shows values: the check key (dispatch_) and the trip's first
+  // person on their own link only, as planDiff.
   if (args.dry === true) return ctx.owner === true ? planDry_(ctx) : err_("bad_input", MSG_.planDiffOwnerOnly.replace("{owner}", ctx.names[0] || "the trip’s organiser"));
   if (!planFollow_()) return planZero_({ off: true, skipped: true });
   if (!hasColumn_("Stops", "moved_from") || !hasColumn_("Stops", "note_planner")) return err_("needs_migrate", MSG_.needsMigrate);
