@@ -452,7 +452,7 @@ function dispatch_(body, holder, pre) {
   var via = holder.kind === "claude" ? "claude" : "app";
   var ctx = { actor: actor, via: via, names: names, holder: holder.kind };
   // The trip's first person on their own key: only they may tie a picture to the planner's list (addTicket).
-  if (action === "addTicket") ctx.owner = ownerOnly_(holder);
+  if (action === "addTicket" || action === "syncPlan") ctx.owner = ownerOnly_(holder);
   // Reads the planner first, then takes the lock itself.
   if (action === "syncPayments") return syncPayments_(args, ctx);
   if (action === "syncTodos") return syncTodos_(args, ctx);
@@ -3601,7 +3601,8 @@ function syncPlan_(args, ctx) {
   if (args.auto !== undefined && typeof args.auto !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (args.dry !== undefined && typeof args.dry !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
-  if (args.dry === true) return planDry_(ctx);
+  // The dry run shows values: the trip's first person on their own link only, as planDiff.
+  if (args.dry === true) return ctx.owner === true ? planDry_(ctx) : err_("bad_input", MSG_.planDiffOwnerOnly.replace("{owner}", ctx.names[0] || "the trip’s organiser"));
   if (!planFollow_()) return planZero_({ off: true, skipped: true });
   if (!hasColumn_("Stops", "moved_from") || !hasColumn_("Stops", "note_planner")) return err_("needs_migrate", MSG_.needsMigrate);
   // The gaps count from the last pull, or the last read that failed
@@ -3748,6 +3749,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     out.removed++;
     appendLog_(who, "delete", "stop", job.id, summarize("delete", "stop", before, after), before, after);
     removed[job.id] = true;
+  });
+  (jobs.sameNotices || []).forEach(function (j) {
+    j.notices.forEach(function (n) { fresh.push({ id: j.id, kind: n.kind, message: n.message, what: j.what, at: at }); });
   });
   if (src) {
     // The list's lines from this and earlier pulls (PLAN_NOTICES), for stops

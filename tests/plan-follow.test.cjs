@@ -16,19 +16,19 @@ const prow = (o) => HEAD.map((h) => (o[h] === undefined ? "" : o[h]));
 
 // ---------- the Plan tab rows, shaped like the real ones ----------
 
-const COCOA = { stop_id: "testplan0001", date: "2026-12-30", time: "16:30", what: "Hot chocolate: Cocoa Nook", notes: "830 N Maplewood, on the shopping street. Open 9:00-19:00. Backup: Bean Shed, 400 N Maplewood. Leave for the arena by 17:45" };
+const COCOA = { stop_id: "testplan0001", date: "2026-12-30", time: "16:30", what: "Hot chocolate: Cocoa Nook", notes: "830 N Maplewood Ave, on the shopping street. Open 9:00-19:00. Backup: Bean Shed, 400 N Maplewood Ave. Leave for the arena by 17:45" };
 const OLIVE = { stop_id: "testplan0002", date: "2026-12-30", time: "13:15", what: "Lunch: Olivetto", booked: "yes", fixed: "yes", notes: "302 N Fernwood St, West Side. Table for 2. Leave the glasshouse by 12:30 (19 min in all, Green Line to Pretend)" };
 const DEEP = { stop_id: "testplan0003", date: "2026-12-29", time: "19:00", what: "Deep dish #2: Pie Barn - the big one", notes: "2207 N Cloverleaf Ave. Order at the counter." };
-const PARK = { stop_id: "testplan0004", date: "2026-12-28", time: "10:00", what: "Option: Lakeside walk", notes: "1655 N Sedgefield" };
+const PARK = { stop_id: "testplan0004", date: "2026-12-28", time: "10:00", what: "Option: Lakeside walk", notes: "1655 N Sheffield" };
 const BARE = { stop_id: "testplan0005", date: "2026-12-27", time: "09:00", what: "Breakfast counter", notes: "Party of 4 People. Quick bite." };
 const PLAN_ROWS = [COCOA, OLIVE, DEEP, PARK, BARE];
 
 // ---------- addresses and venues (R3) ----------
 
 test("planAddress: the first street address of every Plan row, in the shapes the planner writes", () => {
-  const want = { testplan0001: "830 N Maplewood", testplan0002: "302 N Fernwood St", testplan0003: "2207 N Cloverleaf Ave", testplan0004: "1655 N Sedgefield", testplan0005: "" };
+  const want = { testplan0001: "830 N Maplewood Ave", testplan0002: "302 N Fernwood St", testplan0003: "2207 N Cloverleaf Ave", testplan0004: "1655 N Sheffield", testplan0005: "" };
   for (const r of PLAN_ROWS) assert.equal(P.planAddress(r.notes), want[r.stop_id], r.stop_id);
-  assert.equal(P.planAddress("Backup: Bean Shed, 400 N Maplewood."), "400 N Maplewood");
+  assert.equal(P.planAddress("Bean Shed, 400 N Maplewood Ave."), "400 N Maplewood Ave");
   assert.equal(P.planAddress("Suite 12 400 S Example Blvd"), "400 S Example Blvd", "a number before the address is not it");
   assert.equal(P.planAddress("88 Pretend Rd"), "88 Pretend Rd", "the kind of street without a direction");
   assert.equal(P.planAddress("12 E Made Up Way."), "12 E Made Up Way");
@@ -42,7 +42,7 @@ test("planVenue: a title less its Word(s): prefix, its trailing ' - …' and its
   assert.equal(P.planVenue(PARK.what), "Lakeside walk");
   assert.equal(P.planVenue("Dinner: Spot [BOOKED]"), "Spot");
   assert.equal(P.planVenue("Plain stop"), "Plain stop");
-  assert.equal(P.planPlace(COCOA.what, P.planAddress(COCOA.notes)), "Cocoa Nook, 830 N Maplewood, Chicago");
+  assert.equal(P.planPlace(COCOA.what, P.planAddress(COCOA.notes)), "Cocoa Nook, 830 N Maplewood Ave, Chicago");
   assert.equal(P.planPlace(OLIVE.what, P.planAddress(OLIVE.notes)), "Olivetto, 302 N Fernwood St, Chicago");
   assert.equal(P.planPlace(BARE.what, ""), "");
   assert.ok(P.planPlace("x".repeat(80), "1 N Long St").length <= 200);
@@ -142,7 +142,7 @@ test("planEntryBody, planDetail and planDirections: the text less time and title
   assert.equal(P.planDetail("First part is long " + "x".repeat(90) + "; second part. Next."), "First part is long " + "x".repeat(90));
   assert.equal(P.planDirections([OLIVE.notes, body]), "Leave the glasshouse by 12:30 (19 min in all, Green Line to Pretend)");
   assert.equal(P.planDirections(["Table for 2.", body]), "Leave the glasshouse by 12:30 (Green Line to Pretend, 19 min in all).");
-  assert.equal(P.planDirections([COCOA.notes]), "Leave for the arena by 17:45");
+  assert.equal(P.planDirections([COCOA.notes]), "", "\"Leave for the arena by\" is the way to the next stop, not to this one");
   assert.equal(P.planDirections(["Open late. Great cocoa."]), "");
   assert.ok(P.planDirections(["Take the bus. ".repeat(40)]).length <= 300);
 });
@@ -163,7 +163,8 @@ test("planPlacesFromRows: columns found by name in either tab's header row, note
   assert.equal(P.planPlaceFor(all, "2026-12-28", PARK.what).name, "Lakeside walk");
   assert.equal(P.planPlaceFor(all, "2026-12-29", DEEP.what).name, "Pie Barn");
   assert.equal(P.planPlaceFor(all, "2026-12-30", DEEP.what), null, "another day's row is not this stop's");
-  assert.equal(P.planPlaceFor(all, "2026-12-31", "Visit: Glass museum annex").name, "Glass museum");
+  assert.equal(P.planPlaceFor(all, "2026-12-31", "Visit: Glass museum annex"), null, "a name inside the title on no shared day is not enough");
+  assert.equal(P.planPlaceFor(all, "2026-12-31", "Visit: Glass museum").name, "Glass museum", "the name is the venue");
   assert.deepEqual(P.planPlacesFromRows([["nothing"]], DAYS), []);
 });
 
@@ -309,7 +310,7 @@ test("new stops come in with the planner's note, place, detail, directions and l
   const r = await call("syncPlan", {});
   assert.equal(r.ok, true, JSON.stringify(r));
   const park = stored(call, PARK.stop_id);
-  assert.deepEqual([park.title, park.place, park.note, park.link, park.note_planner, park.planner], [PARK.what, "Lakeside walk, 1655 N Sedgefield, Chicago", "1655 N Sedgefield", "https://example.test/lake", "yes", "yes"]);
+  assert.deepEqual([park.title, park.place, park.note, park.link, park.note_planner, park.planner], [PARK.what, "Lakeside walk, 1655 N Sheffield, Chicago", "1655 N Sheffield", "https://example.test/lake", "yes", "yes"]);
   assert.equal(park.detail, "along the shore path. Bus 146 back, 20 min.");
   assert.equal(park.getting_there, "Bus 146 back, 20 min.");
   const deep = stored(call, DEEP.stop_id);
@@ -355,9 +356,11 @@ test("A2 through the pull and the guard: a planner note can't be changed on a ph
 
 test("A4: syncPlan { dry: true } lists each change field by field, before and after, and writes nothing", async () => {
   const call = linked({ follow: false, plan: [HEAD, prow({ ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }), prow({ ...OLIVE, notes: OLIVE.notes }), prow(PARK)] });
+  const mo = call.fake.personKey("Mo");
+  const dry = (args) => call.fake({ key: mo, action: "syncPlan", args });
   const tables = JSON.stringify(call.fake.tables);
   const props = JSON.stringify(call.fake.props);
-  const r = await call("syncPlan", { dry: true });
+  const r = await dry({ dry: true });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(JSON.stringify(call.fake.tables), tables, "no table changed");
   const { PLAN_DRY_AT, ...rest } = call.fake.props;
@@ -376,9 +379,9 @@ test("A4: syncPlan { dry: true } lists each change field by field, before and af
   assert.deepEqual(olive.changes.place, ["", "Olivetto, 302 N Fernwood St, Chicago"]);
   assert.deepEqual(olive.changes.noteFromPlanner, [false, true]);
   assert.equal(olive.changes.detail, undefined, "hand detail kept");
-  assert.deepEqual(d.adds.map((a) => [a.id, a.fields.place]), [[PARK.stop_id, "Lakeside walk, 1655 N Sedgefield, Chicago"]]);
-  assert.equal((await call("syncPlan", { dry: true })).error, "too_soon");
-  assert.equal((await call("syncPlan", { dry: "yes" })).error, "bad_input");
+  assert.deepEqual(d.adds.map((a) => [a.id, a.fields.place]), [[PARK.stop_id, "Lakeside walk, 1655 N Sheffield, Chicago"]]);
+  assert.equal((await dry({ dry: true })).error, "too_soon");
+  assert.equal((await dry({ dry: "yes" })).error, "bad_input");
   later(call, 20);
   // Then the pull does what it said.
   call.fake.props.PLAN_FOLLOW = "on";
@@ -497,4 +500,117 @@ test("locate: a day's answer far from every other located day and the stay is re
   assert.equal(two.data.found, 1);
   assert.equal(dec31().lat, "41.887");
   assert.deepEqual(asked, ["Downtown / Riverfront", "Downtown / Riverfront, Chicago"]);
+});
+
+// ---------- review fixes (2026-12-24, round 1) ----------
+
+test("review 1: planScrub removes every reference shape, on the next line too, and in a link; 'Order deep-dish pizza' stays", () => {
+  const gone = [
+    ["Skyway conf KXJQRT. Window seat.", "Window seat."],
+    ["Confirmation number is 12345678. Bring ID.", "Bring ID."],
+    ["Confirmation: 12 345 678. Doors at 7.", "Doors at 7."],
+    ["Booking ID 99887766. Two beds.", "Two beds."],
+    ["PNR ABC123. Seats together.", "Seats together."],
+    ["Ticket 0142233445566. Gate opens early.", "Gate opens early."],
+    ["Record locator QWERTY. Bags checked.", "Bags checked."],
+    ["Confirmation number:\n12345678\nWindow table.", "Window table."],
+    ["Manage at https://book.example.test/r?conf=123456&lang=en now.", "Manage at https://book.example.test/r?lang=en now."],
+  ];
+  for (const [given, want] of gone) assert.equal(P.planScrub(given), want, given);
+  for (const kept of ["Order deep-dish pizza.", "Order at the counter.", "Booking required.", "Ticket counter on the left."]) assert.equal(P.planScrub(kept), kept, kept);
+});
+
+test("review 1: amounts already paid go whatever else the sentence says; number-then-currency too; door and desk prices stay", () => {
+  const gone = [
+    ["2 adult tickets, US$64.00. Great seats.", "2 adult tickets. Great seats."],
+    ["Paid US$100.00 at the box office. Row C.", "Row C."],
+    ["Prepaid $85 each. Coats allowed.", "Coats allowed."],
+    ["Total 400 USD for the room. Late checkout.", "Late checkout."],
+    ["Deposit of 575 CAD made. Quiet room.", "Quiet room."],
+    ["£40 paid online. Arrive early.", "Arrive early."],
+    ["Dinner for two, $120. Window table.", "Window table."],
+  ];
+  for (const [given, want] of gone) assert.equal(P.planScrub(given), want, given);
+  for (const kept of ["$12.50 at the door.", "US$11 adult; US$7 student with ID at the desk.", "Try the ribs, about US$15-25 each."]) assert.equal(P.planScrub(kept), kept, kept);
+});
+
+test("review 2: planAddress refuses bus routes, seats, sides, gates, concourses, unknown suffix-less names and times; skips an origin; prefers the one nearest the venue", () => {
+  for (const none of ["22 N Clark", "Take the 22 N Clark bus.", "Row 12 E Seat 4", "105 W Side", "3 E Gates", "1939 E Concourse", "20 N American", "5 PM Dr", "4321 N Madeupname"]) assert.equal(P.planAddress(none), "", none);
+  assert.equal(P.planAddress("4321 N Sheffield"), "4321 N Sheffield", "a known street with no suffix, three digits or more");
+  assert.equal(P.planAddress("Leave the hotel, 410 N Example St by 6. Venue is 1901 W Sample St."), "1901 W Sample St", "the hotel is where they come from");
+  assert.equal(P.planAddress("Bus from 10 W Start Ave. Then 77 S End Ave."), "77 S End Ave");
+  assert.equal(P.planAddress("Backup: Bean Shed, 400 N Maplewood Ave."), "");
+  assert.equal(P.planAddress("Pie Hut at 12 W First Ave; Pie Barn at 88 W Second Ave.", "Deep dish #2: Pie Barn"), "88 W Second Ave", "nearest the venue");
+});
+
+test("review 3: an Itinerary line found by title must lead with the venue, so another entry that mentions it is not taken", () => {
+  const e = [
+    { time: "11:00", text: "11:00 Conservatory, 300 N Glasshouse Ave. Then walk to Olivetto for lunch." },
+    { time: "13:15", text: "13:15 Lunch: Olivetto, 302 N Fernwood St." },
+  ];
+  assert.match(P.itineraryEntry(e, "13:30", OLIVE.what), /^13:15 Lunch: Olivetto/);
+  assert.equal(P.itineraryEntry(e.slice(0, 1), "13:30", OLIVE.what), "", "only the Conservatory line mentions it: not taken");
+});
+
+test("review 4: the first pull keeps a hand place with the same street address, and its pin, with no notice; a meet-at line of the hand note stays", () => {
+  const hand = { ...OWN, place: "Olivetto, 302 North Fernwood Street, Chicago, IL 60607", gettingThere: "Our own directions" };
+  const f = fill({ title: OLIVE.what, note: OLIVE.notes }, hand);
+  assert.equal(f.fields.place, hand.place);
+  assert.deepEqual([f.fields.lat, f.fields.lng], [OWN.lat, OWN.lng]);
+  assert.deepEqual(f.notices, []);
+  const met = fill({ title: OLIVE.what, note: "Planner words." }, { ...OWN, note: "Our hand words.\nMeet at: the north door\nmore" });
+  assert.equal(met.fields.note, "Planner words.\nMeet at: the north door");
+  const again = fill({ title: OLIVE.what, note: "Planner words, changed." }, { ...OWN, note: met.fields.note, noteFromPlanner: true });
+  assert.equal(again.fields.note, "Planner words, changed.\nMeet at: the north door", "it stays on later pulls");
+  assert.equal(fill({ title: "Lunch: Elsewhere", note: "New." }, { ...OWN, note: met.fields.note, noteFromPlanner: true }).fields.note, "New.", "a rename: the old place's meeting spot goes");
+});
+
+test("review 5: a rename clears the link too; the Activities or Eats row gives a new one", () => {
+  const ghost = { ...OWN, title: "Ghost Cocoa hot chocolate", link: "https://ghost.example.test" };
+  assert.equal(P.planFill({ title: "Hot chocolate: Hearth Cocoa", date: "2026-12-30", time: "16:30", note: "" }, ghost, SRC).fields.link, "");
+  const park = P.planFill({ title: PARK.what, date: "2026-12-28", time: "10:00", note: null }, { ...OWN, title: "Option: Old walk", link: "https://old.example.test" }, { entries: [], places: SRC.places });
+  assert.equal(park.fields.link, "https://example.test/lake");
+});
+
+test("review 6: planPlaceFor wants the name to be the venue, or to match on the row's own day", () => {
+  const places = [{ name: "Pizza", link: "https://example.test/p", notes: "", day: "" }, { name: "Olive", link: "https://example.test/o", notes: "", day: "" }, { name: "Glass museum", link: "", notes: "", day: "2026-12-31" }];
+  assert.equal(P.planPlaceFor(places, "2026-12-29", "Deep dish #1: Pizza Palace"), null);
+  assert.equal(P.planPlaceFor(places, "2026-12-30", "Dinner: Olive Garden"), null);
+  assert.equal(P.planPlaceFor(places, "2026-12-30", "Lunch: Olive").name, "Olive");
+  assert.equal(P.planPlaceFor(places, "2026-12-31", "Visit: Glass museum annex").name, "Glass museum", "contained, on its day");
+});
+
+test("review minor: directions skip 'Expect a line', 'Min spend' and 'Leave for …'; they keep the way here", () => {
+  assert.equal(P.planDirections(["Expect a line at the door. Min spend applies. Leave for the arena by 17:45."]), "");
+  assert.equal(P.planDirections(["Expect a line. Red Line to Made Up, then walk 5 min."]), "Red Line to Made Up, then walk 5 min.");
+});
+
+test("review minor: the planner no longer gives a stop's address: the place stays and the list says so", () => {
+  const cur = { ...OWN, place: "Olivetto, 302 N Fernwood St, Chicago" };
+  const f = P.planFill({ title: OLIVE.what, date: "2026-12-30", time: "13:15", note: "Table for 2." }, cur, { entries: [], places: [] });
+  assert.equal(f.fields.place, cur.place);
+  assert.deepEqual(f.notices, [{ kind: "noaddress", message: "The planner no longer gives this stop’s address. Its place was kept: check it." }]);
+  // A place typed by hand in another shape raises nothing.
+  assert.deepEqual(P.planFill({ title: OLIVE.what, date: "2026-12-30", time: "13:15", note: "Table for 2." }, OWN, { entries: [], places: [] }).notices, []);
+});
+
+test("review minor: the address line reaches the list through a pull even though the stop does not change", async () => {
+  const call = linked({ stops: [{ ...OLIVE_STOP, place: "Olivetto, 302 N Fernwood St, Chicago" }], plan: [HEAD, prow({ ...OLIVE, notes: "Table for 2." })], tabs: { Itinerary: [], Activities: [], Eats: [] } });
+  const r = await call("syncPlan", {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(stored(call, OLIVE.stop_id).place, "Olivetto, 302 N Fernwood St, Chicago");
+  assert.deepEqual(r.data.problems.map((p) => p.message), ["The planner no longer gives this stop’s address. Its place was kept: check it."]);
+  clean(call);
+});
+
+test("review minor: syncPlan { dry: true } is for the trip's first person on their own link only", async () => {
+  const call = linked();
+  const izzah = call.fake.personKey("Izzah");
+  const mo = call.fake.personKey("Mo");
+  const no = await call.fake({ key: izzah, action: "syncPlan", args: { dry: true } });
+  assert.deepEqual([no.ok, no.error], [false, "bad_input"]);
+  const shared = await call.fake({ key: KEY, actor: "Mo", action: "syncPlan", args: { dry: true } });
+  assert.deepEqual([shared.ok, shared.error], [false, "bad_input"]);
+  assert.equal((await call.fake({ key: mo, action: "syncPlan", args: { dry: true } })).ok, true);
+  assert.equal(call.fake.planner.calls.length > 0, true);
 });

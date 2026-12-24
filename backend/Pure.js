@@ -3271,7 +3271,7 @@ function planJobs(read, tix, current, dayDates, appStops, src) {
   current.forEach(function (c) { byId[c.stop.id] = c; });
   var inPlan = {};
   read.stops.forEach(function (p) { inPlan[p.id] = true; });
-  var out = { adds: [], edits: [], removals: [], same: 0, onlyInApp: [], problems: read.problems.concat(tix.problems).concat(src && src.problems ? src.problems : []), held: 0, heldAdds: 0 };
+  var out = { adds: [], edits: [], removals: [], same: 0, onlyInApp: [], problems: read.problems.concat(tix.problems).concat(src && src.problems ? src.problems : []), held: 0, heldAdds: 0, sameNotices: [] };
   var factsOf = function (id) { return tix.linked && Object.prototype.hasOwnProperty.call(tix.byStop, id) ? tix.byStop[id] : null; };
   // A booked or fixed column the header lacks (renamed, deleted): each stop
   // keeps its own flag, and the list says so.
@@ -3338,6 +3338,8 @@ function planJobs(read, tix, current, dayDates, appStops, src) {
     }
     if (Object.keys(cols).length === 0) {
       out.same++;
+      // A line for a stop that does not change (its address no longer given) still reaches the list.
+      if (fill && fill.notices.length) out.sameNotices.push({ id: p.id, what: what, notices: fill.notices });
       return;
     }
     var action = c.stop.deleted ? "restore" : edited ? "edit" : "adopt";
@@ -3404,7 +3406,7 @@ var PLAN_THERE_MAX_ = 300;
 // marks a note as the Plan tab's.
 var PLAN_FILLED_ = ["note", "place", "detail", "gettingThere", "travelMin", "photo", "lat", "lng", "link"];
 // What a rename clears unless the same pull supplies it again (R2).
-var PLAN_RENAME_CLEARS_ = ["place", "detail", "gettingThere", "travelMin", "photo", "lat", "lng"];
+var PLAN_RENAME_CLEARS_ = ["place", "detail", "gettingThere", "travelMin", "photo", "lat", "lng", "link"];
 // How long a "changed in the planner" line stays on the list (Actions.js PLAN_NOTICES).
 var PLAN_NOTICE_KEEP_MS_ = 3 * 24 * 3600 * 1000;
 
@@ -3424,14 +3426,43 @@ function planWords_(v) {
 // them), amounts already paid with their conversions, and card or payment
 // sentences. A price still to pay (at the door, at the desk, each, about…)
 // stays. The leftover punctuation is tidied.
-var SCRUB_REF_RE_ = /(?:\b[A-Z][A-Za-z]+\s+)?\b(?:conf(?:irmation)?|reservation|res|booking|order|ref(?:erence)?)\b\.?\s*(?:#|no\.?|number|code)?\s*:?\s*#?\s*([A-Za-z0-9][A-Za-z0-9\/-]{3,})/gi;
+// A word in any case, as a pattern ("conf" -> "[cC][oO][nN][fF]"), so the
+// brand word before it can still be told by its capital letter.
+function anyCase_(w) {
+  return w.replace(/[a-z]/g, function (c) { return "[" + c + c.toUpperCase() + "]"; });
+}
+// Reference keywords, and the filler that may stand between one and its number
+// (is, number, ID, #, :, =), across a line break too.
+var SCRUB_REF_WORDS_ = ["confirmation", "conf", "reservation", "res", "booking", "order", "reference", "ref", "pnr", "record locator", "locator", "ticket number", "ticket no", "ticket", "id"].map(anyCase_).join("|");
+var SCRUB_FILLER_ = "(?:\\s*(?:#|:|=|\\b" + ["is", "number", "no", "num", "code", "id"].map(anyCase_).join("\\b|\\b") + "\\b)\\.?)*";
+var SCRUB_REF_HEAD_ = "(?:\\b[A-Z][A-Za-z]+[ \\t]+)?\\b(?:" + SCRUB_REF_WORDS_ + ")\\b\\.?" + SCRUB_FILLER_ + "\\s*";
+// Its number: digits in groups ("12 345 678", "37-22837/CH1"), or a code.
+var SCRUB_REF_DIGITS_RE_ = new RegExp(SCRUB_REF_HEAD_ + "(\\d[\\d \\-\\/]*\\d(?:\\/[A-Za-z0-9]+)?)(?![\\dA-Za-z])", "g");
+var SCRUB_REF_CODE_RE_ = new RegExp(SCRUB_REF_HEAD_ + "([A-Za-z0-9][A-Za-z0-9\\/-]{3,})", "g");
+// A reference in a link's query ("?conf=123456").
+var SCRUB_REF_PARAM_RE_ = /([?&])(?:conf|confirmation|res|reservation|booking|order|ref|reference|pnr|locator|id|code)[A-Za-z_]*=[^&\s#]*(&?)/gi;
 var SCRUB_HASH_RE_ = /(?:\b[A-Z][A-Za-z]+\s+)?#\s*([A-Za-z0-9][A-Za-z0-9\/-]{3,})/g;
-var SCRUB_CONVERTED_RE_ = /(?:(?:US|CA|C)?\$\s?\d[\d,]*(?:\.\d+)?(?:\s*[-\u2013]\s*\d[\d,]*(?:\.\d+)?)?(?:\s+(?:for|per)\s+[a-z]+)?\s*)?\(\s*(?:about|approx\.?|approximately|around|~|\u2248)?\s*(?:CA?\$|CAD\s?\$?)\s?\d[\d,]*(?:\.\d+)?\s*\)/gi;
-var SCRUB_CAD_RE_ = /\b(?:CA?\$|CAD\s?\$?)\s?\d[\d,]*(?:\.\d+)?/g;
-var SCRUB_AMOUNT_RE_ = /(?:\bUS)?\$\s?\d[\d,]*(?:\.\d+)?(?:\s*[-\u2013]\s*\d[\d,]*(?:\.\d+)?)?(?:\s+(?:for|per)\s+(?:two|three|four|both|all|us|everyone|[0-9]+))?/g;
-// A sentence with one of these is a price still to pay: its amounts stay.
-var SCRUB_TO_PAY_RE_ = /\b(?:door|desk|each|about|approx\w*|around|per|adults?|students?|child(?:ren)?|kids?|cash|counter|on site|onsite|pay|cover|entry fee|box office|ticket window|menu|mains?|from)\b|~/i;
+var SCRUB_NUM_ = "\\d[\\d,]*(?:\\.\\d+)?";
+var SCRUB_CONVERTED_RE_ = new RegExp("(?:(?:\\bUS|\\bCA|\\bC)?\\$\\s?" + SCRUB_NUM_ + "(?:\\s*[-\\u2013]\\s*" + SCRUB_NUM_ + ")?(?:\\s+(?:for|per)\\s+[a-z]+)?\\s*)?\\(\\s*(?:about|approx\\.?|approximately|around|~|\\u2248)?\\s*(?:CA?\\$|CAD\\s?\\$?)\\s?" + SCRUB_NUM_ + "\\s*\\)", "gi");
+// Canadian dollars are always a conversion of something paid.
+var SCRUB_CAD_RE_ = new RegExp("\\b(?:CA?\\$|CAD\\s?\\$?)\\s?" + SCRUB_NUM_ + "|\\b" + SCRUB_NUM_ + "\\s?(?:CAD|C\\$)(?![A-Za-z])", "g");
+var SCRUB_AMOUNT_RE_ = new RegExp("(?:(?:\\bUS)?\\$|[\\u00A3\\u20AC])\\s?" + SCRUB_NUM_ + "(?:\\s*[-\\u2013]\\s*" + SCRUB_NUM_ + ")?(?:\\s+(?:for|per)\\s+(?:two|three|four|both|all|us|everyone|[0-9]+))?|\\b" + SCRUB_NUM_ + "\\s?(?:USD|US dollars|dollars|bucks|GBP|EUR|euros?)\\b", "gi");
+// A sentence that says it was paid: every amount in it goes, and so does the sentence.
+var SCRUB_PAID_RE_ = /\b(?:paid|prepaid|pre-paid|total|deposit|charged|for (?:two|2|both))\b/i;
+// Otherwise a sentence with one of these is a price still to pay: its amounts stay.
+var SCRUB_TO_PAY_RE_ = /\b(?:door|desk|counter|each|about|approx\w*|around|cash|on site|onsite|cover|menu|ticket window)\b|~/i;
 var SCRUB_CARD_RE_ = /\b(?:card on file|credit card|debit card|link card|visa|mastercard|amex|american express|card ending|paid with|charged to|charged on|payment|apple pay|google pay|paypal)\b/i;
+// What a removal leaves behind until the sentence is tidied.
+var SCRUB_MARK_ = "\u0001";
+
+// A reference's number, if that is what tok is: digits (four or more), a
+// code with a digit, or a code in capitals (five letters or more, or with a
+// dash). "deep-dish" after "Order" is a word, not a number.
+function scrubRefToken_(tok) {
+  if (/^[\d \-\/]+$/.test(tok)) return tok.replace(/\D/g, "").length >= 4;
+  if (/\d/.test(tok)) return tok.replace(/\D/g, "").length >= 2 || /[A-Z]{2}/.test(tok);
+  return tok === tok.toUpperCase() && /[A-Z]/.test(tok) && (tok.length >= 5 || tok.indexOf("-") !== -1);
+}
 
 // The sentences of a text: split after . ! or ? and a space; ";" stays inside.
 function planSentences_(s) {
@@ -3457,21 +3488,29 @@ function planTidy_(s) {
 
 function planScrubSentence_(sent) {
   if (SCRUB_CARD_RE_.test(sent)) return "";
-  var t = sent.replace(SCRUB_REF_RE_, function (m, ref) { return /\d/.test(ref) || /-/.test(ref) ? "" : m; });
-  t = t.replace(SCRUB_HASH_RE_, function (m, ref) { return /\d/.test(ref) && ref.replace(/\D/g, "").length >= 4 ? "" : m; });
-  t = t.replace(SCRUB_CONVERTED_RE_, "");
-  t = t.replace(SCRUB_CAD_RE_, "");
-  if (!SCRUB_TO_PAY_RE_.test(t)) t = t.replace(SCRUB_AMOUNT_RE_, "");
-  if (t === sent) return planTidy_(t);
-  // Something was taken out: what it leaves is tidied, and a lone word left over ("Paid.") goes too.
-  t = planTidy_(t.replace(/\s*\b(?:is\s+)?on file\b/gi, "")).replace(/^\(([^()]*)\)([.!?]?)$/, "$1$2");
+  var t = sent.replace(SCRUB_HASH_RE_, function (m, ref) { return /\d/.test(ref) && ref.replace(/\D/g, "").length >= 4 ? SCRUB_MARK_ : m; });
+  t = t.replace(SCRUB_CONVERTED_RE_, SCRUB_MARK_).replace(SCRUB_CAD_RE_, SCRUB_MARK_);
+  var paid = SCRUB_PAID_RE_.test(t);
+  if (paid || !SCRUB_TO_PAY_RE_.test(t)) {
+    var had = t;
+    t = t.replace(SCRUB_AMOUNT_RE_, SCRUB_MARK_);
+    // A sentence saying what was paid is a payment record: none of it stays.
+    if (paid && (t !== had || had.indexOf(SCRUB_MARK_) !== -1)) return "";
+  }
+  if (t.indexOf(SCRUB_MARK_) === -1) return planTidy_(t);
+  // Something was taken out: what it leaves is tidied, and a lone word left over ("Tickets.") goes too.
+  t = planTidy_(t.split(SCRUB_MARK_).join("").replace(/\s*\b(?:is\s+)?on file\b/gi, "")).replace(/^\(([^()]*)\)([.!?]?)$/, "$1$2");
   return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length < 2 ? "" : t;
 }
 
 // A planner text with its private bits taken out (A1); line breaks kept.
+// References go first over the whole text (a number may be on the next line).
 function planScrub(v) {
   var text = plannerText_(v);
   if (text === "") return "";
+  text = text.replace(SCRUB_REF_PARAM_RE_, function (m, lead, amp) { return lead === "?" ? (amp ? "?" : "") : amp ? "&" : ""; });
+  var ref = function (m, tok) { return scrubRefToken_(tok) ? SCRUB_MARK_ : m; };
+  text = text.replace(SCRUB_REF_DIGITS_RE_, ref).replace(SCRUB_REF_CODE_RE_, ref);
   var lines = text.split(/\r?\n/).map(function (line) {
     return planSentences_(line).map(planScrubSentence_).filter(function (x) { return x !== ""; }).join(" ");
   });
@@ -3493,19 +3532,61 @@ function planVenue(title) {
 }
 
 // A street address: a number, an optional N/S/E/W, a street name of one to
-// three words, an optional St/Ave/Dr/…; at least one of the direction and the
-// kind of street, so "for 2 People" is never one.
+// three words, an optional St/Ave/Dr/…. A wrong address is worse than none
+// (review round 1), so: with no kind of street it must be a Chicago street
+// this list knows and a number of three digits or more ("22 N Clark" is a
+// bus); a name with a word like Side, Seat, Gate or PM is not a street; an
+// address just after from, leave, backup, bus, train or "the hotel" is where
+// someone comes from, and one followed by bus, train, line or route is a
+// route. Of those left, the one nearest the venue's name wins (else the first).
 var PLAN_STREET_ = "St|Ave|Dr|Blvd|Rd|Pkwy|Pl|Ct|Way|Ln";
 var PLAN_ADDRESS_SRC_ = "(^|[^0-9A-Za-z:.$#\\/,\\-])(\\d{1,5})\\s+(?:([NSEW])\\.?\\s+)?((?!(?:" + PLAN_STREET_ + ")\\b)(?:\\d+(?:st|nd|rd|th)|[A-Z][A-Za-z0-9'\u2019\\-]*)(?:\\s+(?!(?:" + PLAN_STREET_ + ")\\b)[A-Z][A-Za-z0-9'\u2019\\-]*){0,2})(?:\\s+(" + PLAN_STREET_ + ")\\b\\.?)?";
-function planAddress(text) {
-  var s = plannerText_(text).replace(/\s+/g, " ");
+var PLAN_ADDR_STOP_ = ["side", "seat", "seats", "gate", "gates", "loop", "entrance", "concourse", "tower", "terminal", "am", "pm", "level", "floor", "exit", "platform", "door", "doors", "row", "section", "lot", "wing", "line", "bus", "route", "suite", "unit", "room"];
+var PLAN_ADDR_FROM_RE_ = /(?:\b(?:from|leave|leaving|backup|bus|train|route)\b|\bthe hotel\b)[^.;]*$/i;
+var PLAN_ADDR_ROUTE_RE_ = /^\s*(?:bus|train|line|route)\b/i;
+// Chicago streets an address with no St/Ave/… may name.
+var CHI_STREETS_ = ["michigan", "state", "clark", "dearborn", "wabash", "halsted", "madison", "wacker", "lasalle", "la salle", "lake", "randolph", "washington", "monroe", "adams", "jackson", "van buren", "congress", "harrison", "polk", "taylor", "roosevelt", "cermak", "chicago", "division", "north", "grand", "ohio", "ontario", "erie", "huron", "superior", "illinois", "hubbard", "kinzie", "rush", "wells", "franklin", "clinton", "canal", "jefferson", "desplaines", "des plaines", "morgan", "racine", "ashland", "damen", "western", "california", "milwaukee", "elston", "clybourn", "fullerton", "armitage", "belmont", "diversey", "addison", "irving park", "lawrence", "broadway", "sheridan", "lincoln", "southport", "sedgwick", "larrabee", "orleans", "kingsbury", "green", "peoria", "sangamon", "carpenter", "aberdeen", "may", "fulton", "lake shore", "columbus", "stetson", "wentworth", "archer", "oak", "delaware", "walton", "chestnut", "pearson", "elm", "goethe", "schiller", "burton", "scott", "astor", "dewitt", "fairbanks", "st clair", "streeter", "mcclurg", "cityfront plaza", "cottage grove", "garfield", "pulaski", "cicero", "kedzie", "wolcott", "wood", "paulina", "hermitage", "leavitt", "hoyne", "oakley", "wilton", "wrightwood", "webster", "dickens", "willow", "eugenie", "wieland", "hudson", "cleveland", "mohawk", "cambridge", "kenmore", "sheffield", "seminary", "devon", "hollywood", "foster", "wilson", "montrose", "grace", "waveland", "roscoe", "school", "melrose", "barry", "wellington", "altgeld", "grant", "wisconsin", "concord", "blackhawk", "evergreen", "augusta", "cortez", "iowa", "thomas", "pierce", "wabansia", "bloomingdale", "cortland", "palmer", "ellis", "drexel", "cornell", "hyde park", "stony island", "south shore", "lake park", "museum campus", "solidarity", "waldron", "printers row", "plymouth", "federal", "financial", "upper wacker", "lower wacker"];
+
+// Every acceptable address in s: [{ at, text }].
+function planAddresses_(s) {
   var re = new RegExp(PLAN_ADDRESS_SRC_, "g");
+  var out = [];
   var m;
   while ((m = re.exec(s)) !== null) {
-    if (m[3] || m[5]) return m[2] + (m[3] ? " " + m[3] : "") + " " + m[4] + (m[5] ? " " + m[5] : "");
-    re.lastIndex = m.index + m[1].length + m[2].length;
+    var at = m.index + m[1].length;
+    re.lastIndex = at + m[2].length;
+    var num = m[2], dir = m[3] || "", suffix = m[5] || "";
+    var words = m[4].split(/\s+/);
+    if (words.some(function (w) { return PLAN_ADDR_STOP_.indexOf(w.toLowerCase()) !== -1; })) continue;
+    if (!suffix) {
+      // The longest run of its first words that is a known street; the rest is other words.
+      var known = 0;
+      for (var k = words.length; k > 0 && !known; k--) if (CHI_STREETS_.indexOf(words.slice(0, k).join(" ").toLowerCase().replace(/[\u2019']/g, "")) !== -1) known = k;
+      if (!known || num.length < 3 || !dir) continue;
+      words = words.slice(0, known);
+    }
+    var text = num + (dir ? " " + dir : "") + " " + words.join(" ") + (suffix ? " " + suffix : "");
+    var raw = m[0].slice(m[1].length);
+    var last = suffix ? raw.length : raw.indexOf(words[words.length - 1], num.length) + words[words.length - 1].length;
+    if (PLAN_ADDR_FROM_RE_.test(s.slice(Math.max(0, at - 40), at))) continue;
+    // Followed by bus, train, line or route in the same sentence: a route's name.
+    if (!/\.$/.test(raw.slice(0, last)) && PLAN_ADDR_ROUTE_RE_.test(s.slice(at + last))) continue;
+    out.push({ at: at, text: text });
   }
-  return "";
+  return out;
+}
+
+// The stop's street address in a text (title: the stop's, to pick the one nearest its venue); "" for none.
+function planAddress(text, title) {
+  var s = plannerText_(text).replace(/\s+/g, " ");
+  var all = planAddresses_(s);
+  if (!all.length) return "";
+  var venue = title ? planVenue(title).toLowerCase() : "";
+  var near = venue ? s.toLowerCase().indexOf(venue) : -1;
+  if (near === -1 || all.length === 1) return all[0].text;
+  var best = all[0];
+  all.forEach(function (a) { if (Math.abs(a.at - near) < Math.abs(best.at - near)) best = a; });
+  return best.text;
 }
 
 // "<venue>, <address>, Chicago", at most 200 letters; "" with no address.
@@ -3609,9 +3690,17 @@ function itineraryEntry(entries, time, title) {
   });
   if (best) return best.text;
   if (!words.length) return "";
+  // At another time (review 3): the venue must lead the entry, right after
+  // its time and any "Lunch:" before it, so a line that only mentions it is not it.
+  var venue = planWords_(planVenue(title));
+  var leads = function (e) {
+    var body = plannerText_(e.text).replace(/^\d{1,2}:[0-5]\d(?:\s*[-\u2013]\s*\d{1,2}:[0-5]\d)?\s+/, "").replace(PLAN_PREFIX_RE_, "");
+    var w = planWords_(body) + " ";
+    return w.indexOf(venue + " ") === 0;
+  };
   (entries || []).forEach(function (e) {
     var s = score(e);
-    if (best === null && s === words.length) {
+    if (best === null && s === words.length && leads(e)) {
       best = e;
       top = s;
     }
@@ -3665,10 +3754,14 @@ function planDetail(body) {
 
 // Directions: the sentences of the first text that carries travel words
 // (Line, bus, walk, min, train, car, "Leave … by"), ≤300.
-var PLAN_TRAVEL_RE_ = /\b(?:line|lines|bus|buses|walk|walking|walks|min|mins|minute|minutes|train|trains|car|cab|taxi|uber|lyft|cta|metra)\b|\bleave\b.*\bby\b/i;
+// Only words of travel count: a coloured Line or "line to", minutes after a
+// number, not "Expect a line" or "Min spend". "Leave for …" is the way to the
+// next stop (review), so such a sentence is never this stop's directions.
+var PLAN_TRAVEL_RE_ = /\b(?:red|blue|green|brown|orange|pink|purple|yellow) line\b|\bline to\b|\bbus(?:es)?\b|\bwalk(?:s|ing)?\b|\b\d+\s*(?:-\s*\d+\s*)?(?:min|mins|minutes?)\b|\btrains?\b|\bcar\b|\bcab\b|\btaxi\b|\buber\b|\blyft\b|\bcta\b|\bmetra\b|\bleave\b(?! for\b).*\bby\b/i;
+var PLAN_ONWARD_RE_ = /\bleave for\b|\bhead (?:to|for|on to)\b/i;
 function planDirections(texts) {
   for (var i = 0; i < texts.length; i++) {
-    var got = planSentences_(String(texts[i] || "").replace(/\n/g, " ")).filter(function (x) { return PLAN_TRAVEL_RE_.test(x); });
+    var got = planSentences_(String(texts[i] || "").replace(/\n/g, " ")).filter(function (x) { return PLAN_TRAVEL_RE_.test(x) && !PLAN_ONWARD_RE_.test(x); });
     if (got.length) return planCutAt_(got.join(" "), PLAN_THERE_MAX_);
   }
   return "";
@@ -3710,8 +3803,9 @@ function planPlacesFromRows(rows, dayDates) {
   return out;
 }
 
-// The Activities or Eats row of a stop: its name in the title, or the
-// venue in its name; on the stop's day when the row names one; the longest name wins.
+// The Activities or Eats row of a stop: its name is the venue, or (review 6)
+// its name is in the title or the venue in its name and the row names the
+// stop's day. A row naming another day is never it. The longest name wins.
 function planPlaceFor(places, date, title) {
   var t = " " + planWords_(title) + " ";
   var v = planWords_(planVenue(title));
@@ -3720,7 +3814,8 @@ function planPlaceFor(places, date, title) {
   (places || []).forEach(function (pl) {
     var n = planWords_(pl.name);
     if (n.length < 3 || (pl.day && pl.day !== date)) return;
-    if (t.indexOf(" " + n + " ") !== -1 || (v.length >= 3 && (" " + n + " ").indexOf(" " + v + " ") !== -1)) {
+    var contained = t.indexOf(" " + n + " ") !== -1 || (v.length >= 3 && (" " + n + " ").indexOf(" " + v + " ") !== -1);
+    if (n === v || (contained && pl.day === date)) {
       if (n.length > bestLen) {
         best = pl;
         bestLen = n.length;
@@ -3746,13 +3841,15 @@ function planFill(p, cur, src) {
   var renamed = !!cur && planTitleKey(cur.title) !== planTitleKey(p.title);
   var notes = typeof p.note === "string" ? p.note : null;
   // The Plan tab's own supply (R1): its notes' address and directions.
-  var planPlaceNow = notes ? planPlace(p.title, planAddress(notes)) : "";
+  var planAddr = notes ? planAddress(notes, p.title) : "";
+  var planPlaceNow = planPlace(p.title, planAddr);
   var planThere = notes ? planDirections([notes]) : "";
   // The other tabs (A3): only for what is still empty after the Plan tab.
   var itin = itineraryEntry(src.entries || [], p.time, p.title);
   var body = itin ? planScrub(planEntryBody(itin, p.title)) : "";
   var row = planPlaceFor(src.places || [], p.date, p.title);
-  var otherPlace = planPlace(p.title, planAddress(body) || planAddress(row ? row.notes : ""));
+  var otherAddr = planAddress(body, p.title) || planAddress(row ? row.notes : "", p.title);
+  var otherPlace = planPlace(p.title, otherAddr);
   var supplied = { place: planPlaceNow || otherPlace, detail: body ? planDetail(body) : "", gettingThere: planThere || planDirections([body]) };
   if (renamed) {
     var had = ["place", "detail", "gettingThere", "travelMin", "photo"].filter(function (k) { return k === "travelMin" ? f[k] > 0 : f[k] !== ""; });
@@ -3763,18 +3860,27 @@ function planFill(p, cur, src) {
     }
   }
   // A2: the Plan tab's note wins; an empty one clears only a note it gave, or on a rename.
+  // A "Meet at:" line of the note now (js/meet.js reads it) stays after the
+  // planner's words, unless the stop was renamed (it was the old place's).
   if (notes !== null) {
+    var meet = renamed || !cur ? [] : planMeetLines_(base.note).filter(function (l) { return notes.toLowerCase().indexOf(l.toLowerCase()) === -1; });
+    var tail = meet.length ? "\n" + meet.join("\n") : "";
     if (notes !== "") {
-      f.note = plannerCut_(notes, PLAN_NOTE_MAX_);
+      f.note = plannerCut_(notes, Math.max(1, PLAN_NOTE_MAX_ - tail.length)) + tail;
       noteLed = true;
     } else if (renamed || noteLed) {
-      f.note = "";
+      f.note = meet.join("\n");
       noteLed = false;
     }
   }
   // R1: the Plan tab's address wins; the other tabs only fill an empty place (A3).
-  if (planPlaceNow) f.place = planPlaceNow;
+  // A place the app has with the same street address already is kept, and its pin (review 4).
+  if (planPlaceNow && !(cur && !renamed && planSameAddress_(f.place, planAddr))) f.place = planPlaceNow;
   else if (f.place === "" && otherPlace) f.place = otherPlace;
+  // A place the planner gave whose address no tab gives any more: kept, and said.
+  if (cur && !renamed && notes !== null && !planAddr && !otherAddr && f.place === cur.place && planPlaceShaped_(cur.place)) {
+    notices.push({ kind: "noaddress", message: "The planner no longer gives this stop’s address. Its place was kept: check it." });
+  }
   // Hand-written detail and directions stay while the title is the same (R3).
   if (f.detail === "" && supplied.detail) f.detail = supplied.detail;
   if (f.gettingThere === "" && supplied.gettingThere) f.gettingThere = supplied.gettingThere;
@@ -3788,6 +3894,36 @@ function planFill(p, cur, src) {
     }
   }
   return { fields: f, noteLed: noteLed, notices: notices };
+}
+
+// The "Meet at:" lines of a note, trimmed.
+function planMeetLines_(note) {
+  return String(note || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return /^meet at:/i.test(l); });
+}
+
+// A street address as compared: words only, North/Street and the like short,
+// so "302 North Fernwood Street, Chicago, IL 60607" holds "302 N Fernwood St".
+function planAddrKey_(s) {
+  var t = " " + planWords_(s) + " ";
+  [["north", "n"], ["south", "s"], ["east", "e"], ["west", "w"], ["street", "st"], ["avenue", "ave"], ["drive", "dr"], ["boulevard", "blvd"], ["road", "rd"], ["parkway", "pkwy"], ["place", "pl"], ["court", "ct"], ["lane", "ln"]].forEach(function (x) {
+    t = t.replace(new RegExp(" " + x[0] + "(?= )", "g"), " " + x[1]);
+  });
+  return t;
+}
+
+// Whether a place already holds this street address (its kind of street may be left out of either).
+function planSameAddress_(place, address) {
+  if (!place || !address) return false;
+  var have = planAddrKey_(place);
+  var want = planAddrKey_(address);
+  var bare = want.replace(new RegExp(" (?:" + PLAN_STREET_.toLowerCase() + ") $"), " ");
+  return have.indexOf(want) !== -1 || have.indexOf(bare) !== -1;
+}
+
+// Whether a place is in the shape a pull builds: "<venue>, <address>, Chicago".
+function planPlaceShaped_(place) {
+  var t = plannerText_(place);
+  return t.slice(-(TRIP_CITY_.length + 2)) === ", " + TRIP_CITY_ && planAddress(t) !== "";
 }
 
 // What a pull keeps on the list from earlier pulls (PLAN_NOTICES): the lines
