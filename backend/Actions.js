@@ -3659,8 +3659,11 @@ function planSince_(keys) {
   return Date.parse(nowIso_()) - last;
 }
 
-// pre: the timer's read (planReadAll_), so the pull reads nothing again; a phone gives none.
-function syncPlan_(args, ctx, pre) {
+// pre: the timer's read (planReadAll_), so the pull reads nothing again, and
+// preAt: when that read began, which is when its data is from (review A: the
+// overlap check below must see that it is older than a pull landed since). A
+// phone gives neither.
+function syncPlan_(args, ctx, pre, preAt) {
   if (args.auto !== undefined && typeof args.auto !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (args.dry !== undefined && typeof args.dry !== "boolean") return err_("bad_input", MSG_.badRequest);
   if (!plannerId_()) return err_("no_planner", MSG_.noPlanner);
@@ -3674,7 +3677,7 @@ function syncPlan_(args, ctx, pre) {
   var since = planSince_(["PLAN_PULLED_AT", "PLAN_TRIED_AT"]);
   if (since >= 0 && (since < PLAN_FORCE_GAP_MS_ || (args.auto === true && since < PLAN_AUTO_GAP_MS_))) return planZero_({ skipped: true });
 
-  var started = nowIso_();
+  var started = pre && typeof preAt === "string" ? preAt : nowIso_();
   var got = planRead_(pre);
   if (got.error) {
     setProp_("PLAN_TRIED_AT", started);
@@ -3749,9 +3752,11 @@ function tickPlanner() {
       how = "off";
       return { pulled: null, located: null };
     }
+    var readAt = nowIso_();
     var pre = planReadAll_();
     var print = planTickPrint_(pre);
-    var same = print !== "" && getProp_("PLAN_TICK_PRINT") === print;
+    // With REV (review B): a write to the app's Sheet since forces one pull.
+    var same = print !== "" && getProp_("PLAN_TICK_PRINT") === print + "|" + rev_();
     if (same && getProp_("LOCATE_IDLE") === today_() + "|" + rev_()) {
       how = "unchanged";
       return { pulled: null, located: null, unchanged: true };
@@ -3759,20 +3764,25 @@ function tickPlanner() {
     var names = peopleNames_();
     var ctx = { actor: names[0], via: "planner", names: names, holder: "timer" };
     var pulled = null;
+    var landed = same;
     if (same) {
       how = "locate only";
     } else {
-      pulled = syncPlan_({ auto: true }, ctx, pre);
+      pulled = syncPlan_({ auto: true }, ctx, pre, readAt);
       // Saved only once a pull has landed (or found nothing to change), so a
-      // failed, dropped or cut-short pull is tried again on the next tick.
+      // failed, dropped or cut-short pull is tried again on the next tick;
+      // with the REV after its own writes, so they do not start another.
       var d = pulled && pulled.ok ? pulled.data : null;
-      if (print !== "" && d && (d.unchanged === true || (!d.skipped && !d.more && !d.off))) setProp_("PLAN_TICK_PRINT", print);
+      landed = print !== "" && !!d && (d.unchanged === true || (!d.skipped && !d.more && !d.off));
+      if (landed) setProp_("PLAN_TICK_PRINT", print + "|" + rev_());
     }
     var located = null;
     if (hasColumn_("Stops", "lat") && hasColumn_("Stops", "lng")) {
       located = withLock_(function () {
         var r = locate_({ tick: true });
         if (r.ok && r.data.idle) setProp_("LOCATE_IDLE", today_() + "|" + rev_());
+        // Locate's own finds move REV too: the print follows them.
+        if (landed && r.ok && r.data.found > 0) setProp_("PLAN_TICK_PRINT", print + "|" + rev_());
         return r;
       });
     } else {

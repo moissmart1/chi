@@ -799,7 +799,7 @@ test("tickPlanner fingerprint: an unchanged planner, with nothing left to locate
   clean(call);
 });
 
-test("tickPlanner fingerprint: a changed planner pulls; a stop a phone adds is located on the next tick without a pull", async () => {
+test("tickPlanner fingerprint: a changed planner pulls; a phone write (REV) forces one pull, then quiet; a new day runs locate alone", async () => {
   const call = ticking();
   setPlan(call, { ...COCOA, what: GHOST.title, notes: "" }, { ...OLIVE, notes: "" });
   call.fake.world.tickPlanner();
@@ -811,18 +811,25 @@ test("tickPlanner fingerprint: a changed planner pulls; a stop a phone adds is l
   assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
   later(call, 300);
   assert.equal(call.fake.world.tickPlanner().unchanged, true);
-  // A phone adds a stop of its own (REV moves): locate runs, the pull does not.
+  // A phone writes (REV moves): one pull puts back anything the planner leads, and locate runs.
   const add = await call("addStop", { stop: { id: "teastop00001", date: "2026-12-30", title: "Tea", place: "Tea Room, 100 N Pretend St, Chicago" } });
   assert.equal(add.ok, true, JSON.stringify(add));
   later(call, 300);
   const r0 = call.fake.planner.calls.length;
   const three = call.fake.world.tickPlanner();
-  assert.equal(three.pulled, null, "the planner is the same: no pull");
+  assert.equal(three.pulled.ok, true, "REV moved: one pull");
   assert.equal(three.located.data.found, 1);
   assert.equal(stored(call, "teastop00001").lat, "41.885");
   assert.equal(call.fake.planner.calls.length - r0, 5, "still one read of each tab");
   later(call, 300);
-  assert.equal(call.fake.world.tickPlanner().unchanged, true, "then quiet again");
+  assert.equal(call.fake.world.tickPlanner().unchanged, true, "then quiet again: its own writes do not start another pull");
+  // A new day: locate may try again, the planner is the same: locate alone.
+  later(call, 86400);
+  const four = call.fake.world.tickPlanner();
+  assert.equal(four.pulled, null, "the planner and REV are the same: no pull");
+  assert.equal(four.located.ok, true);
+  later(call, 300);
+  assert.equal(call.fake.world.tickPlanner().unchanged, true);
   clean(call);
 });
 
@@ -839,7 +846,7 @@ test("tickPlanner fingerprint: a pull that fails is tried again on the next tick
   assert.equal(two.pulled.ok, true, "the same planner is pulled again");
   assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
   const saved = call.fake.props.PLAN_TICK_PRINT;
-  assert.match(saved, /^[0-9a-f]{64}$/);
+  assert.match(saved, /^[0-9a-f]{64}\|\d+$/, "the fingerprint and the REV after its own write");
   // A Plan tab that cannot be read: nothing saved, and the next tick reads it again.
   later(call, 300);
   const read = call.fake.world.plannerTab_;
@@ -864,5 +871,53 @@ test("tickPlanner fingerprint: a new backend stamp forces one full pull", async 
   assert.equal(after.pulled.ok, true);
   later(call, 300);
   assert.equal(call.fake.world.tickPlanner().unchanged, true, "and then it is quiet again");
+  clean(call);
+});
+
+test("tickPlanner fingerprint review B: two ticks in a row after a pull that changed things and located a stop: the second is idle", async () => {
+  const call = ticking();
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: OLIVE.notes });
+  const one = call.fake.world.tickPlanner();
+  assert.equal(one.pulled.data.changed > 0, true);
+  const two = call.fake.world.tickPlanner();
+  assert.equal(two.unchanged, true, JSON.stringify(two));
+  clean(call);
+});
+
+test("tickPlanner review A: a phone pull that lands, cut short, between the timer's read and its write: the timer's older data is dropped", async () => {
+  const call = linked();
+  const read = call.fake.world.plannerTab_;
+  let phoneRan = false;
+  let afterPhone = null;
+  let phoneLeft = null;
+  call.fake.world.plannerTab_ = (tab) => {
+    const rows = read(tab);
+    if (tab === "Eats" && !phoneRan) {
+      phoneRan = true;
+      // The planner changes after the timer read it; a phone pulls the new
+      // rows and is cut short (one write allowed), then the timer goes on.
+      setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: OLIVE.notes });
+      later(call, 2);
+      const max = call.fake.world.PLAN_MAX_WRITES_;
+      call.fake.world.PLAN_MAX_WRITES_ = 1;
+      call.fake({ key: KEY, actor: "Mo", action: "syncPlan", args: {} }).then((r) => { afterPhone = r; });
+      call.fake.world.PLAN_MAX_WRITES_ = max;
+      phoneLeft = JSON.stringify(call.fake.tables.Stops);
+      later(call, 2);
+    }
+    return rows;
+  };
+  const stops = () => JSON.stringify(call.fake.tables.Stops);
+  later(call, 61);
+  const before = stops();
+  const t = call.fake.world.tickPlanner();
+  await Promise.resolve();
+  assert.equal(phoneRan, true);
+  assert.equal(afterPhone.ok, true, JSON.stringify(afterPhone));
+  assert.equal(afterPhone.data.more, true, "the phone's pull was cut short");
+  assert.notEqual(stops(), before, "the phone wrote");
+  assert.equal(t.pulled.data.skipped, true, "the timer's read began before the phone's landed: dropped");
+  assert.equal(stops(), phoneLeft, "the timer put none of its older values back over the phone's");
+  call.fake.world.plannerTab_ = read;
   clean(call);
 });
