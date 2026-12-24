@@ -360,12 +360,12 @@ test("a stop's Japanese for a taxi driver (#95): taken trimmed, kept to the stay
   bad({ nameJp: 5 }, "That didn’t come through properly.");
   assert.equal(P.validateStop({ ...STOP, nameJp: "あ".repeat(80), addressJp: "あ".repeat(200) }, DATES).ok, true);
   // Both columns at the end of Stops, after the ticket's facts: an existing Sheet never shifts.
-  assert.deepEqual(P.TABS.Stops.slice(-15, -3), ["tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride"]);
+  assert.deepEqual(P.TABS.Stops.slice(-16, -4), ["tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride"]);
   // A row round-trips both; a row from before migrate (no columns) reads them as "".
   const s = P.validateStop({ ...STOP, nameJp: "鳥花", addressJp: "架空県湖畔市1-2-3" }, DATES).value;
   const row = P.stopToRow(s);
   assert.deepEqual([row.name_jp, row.address_jp], ["鳥花", "架空県湖畔市1-2-3"]);
-  assert.deepEqual(P.stopFromRow(row), { ...s, deleted: false, tz: "", fromPlanner: false, tkFromPlanner: false, movedFrom: "" });
+  assert.deepEqual(P.stopFromRow(row), { ...s, deleted: false, tz: "", fromPlanner: false, tkFromPlanner: false, movedFrom: "", noteFromPlanner: false });
   const old = P.stopFromRow({ id: "h1", date: "2037-12-12", title: "x" });
   assert.deepEqual([old.nameJp, old.addressJp], ["", ""]);
 });
@@ -377,7 +377,7 @@ test("stop rows round-trip, and a hand-typed row reads safely", () => {
   const s = { ...P.validateStop({ ...STOP, travelMin: 30, fixed: true, signJp: "渋谷" }, DATES).value };
   const back = P.stopFromRow(P.stopToRow(s));
   // tz (a stop in its own zone) is typed in the Sheet only: never written, read back blank.
-  assert.deepEqual(back, { ...s, deleted: false, tz: "", fromPlanner: false, tkFromPlanner: false, movedFrom: "" });
+  assert.deepEqual(back, { ...s, deleted: false, tz: "", fromPlanner: false, tkFromPlanner: false, movedFrom: "", noteFromPlanner: false });
   assert.equal("deleted_at" in P.stopToRow(s), false);
   const hand = P.stopFromRow({ id: "h1", date: new Date(Date.UTC(2037, 11, 12)), time: "9:5", title: 7, travel_min: "abc", fixed: "TRUE", link: "javascript:x", photo: "ftp://x", deleted_at: "2037-12-01T00:00:00Z" });
   assert.deepEqual([hand.time, hand.title, hand.travelMin, hand.fixed, hand.link, hand.photo, hand.deleted], ["", "7", 0, true, "", "", true]);
@@ -963,7 +963,7 @@ test("ticket instructions and the HTTPS management URL have their own limits", (
 });
 
 test("Stops.tz (the way home over the date line): read as Days.tz is, typed in the Sheet only, never written by an action", () => {
-  assert.deepEqual(P.TABS.Stops.slice(-5, -3), ["tz", "ride"], "at the end of Stops, with only the ride line (2026-12-11) and the plan sync's three (chi#16) after it");
+  assert.deepEqual(P.TABS.Stops.slice(-6, -4), ["tz", "ride"], "at the end of Stops, with only the ride line (2026-12-11), the plan sync's three (chi#16) and note_planner (2026-12-24) after it");
   const tz = (v) => P.stopFromRow({ id: "h1", date: "2037-12-20", time: "16:45", title: "x", tz: v }).tz;
   assert.equal(tz("America/New_York"), "America/New_York");
   assert.equal(tz(" America/New_York "), "America/New_York");
@@ -987,6 +987,6 @@ test("a stop's ride line round-trips, is kept to 400 letters and is refused beyo
   assert.equal(P.validateStop({ ...STOP, ride: "r".repeat(400) }, DATES).ok, true);
   assert.deepEqual(P.validateStop({ ...STOP, ride: "r".repeat(401) }, DATES), { ok: false, message: "Keep the ride line under 400 letters." });
   assert.deepEqual(P.validateStop({ ...STOP, ride: 5 }, DATES), { ok: false, message: "That didn’t come through properly." });
-  assert.equal(P.TABS.Stops[P.TABS.Stops.length - 4], "ride", "at the end of Stops, before only the plan sync's three (chi#16): an existing Sheet never shifts");
-  assert.deepEqual(P.TABS.Stops.slice(-3), ["planner", "tk_planner", "moved_from"]);
+  assert.equal(P.TABS.Stops[P.TABS.Stops.length - 5], "ride", "at the end of Stops, before only the plan sync's three (chi#16) and note_planner: an existing Sheet never shifts");
+  assert.deepEqual(P.TABS.Stops.slice(-4), ["planner", "tk_planner", "moved_from", "note_planner"]);
 });

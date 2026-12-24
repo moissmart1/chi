@@ -45,8 +45,9 @@ var TABS = {
   Days: ["date", "city", "title", "line_jp", "line_en", "line_colour", "from_jp", "from_en", "to_jp", "to_en", "lat", "lng", "tz", "kind", "main"],
   // planner, tk_planner, moved_from: the plan led by the planner's Plan tab
   // (chi#16). The Chicago Sheet has them already (its own order); only a
-  // pull writes them.
-  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from"],
+  // pull writes them. note_planner (2026-12-24, A2): "yes" while the stop's
+  // note is the one the Plan tab's notes column gave it; migrate adds it.
+  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from", "note_planner"],
   // address_en, phone (issue 88): the stay as a visitor writes it on a form, and its phone.
   // self_checkin, entry (issue 136): "yes" for a self check-in stay, and how
   // to get in (the door code first). The entry is private: never in History's
@@ -416,7 +417,11 @@ function pointFromLink(text) {
   return c.lat === "" ? null : c;
 }
 
-function validateStop(input, dayDates) {
+// opts (2026-12-24, R6): { planner: true } for a stop as a pull writes it,
+// whose note the planner wrote and may be up to PLAN_NOTE_MAX_ letters;
+// { keptNote } for a phone's edit, so a long planner note it leaves as it is
+// never blocks the save. A phone's own new note is held to 300.
+function validateStop(input, dayDates, opts) {
   if (!isObj_(input)) return fail_("That didn’t come through properly.");
   if (typeof input.id !== "string" || !ID_RE_.test(input.id)) return fail_("That stop has a bad id.");
   if (!validDay_(input.date) || dayDates.indexOf(input.date) === -1) return fail_("Pick a day of the trip.");
@@ -443,7 +448,9 @@ function validateStop(input, dayDates) {
   if (!link.ok) return link;
   var photo = optLink_(input.photo, "That photo link has to start with https://.");
   if (!photo.ok) return photo;
-  var note = optText_(input.note, 300, "Keep the note under 300 letters.");
+  var noteMax = 300;
+  if (opts && (opts.planner === true || (typeof opts.keptNote === "string" && typeof input.note === "string" && input.note.trim() === opts.keptNote.trim()))) noteMax = PLAN_NOTE_MAX_;
+  var note = optText_(input.note, noteMax, "Keep the note under 300 letters.");
   if (!note.ok) return note;
   var at = optCoords_(input.lat, input.lng);
   if (!at.ok) return at;
@@ -747,6 +754,8 @@ function stopFromRow(o) {
     fromPlanner: cellText_(o.planner) === "yes",
     tkFromPlanner: cellText_(o.tk_planner) === "yes",
     movedFrom: cellDate_(o.moved_from),
+    // Its note is the Plan tab's (A2): written by a pull only, never kept in the Log.
+    noteFromPlanner: cellText_(o.note_planner) === "yes",
   };
 }
 
@@ -2970,7 +2979,7 @@ function photoProbeRows() {
 // What the Log keeps of an item: the item, minus what is read from the row
 // each time and never written back (an expense's fromPlanner; a stop's
 // fromPlanner, tkFromPlanner and movedFrom, chi#16).
-var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom"] };
+var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom", "noteFromPlanner"] };
 function logSnap_(kind, x) {
   var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
   if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;
@@ -3068,7 +3077,7 @@ function planYes(v, booked) {
 // reads as no here; planJobs leaves the stops' own flags as they are).
 function planFromRows(rows, dayDates) {
   var list = Array.isArray(rows) ? rows : [];
-  var none = function (message) { return { stops: [], problems: [], missing: message, capped: false, blind: true, columns: { booked: false, fixed: false } }; };
+  var none = function (message) { return { stops: [], problems: [], missing: message, capped: false, blind: true, columns: { booked: false, fixed: false }, notes: null }; };
   if (!list.length) return none("The planner has no Plan tab to read.");
   var h = headerAt_(list, PLAN_NEEDS_);
   if (h === -1) return none("The planner’s Plan tab has no row with the columns stop_id, date, time and what.");
@@ -3083,6 +3092,9 @@ function planFromRows(rows, dayDates) {
   var seen = {};
   var read = 0;
   var capped = false;
+  // Each stop's notes cell (2026-12-24, R3), scrubbed of private bits (A1);
+  // null when the header has no notes column (every note is left as it is).
+  var notes = head.indexOf("notes") === -1 ? null : {};
   for (var r = h + 1; r < list.length; r++) {
     var row = list[r];
     // A blank row never ends the table.
@@ -3110,6 +3122,7 @@ function planFromRows(rows, dayDates) {
       continue;
     }
     seen[id] = true;
+    if (notes) notes[id] = planScrub(cell(row, "notes"));
     var time = planTime(cell(row, "time"));
     stops.push({
       id: id,
@@ -3122,7 +3135,7 @@ function planFromRows(rows, dayDates) {
       fixed: planYes(cell(row, "fixed"), false),
     });
   }
-  return { stops: stops, problems: problems, missing: null, capped: capped, blind: problems.length > 0 || capped, columns: { booked: head.indexOf("booked") !== -1, fixed: head.indexOf("fixed") !== -1 } };
+  return { stops: stops, problems: problems, missing: null, capped: capped, blind: problems.length > 0 || capped, columns: { booked: head.indexOf("booked") !== -1, fixed: head.indexOf("fixed") !== -1 }, notes: notes };
 }
 
 
@@ -3224,6 +3237,13 @@ function planAddsTooMany_(n) {
   return "The Plan tab has " + n + " stops the app doesn’t have yet. That is too many to bring in at once, so none were. If it’s meant, add them a few at a time.";
 }
 
+// Some fields of a stop, as a fresh object.
+function planPick_(s, keys) {
+  var o = {};
+  keys.forEach(function (k) { o[k] = s[k]; });
+  return o;
+}
+
 // The planner's five fields of a stop.
 function planLed_(s) {
   return { date: s.date, time: s.time, title: s.title, booked: s.booked, fixed: s.fixed };
@@ -3240,13 +3260,18 @@ function planLed_(s) {
 // value is the new stop (validateStop's), tk its ticket facts or null; held
 // is how many stops were not taken off because of a guard, heldAdds how
 // many new ones were not brought in.
-function planJobs(read, tix, current, dayDates, appStops) {
+// src (2026-12-24): { itinerary: { date: entries }, places, problems } from
+// the Itinerary, Activities and Eats tabs: the pull follows the whole planner
+// (planFill): an edit's cols and an add's value carry the note, place and
+// the rest, next its PLAN_FILLED_ values (fill), notices its list lines.
+// Without src only the five fields are led, as before.
+function planJobs(read, tix, current, dayDates, appStops, src) {
   tix = tix || { linked: false, byStop: {}, problems: [] };
   var byId = {};
   current.forEach(function (c) { byId[c.stop.id] = c; });
   var inPlan = {};
   read.stops.forEach(function (p) { inPlan[p.id] = true; });
-  var out = { adds: [], edits: [], removals: [], same: 0, onlyInApp: [], problems: read.problems.concat(tix.problems), held: 0, heldAdds: 0 };
+  var out = { adds: [], edits: [], removals: [], same: 0, onlyInApp: [], problems: read.problems.concat(tix.problems).concat(src && src.problems ? src.problems : []), held: 0, heldAdds: 0, sameNotices: [] };
   var factsOf = function (id) { return tix.linked && Object.prototype.hasOwnProperty.call(tix.byStop, id) ? tix.byStop[id] : null; };
   // A booked or fixed column the header lacks (renamed, deleted): each stop
   // keeps its own flag, and the list says so.
@@ -3266,21 +3291,30 @@ function planJobs(read, tix, current, dayDates, appStops) {
     var want = c ? stopFields_(c.stop) : { id: p.id };
     PLAN_LED_.forEach(function (k) { want[k] = absent.indexOf(k) === -1 ? p[k] : c ? c.stop[k] : false; });
     want.id = p.id;
-    var v = validateStop(want, dayDates);
+    var fill = null;
+    if (src) {
+      var note = read.notes && Object.prototype.hasOwnProperty.call(read.notes, p.id) ? read.notes[p.id] : null;
+      fill = planFill({ title: want.title, date: want.date, time: want.time, note: note }, c ? c.stop : null, { entries: (src.itinerary || {})[want.date] || [], places: src.places || [] });
+      PLAN_FILLED_.forEach(function (k) { want[k] = fill.fields[k]; });
+      fill.problems.forEach(function (m) { out.problems.push({ id: p.id, message: m, row: p.row, what: what }); });
+    }
+    var v = validateStop(want, dayDates, { planner: true });
     if (!v.ok) {
       out.problems.push({ id: p.id, message: v.message + kept, row: p.row, what: what });
       return;
     }
     var f = factsOf(p.id);
     if (!c) {
-      out.adds.push({ id: p.id, row: p.row, what: what, value: v.value, tk: f });
+      out.adds.push({ id: p.id, row: p.row, what: what, value: v.value, tk: f, noteLed: fill ? fill.noteLed : false });
       return;
     }
-    var was = stopToRow(planLed_(c.stop));
-    var now = stopToRow(planLed_(v.value));
+    var keys = fill ? PLAN_LED_.concat(PLAN_FILLED_) : PLAN_LED_;
+    var was = stopToRow(planPick_(c.stop, keys));
+    var now = stopToRow(planPick_(v.value, keys));
     var cols = {};
     Object.keys(now).forEach(function (k) { if (!same_(now[k], was[k])) cols[k] = now[k]; });
-    var edited = Object.keys(cols).length > 0;
+    if (fill && fill.noteLed !== !!c.stop.noteFromPlanner) cols.note_planner = fill.noteLed ? "yes" : "";
+    var edited = Object.keys(cols).some(function (k) { return k !== "note_planner"; });
     if (!c.led) cols.planner = "yes";
     if (c.stop.deleted) cols.deleted_at = "";
     if (v.value.date !== c.stop.date) {
@@ -3305,10 +3339,17 @@ function planJobs(read, tix, current, dayDates, appStops) {
     }
     if (Object.keys(cols).length === 0) {
       out.same++;
+      // A line for a stop that does not change (its address no longer given) still reaches the list.
+      if (fill && fill.notices.length) out.sameNotices.push({ id: p.id, what: what, notices: fill.notices });
       return;
     }
     var action = c.stop.deleted ? "restore" : edited ? "edit" : "adopt";
-    out.edits.push({ id: p.id, row: p.row, what: what, cols: cols, action: action, next: planLed_(v.value) });
+    var job = { id: p.id, row: p.row, what: what, cols: cols, action: action, next: planLed_(v.value) };
+    if (fill) {
+      job.fill = planPick_(v.value, PLAN_FILLED_);
+      job.notices = fill.notices;
+    }
+    out.edits.push(job);
   });
 
   // Stops going and coming are held together: when removals are held (a
@@ -3346,6 +3387,624 @@ function planJobs(read, tix, current, dayDates, appStops) {
   return out;
 }
 
+// ---- following the whole planner (2026-12-24; rules R1–R6, A1–A3) ----
+// Beyond the Plan tab's five fields a pull now takes a stop's note (the Plan
+// tab's notes, A2), its place (a street address in the planner, R3) and, for
+// what is still empty, its detail, directions and link (the Plan notes first,
+// then the Itinerary, Activities and Eats tabs, A3). A stop the planner
+// renamed loses what was written for the old name (R2), and a new place
+// loses its old pin (R4). Every planner text is scrubbed of confirmation
+// numbers, paid amounts and card lines first (A1). Nothing here reads or
+// writes anything: the tabs come in as rows.
+
+var TRIP_CITY_ = "Chicago";
+// The longest note, detail and directions a pull writes (R6): a phone's own
+// edits stay at 300, 120 and 300 (validateStop).
+var PLAN_NOTE_MAX_ = 1000;
+var PLAN_DETAIL_MAX_ = 120;
+var PLAN_THERE_MAX_ = 300;
+// The app's own fields a pull may now write (API names), and the column that
+// marks a note as the Plan tab's.
+var PLAN_FILLED_ = ["note", "place", "detail", "gettingThere", "travelMin", "photo", "lat", "lng", "link"];
+// What a rename clears unless the same pull supplies it again (R2).
+var PLAN_RENAME_CLEARS_ = ["place", "detail", "gettingThere", "travelMin", "photo", "lat", "lng", "link"];
+// How long a "changed in the planner" line stays on the list (Actions.js PLAN_NOTICES).
+var PLAN_NOTICE_KEEP_MS_ = 3 * 24 * 3600 * 1000;
+
+// A title as compared for a rename (R2): case, runs of spaces and curly or
+// straight quotes do not count.
+function planTitleKey(v) {
+  return plannerText_(v).toLowerCase().replace(/[\u2018\u2019\u201A\u201B\u2032`]/g, "'").replace(/[\u201C\u201D\u201E\u201F\u2033]/g, "\"").replace(/\s+/g, " ");
+}
+
+// Words only, for matching a title against other tabs: letters and digits, one space apart.
+function planWords_(v) {
+  return planTitleKey(v).replace(/'/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// ---- A1: private bits out ----
+// Confirmation, order and reservation numbers (with the brand word before
+// them), amounts already paid with their conversions, and card or payment
+// sentences. A price still to pay (at the door, at the desk, each, about…)
+// stays. The leftover punctuation is tidied.
+// A word in any case, as a pattern ("conf" -> "[cC][oO][nN][fF]"), so the
+// brand word before it can still be told by its capital letter.
+function anyCase_(w) {
+  return w.replace(/[a-z]/g, function (c) { return "[" + c + c.toUpperCase() + "]"; });
+}
+// Reference keywords, and the filler that may stand between one and its number
+// (is, number, ID, #, :, =), across a line break too.
+var SCRUB_REF_WORDS_ = ["confirmation", "conf", "reservation", "res", "booking", "order", "reference", "ref", "pnr", "record locator", "locator", "ticket number", "ticket no", "ticket", "id"].map(anyCase_).join("|");
+var SCRUB_FILLER_ = "(?:\\s*(?:#|:|=|\\b" + ["is", "numbers", "number", "nos", "no", "num", "code", "codes", "id"].map(anyCase_).join("\\b|\\b") + "\\b)\\.?)*";
+var SCRUB_REF_HEAD_ = "(?:\\b[A-Z][A-Za-z]+[ \\t]+)?\\b(?:" + SCRUB_REF_WORDS_ + ")\\b\\.?" + SCRUB_FILLER_ + "\\s*";
+// Its number: digits in groups ("12 345 678", "37-22837/CH1"), or a code.
+var SCRUB_REF_DIGITS_RE_ = new RegExp(SCRUB_REF_HEAD_ + "(\\d[\\d \\-\\/]*\\d(?:\\/[A-Za-z0-9]+)?)(?![\\dA-Za-z])", "g");
+var SCRUB_REF_CODE_RE_ = new RegExp(SCRUB_REF_HEAD_ + "([A-Za-z0-9][A-Za-z0-9\\/-]{3,})", "g");
+// After these words (plural too) the next word of four letters or more is the
+// reference whatever its case ("conf kxjqrt", review round 2), unless it is
+// one of SCRUB_STRONG_SKIP_ ("Confirmation email sent").
+var SCRUB_STRONG_WORDS_ = ["confirmations", "confirmation", "confs", "conf", "pnrs", "pnr", "record locators", "record locator", "locators", "locator", "ticket numbers", "ticket number", "ticket nos", "ticket no"].map(anyCase_).join("|");
+var SCRUB_STRONG_RE_ = new RegExp("(?:\\b[A-Z][A-Za-z]+[ \\t]+)?\\b(?:" + SCRUB_STRONG_WORDS_ + ")\\b\\.?" + SCRUB_FILLER_ + "\\s*([A-Za-z0-9][A-Za-z0-9\\/-]{3,})", "g");
+var SCRUB_STRONG_SKIP_ = ["email", "emails", "e-mail", "sent", "pending", "needed", "required", "attached", "below", "above", "here", "from", "with", "when", "will", "came", "comes", "page", "link", "text", "list", "call", "screen", "only"];
+// More references after one taken out ("Ticket numbers 1111 and 2222").
+var SCRUB_REF_MORE_RE_ = /\u0001(\s*(?:,|&|\/|\band\b|\bor\b)\s*)([A-Za-z0-9][A-Za-z0-9\/-]{3,})/g;
+// A reference in a link's query ("?conf=123456").
+var SCRUB_REF_PARAM_RE_ = /([?&])(?:conf|confirmation|res|reservation|booking|order|ref|reference|pnr|locator|id|code)[A-Za-z_]*=[^&\s#]*(&?)/gi;
+var SCRUB_HASH_RE_ = /(?:\b[A-Z][A-Za-z]+\s+)?#\s*([A-Za-z0-9][A-Za-z0-9\/-]{3,})/g;
+var SCRUB_NUM_ = "\\d[\\d,]*(?:\\.\\d+)?";
+var SCRUB_CONVERTED_RE_ = new RegExp("(?:(?:\\bUS|\\bCA|\\bC)?\\$\\s?" + SCRUB_NUM_ + "(?:\\s*[-\\u2013]\\s*" + SCRUB_NUM_ + ")?(?:\\s+(?:for|per)\\s+[a-z]+)?\\s*)?\\(\\s*(?:about|approx\\.?|approximately|around|~|\\u2248)?\\s*(?:CA?\\$|CAD\\s?\\$?)\\s?" + SCRUB_NUM_ + "\\s*\\)", "gi");
+// Canadian dollars are always a conversion of something paid.
+var SCRUB_CAD_RE_ = new RegExp("\\b(?:CA?\\$|CAD\\s?\\$?)\\s?" + SCRUB_NUM_ + "|\\b" + SCRUB_NUM_ + "\\s?(?:CAD|C\\$)(?![A-Za-z])", "g");
+// An amount: $, US$, USD, £ or € before the number, or USD, US$, $, dollars… after it.
+var SCRUB_AMOUNT_RE_ = new RegExp("(?:\\bUSD\\s?\\$?|(?:\\bUS)?\\$|[\\u00A3\\u20AC])\\s?" + SCRUB_NUM_ + "(?:\\s*[-\\u2013]\\s*" + SCRUB_NUM_ + ")?(?:\\s+(?:for|per)\\s+(?:two|three|four|both|all|us|everyone|[0-9]+))?|\\b" + SCRUB_NUM_ + "\\s?(?:(?:USD|US dollars|dollars|bucks|GBP|EUR|euros?)\\b|(?:US)?\\$(?!\\s?\\d))", "gi");
+// A clause (between , ; and the sentence's ends) that says it was paid: when
+// it holds any number it goes whole (review round 2). "No deposit" is not paid.
+var SCRUB_PAID_RE_ = /\b(?:paid|prepaid|pre-paid|deposit|charged)\b/i;
+var SCRUB_NOT_PAID_RE_ = /\bno\s+(?:deposit|prepayment|charge)\b/gi;
+// Otherwise a sentence with one of these is a price still to pay: its amounts stay.
+var SCRUB_TO_PAY_RE_ = /\b(?:door|desk|counter|each|about|approx\w*|around|cash|on site|onsite|cover|menu|ticket window)\b|~/i;
+var SCRUB_CARD_RE_ = /\b(?:card on file|credit card|debit card|link card|visa|mastercard|amex|american express|card ending|paid with|charged to|charged on|payment|apple pay|google pay|paypal)\b/i;
+// What a removal leaves behind until the sentence is tidied.
+var SCRUB_MARK_ = "\u0001";
+
+// A reference's number, if that is what tok is: digits (four or more), a
+// code with a digit, or a code in capitals (five letters or more, or with a
+// dash). "deep-dish" after "Order" is a word, not a number.
+function scrubRefToken_(tok) {
+  if (/^[\d \-\/]+$/.test(tok)) return tok.replace(/\D/g, "").length >= 4;
+  if (/\d/.test(tok)) return tok.replace(/\D/g, "").length >= 2 || /[A-Z]{2}/.test(tok);
+  return tok === tok.toUpperCase() && /[A-Z]/.test(tok) && (tok.length >= 5 || tok.indexOf("-") !== -1);
+}
+
+// The sentences of a text: split after . ! or ? and a space; ";" stays inside.
+function planSentences_(s) {
+  var t = String(s || "").replace(/\s+/g, " ").trim();
+  if (t === "") return [];
+  return t.replace(/([.!?])\s+(?=\S)/g, "$1\u0000").split("\u0000").map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; });
+}
+
+function planTidy_(s) {
+  var t = String(s);
+  for (var i = 0; i < 3; i++) {
+    t = t.replace(/\(\s*[,;:\-\u2013\u2014\s]*\)/g, "").replace(/\[\s*\]/g, "")
+      .replace(/\(\s*[,;:]\s*/g, "(").replace(/\s*[,;:]\s*\)/g, ")")
+      .replace(/\s+([,;:.!?)])/g, "$1").replace(/([,;:])(?:\s*[,;:])+/g, "$1")
+      .replace(/[,;:]\s*([.!?])/g, "$1").replace(/\(\s+/g, "(")
+      .replace(/(^|[.!?]\s)\s*[,;:\-\u2013\u2014]\s*/g, "$1")
+      .replace(/[ \t]{2,}/g, " ");
+  }
+  t = t.replace(/^[\s,;:\-\u2013\u2014]+/, "").replace(/[\s,;:\-\u2013\u2014]+$/, "").trim();
+  // Only punctuation left is nothing.
+  return /[A-Za-z0-9]/.test(t) ? t : "";
+}
+
+function planScrubSentence_(sent) {
+  if (SCRUB_CARD_RE_.test(sent)) return "";
+  var t = sent.replace(SCRUB_HASH_RE_, function (m, ref) { return /\d/.test(ref) && ref.replace(/\D/g, "").length >= 4 ? SCRUB_MARK_ : m; });
+  t = t.replace(SCRUB_CONVERTED_RE_, SCRUB_MARK_).replace(SCRUB_CAD_RE_, SCRUB_MARK_);
+  var toPay = SCRUB_TO_PAY_RE_.test(t);
+  // Clause by clause ("1,200" is not split): a paid clause with a number
+  // goes whole, its end mark kept; elsewhere amounts go unless the sentence
+  // is a price still to pay.
+  var parts = t.split(/([,;])(?=\s|$)/);
+  for (var i = 0; i < parts.length; i += 2) {
+    var c = parts[i];
+    if (SCRUB_PAID_RE_.test(c.replace(SCRUB_NOT_PAID_RE_, "")) && (/\d/.test(c) || c.indexOf(SCRUB_MARK_) !== -1)) {
+      parts[i] = SCRUB_MARK_ + ((c.match(/[.!?]+\s*$/) || [""])[0]);
+    } else if (!toPay) {
+      parts[i] = c.replace(SCRUB_AMOUNT_RE_, SCRUB_MARK_);
+    }
+  }
+  t = parts.join("");
+  if (t.indexOf(SCRUB_MARK_) === -1) return planTidy_(t);
+  // Something was taken out: what it leaves is tidied, and a lone word left over ("Tickets.") goes too.
+  t = planTidy_(t.split(SCRUB_MARK_).join("").replace(/\s*\b(?:is\s+)?on file\b/gi, "")).replace(/^\(([^()]*)\)([.!?]?)$/, "$1$2");
+  return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length < 2 ? "" : t;
+}
+
+// A planner text with its private bits taken out (A1); line breaks kept.
+// References go first over the whole text (a number may be on the next line).
+function planScrub(v) {
+  var text = plannerText_(v);
+  if (text === "") return "";
+  text = text.replace(SCRUB_REF_PARAM_RE_, function (m, lead, amp) { return lead === "?" ? (amp ? "?" : "") : amp ? "&" : ""; });
+  var ref = function (m, tok) { return scrubRefToken_(tok) ? SCRUB_MARK_ : m; };
+  text = text.replace(SCRUB_REF_DIGITS_RE_, ref)
+    .replace(SCRUB_STRONG_RE_, function (m, tok) { return SCRUB_STRONG_SKIP_.indexOf(tok.toLowerCase()) === -1 ? SCRUB_MARK_ : m; })
+    .replace(SCRUB_REF_CODE_RE_, ref);
+  for (var more = 0; more < 5; more++) {
+    var next = text.replace(SCRUB_REF_MORE_RE_, function (m, sep, tok) { return scrubRefToken_(tok) ? SCRUB_MARK_ : m; });
+    if (next === text) break;
+    text = next;
+  }
+  var lines = text.split(/\r?\n/).map(function (line) {
+    return planSentences_(line).map(planScrubSentence_).filter(function (x) { return x !== ""; }).join(" ");
+  });
+  return lines.filter(function (x) { return x !== ""; }).join("\n").trim();
+}
+
+// ---- R3: the place ----
+
+// A stop's venue: its title less a leading "Lunch:", "Deep dish #2:" or any
+// "Word(s):" and less a trailing " - …" or [tag]; the title when nothing is left.
+var PLAN_PREFIX_RE_ = /^[A-Za-z][A-Za-z '\u2019&\/-]*(?:#\s*\d+)?\s*:\s+/;
+function planVenue(title) {
+  var t = plannerText_(title).replace(/\s*\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+  var v = t.replace(PLAN_PREFIX_RE_, "");
+  var dash = v.search(/\s[-\u2013\u2014]\s/);
+  if (dash > 0) v = v.slice(0, dash);
+  v = v.trim();
+  return v || t;
+}
+
+// A street address: a number, an optional N/S/E/W, a street name of one to
+// three words, an optional St/Ave/Dr/…. A wrong address is worse than none
+// (review round 1), so: with no kind of street it must be a Chicago street
+// this list knows and a number of three digits or more ("22 N Clark" is a
+// bus); a name with a word like Side, Seat, Gate or PM is not a street; an
+// address just after from, leave, backup, bus, train or "the hotel" is where
+// someone comes from, and one followed by bus, train, line or route is a
+// route. With no N/S/E/W the number needs three digits or more, and none
+// is taken just after a month, since, over, table and the like ("Dec 31
+// State St", "Since 1893 State St"), after not, next to, near and the like,
+// or after parking or a garage (review round 2). Of two or more different
+// addresses left, the one right after the venue's name, else right after
+// "at", wins; with none such, or two, none is taken (planAddressPick_).
+var PLAN_STREET_ = "St|Ave|Dr|Blvd|Rd|Pkwy|Pl|Ct|Way|Ln";
+var PLAN_ADDRESS_SRC_ = "(^|[^0-9A-Za-z:.$#\\/,\\-])(\\d{1,5})\\s+(?:([NSEW])\\.?\\s+)?((?!(?:" + PLAN_STREET_ + ")\\b)(?:\\d+(?:st|nd|rd|th)|[A-Z][A-Za-z0-9'\u2019\\-]*)(?:\\s+(?!(?:" + PLAN_STREET_ + ")\\b)[A-Z][A-Za-z0-9'\u2019\\-]*){0,2})(?:\\s+(" + PLAN_STREET_ + ")\\b\\.?)?";
+var PLAN_ADDR_STOP_ = ["side", "seat", "seats", "gate", "gates", "loop", "entrance", "concourse", "tower", "terminal", "am", "pm", "level", "floor", "exit", "platform", "door", "doors", "row", "section", "lot", "wing", "line", "bus", "route", "suite", "unit", "room"];
+var PLAN_ADDR_FROM_RE_ = /(?:\b(?:from|leave|leaving|backup|bus|train|route)\b|\bthe hotel\b)[^.;]*$/i;
+var PLAN_ADDR_ROUTE_RE_ = /^\s*(?:bus|train|line|route)\b/i;
+var PLAN_ADDR_COUNT_RE_ = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|since|over|under|table|about|around|almost|nearly|after|before|until|till|by|from|no|number|party|of)\.?\s+$/i;
+var PLAN_ADDR_NOT_RE_ = /\b(?:not|next to|near|nearby|across from|opposite|behind|beside|past|instead of)\s+(?:the\s+)?$/i;
+var PLAN_ADDR_PARK_RE_ = /\b(?:parking|garage|car park)\b[^.;]*$/i;
+// Chicago streets an address with no St/Ave/… may name.
+var CHI_STREETS_ = ["michigan", "state", "clark", "dearborn", "wabash", "halsted", "madison", "wacker", "lasalle", "la salle", "lake", "randolph", "washington", "monroe", "adams", "jackson", "van buren", "congress", "harrison", "polk", "taylor", "roosevelt", "cermak", "chicago", "division", "north", "grand", "ohio", "ontario", "erie", "huron", "superior", "illinois", "hubbard", "kinzie", "rush", "wells", "franklin", "clinton", "canal", "jefferson", "desplaines", "des plaines", "morgan", "racine", "ashland", "damen", "western", "california", "milwaukee", "elston", "clybourn", "fullerton", "armitage", "belmont", "diversey", "addison", "irving park", "lawrence", "broadway", "sheridan", "lincoln", "southport", "sedgwick", "larrabee", "orleans", "kingsbury", "green", "peoria", "sangamon", "carpenter", "aberdeen", "may", "fulton", "lake shore", "columbus", "stetson", "wentworth", "archer", "oak", "delaware", "walton", "chestnut", "pearson", "elm", "goethe", "schiller", "burton", "scott", "astor", "dewitt", "fairbanks", "st clair", "streeter", "mcclurg", "cityfront plaza", "cottage grove", "garfield", "pulaski", "cicero", "kedzie", "wolcott", "wood", "paulina", "hermitage", "leavitt", "hoyne", "oakley", "wilton", "wrightwood", "webster", "dickens", "willow", "eugenie", "wieland", "hudson", "cleveland", "mohawk", "cambridge", "kenmore", "sheffield", "seminary", "devon", "hollywood", "foster", "wilson", "montrose", "grace", "waveland", "roscoe", "school", "melrose", "barry", "wellington", "altgeld", "grant", "wisconsin", "concord", "blackhawk", "evergreen", "augusta", "cortez", "iowa", "thomas", "pierce", "wabansia", "bloomingdale", "cortland", "palmer", "ellis", "drexel", "cornell", "hyde park", "stony island", "south shore", "lake park", "museum campus", "solidarity", "waldron", "printers row", "plymouth", "federal", "financial", "upper wacker", "lower wacker"];
+
+// Every acceptable address in s: [{ at, text }].
+function planAddresses_(s) {
+  var re = new RegExp(PLAN_ADDRESS_SRC_, "g");
+  var out = [];
+  var m;
+  while ((m = re.exec(s)) !== null) {
+    var at = m.index + m[1].length;
+    re.lastIndex = at + m[2].length;
+    var num = m[2], dir = m[3] || "", suffix = m[5] || "";
+    var words = m[4].split(/\s+/);
+    if (words.some(function (w) { return PLAN_ADDR_STOP_.indexOf(w.toLowerCase()) !== -1; })) continue;
+    if (!suffix) {
+      // The longest run of its first words that is a known street; the rest is other words.
+      var known = 0;
+      for (var k = words.length; k > 0 && !known; k--) if (CHI_STREETS_.indexOf(words.slice(0, k).join(" ").toLowerCase().replace(/[\u2019']/g, "")) !== -1) known = k;
+      if (!known || num.length < 3 || !dir) continue;
+      words = words.slice(0, known);
+    }
+    if (!dir && num.length < 3) continue;
+    var before = s.slice(Math.max(0, at - 40), at);
+    if (PLAN_ADDR_COUNT_RE_.test(before) || PLAN_ADDR_NOT_RE_.test(before) || PLAN_ADDR_PARK_RE_.test(before)) continue;
+    var text = num + (dir ? " " + dir : "") + " " + words.join(" ") + (suffix ? " " + suffix : "");
+    var raw = m[0].slice(m[1].length);
+    var last = suffix ? raw.length : raw.indexOf(words[words.length - 1], num.length) + words[words.length - 1].length;
+    if (PLAN_ADDR_FROM_RE_.test(s.slice(Math.max(0, at - 40), at))) continue;
+    // Followed by bus, train, line or route in the same sentence: a route's name.
+    if (!/\.$/.test(raw.slice(0, last)) && PLAN_ADDR_ROUTE_RE_.test(s.slice(at + last))) continue;
+    out.push({ at: at, text: text });
+  }
+  return out;
+}
+
+// The stop's street address in a text and whether two different ones made
+// it none: { text, two }. title: the stop's, whose venue name an address may
+// follow ("Cocoa Nook, 830 N Halsted"). One address (said once or more) is
+// taken; of two or more, the one right after the venue's name, else the one
+// right after "at"; with no such one, or two such, none (two: true).
+function planAddressPick_(text, title) {
+  var s = plannerText_(text).replace(/\s+/g, " ");
+  var all = [];
+  planAddresses_(s).forEach(function (a) {
+    if (!all.some(function (b) { return planSameAddress_(a.text, b.text) || planSameAddress_(b.text, a.text); })) all.push(a);
+    else all.forEach(function (b) { if (planSameAddress_(a.text, b.text) || planSameAddress_(b.text, a.text)) (b.also = b.also || []).push(a.at); });
+  });
+  if (!all.length) return { text: "", two: false };
+  if (all.length === 1) return { text: all[0].text, two: false };
+  var venue = title ? planVenue(title).toLowerCase() : "";
+  var low = s.toLowerCase();
+  var ats = function (a) { return [a.at].concat(a.also || []); };
+  var afterVenue = function (at) {
+    if (!venue) return false;
+    var i = low.lastIndexOf(venue, at);
+    return i !== -1 && /^[\s,:(\u2013\u2014-]*(?:at\s+)?$/i.test(s.slice(i + venue.length, at));
+  };
+  var afterAt = function (at) { return /\bat\s+$/i.test(s.slice(Math.max(0, at - 4), at)); };
+  var pick = function (test) {
+    var hit = all.filter(function (a) { return ats(a).some(test); });
+    return hit.length === 1 ? hit[0] : hit.length > 1 ? false : null;
+  };
+  var byVenue = pick(afterVenue);
+  if (byVenue) return { text: byVenue.text, two: false };
+  var byAt = byVenue === false ? false : pick(afterAt);
+  if (byAt) return { text: byAt.text, two: false };
+  return { text: "", two: true };
+}
+
+// The stop's street address in a text; "" for none, or for two (planAddressPick_).
+function planAddress(text, title) {
+  return planAddressPick_(text, title).text;
+}
+
+// "<venue>, <address>, Chicago", at most 200 letters; "" with no address.
+function planPlace(title, address) {
+  if (!address) return "";
+  var tail = ", " + address + ", " + TRIP_CITY_;
+  var venue = planVenue(title);
+  if (venue.length + tail.length > 200) venue = plannerCut_(venue, 200 - tail.length);
+  return venue + tail;
+}
+
+// ---- R3: the Itinerary tab ----
+// A grid: a row near the top holds the trip's days ("Dec 26" … "Jan 1"), one
+// per column; the rows under it are time bands (column B "12:00 - 14:00\nLunch"),
+// each cell lines, many starting "HH:MM ". -> { byDate: { date: [{ time, text }] } }:
+// an entry is a line that starts with a time (or the first lines of a cell
+// before one, time "") and the lines after it up to the next timed line.
+var ITIN_TIME_RE_ = /^(\d{1,2}):([0-5]\d)(?:\s*[-\u2013]\s*\d{1,2}:[0-5]\d)?\s+(.*)$/;
+var ITIN_MAX_ROWS_ = 120;
+var ITIN_MAX_PER_DAY_ = 80;
+function itineraryFromRows(rows, dayDates) {
+  var list = Array.isArray(rows) ? rows : [];
+  var byDate = {};
+  var dateRow = -1;
+  var colDate = {};
+  for (var r = 0; r < Math.min(list.length, 15) && dateRow === -1; r++) {
+    var row = Array.isArray(list[r]) ? list[r] : [];
+    var found = {};
+    var n = 0;
+    for (var c = 1; c < row.length; c++) {
+      var t = plannerText_(row[c]);
+      if (t === "") continue;
+      var d = planDay(row[c], dayDates);
+      if (d !== "" && (dayDates || []).indexOf(d) !== -1) {
+        found[c] = d;
+        n++;
+      }
+    }
+    if (n >= 2) {
+      dateRow = r;
+      colDate = found;
+    }
+  }
+  if (dateRow === -1) return { byDate: byDate };
+  var last = Math.min(list.length, dateRow + 1 + ITIN_MAX_ROWS_);
+  for (var b = dateRow + 1; b < last; b++) {
+    var band = Array.isArray(list[b]) ? list[b] : [];
+    var label = plannerText_(band[1]);
+    if (!/\d{1,2}:\d{2}/.test(label) && b < dateRow + 7) continue;
+    Object.keys(colDate).forEach(function (col) {
+      var date = colDate[col];
+      var cellText = plannerText_(band[Number(col)]);
+      if (cellText === "") return;
+      var out = byDate[date] || (byDate[date] = []);
+      var cur = null;
+      var push = function () { if (cur && out.length < ITIN_MAX_PER_DAY_) out.push({ time: cur.time, text: cur.lines.join(" ") }); };
+      cellText.split(/\r?\n/).forEach(function (raw) {
+        var line = raw.replace(/^[\s\u2022\u00B7*\-]+/, "").trim();
+        if (line === "") return;
+        var m = ITIN_TIME_RE_.exec(line);
+        if (m && Number(m[1]) <= 23) {
+          push();
+          cur = { time: pad2_(Number(m[1])) + ":" + m[2], lines: [line] };
+        } else if (cur) {
+          cur.lines.push(line);
+        } else {
+          cur = { time: "", lines: [line] };
+        }
+      });
+      push();
+    });
+  }
+  return { byDate: byDate };
+}
+
+// The venue's words that count for a match (three letters or more).
+function planVenueWords_(title) {
+  var skip = ["the", "and", "for", "with"];
+  return planWords_(planVenue(title)).split(" ").filter(function (w) { return w.length >= 3 && skip.indexOf(w) === -1; });
+}
+
+// A stop's Itinerary text: the entry at its time, else the entry that best
+// matches its title's words. Either way the entry must hold every word of the
+// venue (three letters or more): an entry at its time naming another place
+// is an older line (a renamed stop), and better blank than wrong.
+function itineraryEntry(entries, time, title) {
+  var words = planVenueWords_(title);
+  var score = function (e) {
+    var have = " " + planWords_(e.text) + " ";
+    return words.filter(function (w) { return have.indexOf(" " + w + " ") !== -1; }).length;
+  };
+  var best = null;
+  var top = 0;
+  (entries || []).forEach(function (e) {
+    if (!time || e.time !== time) return;
+    var s = score(e);
+    if (best === null && s === words.length) {
+      best = e;
+      top = s;
+    }
+  });
+  if (best) return best.text;
+  if (!words.length) return "";
+  // At another time (review 3): the venue must lead the entry, right after
+  // its time and any "Lunch:" before it, so a line that only mentions it is not it.
+  var venue = planWords_(planVenue(title));
+  var leads = function (e) {
+    var body = plannerText_(e.text).replace(/^\d{1,2}:[0-5]\d(?:\s*[-\u2013]\s*\d{1,2}:[0-5]\d)?\s+/, "").replace(PLAN_PREFIX_RE_, "");
+    var w = planWords_(body) + " ";
+    return w.indexOf(venue + " ") === 0;
+  };
+  (entries || []).forEach(function (e) {
+    var s = score(e);
+    if (best === null && s === words.length && leads(e)) {
+      best = e;
+      top = s;
+    }
+  });
+  return best ? best.text : "";
+}
+
+// An Itinerary entry less its leading time, its title (or venue) and [tags].
+function planEntryBody(text, title) {
+  var b = plannerText_(text).replace(/\s*\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+  b = b.replace(/^\d{1,2}:[0-5]\d(?:\s*[-\u2013]\s*\d{1,2}:[0-5]\d)?\s+/, "");
+  var low = planTitleKey(b);
+  if (low.length === b.length) {
+    var cands = [plannerText_(title).replace(/\s*\[[^\]]*\]/g, ""), planVenue(title)];
+    for (var i = 0; i < cands.length; i++) {
+      var c = planTitleKey(cands[i]);
+      if (c !== "" && low.indexOf(c) === 0) {
+        b = b.slice(c.length);
+        break;
+      }
+    }
+  }
+  return b.replace(/^[\s,;:\u2013\u2014-]+/, "").trim();
+}
+
+// s cut to max at a sentence boundary, else a semicolon, else a word ("…").
+function planCutAt_(s, max) {
+  var t = String(s || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  var parts = planSentences_(t);
+  var out = "";
+  for (var i = 0; i < parts.length; i++) {
+    var next = out ? out + " " + parts[i] : parts[i];
+    if (next.length > max) break;
+    out = next;
+  }
+  if (out) return out;
+  var semi = parts[0].split(/;\s*/);
+  for (var j = 0; j < semi.length; j++) {
+    var more = out ? out + "; " + semi[j] : semi[j];
+    if (more.length > max) break;
+    out = more;
+  }
+  return out || plannerCut_(t, max);
+}
+
+// The detail an Itinerary body gives (≤120).
+function planDetail(body) {
+  return planCutAt_(body, PLAN_DETAIL_MAX_);
+}
+
+// Directions: the sentences of the first text that carries travel words
+// (Line, bus, walk, min, train, car, "Leave … by"), ≤300.
+// Only words of travel count: a coloured Line or "line to", minutes after a
+// number, not "Expect a line" or "Min spend". "Leave for …" is the way to the
+// next stop (review), so such a sentence is never this stop's directions.
+var PLAN_TRAVEL_RE_ = /\b(?:red|blue|green|brown|orange|pink|purple|yellow) line\b|\bline to\b|\bbus(?:es)?\b|\bwalk(?:s|ing)?\b|\b\d+\s*(?:-\s*\d+\s*)?(?:min|mins|minutes?)\b|\btrains?\b|\bcar\b|\bcab\b|\btaxi\b|\buber\b|\blyft\b|\bcta\b|\bmetra\b|\bleave\b(?! for\b).*\bby\b/i;
+var PLAN_ONWARD_RE_ = /\bleave for\b|\bhead (?:to|for|on to)\b/i;
+function planDirections(texts) {
+  for (var i = 0; i < texts.length; i++) {
+    var got = planSentences_(String(texts[i] || "").replace(/\n/g, " ")).filter(function (x) { return PLAN_TRAVEL_RE_.test(x) && !PLAN_ONWARD_RE_.test(x); });
+    if (got.length) return planCutAt_(got.join(" "), PLAN_THERE_MAX_);
+  }
+  return "";
+}
+
+// ---- R3: the Activities and Eats tabs ----
+// Columns found by name in the header row: the place's name (Activity,
+// Place, Restaurant, Name…), Link, Notes and Day. -> [{ name, link, notes, day }].
+var PLAN_PLACE_NAMES_ = ["activity", "place", "restaurant", "name", "venue", "spot", "eat", "eats", "where", "what"];
+function planPlacesFromRows(rows, dayDates) {
+  var list = Array.isArray(rows) ? rows : [];
+  var h = -1;
+  var col = {};
+  for (var r = 0; r < Math.min(list.length, 20) && h === -1; r++) {
+    var head = (Array.isArray(list[r]) ? list[r] : []).map(function (x) { return plannerText_(x).toLowerCase().replace(/[?:]/g, "").trim(); });
+    var name = -1;
+    for (var k = 0; k < PLAN_PLACE_NAMES_.length && name === -1; k++) name = head.indexOf(PLAN_PLACE_NAMES_[k]);
+    var link = head.indexOf("link");
+    var notes = head.indexOf("notes");
+    if (name !== -1 && (link !== -1 || notes !== -1)) {
+      h = r;
+      col = { name: name, link: link, notes: notes, day: head.indexOf("day") };
+    }
+  }
+  if (h === -1) return [];
+  var out = [];
+  for (var i = h + 1; i < list.length && out.length < 300; i++) {
+    var row = Array.isArray(list[i]) ? list[i] : [];
+    var nm = plannerText_(row[col.name]);
+    if (nm === "") continue;
+    var day = col.day === -1 ? "" : planDay(row[col.day], dayDates);
+    out.push({
+      name: nm,
+      link: col.link === -1 ? "" : safeHttpsUrl(plannerText_(row[col.link])),
+      notes: col.notes === -1 ? "" : planScrub(row[col.notes]),
+      day: (dayDates || []).indexOf(day) === -1 ? "" : day,
+    });
+  }
+  return out;
+}
+
+// The Activities or Eats row of a stop: its name is the venue, or (review 6)
+// its name is in the title or the venue in its name and the row names the
+// stop's day. A row naming another day is never it. The longest name wins.
+function planPlaceFor(places, date, title) {
+  var t = " " + planWords_(title) + " ";
+  var v = planWords_(planVenue(title));
+  var best = null;
+  var bestLen = 0;
+  (places || []).forEach(function (pl) {
+    var n = planWords_(pl.name);
+    if (n.length < 3 || (pl.day && pl.day !== date)) return;
+    var contained = t.indexOf(" " + n + " ") !== -1 || (v.length >= 3 && (" " + n + " ").indexOf(" " + v + " ") !== -1);
+    if (n === v || (contained && pl.day === date)) {
+      if (n.length > bestLen) {
+        best = pl;
+        bestLen = n.length;
+      }
+    }
+  });
+  return best;
+}
+
+// ---- the rules together ----
+// p: { title, date, time, note } as the Plan tab has the stop now (note null
+// when the tab has no notes column); cur: the stop as the app has it (null
+// for a new one); src: { entries: that day's Itinerary entries, places }.
+// -> { fields: the PLAN_FILLED_ values to write, noteLed: whether the note is
+// the Plan tab's after this, notices: [{ kind, message }] }.
+function planFill(p, cur, src) {
+  src = src || {};
+  var base = cur || { title: p.title, note: "", place: "", detail: "", gettingThere: "", travelMin: 0, photo: "", lat: "", lng: "", link: "", noteFromPlanner: false };
+  var f = {};
+  PLAN_FILLED_.forEach(function (k) { f[k] = base[k]; });
+  var noteLed = !!base.noteFromPlanner;
+  var notices = [];
+  var renamed = !!cur && planTitleKey(cur.title) !== planTitleKey(p.title);
+  var notes = typeof p.note === "string" ? p.note : null;
+  // The Plan tab's own supply (R1): its notes' address and directions.
+  var planPick = notes ? planAddressPick_(notes, p.title) : { text: "", two: false };
+  var planAddr = planPick.text;
+  var planPlaceNow = planPlace(p.title, planAddr);
+  var planThere = notes ? planDirections([notes]) : "";
+  // The other tabs (A3): only for what is still empty after the Plan tab.
+  var itin = itineraryEntry(src.entries || [], p.time, p.title);
+  var body = itin ? planScrub(planEntryBody(itin, p.title)) : "";
+  var row = planPlaceFor(src.places || [], p.date, p.title);
+  var bodyPick = planAddressPick_(body, p.title);
+  var rowPick = bodyPick.text || bodyPick.two ? { text: "", two: false } : planAddressPick_(row ? row.notes : "", p.title);
+  var otherAddr = planPick.two ? "" : bodyPick.text || rowPick.text;
+  var otherPlace = planPlace(p.title, otherAddr);
+  // Two addresses and nothing to say which (review round 2): the place is
+  // left as it is and the pull's list says so.
+  var problems = planPick.two || (!planAddr && (bodyPick.two || rowPick.two)) ? ["Two addresses in the planner for this stop; place not changed."] : [];
+  var supplied = { place: planPlaceNow || otherPlace, detail: body ? planDetail(body) : "", gettingThere: planThere || planDirections([body]) };
+  if (renamed) {
+    var had = ["place", "detail", "gettingThere", "travelMin", "photo"].filter(function (k) { return k === "travelMin" ? f[k] > 0 : f[k] !== ""; });
+    var lost = had.filter(function (k) { return !supplied[k]; });
+    PLAN_RENAME_CLEARS_.forEach(function (k) { f[k] = k === "travelMin" ? 0 : ""; });
+    if (had.length) {
+      notices.push({ kind: "renamed", message: "Changed in the planner from " + plannerCut_(plannerText_(cur.title), 45) + " to " + plannerCut_(plannerText_(p.title), 45) + ". " + (lost.length ? "Details and directions were cleared." : "Details and directions now come from the planner.") });
+    }
+  }
+  // A2: the Plan tab's note wins; an empty one clears only a note it gave, or on a rename.
+  // A "Meet at:" line of the note now (js/meet.js reads it) stays after the
+  // planner's words, unless the stop was renamed (it was the old place's).
+  if (notes !== null) {
+    var meet = renamed || !cur ? [] : planMeetLines_(base.note).filter(function (l) { return notes.toLowerCase().indexOf(l.toLowerCase()) === -1; });
+    var tail = meet.length ? "\n" + meet.join("\n") : "";
+    if (notes !== "") {
+      f.note = plannerCut_(notes, Math.max(1, PLAN_NOTE_MAX_ - tail.length)) + tail;
+      noteLed = true;
+    } else if (renamed || noteLed) {
+      f.note = meet.join("\n");
+      noteLed = false;
+    }
+  }
+  // R1: the Plan tab's address wins; the other tabs only fill an empty place (A3).
+  // A place the app has with the same street address already is kept, and its pin (review 4).
+  if (planPlaceNow && !(cur && !renamed && planSameAddress_(f.place, planAddr))) f.place = planPlaceNow;
+  else if (f.place === "" && otherPlace) f.place = otherPlace;
+  // Hand-written detail and directions stay while the title is the same (R3).
+  if (f.detail === "" && supplied.detail) f.detail = supplied.detail;
+  if (f.gettingThere === "" && supplied.gettingThere) f.gettingThere = supplied.gettingThere;
+  if (f.link === "" && row && row.link) f.link = row.link;
+  // R4: a new place loses the old pin; directions kept for an old place want a look.
+  if (cur && f.place !== cur.place) {
+    f.lat = "";
+    f.lng = "";
+    if (!renamed && cur.place !== "" && ((f.gettingThere !== "" && f.gettingThere === cur.gettingThere) || f.travelMin > 0)) {
+      notices.push({ kind: "directions", message: "Its place changed in the planner. Check its directions: they were written for the old place." });
+    }
+  }
+  return { fields: f, noteLed: noteLed, notices: notices, problems: problems };
+}
+
+// The "Meet at:" lines of a note, trimmed.
+function planMeetLines_(note) {
+  return String(note || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return /^meet at:/i.test(l); });
+}
+
+// A street address as compared: words only, North/Street and the like short,
+// so "302 North Fernwood Street, Chicago, IL 60607" holds "302 N Fernwood St".
+function planAddrKey_(s) {
+  var t = " " + planWords_(s) + " ";
+  [["north", "n"], ["south", "s"], ["east", "e"], ["west", "w"], ["street", "st"], ["avenue", "ave"], ["drive", "dr"], ["boulevard", "blvd"], ["road", "rd"], ["parkway", "pkwy"], ["place", "pl"], ["court", "ct"], ["lane", "ln"]].forEach(function (x) {
+    t = t.replace(new RegExp(" " + x[0] + "(?= )", "g"), " " + x[1]);
+  });
+  return t;
+}
+
+// Whether a place already holds this street address (its kind of street may be left out of either).
+function planSameAddress_(place, address) {
+  if (!place || !address) return false;
+  var have = planAddrKey_(place);
+  var want = planAddrKey_(address);
+  var bare = want.replace(new RegExp(" (?:" + PLAN_STREET_.toLowerCase() + ") $"), " ");
+  return have.indexOf(want) !== -1 || have.indexOf(bare) !== -1;
+}
+
+// What a pull keeps on the list from earlier pulls (PLAN_NOTICES): the lines
+// still within PLAN_NOTICE_KEEP_MS_ of a stop still there, one per stop and
+// kind, the newest first. kept, fresh: [{ id, kind, message, what, row, at }];
+// live: { id: row } for each live stop the Plan tab lists.
+function planNoticesKept(kept, fresh, live, now) {
+  var nowMs = Date.parse(now);
+  var out = [];
+  var seen = {};
+  (fresh || []).concat(Array.isArray(kept) ? kept : []).forEach(function (n) {
+    if (!n || typeof n !== "object" || typeof n.id !== "string" || typeof n.message !== "string" || typeof n.at !== "string") return;
+    var key = n.id + "|" + n.kind;
+    if (seen[key] || !Object.prototype.hasOwnProperty.call(live, n.id)) return;
+    var at = Date.parse(n.at);
+    if (!isFinite(at) || nowMs - at > PLAN_NOTICE_KEEP_MS_) return;
+    seen[key] = true;
+    out.push({ id: n.id, kind: String(n.kind || ""), message: n.message, what: typeof n.what === "string" ? n.what : "", row: typeof live[n.id] === "number" ? live[n.id] : null, at: n.at });
+  });
+  return out.slice(0, 20);
+}
+
 // The fields of a stop a person can change, as a fresh object (Actions.js
 // planFields_ for a stop, which Pure.js cannot reach).
 // Kept in step with planKind_("stop").fields (tests/plan-sync.test.cjs checks it).
@@ -3359,5 +4018,5 @@ function stopFields_(s) {
 
 if (typeof module !== "undefined") {
   module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personHashes, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows,
-    logSnap_, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
+    logSnap_, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, planTitleKey, planScrub, planVenue, planAddress, planPlace, itineraryFromRows, itineraryEntry, planEntryBody, planDetail, planDirections, planPlacesFromRows, planPlaceFor, planFill, planNoticesKept, PLAN_FILLED_, PLAN_NOTE_MAX_, PLAN_NOTICE_KEEP_MS_, TRIP_CITY_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
 }
