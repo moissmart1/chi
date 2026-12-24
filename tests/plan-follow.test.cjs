@@ -503,6 +503,44 @@ test("locate: a day's answer far from every other located day and the stay is re
   assert.deepEqual(asked, ["Downtown / Riverfront", "Downtown / Riverfront, Chicago"]);
 });
 
+// A stop in another city (its own zone in Stops.tz, an airport at home): the
+// day's city is not added to its question, and an answer in the trip's city
+// is another place of that name (2026-12-24: the home airport's stop was
+// pinned in River North, "<place> <day's city>" answered with the day's pin).
+test("locate: a stop in another zone asks its place alone, never with the day's city, and refuses an answer in the trip's city", async () => {
+  const AWAY = { id: "testaway0001", date: "2026-12-26", time: "07:30", title: "At Harbour Field (07:30 home time)", place: "Harbour Field Airport (HFA), Lakeport", tz: "America/Toronto", detail: "", gettingThere: "", note: "", fromPlanner: true };
+  const BACK = { id: "testaway0002", date: "2027-01-01", time: "21:05", title: "Land at Harbour Field (21:05 home time)", place: "Harbour Field Airport (HFA), Lakeport", tz: "America/Toronto", detail: "", gettingThere: "", note: "", fromPlanner: true };
+  const NOPLACE = { id: "testaway0003", date: "2026-12-26", time: "10:00", title: "Flight to the trip (10:00 home time)", place: "", tz: "America/Toronto", detail: "", gettingThere: "", note: "", fromPlanner: true };
+  const call = linked({ follow: false, stops: [AWAY, BACK, NOPLACE] });
+  const mo = call.fake.personKey("Mo");
+  call.fake.tables.Days.forEach((d) => { d.lat = "41.8924"; d.lng = "-87.6341"; });
+  call.fake.tables.Days.find((d) => d.date === "2026-12-26").city = "Lakeport → Chicago (River North)";
+  call.fake.tables.Days.find((d) => d.date === "2027-01-01").city = "Chicago → Lakeport";
+  const asked = [];
+  const answers = {
+    // What the geocoder makes of the day's city: the trip's own neighbourhood.
+    "Harbour Field Airport (HFA), Lakeport Lakeport → Chicago (River North)": { lat: 41.8924, lng: -87.6341 },
+    "At Harbour Field (07:30 home time) Lakeport → Chicago (River North)": { lat: 41.8924, lng: -87.6341 },
+    "Flight to the trip (10:00 home time) Lakeport → Chicago (River North)": { lat: 41.8924, lng: -87.6341 },
+    "Harbour Field Airport (HFA), Lakeport": { lat: 43.6201, lng: -79.3902 },
+  };
+  call.fake.geocoder.answer = (q) => { asked.push(q); return Object.prototype.hasOwnProperty.call(answers, q) ? answers[q] : null; };
+  const pin = async (id) => { const s = (await call("load")).data.stops.find((x) => x.id === id); return [s.lat, s.lng]; };
+  const r = await call.fake({ key: mo, action: "locate", args: {} });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(await pin(AWAY.id), ["43.6201", "-79.3902"], "its own city, though 700 km from the day");
+  assert.deepEqual(await pin(BACK.id), ["43.6201", "-79.3902"]);
+  assert.deepEqual(await pin(NOPLACE.id), ["", ""], "no place: nothing to ask");
+  assert.deepEqual(asked.filter((q) => /River North|Chicago → Lakeport/.test(q)), [], asked.join(" | "));
+  // An answer for the away place that lands in the trip's city is refused.
+  stored(call, AWAY.id).lat = "";
+  stored(call, AWAY.id).lng = "";
+  answers["Harbour Field Airport (HFA), Lakeport"] = { lat: 41.9, lng: -87.64 };
+  const again = await call.fake({ key: mo, action: "locate", args: {} });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual(await pin(AWAY.id), ["", ""], "a pin in the trip's city is not the other city's airport");
+});
+
 // ---------- review fixes (2026-12-24, round 1) ----------
 
 test("review 1: planScrub removes every reference shape, on the next line too, and in a link; 'Order deep-dish pizza' stays", () => {
