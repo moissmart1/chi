@@ -66,6 +66,16 @@ async function drag(page, by) {
   await page.waitForTimeout(250); // the scroll's own end, in real time
   await page.clock.runFor(300);
 }
+// Two of the page's own frames, in real time. A finger's move answers once the page has had the touch, but Chrome
+// scrolls the view for it in a later frame: read at once, or 100 ms on, the view could still be short of the
+// finger's last moves (CI 2026-12-24, run 51643389563: 20 px short, then the rest arrived during the load and
+// was taken for the app scrolling). The page's requestAnimationFrame is the test clock's, which stands still, so
+// the frames are waited for in a world of the test's own, where it is the browser's.
+async function frames(cdp) {
+  const { frameTree } = await cdp.send("Page.getFrameTree");
+  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "frames" });
+  await cdp.send("Runtime.evaluate", { contextId: executionContextId, awaitPromise: true, expression: "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))" });
+}
 // The saved plan is on the screen and the load is held back; let() lets it answer.
 async function reopened(page, backend, change) {
   await page.evaluate(() => globalThis.__matTest.store.refresh && globalThis.__matTest.store.refresh());
@@ -392,8 +402,8 @@ module.exports = [
       if (real) {
         await real.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 600 }] });
         for (let y = 590; y >= 480; y -= 10) await real.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200, y }] });
+        await frames(real); // the scroll the moves made has reached the page
       } else await page.evaluate(() => { const v = document.getElementById("vDays"); v.dispatchEvent(new Event("touchstart", { bubbles: true })); v.scrollTop += 100; });
-      await page.waitForTimeout(100);
       const was = await look(page);
       await page.evaluate(() => {
         const v = document.getElementById("vDays"), d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
