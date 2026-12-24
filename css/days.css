@@ -622,6 +622,6 @@ button.bw-b:active{background:rgba(47,74,30,.06)}
 .sp-in{padding:12px var(--gr) 24px var(--gl)}
 .sp-time{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
 .sp-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;margin:12px 0 0}
-.sp-facts dd{margin:0}
+.sp-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .sp-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
 .sp-lost{display:block;width:100%;text-align:left;font:inherit}
