@@ -58,15 +58,20 @@ function actionNames(world) {
   return [...names].sort();
 }
 
-function world() {
+// led: the trip follows the planner and it leads the hidden stop; false: no planner, the stop is the app's own.
+function world({ led = true } = {}) {
   const t = { ms: BEFORE_MS };
-  const fake = createFakeBackend({
-    ...SEED, ...PLAN,
-    stops: PLAN.stops.concat([COVER]),
-    hidden: [ROW],
+  const planner = led ? {
     plannerId: "fakePlanner_made_up_000000000000",
     plannerTabs: { Plan: [HEAD, prow({ stop_id: HID, date: "2037-12-12", time: "19:00", what: "Mystery Outing" })] },
     props: { PLAN_FOLLOW: "on" },
+  } : {};
+  const cover = led ? COVER : { ...COVER, fromPlanner: false };
+  const fake = createFakeBackend({
+    ...SEED, ...PLAN,
+    stops: PLAN.stops.concat([cover]),
+    hidden: [ROW],
+    ...planner,
   }, { clock: () => new Date(t.ms).toISOString() });
   const keys = { Mika: fake.personKey("Mika"), Aron: fake.personKey("Aron"), Tess: fake.personKey("Tess"), Nana: fake.viewerKey("Nana") };
   const as = (key, extra = {}) => (action, args) => fake({ key, action, args, ...extra });
@@ -181,4 +186,25 @@ test("with the net switched off, load, history and the stop writes are clean by 
   const e = await w.who.Mika("addExpense", { expense: { id: "swpexp000001", day: "2037-12-12", title: "HID-title deposit", amount: 40, currency: "USD", paidBy: "Mika", split: ["Mika", "Aron", "Tess"] } });
   assert.equal(e.ok, true, JSON.stringify(e));
   assert.ok(JSON.stringify(await w.who.Aron("load")).includes("HID-title deposit"));
+});
+
+// Fix round 1, M7: a write that lands. A holder who may not see the stop moves its time (the app's own
+// stop, no planner): the answer, the Stops row and the Log hold only the cover, with the net on and off.
+test("a non-seer's allowed write on the hidden stop (its time) lands, and its answer holds only the cover, net on or off", async () => {
+  for (const net of [true, false]) {
+    const w = world({ led: false });
+    if (!net) w.fake.world.hiddenScrub = (value) => ({ value, hits: 0 });
+    for (const [k, time] of [["Aron", "19:30"], ["shared", "19:45"]]) {
+      const r = await w.who[k]("updateStop", { id: HID, patch: { time } });
+      assert.equal(r.ok, true, k + " " + JSON.stringify(r));
+      assert.deepEqual([r.data.stop.time, r.data.stop.title], [time, "Mystery Outing"], k);
+      assert.equal("hidden" in r.data.stop, false, k + ": not told it is hidden");
+      assert.equal(JSON.stringify(r).includes(MARK), false, k + " (net " + net + ")");
+      assert.equal(w.fake.tables.Stops.find((x) => x.id === HID).time, time, k + ": saved");
+    }
+    assert.equal(JSON.stringify([w.fake.tables.Stops, w.fake.tables.Log]).includes(MARK), false);
+    // Mika's answer to the same write shows her the real stop.
+    const m = await w.who.Mika("updateStop", { id: HID, patch: { time: "20:00" } });
+    assert.equal(m.data.stop.title, "HID-title");
+  }
 });
