@@ -21,6 +21,7 @@
 // ["Tab", ...] an older Sheet lacks altogether until migrate adds them;
 // meals: Meals rows in the Sheet's own column names (date, meal, rank, ...);
 // bags: Bags rows in the Sheet's own column names (flight, who, cabin_kg, ...);
+// hidden: Hidden rows in the Sheet's own column names (stop_id, hidden_from, reveal_at, title, ...);
 // trip: { key: value } patches to the Trip tab (start: "2037-12-09"); daysBefore:
 // Days rows in the Sheet's column names put above the seeded days, in order
 // (the 12-day trip of tests/fixtures/dec9.json);
@@ -709,6 +710,8 @@ function seedWorld(P, prim, tables, props, seed, now) {
   for (const o of seed.meals || []) prim.appendObj_("Meals", o);
   // Bags rows in the Sheet's own column names (typed into the Sheet: no Log row).
   for (const o of seed.bags || []) prim.appendObj_("Bags", o);
+  // Hidden rows (a surprise) in the Sheet's own column names (typed into the Sheet: no Log row).
+  for (const o of seed.hidden || []) prim.appendObj_("Hidden", o);
 
   // Log ids follow time order (a stable sort keeps each add before its delete).
   events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));

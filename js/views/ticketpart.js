@@ -613,8 +613,10 @@ export function mountTicketPart(box, store, keep, { on = "stop" } = {}) {
     reading: () => reading > 0,
     inputs: () => [...FACTS.map(([k]) => fields[k]), ...(onStay ? [] : [boardsIn])],
     // The four details the planner's Tickets tab leads (chi#16): shown, not typed into.
-    lockFacts(on) {
-      for (const k of ["tkRef", "tkName", "tkPeople", "tkSeat"]) if (fields[k]) fields[k].readOnly = on === true;
+    // keys: the facts shown, not typed into (the stop sheet's sheetLocks); every other one is typed into.
+    lockFacts(keys) {
+      const locked = Array.isArray(keys) ? keys : [];
+      for (const [k] of FACTS) if (fields[k]) fields[k].readOnly = locked.includes(k);
     },
   };
 }

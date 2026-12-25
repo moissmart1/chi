@@ -121,6 +121,49 @@ const LIMITS_TEXT = [
   ["tkHow", 200, "Keep each ticket detail under 200 letters."],
 ];
 const FACT_KEYS = ["tkRef", "tkName", "tkPeople", "tkSeat"];
+// What the sheet keeps from being typed into, for the stop being changed (pure, for drawLed):
+// - a stop the planner's Plan tab leads, while the trip follows it (chi#16): its name, time and can't-slip
+//   come from there, and so does whether it exists (no Delete); with the Tickets tab leading, its four
+//   ticket details too. Never while the trip does not follow the planner.
+// - a surprise (hidden stops, 2026-12-25): a phone that may see the real stop gets `hidden`, with the
+//   fields the trip Sheet's Hidden tab decides (`fields`, the backend's list; all fifteen when absent).
+//   Those are shown, not typed into, until the reveal: the sheet's own, the pin (lat, lng) and the
+//   ticket facts among them (only when the Ticket part is shown). Time and can't-slip stay as the planner
+//   leaves them, and who is on the ticket is never one.
+// The backend refuses the same (planner_led, hidden); this only says so first.
+// -> { fields: sheet field keys, pin, facts: ticket fact keys, noDelete, lines: the sentences to show }
+const PLAN_LED_LINE = "Its name, time and day come from the planner. Change them there and they come in here.";
+const PLAN_TK_LINE = "Its ticket details come from the planner’s Tickets tab. Change them there.";
+const HIDDEN_LINE = "A surprise until its reveal time. Its details change in the trip Sheet.";
+const PLAN_TK_FACTS = ["tkRef", "tkName", "tkPeople", "tkSeat"];
+const SHEET_FIELDS = ["title", "detail", "gettingThere", "travelMin", "place", "link"];
+const TK_FACTS = ["tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage"];
+const HIDDEN_ALL = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage"];
+export function sheetLocks(stop, { planFollow = false, withTix = false } = {}) {
+  const out = { fields: [], pin: false, facts: [], noDelete: false, lines: [] };
+  if (!stop) return out;
+  const ledStop = planFollow === true && stop.fromPlanner === true;
+  const ledTix = planFollow === true && stop.tkFromPlanner === true && withTix;
+  if (ledStop) {
+    out.fields.push("title", "time", "fixed");
+    out.noDelete = true;
+    out.lines.push(PLAN_LED_LINE);
+  }
+  if (ledTix) {
+    out.facts.push(...PLAN_TK_FACTS);
+    out.lines.push(PLAN_TK_LINE);
+  }
+  const h = stop.hidden && typeof stop.hidden === "object" ? stop.hidden : null;
+  if (h) {
+    const hid = Array.isArray(h.fields) ? h.fields : HIDDEN_ALL;
+    for (const k of SHEET_FIELDS) if (hid.includes(k) && !out.fields.includes(k)) out.fields.push(k);
+    out.pin = hid.includes("lat") || hid.includes("lng");
+    if (withTix) for (const k of TK_FACTS) if (hid.includes(k) && !out.facts.includes(k)) out.facts.push(k);
+    out.lines.push(HIDDEN_LINE);
+  }
+  return out;
+}
+
 export function problem(v) {
   if (v.travelMin > 600) return { field: "travelMin", text: "Minutes to get there must be a whole number from 0 to 600." };
   for (const [field, max, text] of LIMITS_TEXT) if (str(v[field]).trim().length > max) return { field, text };
@@ -442,27 +485,15 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     return Object.keys(now).some((k) => now[k] !== was[k]) || (withTix && part.changed());
   }
 
-  // A stop the planner's Plan tab leads, while the trip follows it (chi#16):
-  // its name, time and can't-slip come from there, and so does whether it
-  // exists (no Delete); with the Tickets tab leading, its four ticket details
-  // too. The backend refuses the same (planner_led); this only says so first.
-  // Never while the trip does not follow the planner.
-  const PLAN_LED_LINE = "Its name, time and day come from the planner. Change them there and they come in here.";
-  const PLAN_TK_LINE = "Its ticket details come from the planner’s Tickets tab. Change them there.";
-  function planLed() {
-    const s = mode === "edit" && store.state.planFollow === true ? current() : null;
-    return { stop: !!(s && s.fromPlanner === true), tickets: !!(s && s.tkFromPlanner === true) };
-  }
+  // The planner's and the surprise's locks (sheetLocks above).
   function drawLed() {
-    const led = planLed();
-    if (led.stop) {
-      f.title.disabled = true;
-      f.time.disabled = true;
-      f.fixed.disabled = true;
-      del.hidden = true;
-    }
-    if (part) part.lockFacts(led.tickets && withTix);
-    const words = [led.stop ? PLAN_LED_LINE : "", led.tickets && withTix ? PLAN_TK_LINE : ""].filter(Boolean).join(" ");
+    const s = mode === "edit" ? current() : null;
+    const l = sheetLocks(s, { planFollow: store.state.planFollow === true, withTix });
+    for (const k of l.fields) if (f[k]) f[k].disabled = true;
+    if (l.pin) pin.disabled = true;
+    if (l.noDelete) del.hidden = true;
+    if (part) part.lockFacts(l.facts);
+    const words = l.lines.join(" ");
     ledLine.textContent = words;
     ledLine.hidden = words === "";
   }

@@ -47,6 +47,8 @@ const MIGRATE_ADDS = [
   ...P.TABS.Papers.map((c) => "Papers." + c),
   ...P.TABS.Meals.map((c) => "Meals." + c),
   ...P.TABS.Bags.map((c) => "Bags." + c),
+  // Hidden stops (a surprise, 2026-12-25): a new tab, made whole by migrate.
+  ...P.TABS.Hidden.map((c) => "Hidden." + c),
 ];
 
 // The three columns the Chicago app's plan sync keeps on each stop, and one

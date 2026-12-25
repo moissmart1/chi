@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tripMoney, dollars, typed, tripTime, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers, codeForAll } from "../js/format.js";
+import { tripHourDay, tripMoney, dollars, typed, tripTime, dayHead, issuer, pt, clock, sentence, changeText, tripSpan, dayShort, ownerName, allOf, theOthers, codeForAll } from "../js/format.js";
 
 test("issue 103: allOf and theOthers follow the number of people, 0 to 6", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((n) => allOf(n)), ["everyone", "everyone", "both", "all three", "all four", "all five", "all six", "everyone"]);
@@ -127,4 +127,11 @@ test("one code for the whole trip: two people read Both of us, three or more kee
   assert.equal(codeForAll(2), "Both of us");
   assert.equal(codeForAll(3), "ALL THREE");
   assert.deepEqual([0, 1, 4, 5, 6, 7].map(codeForAll), ["ALL", "ALL", "ALL FOUR", "ALL FIVE", "ALL SIX", "ALL 7"]);
+});
+
+test("tripHourDay: a hidden stop's reveal, short, on the trip's clock whatever zone the phone is in; empty when not a time", () => {
+  assert.equal(tripHourDay(Date.parse("2037-12-30T17:15:00-06:00")), "17:15 Wed");
+  assert.equal(tripHourDay(Date.parse("2037-12-30T23:15:00Z")), "17:15 Wed");
+  assert.equal(tripHourDay(Date.parse("2037-12-31T05:59:00Z")), "23:59 Wed");
+  assert.equal(tripHourDay(NaN), "");
 });

@@ -57,7 +57,10 @@ test("issue 16 budgets: load, the 20-second check, a write and a pull", async ()
   await measured(fake, { key: keys.Mika, action: "syncTodos", args: { force: true } }); // 15 rows a pull: the rest
   at.now = "2037-11-20T15:10:00.000Z";
   const pull = await measured(fake, { key: keys.Mika, action: "syncTodos", args: { force: true } });
-  assert.deepEqual(pull.cost, { sheetReads: 5, peopleRows: 1, peopleNames: 0, props: 7 }, "a pull over 26 items");
+  // Hidden stops (a surprise, 2026-12-25): every answer but rev, a picture's
+  // data, the list's file, migrate and the photo actions reads the Hidden tab
+  // once on its way out (hiddenFinish_; load and the guarded writes once in all).
+  assert.deepEqual(pull.cost, { sheetReads: 6, peopleRows: 1, peopleNames: 0, props: 7 }, "a pull over 26 items");
 
   // Issue 94: every load reads the Papers tab once more (12, was 11).
   // Meals: and the Meals tab once more (13).
@@ -65,27 +68,28 @@ test("issue 16 budgets: load, the 20-second check, a write and a pull", async ()
   // changed) writes SEEN, reading it once more inside the lock; every other
   // load costs what it did.
   const first = await measured(fake, { key: keys.Mika, action: "load", args: { ready: true } });
-  assert.deepEqual(first.cost, { sheetReads: 14, peopleRows: 1, peopleNames: 0, props: 4 }, "the owner's first load: SEEN read again under the lock");
+  assert.deepEqual(first.cost, { sheetReads: 15, peopleRows: 1, peopleNames: 0, props: 4 }, "the owner's first load: SEEN read again under the lock");
   const owner = await measured(fake, { key: keys.Mika, action: "load", args: { ready: true } });
   assert.equal(owner.env.data.ticketList, true, "the owner's busiest load");
-  assert.deepEqual(owner.cost, { sheetReads: 14, peopleRows: 1, peopleNames: 0, props: 3 }, "load as the owner");
+  assert.deepEqual(owner.cost, { sheetReads: 15, peopleRows: 1, peopleNames: 0, props: 3 }, "load as the owner");
   await measured(fake, { key: keys.Aron, action: "load", args: {} });
   const aron = await measured(fake, { key: keys.Aron, action: "load", args: {} });
-  assert.deepEqual(aron.cost, { sheetReads: 14, peopleRows: 1, peopleNames: 0, props: 3 }, "load on Aron's key");
+  assert.deepEqual(aron.cost, { sheetReads: 15, peopleRows: 1, peopleNames: 0, props: 3 }, "load on Aron's key");
   // Issue 155: a person's check looks at the plan tabs at most once a minute:
   // one print of them, the revision and the kept print read under the lock.
+  // Hidden stops: the look also reads the Hidden tab and its kept print (HIDDEN_PRINT).
   const look = await measured(fake, { key: keys.Aron, action: "rev", args: {} });
-  assert.deepEqual(look.cost, { sheetReads: 1, peopleRows: 0, peopleNames: 1, props: 5 }, "the 20-second check that looks at the plan");
+  assert.deepEqual(look.cost, { sheetReads: 2, peopleRows: 0, peopleNames: 1, props: 6 }, "the 20-second check that looks at the plan");
   assert.equal(fake.calls.planPrint_, 1, "one print of the plan tabs");
   const rev = await measured(fake, { key: keys.Aron, action: "rev", args: {} });
   assert.deepEqual(rev.cost, { sheetReads: 1, peopleRows: 0, peopleNames: 1, props: 3 }, "the 20-second check: People's name column only");
   assert.equal(fake.calls.planPrint_, undefined, "no print within the minute");
   const shared = await measured(fake, { key: SHARED, actor: "Mika", action: "load", args: {} });
-  assert.deepEqual(shared.cost, { sheetReads: 14, peopleRows: 1, peopleNames: 0, props: 3 }, "load on the shared key");
+  assert.deepEqual(shared.cost, { sheetReads: 15, peopleRows: 1, peopleNames: 0, props: 3 }, "load on the shared key");
   const sharedRev = await measured(fake, { key: SHARED, actor: "Mika", action: "rev", args: {} });
   assert.deepEqual(sharedRev.cost, { sheetReads: 0, peopleRows: 0, peopleNames: 0, props: 3 }, "rev on the shared key reads no People, as before");
   const write = await measured(fake, { key: keys.Aron, action: "claimTodo", args: { id: "3", on: true } });
-  assert.deepEqual(write.cost, { sheetReads: 3, peopleRows: 1, peopleNames: 0, props: 4 }, "a write on a personal key");
+  assert.deepEqual(write.cost, { sheetReads: 4, peopleRows: 1, peopleNames: 0, props: 4 }, "a write on a personal key");
 });
 
 test("issue 16: the 20-second check still refuses a key whose person left the trip, and a blank name row counts for nobody", async () => {
