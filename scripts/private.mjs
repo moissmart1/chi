@@ -2,8 +2,8 @@
 // from the live trip (read with the owner's own key: only it is sent the
 // Sheet's address, #101): the keys, people's addresses, the Sheet's id, lodging
 // names, addresses (Japanese and for forms) and phones, every booking or picture link, each ticket's booking
-// reference and name on the booking, how to get in to a self check-in stay (#136), and the meal line's
-// places (names, Japanese names, Maps words). Run it after the
+// reference and name on the booking, how to get in to a self check-in stay (#136), the meal line's
+// places (names, Japanese names, Maps words), and a hidden stop's real name and place (a surprise). Run it after the
 // trip's Sheet gains new places or links:
 //
 //   npm run private
@@ -107,6 +107,11 @@ export function privateStrings(d, env = {}) {
     // The ticket's booking reference and the name on the booking (tickets, fix round 1, I4).
     add(s.tkRef, 4);
     if (typeof s.tkName === "string" && !first.has(s.tkName.trim().toLowerCase())) add(s.tkName, 4);
+    // A hidden stop (a surprise, 2026-12-25): the owner's load has its real name and place too.
+    if (s.hidden && typeof s.hidden === "object") {
+      add(s.title);
+      add(s.place);
+    }
   }
   for (const t of d.todos || []) addLink(t.link);
   // Meals (the meal line): each pick's name, its Japanese name and what Maps is

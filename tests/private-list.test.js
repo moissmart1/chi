@@ -299,3 +299,17 @@ test("a booking link that is only a site's front page is not private; a deeper o
   assert.ok(!out.includes("https://www.example-air.com"));
   assert.ok(out.includes("https://www.example-air.com/manage?pnr=ZZ9QX7"));
 });
+
+// Hidden stops (a surprise, 2026-12-25): the owner's load carries a hidden stop's real values (with
+// `hidden`), so its name, place, booking link and reference can never be committed to the public repo.
+test("hidden stops: a stop with hidden adds its title, place, link and ticket reference; a stop without hidden adds no title or place", () => {
+  const out = privateStrings({
+    people: trip.people,
+    stops: [
+      { id: "h1", title: "River Cruise", place: "Dock 9, Pier Road", link: "https://example.test/river-cruise", tkRef: "RC-48213", hidden: { from: ["Aron"], revealAt: "", cover: "Mystery Outing", fields: [] } },
+      { id: "h2", title: "Morning market", place: "Market Hall" },
+    ],
+  }, {});
+  for (const s of ["River Cruise", "Dock 9, Pier Road", "https://example.test/river-cruise", "RC-48213"]) assert.ok(out.has(s), s);
+  for (const s of ["Morning market", "Market Hall", "Mystery Outing"]) assert.equal(out.has(s), false, s);
+});
