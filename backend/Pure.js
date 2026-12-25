@@ -84,6 +84,13 @@ var TABS = {
   // person where fares differ (who: a People name; blank = everyone). Typed into
   // the Sheet only and read-only in the app: no action writes it.
   Bags: ["flight", "date", "who", "cabin_kg", "cabin_pcs", "cabin_size", "checked_kg", "checked_pcs", "board", "board_note", "drop_min", "checkin_min", "gate_min", "where", "notes", "checked_on"],
+  // Hidden stops (a surprise, 2026-12-25): one row per stop that is a
+  // surprise for some people until reveal_at. The Stops row holds the cover;
+  // a non-empty value cell here is the real value, laid over it for the
+  // people who may see it (hiddenFromRows). The value columns carry the Stops
+  // column names. Typed into the Sheet only: no action writes it, and it is
+  // not a plan tab (the plan look prints it on its own, lookAtPlan_).
+  Hidden: ["stop_id", "hidden_from", "reveal_at", "title", "place", "detail", "getting_there", "travel_min", "note", "lat", "lng", "link", "photo", "tk_ref", "tk_name", "tk_seat", "tk_how", "tk_manage"],
 };
 
 var KINDS = ["food", "transport", "stay", "activity", "shopping"];
@@ -1523,6 +1530,177 @@ function viewerCopy_(out, from, keys) {
 function viewerTrip(trip) { return viewerCopy_({}, trip, VIEWER_TRIP_KEYS_); }
 function viewerStop(stop) { return viewerCopy_(stopFromRow({}), stop, VIEWER_STOP_KEYS_); }
 function viewerStay(stay) { return viewerCopy_(stayFromRow({}), stay, VIEWER_STAY_KEYS_); }
+
+// ---- hidden stops (a surprise, 2026-12-25) ----
+// A stop with a row in the Hidden tab. Until reveal_at, the people named in
+// hidden_from, every look-only link, the shared key and the check key get the
+// Stops row as it is (the cover); everyone else on their own link, and the
+// Claude connector, get the Hidden row's non-empty cells laid over it. After
+// reveal_at everyone does. Hidden values are read only on the way out:
+// nothing here or in a write path writes one anywhere.
+
+// [Hidden column, stop field]: the cells a Hidden row may lay over a stop.
+var HIDDEN_COLS_ = [["title", "title"], ["place", "place"], ["detail", "detail"], ["getting_there", "gettingThere"],
+  ["travel_min", "travelMin"], ["note", "note"], ["lat", "lat"], ["lng", "lng"], ["link", "link"], ["photo", "photo"],
+  ["tk_ref", "tkRef"], ["tk_name", "tkName"], ["tk_seat", "tkSeat"], ["tk_how", "tkHow"], ["tk_manage", "tkManage"]];
+// reveal_at: ISO with a zone ("2037-12-12T17:15:00-06:00" or "...Z"); anything else never opens.
+var HIDDEN_AT_RE_ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
+// The Hidden cells whose words the net keeps out of a non-seeing answer (hiddenScrub), from this many letters.
+var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_name", "tk_how", "tk_manage"];
+var HIDDEN_TEXT_MIN_ = 5;
+var HIDDEN_TITLE_CUT_ = 20;
+
+// The Hidden tab's rows, read: one entry per stop id (the first row for an id
+// wins; a row with no stop_id is no row). names: the People names, in trip
+// order (from: only names on the trip count; [] when the caller needs no
+// person's view).
+// -> [{ id, from, fromOk, revealAt, revealMs, over, texts }]
+// from: the names hidden_from lists; fromOk: it lists at least one and every
+// one is on the trip (else the stop is hidden from everyone but the owner).
+// revealAt: the cell as typed when it can be read, else "" (never opens).
+// over: { field: value } the stop fields the row overrides, cleaned as a
+// Stops row is (stopFromRow); lat and lng only as a readable pair, and a
+// place with no pair blanks the pin (the Stops pin was found for the cover's
+// words: no pin beats a wrong pin). texts: the row's words for the net.
+function hiddenFromRows(rows, names) {
+  var out = [];
+  var seen = {};
+  var list = Array.isArray(names) ? names : [];
+  (Array.isArray(rows) ? rows : []).forEach(function (row) {
+    if (!row || typeof row !== "object") return;
+    var id = cellText_(row.stop_id).trim();
+    if (id === "" || Object.prototype.hasOwnProperty.call(seen, id)) return;
+    seen[id] = true;
+    var from = cellText_(row.hidden_from).split(",").map(function (n) { return n.trim(); }).filter(function (n) { return n !== ""; });
+    var fromOk = from.length > 0 && from.every(function (n) { return list.indexOf(n) !== -1; });
+    var at = cellText_(row.reveal_at).trim();
+    var revealMs = HIDDEN_AT_RE_.test(at) && isFinite(Date.parse(at)) ? Date.parse(at) : null;
+    var clean = stopFromRow(row);
+    var over = {};
+    HIDDEN_COLS_.forEach(function (c) {
+      if (c[0] === "lat" || c[0] === "lng") return;
+      if (cellText_(row[c[0]]).trim() !== "") over[c[1]] = clean[c[1]];
+    });
+    if (clean.lat !== "" && clean.lng !== "") {
+      over.lat = clean.lat;
+      over.lng = clean.lng;
+    } else if (Object.prototype.hasOwnProperty.call(over, "place")) {
+      over.lat = "";
+      over.lng = "";
+    }
+    var texts = [];
+    var addText = function (t) {
+      if (typeof t !== "string") return;
+      t = t.trim();
+      if (t.length >= HIDDEN_TEXT_MIN_ && texts.indexOf(t) === -1) texts.push(t);
+    };
+    HIDDEN_TEXT_COLS_.forEach(function (col) {
+      var raw = cellText_(row[col]).trim();
+      if (raw === "") return;
+      addText(raw);
+      // The value as a stop carries it, where cleaning changed it (a long how-to cut at 200).
+      var field = HIDDEN_COLS_.filter(function (c) { return c[0] === col; })[0][1];
+      addText(clean[field]);
+    });
+    var title = cellText_(row.title).trim();
+    if (title.length > HIDDEN_TITLE_CUT_) addText(title.slice(0, HIDDEN_TITLE_CUT_));
+    out.push({ id: id, from: from, fromOk: fromOk, revealAt: revealMs === null ? "" : at, revealMs: revealMs, over: over, texts: texts });
+  });
+  return out;
+}
+
+// Whether a hidden stop is open to everyone at nowMs. An unreadable reveal_at never opens.
+function hiddenOpen(h, nowMs) {
+  return !!h && h.revealMs !== null && typeof nowMs === "number" && isFinite(nowMs) && nowMs >= h.revealMs;
+}
+
+// Whether holder may see a hidden stop before its reveal. owner: the trip's
+// first person by order. The connector does; a look-only link, the shared
+// key, the check key and the timer never do; a person does unless named
+// (a hidden_from that can't be read hides it from all but the owner).
+function hiddenSees(h, holder, owner) {
+  if (!h || !holder) return false;
+  if (holder.kind === "claude") return true;
+  if (holder.kind !== "person") return false;
+  if (!h.fromOk) return typeof owner === "string" && owner !== "" && holder.name === owner;
+  return h.from.indexOf(holder.name) === -1;
+}
+
+// A copy of stop with the Hidden row laid over it; tell: also say so
+// (hidden: who it is hidden from, when it opens, the cover's title and the
+// fields the tab decides), for a seeing holder's phone before the reveal.
+function hiddenOver(stop, h, tell) {
+  var out = {};
+  Object.keys(stop || {}).forEach(function (k) { out[k] = stop[k]; });
+  Object.keys(h.over).forEach(function (k) { out[k] = h.over[k]; });
+  if (tell) {
+    out.hidden = {
+      from: h.from.slice(),
+      revealAt: h.revealAt,
+      cover: stop && typeof stop.title === "string" ? stop.title : "",
+      fields: HIDDEN_COLS_.map(function (c) { return c[1]; }),
+    };
+  }
+  return out;
+}
+
+// Whether the soonest reveal kept in HIDDEN_NEXT (ms as text) has come.
+function hiddenDue(next, nowMs) {
+  if (typeof next !== "string" || next.trim() === "" || typeof nowMs !== "number" || !isFinite(nowMs)) return false;
+  var n = Number(next);
+  return isFinite(n) && nowMs >= n;
+}
+
+// One string with each of texts (longest first), in any case, put as "…".
+// A string whose lower case has another length (a few letters outside
+// English) is blanked whole when it holds one: never a cut in the wrong place.
+function hiddenScrubText_(s, texts) {
+  var hits = 0;
+  for (var i = 0; i < texts.length; i++) {
+    var t = texts[i];
+    var low = s.toLowerCase();
+    var tl = t.toLowerCase();
+    var at = low.indexOf(tl);
+    if (at === -1) continue;
+    if (low.length !== s.length) return { value: "…", hits: hits + 1 };
+    var out = "";
+    var from = 0;
+    while (at !== -1) {
+      out += s.slice(from, at) + "…";
+      from = at + t.length;
+      hits++;
+      at = low.indexOf(tl, from);
+    }
+    s = out + s.slice(from);
+  }
+  return { value: s, hits: hits };
+}
+
+// value with every text in texts put as "…" in each string it holds, in
+// objects and arrays at any depth (a copy; keys and numbers are never
+// touched). -> { value, hits }: how many were put.
+function hiddenScrub(value, texts) {
+  var list = (Array.isArray(texts) ? texts : []).filter(function (t) { return typeof t === "string" && t !== ""; })
+    .slice().sort(function (a, b) { return b.length - a.length; });
+  var hits = 0;
+  var walk = function (v) {
+    if (typeof v === "string") {
+      if (!list.length) return v;
+      var r = hiddenScrubText_(v, list);
+      hits += r.hits;
+      return r.value;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") {
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = walk(v[k]); });
+      return o;
+    }
+    return v;
+  };
+  var out = walk(value);
+  return { value: out, hits: hits };
+}
 
 // Text for the owner's log with anything secret blanked: each of `secrets`
 // (keys, tokens, ids of 5 characters or more) wherever it appears, and any
@@ -2979,7 +3157,8 @@ function photoProbeRows() {
 // What the Log keeps of an item: the item, minus what is read from the row
 // each time and never written back (an expense's fromPlanner; a stop's
 // fromPlanner, tkFromPlanner and movedFrom, chi#16).
-var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom", "noteFromPlanner"] };
+// A stop's hidden (a surprise's notice, for a seeing phone) is dropped too: a belt, it never reaches a Log cell.
+var LOG_DROPS_ = { expense: ["fromPlanner"], stop: ["fromPlanner", "tkFromPlanner", "movedFrom", "noteFromPlanner", "hidden"] };
 function logSnap_(kind, x) {
   var drop = Object.prototype.hasOwnProperty.call(LOG_DROPS_, kind) ? LOG_DROPS_[kind] : null;
   if (!drop || !x || typeof x !== "object" || !drop.some(function (k) { return k in x; })) return x;
@@ -4100,5 +4279,5 @@ function stopFields_(s) {
 
 if (typeof module !== "undefined") {
   module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personHashes, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows,
-    logSnap_, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, planTitleKey, planScrub, planVenue, planAddress, planPlace, itineraryFromRows, itineraryEntry, planEntryBody, planDetail, planDirections, planPlacesFromRows, planPlaceFor, planFill, planNoticesKept, PLAN_FILLED_, PLAN_NOTE_MAX_, PLAN_NOTICE_KEEP_MS_, TRIP_CITY_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
+    logSnap_, HIDDEN_COLS_, HIDDEN_AT_RE_, hiddenFromRows, hiddenOpen, hiddenSees, hiddenOver, hiddenDue, hiddenScrub, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, planTitleKey, planScrub, planVenue, planAddress, planPlace, itineraryFromRows, itineraryEntry, planEntryBody, planDetail, planDirections, planPlacesFromRows, planPlaceFor, planFill, planNoticesKept, PLAN_FILLED_, PLAN_NOTE_MAX_, PLAN_NOTICE_KEEP_MS_, TRIP_CITY_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
 }
