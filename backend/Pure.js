@@ -1546,7 +1546,8 @@ var HIDDEN_COLS_ = [["title", "title"], ["place", "place"], ["detail", "detail"]
 // reveal_at: ISO with a zone ("2037-12-12T17:15:00-06:00" or "...Z"); anything else never opens.
 var HIDDEN_AT_RE_ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 // The Hidden cells whose words the net keeps out of a non-seeing answer (hiddenScrub), from this many letters.
-var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_name", "tk_how", "tk_manage"];
+// Not tk_name or tk_how: a name on a booking or how to get in is often the same on other bookings (fix round 1, I1).
+var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_manage"];
 var HIDDEN_TEXT_MIN_ = 5;
 var HIDDEN_TITLE_CUT_ = 20;
 
@@ -1677,29 +1678,36 @@ function hiddenScrubText_(s, texts) {
   return { value: s, hits: hits };
 }
 
-// value with every text in texts put as "…" in each string it holds, in
-// objects and arrays at any depth (a copy; keys and numbers are never
-// touched). -> { value, hits }: how many were put.
+// The keys whose strings the net looks at: words a person types (fix round 1, I1). Never an id, a date, a
+// time, a zone, a link or a code, and never anything under trip or people.
+var HIDDEN_FREE_KEYS_ = ["title", "detail", "note", "place", "gettingThere", "summary", "message", "what", "main"];
+var HIDDEN_NEVER_KEYS_ = ["trip", "people"];
+
+// value with every text in texts put as "…" in each free-text string it holds (a string under one of
+// HIDDEN_FREE_KEYS_, in objects and arrays at any depth; a bare string given alone too), nothing under
+// trip or people (a copy; keys, numbers and every other string are never touched). -> { value, hits }.
 function hiddenScrub(value, texts) {
   var list = (Array.isArray(texts) ? texts : []).filter(function (t) { return typeof t === "string" && t !== ""; })
     .slice().sort(function (a, b) { return b.length - a.length; });
   var hits = 0;
-  var walk = function (v) {
+  var walk = function (v, free) {
     if (typeof v === "string") {
-      if (!list.length) return v;
+      if (!free || !list.length) return v;
       var r = hiddenScrubText_(v, list);
       hits += r.hits;
       return r.value;
     }
-    if (Array.isArray(v)) return v.map(walk);
+    if (Array.isArray(v)) return v.map(function (x) { return walk(x, free); });
     if (v && typeof v === "object") {
       var o = {};
-      Object.keys(v).forEach(function (k) { o[k] = walk(v[k]); });
+      Object.keys(v).forEach(function (k) {
+        o[k] = HIDDEN_NEVER_KEYS_.indexOf(k) !== -1 ? v[k] : walk(v[k], HIDDEN_FREE_KEYS_.indexOf(k) !== -1);
+      });
       return o;
     }
     return v;
   };
-  var out = walk(value);
+  var out = walk(value, true);
   return { value: out, hits: hits };
 }
 
