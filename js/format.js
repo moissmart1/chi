@@ -125,6 +125,14 @@ export function tripTime(ms) {
   return WD[d.getUTCDay()] + " " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + " " + TRIP_ZONE_WORD;
 }
 
+// "17:15 Wed": a moment on the trip's clock (as tripTime), short, for a hidden stop's reveal; "" when ms is not a time.
+export function tripHourDay(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms + TRIP_UTC_OFFSET_MS);
+  const two = (n) => String(n).padStart(2, "0");
+  return two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + " " + WD[d.getUTCDay()];
+}
+
 // The day of a moment in the phone's own time zone, as "YYYY-MM-DD" ("" when ms is not a time).
 export function localDay(ms) {
   if (!isFinite(ms)) return "";

@@ -453,6 +453,15 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
     const s = mode === "edit" && store.state.planFollow === true ? current() : null;
     return { stop: !!(s && s.fromPlanner === true), tickets: !!(s && s.tkFromPlanner === true) };
   }
+  // A surprise (hidden stops, 2026-12-25): a phone that may see the real stop gets `hidden`, with the
+  // fields the trip Sheet's Hidden tab decides. Those are shown, not typed into, until the reveal (the
+  // backend refuses the same); time, can't-slip and the rest stay as planLed leaves them.
+  const HIDDEN_LINE = "A surprise until its reveal time. Its details change in the trip Sheet.";
+  function hiddenFields() {
+    const s = mode === "edit" ? current() : null;
+    if (!s || !s.hidden || typeof s.hidden !== "object") return null;
+    return Array.isArray(s.hidden.fields) ? s.hidden.fields : ["title", "detail", "gettingThere", "travelMin", "place", "link", "lat", "lng", "tkRef"];
+  }
   function drawLed() {
     const led = planLed();
     if (led.stop) {
@@ -461,8 +470,14 @@ export function mountStopSheet(root, store, { keep = null, storage = null } = {}
       f.fixed.disabled = true;
       del.hidden = true;
     }
-    if (part) part.lockFacts(led.tickets && withTix);
-    const words = [led.stop ? PLAN_LED_LINE : "", led.tickets && withTix ? PLAN_TK_LINE : ""].filter(Boolean).join(" ");
+    const hid = hiddenFields();
+    if (hid) {
+      for (const k of hid) if (f[k] && k !== "time" && k !== "fixed") f[k].disabled = true;
+      if (hid.includes("lat") || hid.includes("lng")) pin.disabled = true;
+    }
+    const hidTix = !!hid && hid.some((k) => k.startsWith("tk"));
+    if (part) part.lockFacts((led.tickets || hidTix) && withTix);
+    const words = [led.stop ? PLAN_LED_LINE : "", led.tickets && withTix ? PLAN_TK_LINE : "", hid ? HIDDEN_LINE : ""].filter(Boolean).join(" ");
     ledLine.textContent = words;
     ledLine.hidden = words === "";
   }

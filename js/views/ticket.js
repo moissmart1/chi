@@ -108,7 +108,7 @@
 //   on a map (js/plan.js viewMapsUrl), never directions from the phone.
 
 import { minutesOf, isPast, nextLine, mapsUrl, viewMapsUrl, safeHref } from "../plan.js";
-import { tripMoney, weekdayOf, dayHead, folioDate, held } from "../format.js";
+import { tripMoney, weekdayOf, dayHead, folioDate, held, tripHourDay } from "../format.js";
 import { TRIP_PLACE } from "../trip.js";
 import { sealFor } from "./nextticket.js";
 import { halftone } from "./halftone.js";
@@ -249,6 +249,8 @@ export function stopPageEl(stop, model) {
   fact("The plan", detailShown(stop, tix ? tix.whose : null, model.today));
   fact("Getting there", str(stop.gettingThere));
   fact("Note", str(stop.note));
+  // A surprise (hidden stops, 2026-12-25): only a phone that may see the real stop gets `hidden`.
+  if (stop.hidden && typeof stop.hidden === "object") fact("Surprise", surpriseLine(stop.hidden));
   fact("Bags", model.state !== "used" && model.bags ? bagsDays(stop, model) : "");
   if (facts.firstChild) box.append(facts);
   const map = mapsUrl(stop);
@@ -281,6 +283,24 @@ export function stopPageEl(stop, model) {
 }
 
 const pagesWord = (n) => (n === 1 ? "1 page" : n + " pages");
+
+// "Aron", "Aron and Tess", "Aron, Tess and Nia".
+const namesSaid = (names) => (names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]);
+
+// The Surprise fact of a hidden stop, from its `hidden` ({ from, revealAt, cover }): who it is hidden
+// from, until when on the trip's clock ("17:15 Wed"), and what they see. Names repeated, no pronoun.
+// A reveal time that can't be read says so (the backend never opens such a stop), and so does a name
+// in hidden_from that is not on the trip (the backend then sends no names).
+export function surpriseLine(hidden) {
+  const from = Array.isArray(hidden.from) ? hidden.from.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim()) : [];
+  const who = from.length ? namesSaid(from) : "everyone else";
+  const at = tripHourDay(typeof hidden.revealAt === "string" && hidden.revealAt ? Date.parse(hidden.revealAt) : NaN);
+  // No names: the backend found a name in hidden_from that is not on the trip, so only the owner sees it.
+  const why = from.length ? "" : ": a name in hidden_from is not on the trip";
+  if (!at) return "Hidden from " + who + why + ". The reveal time can’t be read: fix reveal_at in the Sheet.";
+  const sees = from.length ? who + (from.length > 1 ? " see" : " sees") : "Everyone else sees";
+  return "Hidden from " + who + " until " + at + why + ". " + sees + " “" + str(hidden.cover) + "”.";
+}
 
 // The sentence for a booking that is another traveller's (name), on the stop's page and the booking sheet.
 export const otherSay = (stop, name) =>

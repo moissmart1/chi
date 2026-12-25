@@ -170,3 +170,26 @@ test("another traveller's booking: the slip says whose, and the page says where 
   assert.equal(text(own.querySelector(".r-bk small")), "Booking");
   assert.equal(own.querySelector(".r-tk0n"), null);
 });
+
+// Hidden stops (a surprise, 2026-12-25): the owner's phone (and anyone's who may see it) gets the real
+// stop with `hidden`; one more fact says who it is hidden from, until when (the trip's clock) and the
+// cover they see. Names repeated, never a pronoun. A phone that may not see it gets no `hidden`: no line.
+test("a stop that is a surprise: a Surprise fact after the note, with who, until when and the cover; none without hidden", () => {
+  const surprise = (hidden) => stop("s7", "19:00", "River Cruise", { note: "Bring scarves.", hidden: { cover: "Mystery Outing", fields: [], ...hidden } });
+  const facts = (s) => {
+    const p = stopPageEl(s, model({ stops: [s], nextId: null }));
+    return p.querySelectorAll(".sp-facts dt").map(text).map((k, i) => [k, text(p.querySelectorAll(".sp-facts dd")[i])]);
+  };
+  // 2037-12-30 is a Wednesday; 17:15 in Chicago is 23:15 UTC.
+  assert.deepEqual(facts(surprise({ from: ["Aron"], revealAt: "2037-12-30T17:15:00-06:00" })), [
+    ["Note", "Bring scarves."],
+    ["Surprise", "Hidden from Aron until 17:15 Wed. Aron sees “Mystery Outing”."],
+  ]);
+  assert.equal(facts(surprise({ from: ["Aron", "Tess"], revealAt: "2037-12-30T23:15:00Z" }))[1][1], "Hidden from Aron and Tess until 17:15 Wed. Aron and Tess see “Mystery Outing”.");
+  assert.equal(facts(surprise({ from: ["Aron", "Tess", "Nia"], revealAt: "2037-12-30T23:15:00Z" }))[1][1], "Hidden from Aron, Tess and Nia until 17:15 Wed. Aron, Tess and Nia see “Mystery Outing”.");
+  assert.equal(facts(surprise({ from: ["Aron"], revealAt: "" }))[1][1], "Hidden from Aron. The reveal time can’t be read: fix reveal_at in the Sheet.");
+  assert.equal(facts(surprise({ from: [], revealAt: "2037-12-30T23:15:00Z" }))[1][1], "Hidden from everyone else until 17:15 Wed: a name in hidden_from is not on the trip. Everyone else sees “Mystery Outing”.");
+  assert.deepEqual(facts(stop("s8", "19:00", "River Cruise", { note: "Bring scarves." })).map((f) => f[0]), ["Note"], "no hidden, no line");
+  // Typed words go in as text, never as markup.
+  assert.equal(facts(surprise({ from: ["<b>Aron</b>"], revealAt: "", cover: "<i>x</i>" }))[1][1], "Hidden from <b>Aron</b>. The reveal time can’t be read: fix reveal_at in the Sheet.");
+});
