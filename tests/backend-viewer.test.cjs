@@ -161,7 +161,7 @@ test("a viewer's load holds no private field, no person, no key, no Sheet addres
 
 // ---------- 3. a read, and only of the plan ----------
 
-test("the viewer's load and rev read only Trip, Days, Stops and Stays, take no lock, change nothing, note no SEEN", async () => {
+test("the viewer's load and rev read only Trip, Days, Stops, Stays and Hidden, take no lock, change nothing, note no SEEN", async () => {
   const w = world();
   const nana = w.fake.viewerKey("Nana");
   w.fake.props.REV = "5";
@@ -174,7 +174,8 @@ test("the viewer's load and rev read only Trip, Days, Stops and Stays, take no l
   const load = await w.as(nana, "load");
   const rev = await w.as(nana, "rev");
   assert.deepEqual([load.ok, load.rev, rev.ok, rev.rev], [true, 5, true, 5]);
-  assert.deepEqual(Object.keys(w.fake.tableReads).sort(), ["Days", "Stays", "Stops", "Trip"]);
+  // Hidden (a surprise, 2026-12-25): read so a hidden stop shows its cover until the reveal.
+  assert.deepEqual(Object.keys(w.fake.tableReads).sort(), ["Days", "Hidden", "Stays", "Stops", "Trip"]);
   assert.equal(w.fake.calls.withLock_, undefined);
   assert.equal(w.fake.calls.setProp_, undefined);
   assert.equal(w.fake.calls.appendObj_, undefined);

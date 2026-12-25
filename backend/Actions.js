@@ -127,6 +127,10 @@ var MSG_ = {
   viewerBusy: "Too many looks just now. It opens again in a few minutes.",
   viewerLimit: "That’s enough at-home links. Cancel one first.",
   viewerName: "That name can’t be used. Use a short name nobody on the trip has.",
+  // Hidden stops (a surprise, 2026-12-25). No time in them: the backend has no zone clock for a sentence.
+  hiddenSeer: "This stop is a surprise until its reveal time. Change it in the trip Sheet’s Hidden tab.",
+  hiddenOther: "This stop is a surprise for now. It can’t be changed here yet.",
+  hiddenKept: "This stop’s details are kept in the trip Sheet’s Hidden tab. They change there.",
 };
 var STAMP_REFUSALS_ = { not_open: "stampNotOpen", closed: "stampClosed", late: "stampLate", future: "stampFuture" };
 
@@ -260,6 +264,8 @@ function handleAs_(holder, body) {
       if (names.indexOf(holder.name) === -1) env = err_("bad_key", MSG_.badKey);
     }
     if (!env) env = dispatch_(body, holder, pre);
+    // Hidden stops: every answer leaves through here (the connector's too).
+    env = hiddenFinish_(env, holder, body, pre);
   } catch (e) {
     reportError_("handle_", e, [body && body.key]);
     env = err_("server", MSG_.server);
@@ -329,7 +335,7 @@ function dispatch_(body, holder, pre) {
   if (holder.kind === "claude" && CLAUDE_ACTIONS_.indexOf(action) === -1) return err_("bad_input", MSG_.badAction);
   // The Photo Desk (Photos.js): no lock, no Log, no rev moved, never the trip Sheet.
   if (PHOTO_ACTIONS_.indexOf(action) !== -1) return photoAction_(action, args, holder, pre);
-  if (action === "load") return holder.kind === "viewer" ? viewerLoad_() : load_(holder, pre, args);
+  if (action === "load") return holder.kind === "viewer" ? viewerLoad_(pre) : load_(holder, pre, args);
   if (action === "rev") {
     // Issue 155: a person's 20-second check also looks (once a minute, and
     // just after the revision moved) for plan edits written into the Sheet
@@ -341,7 +347,11 @@ function dispatch_(body, holder, pre) {
   if (action === "history") return history_(args, holder);
   // One ticket picture's data, for a phone to keep: a read, no lock, no Log.
   // (The check key and the connector never get here: neither may ask for it.)
-  if (action === "ticket") return ticket_(args);
+  if (action === "ticket") {
+    // A picture on a hidden stop is the secret itself: not found for a holder who may not see it yet.
+    var hiddenNo = hiddenGuard_(action, args, holder, hiddenNames_(holder, pre), pre);
+    return hiddenNo || ticket_(args);
+  }
   if (action === "migrate") {
     var migrated = withLock_(function () {
       var added = ensureColumns_();
@@ -470,7 +480,11 @@ function dispatch_(body, holder, pre) {
   // rate is almost always kept already, so this is a property read.
   if (action === "addExpense" || action === "updateExpense") ctx.rate = getRate_();
   // A write's planner part (then_) runs after the app's lock is let go (R49).
-  return thenOutsideLock_(withLock_(function () { return write(args, ctx); }));
+  return thenOutsideLock_(withLock_(function () {
+    // Hidden stops: a change that would reach a surprise's values is refused, under the lock.
+    var refused = hiddenGuard_(action, args, holder, names, pre);
+    return refused || write(args, ctx);
+  }));
 }
 
 // ---- envelopes, rev, log ----
@@ -527,15 +541,16 @@ function bumpRev_() {
 // id). -> the revision to answer.
 var PLAN_LOOK_LOCK_MS_ = 1000;
 function lookAtPlan_() {
-  // REV and the kept print in one read: what rev_() alone cost before.
-  var props = getProps_(["REV", "PLAN_PRINT"]);
+  // REV, the kept print and the next reveal in one read: what rev_() alone cost before.
+  var props = getProps_(["REV", "PLAN_PRINT", "HIDDEN_NEXT"]);
   var rev = revOf_(props.REV);
   try {
     var now = Date.parse(nowIso_());
-    if (!planLookDue(cacheGet_("PLAN_LOOK"), now, planKeptRev(props.PLAN_PRINT) !== rev)) return rev;
+    // A hidden stop's reveal time has come: look at once, whatever the minute's gap.
+    if (!hiddenDue(props.HIDDEN_NEXT, now) && !planLookDue(cacheGet_("PLAN_LOOK"), now, planKeptRev(props.PLAN_PRINT) !== rev)) return rev;
     cachePut_("PLAN_LOOK", String(now), 2 * PLAN_LOOK_GAP_MS_ / 1000);
     var got = withLock_(function () {
-      var at = rev_();
+      var at = hiddenLook_(rev_(), now, props.HIDDEN_NEXT);
       var print = planPrint_(PLAN_TABS_);
       var step = planLookStep(getProp_("PLAN_PRINT"), at, print);
       if (step === "bump") at = bumpRev_();
@@ -675,9 +690,17 @@ function load_(holder, pre, args) {
   var book = stampBook_();
   // As planFollow_ reads it (chi#16).
   var following = plannerLinked && props.PLAN_FOLLOW === "on";
+  var peopleRows = pre && pre.people ? pre.people : peopleRows_();
+  // Hidden stops (a surprise): read once, kept for the way out (hiddenFinish_).
+  var hiddenNames = namesOf_(peopleRows);
+  var hidden = hiddenFromRows(hiddenRows_(), hiddenNames);
+  if (pre) pre.hidden = hidden;
+  var hiddenById = hiddenById_(hidden);
+  var hiddenNow = Date.parse(nowIso_());
+  var hiddenOwner = hiddenNames[0] || "";
   var data = {
     trip: trip,
-    people: (pre && pre.people ? pre.people : peopleRows_()).map(personFromRow).map(function (p) {
+    people: peopleRows.map(personFromRow).map(function (p) {
       // The release check's key reads no address and no picture of a person.
       if (holder && holder.kind === "check") {
         p.etransfer = "";
@@ -689,6 +712,13 @@ function load_(holder, pre, args) {
     personal: !!holder && holder.kind === "person",
     days: readTable_("Days").filter(function (r) { return cellDate_(r.date) !== ""; }).map(dayFromRow),
     stops: readTable_("Stops").filter(function (r) { return cellText_(r.id) !== ""; }).map(stopFromRow).map(function (st) {
+      // A hidden stop: its real values for a holder who may see it (and a
+      // note that it is hidden, until the reveal), for everyone after it.
+      var h = Object.prototype.hasOwnProperty.call(hiddenById, st.id) ? hiddenById[st.id] : null;
+      if (h) {
+        var open = hiddenOpen(h, hiddenNow);
+        if (open || hiddenSees(h, holder, hiddenOwner)) st = hiddenOver(st, h, !open);
+      }
       // The release check's key reads no booking reference and no name on a booking (as no address).
       if (holder && holder.kind === "check") {
         st.tkRef = "";
@@ -746,7 +776,7 @@ function load_(holder, pre, args) {
     planFollow: following,
     planPulledAt: following ? props.PLAN_PULLED_AT || "" : "",
   };
-  data.planProblems = planProblemsShown_(data.stops, following, props.PLAN_PROBLEMS);
+  data.planProblems = planProblemsShown_(data.stops, following, props.PLAN_PROBLEMS, hiddenClosedIds_(hidden, hiddenNow));
   // The ticket pictures (never their data), once migrate has made the tabs;
   // until then the key is left out and the phones show no tickets.
   // Not those on a removed stop (minor 6) or a removed stay: putting it back brings them back.
@@ -784,6 +814,8 @@ function load_(holder, pre, args) {
   var bagRows = readTableOrNull_("Bags", ["flight", "who", "cabin_kg"]);
   if (bagRows !== null && holder && holder.kind === "person") data.bags = bagsFromRows(bagRows);
   var tickets = ticketsShown_(removed, removedStays, removedPapers);
+  // A picture on a hidden stop this holder may not see yet is the secret itself: left out.
+  if (tickets !== null) tickets = tickets.filter(function (t) { return !hiddenClosedTo_(hiddenById, t.stop, holder, hiddenOwner, hiddenNow); });
   if (tickets !== null) data.tickets = tickets;
   // Tickets from the planner's list (auto-add): only the owner's own phone
   // is told it can look, once the planner, the desk and the planner_id
@@ -822,9 +854,15 @@ function load_(holder, pre, args) {
 // is never newer than the data), then the Trip,
 // Days, Stops and Stays tabs only. No lock, no property or row written, no
 // URL fetched (no rate, no planner, no desk), no SEEN.
-function viewerLoad_() {
+function viewerLoad_(pre) {
   var props = getProps_(["REV"]);
   var rev = revOf_(props.REV);
+  // Hidden stops: a look-only link never sees one before its reveal. No People
+  // read: a viewer is no person, so the names are not needed.
+  var hidden = hiddenFromRows(hiddenRows_(), []);
+  if (pre) pre.hidden = hidden;
+  var hiddenById = hiddenById_(hidden);
+  var hiddenNow = Date.parse(nowIso_());
   var raw = tripInfo_();
   // The same refusal as a person's load: a Trip tab for another zone or currencies.
   var wrong = tripMismatch(raw);
@@ -842,7 +880,11 @@ function viewerLoad_() {
     trip: trip,
     people: [],
     days: days,
-    stops: stops.map(viewerStop),
+    stops: stops.map(function (st) {
+      var h = Object.prototype.hasOwnProperty.call(hiddenById, st.id) ? hiddenById[st.id] : null;
+      // After the reveal: the real values, then the allowlist decides what goes out.
+      return viewerStop(h && hiddenOpen(h, hiddenNow) ? hiddenOver(st, h, false) : st);
+    }),
     stays: stays.map(viewerStay),
     expenses: [],
     payments: [],
@@ -3823,6 +3865,8 @@ function tickPlanner() {
 // trip's first person's name; an adoption only marks the stop as the planner's.
 function pullPlan_(read, tix, dayDates, ctx, src) {
   var who = { actor: ctx.names[0], via: "planner", names: ctx.names };
+  // The hidden stops not yet open: their ids only (no Hidden value is read here).
+  var closedIds = hiddenClosedIds_(hiddenFromRows(hiddenRows_(), []), Date.parse(nowIso_()));
   var current = planCurrent_();
   var byId = {};
   current.forEach(function (c) { byId[c.stop.id] = c.stop; });
@@ -3895,11 +3939,13 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     } catch (e) {
       kept = [];
     }
-    var notices = planNoticesKept(kept, fresh, live, at);
+    // Before its reveal a hidden stop has no planner notice, for anyone (by id: ids and times only).
+    var notices = planNoticesKept(kept, fresh, live, at).filter(function (n) { return !n || !hiddenHas_(closedIds, n.id); });
     setProp_("PLAN_NOTICES", JSON.stringify(notices));
     out.problems = notices.map(function (n) { return { id: n.id, message: n.message, row: n.row, what: n.what }; }).concat(jobs.problems);
     if (moved.length) planLocateAgain_(moved);
   }
+  out.problems = out.problems.filter(function (p) { return !p || !hiddenHas_(closedIds, p.id); });
   return ok_(out, writes ? bumpRev_() : rev_());
 }
 
@@ -4047,16 +4093,227 @@ function planDry_(ctx) {
 // a line for each live stop the planner moved to another day whose
 // directions have not been looked at since; at most 20, more counting the
 // rest. The empty shape while not following.
-function planProblemsShown_(stops, following, raw) {
+// closedIds: { id: true } the hidden stops not yet open (hiddenClosedIds_):
+// no line for them, from the list or in front of it, for anyone (an old line
+// kept from before is still in the property until the next pull rewrites it).
+function planProblemsShown_(stops, following, raw, closedIds) {
   if (!following) return { at: "", list: [], more: 0 };
+  var closed = closedIds || {};
   var stored = plannerProblemsFrom_(raw);
   var moved = stops.filter(function (st) {
-    return !st.deleted && st.movedFrom !== "" && (st.gettingThere !== "" || st.travelMin > 0);
+    return !st.deleted && st.movedFrom !== "" && (st.gettingThere !== "" || st.travelMin > 0) && !hiddenHas_(closed, st.id);
   }).map(function (st) {
     return { id: st.id, message: MSG_.planMoved.replace("{day}", dayLabel(st.movedFrom)), row: null, what: plannerWhat_(st.title) };
   });
-  var all = moved.concat(stored.list);
+  var all = moved.concat(stored.list.filter(function (p) { return !hiddenHas_(closed, p.id); }));
   return { at: stored.at, list: all.slice(0, 20), more: stored.more + Math.max(0, all.length - 20) };
+}
+
+// ---- hidden stops (a surprise, 2026-12-25) ----
+// A stop with a row in the Hidden tab (TABS.Hidden, Pure.js hiddenFromRows).
+// The one rule everything here keeps: Hidden values are read only on the way
+// out, to build an answer (load_, viewerLoad_, hiddenFinish_). No write path,
+// Log row, Script Property, planner pull or locate ever reads one: a write
+// path reads only a row's stop_id and reveal_at, and the guard below refuses
+// a change that would reach a surprise's values. So the Stops row, the Log and
+// every property only ever hold the cover. "Now" is always nowIso_().
+
+// The Hidden tab's rows; [] when the tab is not there yet (before migrate).
+function hiddenRows_() {
+  var rows = readTableOrNull_("Hidden", ["stop_id", "hidden_from", "reveal_at"]);
+  return rows === null ? [] : rows;
+}
+
+function hiddenHas_(map, id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(map, id);
+}
+
+// { stop id: hidden entry }.
+function hiddenById_(list) {
+  var out = {};
+  list.forEach(function (h) { out[h.id] = h; });
+  return out;
+}
+
+// The People names in trip order, for whether a person may see: the rows
+// this request read already; a person's own read when there are none; none
+// for the other holders (only a person's view needs them).
+function hiddenNames_(holder, pre) {
+  if (pre && pre.people) return namesOf_(pre.people);
+  return holder && holder.kind === "person" ? peopleNames_() : [];
+}
+
+// { id: true } for every hidden stop not yet open at nowMs (ids and times only).
+function hiddenClosedIds_(list, nowMs) {
+  var out = {};
+  list.forEach(function (h) { if (!hiddenOpen(h, nowMs)) out[h.id] = true; });
+  return out;
+}
+
+// Whether stop id is a hidden stop that is not open and that holder may not see.
+function hiddenClosedTo_(byId, id, holder, owner, nowMs) {
+  if (!hiddenHas_(byId, id)) return false;
+  var h = byId[id];
+  return !hiddenOpen(h, nowMs) && !hiddenSees(h, holder, owner);
+}
+
+// The plan look's part for hidden stops (lookAtPlan_, under the app's lock):
+// the revision moves once when the Hidden rows change (typed or edited in the
+// Sheet) and once when a reveal time passes, so open phones load within a
+// poll. HIDDEN_PRINT: a SHA-256 of the rows and of which are open (nothing
+// readable); HIDDEN_NEXT: the soonest reveal still to come, in ms ("" none),
+// so the first check at or after it looks at once. No rows: nothing kept,
+// nothing moved. -> the revision to go on with.
+function hiddenLook_(at, nowMs, keptNext) {
+  var rows = hiddenRows_();
+  var list = hiddenFromRows(rows, []);
+  var open = list.filter(function (h) { return hiddenOpen(h, nowMs); }).map(function (h) { return h.id; });
+  var print = rows.length ? sha256Hex_(JSON.stringify([rows, open])) : "";
+  var next = "";
+  list.forEach(function (h) {
+    if (h.revealMs !== null && h.revealMs > nowMs && (next === "" || h.revealMs < Number(next))) next = String(h.revealMs);
+  });
+  if ((getProp_("HIDDEN_PRINT") || "") !== print) {
+    at = bumpRev_();
+    setProp_("HIDDEN_PRINT", print);
+  }
+  if ((keptNext || "") !== next) setProp_("HIDDEN_NEXT", next);
+  return at;
+}
+
+// The answers that carry no stop data, or only a picture the guard has
+// judged already (ticket): left as they are.
+var HIDDEN_SKIP_ = ["rev", "ticket", "listTicketFile", "migrate"];
+
+// The one way out (handleAs_, the connector's requests too). A write's saved
+// stop is shown as this holder's load would show it; then the net: for each
+// hidden stop not open that this holder may not see, its words are put as
+// "…" wherever the answer holds them (a History sentence, an old notice, an
+// expense someone titled). A hit is said in the log, never the value.
+function hiddenFinish_(env, holder, body, pre) {
+  if (!env || env.ok !== true || !isObj_(env.data)) return env;
+  var action = body && body.action;
+  if (HIDDEN_SKIP_.indexOf(action) !== -1 || PHOTO_ACTIONS_.indexOf(action) !== -1) return env;
+  var names = hiddenNames_(holder, pre);
+  var list = pre && pre.hidden ? pre.hidden : hiddenFromRows(hiddenRows_(), names);
+  if (!list.length) return env;
+  var now = Date.parse(nowIso_());
+  var owner = names[0] || "";
+  if (action !== "load" && isObj_(env.data.stop)) {
+    var byId = hiddenById_(list);
+    var id = env.data.stop.id;
+    if (hiddenHas_(byId, id)) {
+      var h = byId[id];
+      var open = hiddenOpen(h, now);
+      if (open || hiddenSees(h, holder, owner)) env.data.stop = hiddenOver(env.data.stop, h, !open);
+    }
+  }
+  var texts = [];
+  list.forEach(function (h) {
+    if (!hiddenOpen(h, now) && !hiddenSees(h, holder, owner)) texts = texts.concat(h.texts);
+  });
+  if (texts.length) {
+    var r = hiddenScrub(env.data, texts);
+    env.data = r.value;
+    if (r.hits && typeof console !== "undefined" && console.warn) console.warn("hidden: kept a value out of " + action);
+  }
+  return env;
+}
+
+// Whether a patch value restates what a stop shows (a phone sends the stop
+// as it has it): numbers as numbers, words trimmed.
+function hiddenSame_(field, a, b) {
+  if (field === "travelMin") return Number(a) === Number(b) && isFinite(Number(a));
+  if (typeof a === "string" && typeof b === "string") return a.trim() === b.trim();
+  return same_(a, b);
+}
+
+// The writes a hidden stop's guard judges; every other action passes at once.
+var HIDDEN_GUARDED_ = ["updateStop", "undo", "addTicket", "removeTicket", "setTicketRole", "ticket"];
+
+// null, or the refusal for a change that would reach a hidden stop's values
+// (dispatch_: before ticket_, and under the lock before a write). Before the
+// reveal none of the fifteen fields changes from the app (the owner's phone
+// cannot tell which ones the Hidden row decides) and no stop change of it is
+// undone (an old Log row may hold values from before the cover); after it a
+// field the row decides changes only in the Sheet. A field the patch only
+// restates is dropped (so the phone's real title never reaches Stops). A
+// ticket picture on a hidden stop is not there for a holder who may not see
+// it. The patch and was are changed in args, so updateStop_ works on the
+// Stops row (the cover) alone and logs cover to cover.
+function hiddenGuard_(action, args, holder, names, pre) {
+  if (HIDDEN_GUARDED_.indexOf(action) === -1 || !isObj_(args)) return null;
+  var list = hiddenFromRows(hiddenRows_(), names);
+  if (pre) pre.hidden = list;
+  if (!list.length) return null;
+  var byId = hiddenById_(list);
+  var now = Date.parse(nowIso_());
+  var owner = names[0] || "";
+  var surprise = function (h) { return err_("hidden", hiddenSees(h, holder, owner) ? MSG_.hiddenSeer : MSG_.hiddenOther); };
+  var closedTo = function (stopId) { return hiddenClosedTo_(byId, stopId, holder, owner, now); };
+  var ticketStop = function (id) {
+    if (typeof id !== "string" || id === "" || !hasTab_("Tickets")) return "";
+    var row = findRow_("Tickets", id);
+    return row ? cellText_(row.stop) : "";
+  };
+
+  if (action === "updateStop") {
+    var id = idArg_(args);
+    if (!hiddenHas_(byId, id) || !isObj_(args.patch)) return null;
+    var h = byId[id];
+    var row = findRow_("Stops", id);
+    if (!row) return null;
+    var cur = stopFromRow(row);
+    var open = hiddenOpen(h, now);
+    // What this phone has: the real values when it may see them.
+    var shown = open || hiddenSees(h, holder, owner) ? hiddenOver(cur, h, false) : cur;
+    var patch = {};
+    Object.keys(args.patch).forEach(function (k) { patch[k] = args.patch[k]; });
+    for (var i = 0; i < HIDDEN_COLS_.length; i++) {
+      var field = HIDDEN_COLS_[i][1];
+      if (!Object.prototype.hasOwnProperty.call(patch, field)) continue;
+      if (hiddenSame_(field, patch[field], shown[field])) {
+        delete patch[field];
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(h.over, field)) return open ? err_("hidden", MSG_.hiddenKept) : surprise(h);
+      if (!open) return surprise(h);
+    }
+    args.patch = patch;
+    // The phone saw the real title: the check against a stale phone is made with the cover's.
+    if (isObj_(args.was) && Object.prototype.hasOwnProperty.call(h.over, "title") && args.was.title === shown.title) {
+      var was = {};
+      Object.keys(args.was).forEach(function (k) { was[k] = args.was[k]; });
+      was.title = cur.title;
+      args.was = was;
+    }
+    return null;
+  }
+  if (action === "undo") {
+    var raw = args.logId;
+    var logId = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+    if (!isFinite(logId)) return null;
+    var logs = logRows_();
+    var entry = null;
+    for (var j = 0; j < logs.length; j++) if (Number(logs[j].id) === logId) { entry = logs[j]; break; }
+    if (!entry) return null;
+    var kind = cellText_(entry.kind);
+    var ref = cellText_(entry.ref);
+    if (kind === "stop" && hiddenHas_(byId, ref) && !hiddenOpen(byId[ref], now)) return surprise(byId[ref]);
+    if (kind === "ticket" && closedTo(ticketStop(ref))) return err_("not_found", MSG_.noTicket);
+    return null;
+  }
+  if (action === "addTicket") {
+    var given = isObj_(args.ticket) ? args.ticket : null;
+    if (!given) return null;
+    // A resent add with a picture's id answers that picture: judged by where it is too.
+    var stops = [typeof given.stop === "string" ? given.stop : "", ticketStop(given.id)];
+    for (var k = 0; k < stops.length; k++) if (closedTo(stops[k])) return surprise(byId[stops[k]]);
+    return null;
+  }
+  // removeTicket, setTicketRole, ticket: by the Tickets row's stop.
+  if (closedTo(ticketStop(idArg_(args)))) return err_("not_found", MSG_.noTicket);
+  return null;
 }
 
 // ---- undo ----
