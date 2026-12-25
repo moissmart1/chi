@@ -1635,7 +1635,8 @@ function hiddenOver(stop, h, tell) {
   Object.keys(h.over).forEach(function (k) { out[k] = h.over[k]; });
   if (tell) {
     out.hidden = {
-      from: h.from.slice(),
+      // A hidden_from naming nobody on the trip hides it from everyone but the owner: told as no names.
+      from: h.fromOk ? h.from.slice() : [],
       revealAt: h.revealAt,
       cover: stop && typeof stop.title === "string" ? stop.title : "",
       fields: HIDDEN_COLS_.map(function (c) { return c[1]; }),

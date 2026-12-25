@@ -121,6 +121,7 @@ test("hiddenFromRows: a reveal_at that can't be read never opens; a bad or empty
     assert.equal(h.fromOk, false, JSON.stringify(bad));
     assert.equal(P.hiddenSees(h, { kind: "person", name: "Mika" }, "Mika"), true, "the owner");
     for (const n of ["Aron", "Tess"]) assert.equal(P.hiddenSees(h, { kind: "person", name: n }, "Mika"), false, n);
+    assert.deepEqual(P.hiddenOver({ id: HID, title: "Mystery Outing" }, h, true).hidden.from, [], "the owner's phone is told no names (hidden from everyone else)");
   }
   const two = P.hiddenFromRows([{ ...ROW, hidden_from: " Aron ,Tess, " }], NAMES)[0];
   assert.deepEqual([two.from, two.fromOk], [["Aron", "Tess"], true]);
