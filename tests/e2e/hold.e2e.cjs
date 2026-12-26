@@ -71,7 +71,7 @@ for (const [tag, viewport] of [["393", { width: 393, height: 852 }], ["320", { w
       const a = await box(page, row(DINNER) + " .bk-mark");
       const b = await box(page, row(DINNER) + " .r-hold");
       const r = await box(page, row(DINNER));
-      assert.ok(b.x >= a.r + 7 && Math.abs((a.y + a.b) / 2 - (b.y + b.b) / 2) < 1.5 && b.r <= r.r, JSON.stringify([a, b, r]));
+      assert.ok(b.x >= a.r + 7 && Math.abs((a.y + a.b) / 2 - (b.y + b.b) / 2) < 0.6 && b.r <= r.r, JSON.stringify([a, b, r]));
       await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), row(DINNER));
       await shot(page, "days-" + tag);
       await openStop(page, DINNER);
