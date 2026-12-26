@@ -174,7 +174,7 @@ function planKind_(kind) {
   if (kind === "stop") {
     return {
       tab: "Stops", key: "id", deletable: true, fromRow: stopFromRow, toRow: stopToRow, missing: MSG_.noStop,
-      fields: ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride"],
+      fields: ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride", "hold"],
     };
   }
   if (kind === "stay") {
@@ -275,6 +275,8 @@ function handleAs_(holder, body) {
       // write whose answer brings back someone else's words (undo, restore),
       // keeps the server sentence.
       if (HIDDEN_LANDED_.indexOf(body.action) === -1) throw hiddenErr;
+      // Which stops are surprises can't be told: no card on file line is sent.
+      if (env && isObj_(env.data) && isObj_(env.data.stop)) hiddenCover(env.data.stop);
       reportError_("hiddenFinish_", hiddenErr, [body && body.key]);
     }
   } catch (e) {
@@ -729,6 +731,7 @@ function load_(holder, pre, args) {
       if (h) {
         var open = hiddenOpen(h, hiddenNow);
         if (open || hiddenSees(h, holder, hiddenOwner)) st = hiddenOver(st, h, !open);
+        else st = hiddenCover(st);
       }
       // The release check's key reads no booking reference and no name on a booking (as no address).
       if (holder && holder.kind === "check") {
@@ -736,6 +739,7 @@ function load_(holder, pre, args) {
         st.tkName = "";
         st.tkHow = "";
         st.tkManage = "";
+        st.hold = "";
       }
       // Not following the planner: every stop is the app's, whatever its cells say.
       return stopShown_(st, following);
@@ -3009,9 +3013,9 @@ function factsNeedMigrate_(stop) {
 // A stop with its Japanese for a taxi driver (#95) on a Sheet whose Stops tab lacks the columns: refused rather than dropped.
 // A real ticket still to come (version 50) on a Sheet whose Stops tab lacks tk_later, or a
 // boarding time (#140) on one that lacks boards, or a ride line (2026-12-11) on one that lacks
-// ride: refused rather than dropped.
+// ride, or a card on file line (2026-12-26) on one that lacks hold: refused rather than dropped.
 function laterNeedsMigrate_(stop) {
-  return (stop.tkLater !== "" && !hasColumn_("Stops", "tk_later")) || (stop.boards !== "" && !hasColumn_("Stops", "boards")) || (stop.ride !== "" && !hasColumn_("Stops", "ride"));
+  return (stop.tkLater !== "" && !hasColumn_("Stops", "tk_later")) || (stop.boards !== "" && !hasColumn_("Stops", "boards")) || (stop.ride !== "" && !hasColumn_("Stops", "ride")) || (stop.hold !== "" && !hasColumn_("Stops", "hold"));
 }
 
 function driverNeedsMigrate_(stop) {
@@ -3920,6 +3924,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
   var at = nowIso_();
   var writes = 0;
   var removed = {};
+  // The stops off the plan (this pull or an earlier one) whose row still has a card on file line.
+  var offWithHold = {};
+  current.forEach(function (c) { if (c.stop.deleted && c.stop.hold) offWithHold[c.stop.id] = true; });
   var room = function () {
     if (writes < PLAN_MAX_WRITES_) return true;
     out.more = true;
@@ -3965,6 +3972,11 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     out.removed++;
     appendLog_(who, "delete", "stop", job.id, summarize("delete", "stop", before, after), before, after);
     removed[job.id] = true;
+    // Put back under a new id it would come without its line: said, never the terms themselves.
+    if (before.hold) {
+      offWithHold[job.id] = true;
+      fresh.push({ id: job.id, kind: "holdoff", message: "Taken off by the planner; it had a card on file line.", what: job.what, at: at });
+    }
   });
   (jobs.sameNotices || []).forEach(function (j) {
     j.notices.forEach(function (n) { fresh.push({ id: j.id, kind: n.kind, message: n.message, what: j.what, at: at }); });
@@ -3973,7 +3985,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     // The list's lines from this and earlier pulls (PLAN_NOTICES), for stops
     // the Plan tab still lists and the app still has, in front of this read's problems.
     var live = {};
-    read.stops.forEach(function (p) { if (!removed[p.id]) live[p.id] = p.row; });
+    read.stops.forEach(function (p) { if (!removed[p.id]) { live[p.id] = p.row; delete offWithHold[p.id]; } });
+    // A stop taken off keeps only its own "holdoff" line, until it is listed again.
+    Object.keys(offWithHold).forEach(function (id) { live[id] = null; });
     var kept = [];
     try {
       kept = JSON.parse(getProp_("PLAN_NOTICES") || "[]");
@@ -3981,7 +3995,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
       kept = [];
     }
     // Before its reveal a hidden stop has no planner notice, for anyone (by id: ids and times only).
-    var notices = planNoticesKept(kept, fresh, live, at).filter(function (n) { return !n || !hiddenShut_(closedIds, n.id); });
+    var notices = planNoticesKept(kept, fresh, live, at).filter(function (n) {
+      return !hiddenShut_(closedIds, n.id) && (n.kind === "holdoff") === hiddenHas_(offWithHold, n.id);
+    });
     setProp_("PLAN_NOTICES", JSON.stringify(notices));
     out.problems = notices.map(function (n) { return { id: n.id, message: n.message, row: n.row, what: n.what }; }).concat(jobs.problems);
     if (moved.length) planLocateAgain_(moved);
@@ -4280,6 +4296,7 @@ function hiddenFinish_(env, holder, body, pre) {
       var h = byId[id];
       var open = hiddenOpen(h, now);
       if (open || hiddenSees(h, holder, owner)) env.data.stop = hiddenOver(env.data.stop, h, !open);
+      else env.data.stop = hiddenCover(env.data.stop);
     }
   }
   var texts = [];
@@ -4303,7 +4320,7 @@ function hiddenSame_(field, a, b) {
 }
 
 // Whether undoing a logged stop change would reach a hidden field (fix round
-// 1, M2): it added or removed the stop, it changed one of the fifteen fields,
+// 1, M2): it added or removed the stop, it changed one of the sixteen fields,
 // or its before differs from the Stops row in one (undo_ writes back every
 // field that differs from now). A change of the time alone, the Log holding
 // the cover on both sides, is undone as any other. Fail closed: no Stops row
@@ -4327,7 +4344,7 @@ var HIDDEN_GUARDED_ = ["updateStop", "undo", "addTicket", "removeTicket", "setTi
 
 // null, or the refusal for a change that would reach a hidden stop's values
 // (dispatch_: before ticket_, and under the lock before a write). Before the
-// reveal none of the fifteen fields changes from the app (the owner's phone
+// reveal none of the sixteen fields changes from the app (the owner's phone
 // cannot tell which ones the Hidden row decides) and no stop change of it is
 // undone (an old Log row may hold values from before the cover); after it a
 // field the row decides changes only in the Sheet. A field the patch only
@@ -4360,7 +4377,7 @@ function hiddenGuard_(action, args, holder, names, pre) {
     var cur = stopFromRow(row);
     var open = hiddenOpen(h, now);
     // What this phone has: the real values when it may see them.
-    var shown = open || hiddenSees(h, holder, owner) ? hiddenOver(cur, h, false) : cur;
+    var shown = open || hiddenSees(h, holder, owner) ? hiddenOver(cur, h, false) : hiddenCover(stopFromRow(row));
     var patch = {};
     Object.keys(args.patch).forEach(function (k) { patch[k] = args.patch[k]; });
     for (var i = 0; i < HIDDEN_COLS_.length; i++) {
@@ -4428,6 +4445,10 @@ function changedIn_(entry, key) {
   return JSON.stringify(b[key]) !== JSON.stringify(a[key]);
 }
 
+// A stop's lines that may be typed in the Sheet with no Log row (each field's
+// name is its column's): an undo writes one back only when its change moved it.
+var STOP_HAND_FIELDS_ = ["ride", "hold"];
+
 function undo_(args, ctx) {
   var raw = args.logId;
   var logId = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
@@ -4486,9 +4507,10 @@ function undo_(args, ctx) {
       if (!changedIn_(entry, "selfCheckin")) delete patch.self_checkin;
       if (!changedIn_(entry, "entry")) delete patch.entry;
     }
-    // A stop's ride line (2026-12-11) likewise: typed in the Sheet, never wiped
-    // by the undo of an older change that did not change it.
-    if (entry.kind === "stop" && !changedIn_(entry, "ride")) delete patch.ride;
+    // A stop's ride line (2026-12-11) and card on file line (2026-12-26)
+    // likewise: typed in the Sheet, never wiped by the undo of an older change
+    // that did not change them.
+    if (entry.kind === "stop") STOP_HAND_FIELDS_.forEach(function (f) { if (!changedIn_(entry, f)) delete patch[f]; });
     // A removed paper put back brings its pictures back: only when they fit in the trip's 120.
     if (entry.kind === "paper" && cur.deleted && !target.deleted) {
       var full = paperBackRefusal_(entry.ref);
@@ -4539,11 +4561,11 @@ function undo_(args, ctx) {
     if (!changedIn_(entry, "selfCheckin")) logBefore.selfCheckin = cur.selfCheckin;
     if (!changedIn_(entry, "entry")) logBefore.entry = cur.entry;
   }
-  // The same for a stop's ride line: undoing this undo never writes an old line back.
-  if (entry.kind === "stop" && entry.after && cur && !changedIn_(entry, "ride")) {
+  // The same for a stop's ride and card on file lines: undoing this undo never writes an old line back.
+  if (entry.kind === "stop" && entry.after && cur) {
     logBefore = {};
     Object.keys(entry.after).forEach(function (k) { logBefore[k] = entry.after[k]; });
-    logBefore.ride = cur.ride;
+    STOP_HAND_FIELDS_.forEach(function (f) { if (!changedIn_(entry, f)) logBefore[f] = cur[f]; });
   }
   var log = appendLog_(ctx, "undo", entry.kind, entry.ref, "undid: " + entry.summary, logBefore, saved, entry.id);
   updateById_("Log", entry.id, { undone_by: log.id });

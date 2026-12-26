@@ -222,3 +222,9 @@ test("bulk add's print: a stop with no ride line prints as before; one given a r
   assert.equal(printOf({ ...plain, ride: "" }), printOf(plain));
   assert.notEqual(printOf({ ...plain, ride: "board=Lake Flyer 123 Harbour" }), printOf(plain));
 });
+
+test("bulk add's print: a stop with no card on file line prints as before; one given a line since is changed (Take all back leaves it)", () => {
+  const plain = { id: "s", date: "2037-12-12", time: "19:00", title: "Made-up cantina" };
+  assert.equal(printOf({ ...plain, hold: "" }), printOf(plain));
+  assert.notEqual(printOf({ ...plain, hold: "US$10 a person if cancelled late" }), printOf(plain));
+});

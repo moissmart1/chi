@@ -126,7 +126,7 @@ const FACT_KEYS = ["tkRef", "tkName", "tkPeople", "tkSeat"];
 //   come from there, and so does whether it exists (no Delete); with the Tickets tab leading, its four
 //   ticket details too. Never while the trip does not follow the planner.
 // - a surprise (hidden stops, 2026-12-25): a phone that may see the real stop gets `hidden`, with the
-//   fields the trip Sheet's Hidden tab decides (`fields`, the backend's list; all fifteen when absent).
+//   fields the trip Sheet's Hidden tab decides (`fields`, the backend's list; all sixteen when absent).
 //   Those are shown, not typed into, until the reveal: the sheet's own, the pin (lat, lng) and the
 //   ticket facts among them (only when the Ticket part is shown). Time and can't-slip stay as the planner
 //   leaves them, and who is on the ticket is never one.
@@ -138,7 +138,7 @@ const HIDDEN_LINE = "A surprise until its reveal time. Its details change in the
 const PLAN_TK_FACTS = ["tkRef", "tkName", "tkPeople", "tkSeat"];
 const SHEET_FIELDS = ["title", "detail", "gettingThere", "travelMin", "place", "link"];
 const TK_FACTS = ["tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage"];
-const HIDDEN_ALL = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage"];
+const HIDDEN_ALL = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage", "hold"];
 export function sheetLocks(stop, { planFollow = false, withTix = false } = {}) {
   const out = { fields: [], pin: false, facts: [], noDelete: false, lines: [] };
   if (!stop) return out;

@@ -20,7 +20,7 @@ const REVEAL = "2037-12-12T17:15:00-06:00";
 const REVEAL_MS = Date.parse(REVEAL);
 const BEFORE_MS = REVEAL_MS - 5 * 3600000;
 const AFTER_MS = REVEAL_MS + 3600000;
-const FIELDS = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage"];
+const FIELDS = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage", "hold"];
 
 const SEER = "This stop is a surprise until its reveal time. Change it in the trip Sheet’s Hidden tab.";
 const OTHER = "This stop is a surprise for now. It can’t be changed here yet.";
@@ -36,9 +36,10 @@ const ROW = {
   getting_there: "Bus 12, the sign says Harbour, 35 min", travel_min: 75, note: "Bring the warm scarves", lat: "41.8899", lng: "-87.6101",
   link: "https://example.test/river-cruise", photo: "https://example.test/river-cruise.jpg", tk_ref: "RC-48213", tk_name: "Mira Sample",
   tk_seat: "Deck 2", tk_how: "Show the code at the gate", tk_manage: "https://example.test/manage-cruise",
+  hold: "US$10 a person if the cruise is cancelled late",
 };
 // Bits of every Hidden value: none may reach a non-seeing answer, a table but Hidden, or a property.
-const SECRETS = ["River Cruise", "Dock 9", "RC-48213", "river-cruise", "blue gate", "Bus 12", "warm scarves", "Mira Sample", "Deck 2", "Show the code", "manage-cruise", "41.8899"];
+const SECRETS = ["River Cruise", "Dock 9", "RC-48213", "river-cruise", "blue gate", "Bus 12", "warm scarves", "Mira Sample", "Deck 2", "Show the code", "manage-cruise", "41.8899", "the cruise is cancelled"];
 const leaks = (v) => {
   const j = JSON.stringify(v).toLowerCase();
   return SECRETS.filter((s) => j.includes(s.toLowerCase()));
@@ -165,7 +166,7 @@ test("hiddenDue: a kept time that has come", () => {
 });
 
 test("the Hidden tab: its columns, not a plan tab, nothing seeded", () => {
-  assert.deepEqual(P.TABS.Hidden, ["stop_id", "hidden_from", "reveal_at", "title", "place", "detail", "getting_there", "travel_min", "note", "lat", "lng", "link", "photo", "tk_ref", "tk_name", "tk_seat", "tk_how", "tk_manage"]);
+  assert.deepEqual(P.TABS.Hidden, ["stop_id", "hidden_from", "reveal_at", "title", "place", "detail", "getting_there", "travel_min", "note", "lat", "lng", "link", "photo", "tk_ref", "tk_name", "tk_seat", "tk_how", "tk_manage", "hold"]);
   assert.equal(P.PLAN_TABS_.includes("Hidden"), false);
   assert.equal(P.setupSeedRows().Hidden, undefined);
   // The value columns carry the Stops column names, so a Hidden row is cleaned as a Stops row.
@@ -319,9 +320,9 @@ test("tickPlanner after the reveal's REV move runs one pull, then is unchanged; 
 
 // ---------- 7-8. writes: the guard ----------
 
-test("before the reveal no app edit changes any of the fifteen fields: Mika is told where, Aron only that it is a surprise; nothing is written", async () => {
+test("before the reveal no app edit changes any of the sixteen fields: Mika is told where, Aron only that it is a surprise; nothing is written", async () => {
   const w = world();
-  for (const patch of [{ title: "River Cruise Deluxe" }, { place: "Dock 10" }, { note: "Bring hats" }, { detail: "Dress up" }, { travelMin: 30 }, { link: "https://example.test/other" }, { tkRef: "ZZ-1" }]) {
+  for (const patch of [{ title: "River Cruise Deluxe" }, { place: "Dock 10" }, { note: "Bring hats" }, { detail: "Dress up" }, { travelMin: 30 }, { link: "https://example.test/other" }, { tkRef: "ZZ-1" }, { hold: "Another fee" }]) {
     for (const [k, msg] of [["Mika", SEER], ["Tess", SEER], ["Aron", OTHER]]) {
       const before = w.snap();
       const r = await w.who[k]("updateStop", { id: HID, patch });
@@ -607,4 +608,85 @@ test("fix M1: when the hidden check fails after a write has landed, the write is
   assert.equal(e.ok, true, JSON.stringify(e));
   assert.ok(w.fake.tables.Expenses.some((x) => x.id === "hidexp000009"));
   for (const action of ["load", "history"]) assert.deepEqual([(await w.who.Aron(action)).ok, (await w.who.Aron(action)).error], [false, "server"], action);
+});
+
+// ---------- the card on file line (Stops.hold, 2026-12-26) ----------
+
+const COVER_HOLD = "US$7 cover line, typed before it was hidden";
+
+test("a hidden stop's card on file line: none on the cover, even one typed on the Stops row; the Hidden row's for who may see it, and for everyone but a viewer after the reveal", async () => {
+  const w = world({ stops: [{ ...COVER, hold: COVER_HOLD }] });
+  assert.equal(w.fake.tables.Stops.find((s) => s.id === HID).hold, COVER_HOLD, "the cell is there");
+  for (const k of NOT_SEEING) {
+    const env = await w.who[k]("load");
+    assert.equal(stopOf(env).hold, "", k);
+    for (const t of [COVER_HOLD, ROW.hold]) assert.equal(JSON.stringify(env).includes(t), false, k);
+  }
+  for (const k of ["Mika", "Tess"]) assert.equal(stopOf(await w.who[k]("load")).hold, ROW.hold, k);
+  assert.equal(stopOf(await w.fake.claude("load", {})).hold, ROW.hold, "the connector");
+  // The answer to a write is as the load: a time change from the person it is hidden from, on a phone that sends the line back as it has it.
+  const r = await w.who.Aron("updateStop", { id: HID, patch: { time: "19:30", hold: "" } });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.data.stop.hold, "");
+  assert.equal(w.fake.tables.Stops.find((s) => s.id === HID).hold, COVER_HOLD, "and the cell is left alone");
+  for (const t of [COVER_HOLD, ROW.hold]) assert.equal(JSON.stringify(await w.who.Aron("history", {})).includes(t), false);
+  for (const t of [COVER_HOLD, ROW.hold]) assert.equal(JSON.stringify(await w.who.Aron("history", { ref: HID })).includes(t), false);
+  w.t.ms = AFTER_MS;
+  for (const k of ["Aron", "shared", "Mika"]) assert.equal(stopOf(await w.who[k]("load")).hold, ROW.hold, k + " after the reveal");
+  for (const k of ["Nana", "check"]) assert.equal(stopOf(await w.who[k]("load")).hold, "", k + " never");
+});
+
+test("a Hidden row with no card on file line: the Stops row's is only for who may see the stop until the reveal", async () => {
+  const w = world({ stops: [{ ...COVER, hold: COVER_HOLD }], hidden: [{ ...ROW, hold: "" }] });
+  for (const k of NOT_SEEING) assert.equal(stopOf(await w.who[k]("load")).hold, "", k);
+  assert.equal(stopOf(await w.who.Mika("load")).hold, COVER_HOLD);
+  w.t.ms = AFTER_MS;
+  assert.equal(stopOf(await w.who.Aron("load")).hold, COVER_HOLD);
+});
+
+test("a surprise and a plain stop with the same card on file words: the plain stop's line and detail reach the hidden-from person whole", async () => {
+  const same = "Card on file";
+  const other = { id: "holdplain001", date: "2037-12-12", time: "12:00", title: "Made-up cantina", detail: "Card on file, table for 2", hold: "Card on file · US$10 a person if cancelled late" };
+  const twin = { id: "holdplain002", date: "2037-12-12", time: "13:00", title: "Made-up bar", hold: same };
+  const w = world({ stops: [COVER, other, twin], hidden: [{ ...ROW, hold: same }] });
+  const env = await w.who.Aron("load");
+  const get = (id) => env.data.stops.find((s) => s.id === id);
+  assert.deepEqual([get(other.id).hold, get(other.id).detail, get(twin.id).hold], [other.hold, other.detail, same]);
+  assert.equal(stopOf(env).hold, "");
+  assert.deepEqual(leaks(env), []);
+});
+
+test("the connector can't change a surprise's card on file line before the reveal, nor after it when the Hidden row decides it", async () => {
+  const w = world({ stops: [{ ...COVER, hold: COVER_HOLD }] });
+  const change = () => w.fake.mcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "change_stop", arguments: { id: HID, hold: "Another fee" } } }, { t: "claude-token" }).result;
+  for (const [ms, msg] of [[BEFORE_MS, SEER], [AFTER_MS, KEPT]]) {
+    w.t.ms = ms;
+    const r = change();
+    assert.deepEqual([r.isError, r.content[0].text], [true, msg]);
+    assert.equal(w.fake.tables.Stops.find((s) => s.id === HID).hold, COVER_HOLD);
+  }
+});
+
+test("removing, restoring and undoing a surprise: no answer to the person it is hidden from has a card on file line", async () => {
+  const w = world({ stops: [{ ...COVER, hold: COVER_HOLD }] });
+  const clean = (r, what) => {
+    assert.equal(r.ok, true, what + " " + JSON.stringify(r));
+    assert.equal(r.data.stop.hold, "", what);
+    for (const t of [COVER_HOLD, ROW.hold]) assert.equal(JSON.stringify(r).includes(t), false, what);
+  };
+  const time = await w.who.Aron("updateStop", { id: HID, patch: { time: "19:30" } });
+  clean(time, "change");
+  clean(await w.who.Aron("undo", { logId: time.data.logId }), "undo");
+  clean(await w.who.Aron("deleteStop", { id: HID }), "delete");
+  clean(await w.who.Aron("restoreStop", { id: HID }), "restore");
+  assert.equal(w.fake.tables.Stops.find((s) => s.id === HID).hold, COVER_HOLD, "the cell stays");
+});
+
+test("a Hidden tab that can't be read: a removal that landed answers with no card on file line", async () => {
+  const w = world({ stops: [{ ...COVER, hold: COVER_HOLD }], seed: { missingColumns: ["Hidden.reveal_at"] } });
+  const r = await w.who.Aron("deleteStop", { id: HID });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(w.fake.tables.Stops.find((s) => s.id === HID).deleted_at, "it landed");
+  assert.equal(r.data.stop.hold, "");
+  assert.equal(JSON.stringify(r).includes(COVER_HOLD), false);
 });

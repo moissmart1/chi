@@ -47,7 +47,9 @@ var TABS = {
   // (chi#16). The Chicago Sheet has them already (its own order); only a
   // pull writes them. note_planner (2026-12-24, A2): "yes" while the stop's
   // note is the one the Plan tab's notes column gave it; migrate adds it.
-  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from", "note_planner"],
+  // hold (2026-12-26): one line on a card on file or a paid cancellation; set
+  // through the connector or typed here, never by a pull; migrate adds it.
+  Stops: ["id", "date", "time", "title", "detail", "getting_there", "travel_min", "fixed", "place", "sign_jp", "booked", "link", "photo", "note", "deleted_at", "lat", "lng", "tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride", "planner", "tk_planner", "moved_from", "note_planner", "hold"],
   // address_en, phone (issue 88): the stay as a visitor writes it on a form, and its phone.
   // self_checkin, entry (issue 136): "yes" for a self check-in stay, and how
   // to get in (the door code first). The entry is private: never in History's
@@ -90,7 +92,7 @@ var TABS = {
   // people who may see it (hiddenFromRows). The value columns carry the Stops
   // column names. Typed into the Sheet only: no action writes it, and it is
   // not a plan tab (the plan look prints it on its own, lookAtPlan_).
-  Hidden: ["stop_id", "hidden_from", "reveal_at", "title", "place", "detail", "getting_there", "travel_min", "note", "lat", "lng", "link", "photo", "tk_ref", "tk_name", "tk_seat", "tk_how", "tk_manage"],
+  Hidden: ["stop_id", "hidden_from", "reveal_at", "title", "place", "detail", "getting_there", "travel_min", "note", "lat", "lng", "link", "photo", "tk_ref", "tk_name", "tk_seat", "tk_how", "tk_manage", "hold"],
 };
 
 var KINDS = ["food", "transport", "stay", "activity", "shopping"];
@@ -484,10 +486,26 @@ function validateStop(input, dayDates, opts) {
   // A train's or bus's ride card line (js/ride.js; 2026-12-11): typed in the Sheet, kept as text.
   var ride = optText_(input.ride, 400, "Keep the ride line under 400 letters.");
   if (!ride.ok) return ride;
+  // A card on file or a paid cancellation: one line, or none.
+  var hold = optText_(input.hold, HOLD_MAX_, "Keep the card on file line under 160 letters.");
+  if (!hold.ok) return hold;
+  if (HOLD_BREAK_RE_.test(hold.value)) return fail_("Keep the card on file line on one line.");
   return {
     ok: true,
-    value: { id: input.id, date: input.date, time: time, title: title, detail: detail.value, gettingThere: there.value, travelMin: travel, fixed: fixed.value, place: place.value, signJp: sign.value, booked: booked.value, link: link.value, photo: photo.value, note: note.value, lat: at.value.lat, lng: at.value.lng, tkRef: facts.tkRef, tkName: facts.tkName, tkPeople: facts.tkPeople, tkSeat: facts.tkSeat, tkHow: facts.tkHow, tkManage: facts.tkManage, nameJp: nameJp.value, addressJp: addressJp.value, tkLater: later, boards: boards, ride: ride.value },
+    value: { id: input.id, date: input.date, time: time, title: title, detail: detail.value, gettingThere: there.value, travelMin: travel, fixed: fixed.value, place: place.value, signJp: sign.value, booked: booked.value, link: link.value, photo: photo.value, note: note.value, lat: at.value.lat, lng: at.value.lng, tkRef: facts.tkRef, tkName: facts.tkName, tkPeople: facts.tkPeople, tkSeat: facts.tkSeat, tkHow: facts.tkHow, tkManage: facts.tkManage, nameJp: nameJp.value, addressJp: addressJp.value, tkLater: later, boards: boards, ride: ride.value, hold: hold.value },
   };
+}
+
+// The line on a stop's card on file or cancellation fee (Stops.hold): its
+// longest, and what makes it more than one line
+var HOLD_MAX_ = 160;
+// (control characters, C0 to C1, as viewerNameOk), or lets it be read out of order (bidi marks).
+var HOLD_BREAK_RE_ = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+// A hold cell, read: one validateStop would refuse is no line at all (never
+// one cut short), so a bad cell typed by hand never stalls a pull of its stop.
+function cellHold_(v) {
+  var t = cellText_(v).trim();
+  return t.length > HOLD_MAX_ || HOLD_BREAK_RE_.test(t) ? "" : t;
 }
 
 // A stop's real ticket still to come: "" (none), "boarding" (a boarding pass
@@ -754,6 +772,8 @@ function stopFromRow(o) {
     tz: dayZone_(o.tz),
     // The ride card's line (js/ride.js), as typed; a cell over 400 letters is no line (never one cut short).
     ride: cellText_(o.ride).length > 400 ? "" : cellText_(o.ride),
+    // A card on file or a paid cancellation, one line (cellHold_).
+    hold: cellHold_(o.hold),
     // Led by the planner's Plan tab (its day, time, name, booked and fixed),
     // and its ticket details by the Tickets tab; the day it was moved from
     // while its directions wait for a look (chi#16). Read from the cells each
@@ -1059,6 +1079,7 @@ function stopToRow(s) {
   put_(o, "tk_later", s.tkLater);
   put_(o, "boards", s.boards);
   put_(o, "ride", s.ride);
+  put_(o, "hold", s.hold);
   return o;
 }
 
@@ -1542,11 +1563,12 @@ function viewerStay(stay) { return viewerCopy_(stayFromRow({}), stay, VIEWER_STA
 // [Hidden column, stop field]: the cells a Hidden row may lay over a stop.
 var HIDDEN_COLS_ = [["title", "title"], ["place", "place"], ["detail", "detail"], ["getting_there", "gettingThere"],
   ["travel_min", "travelMin"], ["note", "note"], ["lat", "lat"], ["lng", "lng"], ["link", "link"], ["photo", "photo"],
-  ["tk_ref", "tkRef"], ["tk_name", "tkName"], ["tk_seat", "tkSeat"], ["tk_how", "tkHow"], ["tk_manage", "tkManage"]];
+  ["tk_ref", "tkRef"], ["tk_name", "tkName"], ["tk_seat", "tkSeat"], ["tk_how", "tkHow"], ["tk_manage", "tkManage"], ["hold", "hold"]];
 // reveal_at: ISO with a zone ("2037-12-12T17:15:00-06:00" or "...Z"); anything else never opens.
 var HIDDEN_AT_RE_ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 // The Hidden cells whose words the net keeps out of a non-seeing answer (hiddenScrub), from this many letters.
 // Not tk_name or tk_how: a name on a booking or how to get in is often the same on other bookings (fix round 1, I1).
+// Nor hold: "Card on file" opens other stops' lines too, and their fee must be read whole (hiddenCover keeps it off the cover).
 var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_manage"];
 var HIDDEN_TEXT_MIN_ = 5;
 var HIDDEN_TITLE_CUT_ = 20;
@@ -1646,6 +1668,14 @@ function hiddenOver(stop, h, tell) {
   return out;
 }
 
+// The cover as someone who may not see the stop yet gets it: with no
+// card on file line, even one typed on the Stops row (it may be from before
+// the stop was hidden). Changes and returns stop.
+function hiddenCover(stop) {
+  if (stop) stop.hold = "";
+  return stop;
+}
+
 // Whether the soonest reveal kept in HIDDEN_NEXT (ms as text) has come.
 function hiddenDue(next, nowMs) {
   if (typeof next !== "string" || next.trim() === "" || typeof nowMs !== "number" || !isFinite(nowMs)) return false;
@@ -1680,7 +1710,7 @@ function hiddenScrubText_(s, texts) {
 
 // The keys whose strings the net looks at: words a person types (fix round 1, I1). Never an id, a date, a
 // time, a zone, a link or a code, and never anything under trip or people.
-var HIDDEN_FREE_KEYS_ = ["title", "detail", "note", "place", "gettingThere", "summary", "message", "what", "main"];
+var HIDDEN_FREE_KEYS_ = ["title", "detail", "note", "place", "gettingThere", "summary", "message", "what", "main", "hold"];
 var HIDDEN_NEVER_KEYS_ = ["trip", "people"];
 
 // value with every text in texts put as "…" in each free-text string it holds (a string under one of
@@ -1893,7 +1923,7 @@ function expenseDiff_(before, after) {
   return "changed " + after.title + (changed.length ? ": " + changed.join(", ") : "");
 }
 
-var STOP_FIELD_LABELS_ = [["detail", "detail"], ["gettingThere", "directions"], ["travelMin", "travel time"], ["fixed", "fixed time"], ["place", "place"], ["signJp", "sign name"], ["booked", "booked"], ["link", "link"], ["photo", "photo"], ["note", "note"], ["lat", "map"], ["lng", "map"], ["tkRef", "ticket"], ["tkName", "ticket"], ["tkPeople", "ticket"], ["tkSeat", "ticket"], ["tkHow", "ticket"], ["tkManage", "ticket"], ["nameJp", "Japanese name"], ["addressJp", "Japanese address"], ["tkLater", "ticket to come"], ["boards", "boarding time"], ["ride", "ride line"]];
+var STOP_FIELD_LABELS_ = [["detail", "detail"], ["gettingThere", "directions"], ["travelMin", "travel time"], ["fixed", "fixed time"], ["place", "place"], ["signJp", "sign name"], ["booked", "booked"], ["link", "link"], ["photo", "photo"], ["note", "note"], ["lat", "map"], ["lng", "map"], ["tkRef", "ticket"], ["tkName", "ticket"], ["tkPeople", "ticket"], ["tkSeat", "ticket"], ["tkHow", "ticket"], ["tkManage", "ticket"], ["nameJp", "Japanese name"], ["addressJp", "Japanese address"], ["tkLater", "ticket to come"], ["boards", "boarding time"], ["ride", "ride line"], ["hold", "card on file"]];
 
 function stopDiff_(before, after) {
   if (before.title !== after.title) return "renamed " + before.title + " to " + after.title;
@@ -4198,6 +4228,9 @@ function planFill(p, cur, src) {
       notices.push({ kind: "renamed", message: "Changed in the planner from " + plannerCut_(plannerText_(cur.title), 45) + " to " + plannerCut_(plannerText_(p.title), 45) + ". " + (lost.length ? "Details and directions were cleared." : "Details and directions now come from the planner.") });
     }
   }
+  // The card on file line is never the planner's to write or clear, not even on a rename: a fee
+  // still owed must not go silently. The list asks for a look instead.
+  if (renamed && cur.hold) notices.push({ kind: "hold", message: "Renamed in the planner. Check its card on file line: it was written for the old name." });
   // A2: the Plan tab's note wins; an empty one clears only a note it gave, or on a rename.
   // A "Meet at:" line of the note now (js/meet.js reads it) stays after the
   // planner's words, unless the stop was renamed (it was the old place's).
@@ -4278,7 +4311,7 @@ function planNoticesKept(kept, fresh, live, now) {
 // The fields of a stop a person can change, as a fresh object (Actions.js
 // planFields_ for a stop, which Pure.js cannot reach).
 // Kept in step with planKind_("stop").fields (tests/plan-sync.test.cjs checks it).
-var STOP_FIELDS_ = ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride"];
+var STOP_FIELDS_ = ["date", "time", "title", "detail", "gettingThere", "travelMin", "fixed", "place", "signJp", "booked", "link", "photo", "note", "lat", "lng", "tkRef", "tkName", "tkPeople", "tkSeat", "tkHow", "tkManage", "nameJp", "addressJp", "tkLater", "boards", "ride", "hold"];
 function stopFields_(s) {
   var out = { id: s.id };
   STOP_FIELDS_.forEach(function (k) { out[k] = s[k]; });
@@ -4288,5 +4321,5 @@ function stopFields_(s) {
 
 if (typeof module !== "undefined") {
   module.exports = { TRIP_TZ_, TRIP_UTC_OFFSET_MS_, TRIP_ZONE_WORD_, HOME_CURRENCY_, TRIP_CURRENCY_, HOME_SIGN_, TRIP_SIGN_, TRIP_FIRST_DAY_, TRIP_LAST_DAY_, HOME_TZ_, tripMismatch, rateRounded, plannerCurrency_, PAYMENT_TRIP_MISMATCH_, moneyLines, payRoom, overpays, recentStamp, paidSince, overpayRefusal, OVERPAY_SLACK_CENTS_, TABS, KINDS, isTextColumn, sanitizeCell, unsanitizeCell, rowToObj, objToRow, validateExpense, validatePayment, validatePersonPatch, validateStop, validateStay, validatePaper, PAPER_KINDS, PAPER_LIMITS, paperFromRow, paperToRow, mealFromRow, mealsFromRows, bagFromRow, bagsFromRows, BAGS_MAX_, MEAL_MAX_, MEAL_WHY_MAX_, MEALS_MAX_, validateDayPatch, DAY_PATCH_KEYS, safeUrl, safeHttpsUrl, dayLabel, stopFromRow, stopToRow, stayFromRow, stayToRow, dayFromRow, dayToRow, expenseFromRow, paymentFromRow, personFromRow, cellDate_, cellStamp_, summarize, undoTarget, canUndo, entryFromRow, parseLogRow, expenseToRow, paymentToRow, setupSeedRows, shouldFetchRate, rateSource, sameKey, hexOfBytes, personKeysFrom, personHashes, personKeysReadable, personKeysDamaged, personKeysLost, linkMark, linkHashOk, linkChangesKept, linkSpentFrom, linkSpentWith, LINK_SPENT_MAX_, seenFrom, seenAfter, seenDay, rollFrom, keyHolder, viewerOf, viewerNameOk, viewerTrip, viewerStop, viewerStay, blankSecrets, paymentsFromRows, expenseFromPayment, paymentIdOf, todosFromRows, bookByDay, todoFromRow, isBooked, colLetter, changeLogRow, shortDay_, stampWindow, pressRefusal, stampDefFromRow, stampFromRow, stampSnap_, plannerWhat_, coordsOf_, pointFromLink, metresBetween_, TICKET_LIMITS, validateTicket, ticketChunks, joinTicketChunks, ticketFromRow, ticketSnap_, listDay, listTime, listRowsFrom, planDiffsFrom, stopWasOk, deskFilesFrom, deskFileFrom, LIST_COLS_, ticketRole_, tkLaterOf_, ENTRY_MAX_, PLAN_TABS_, PLAN_LOOK_GAP_MS_, PLAN_LOOK_MOVED_GAP_MS_, planLookDue, planKeptRev, planLookStep, flightNoKey, PHOTO_LIMITS, DESK_PHOTO_BAD_, DESK_PHOTO_BIG_, validatePhoto, photoBookFor, photoDataRow, photoFromData, photoAppendedRow, photoClock_, photoFramesFrom, photoMarksFrom, photoQuietFrom, photoPickRoom, PHOTO_FRAME_COLS_, PHOTO_PICK_COLS_, PHOTO_QUIET_COLS_, photoRowsFrom, photoPublic, photosLive, photoBooksFrom, photoBookSpec, photoTextFormat, photoProbeRows,
-    logSnap_, HIDDEN_COLS_, HIDDEN_AT_RE_, hiddenFromRows, hiddenOpen, hiddenSees, hiddenOver, hiddenDue, hiddenScrub, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, planTitleKey, planScrub, planVenue, planAddress, planPlace, itineraryFromRows, itineraryEntry, planEntryBody, planDetail, planDirections, planPlacesFromRows, planPlaceFor, planFill, planNoticesKept, PLAN_FILLED_, PLAN_NOTE_MAX_, PLAN_NOTICE_KEEP_MS_, TRIP_CITY_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
+    logSnap_, HIDDEN_COLS_, HIDDEN_AT_RE_, hiddenFromRows, hiddenOpen, hiddenSees, hiddenOver, hiddenCover, HOLD_MAX_, hiddenDue, hiddenScrub, planDay, planTime, planYes, planFromRows, planTicketsFromRows, planJobs, stopFields_, planTitleKey, planScrub, planVenue, planAddress, planPlace, itineraryFromRows, itineraryEntry, planEntryBody, planDetail, planDirections, planPlacesFromRows, planPlaceFor, planFill, planNoticesKept, PLAN_FILLED_, PLAN_NOTE_MAX_, PLAN_NOTICE_KEEP_MS_, TRIP_CITY_, STOP_FIELDS_, PLAN_LED_, PLAN_MAX_REMOVALS_, PLAN_MAX_ADDS_, PLAN_TICKET_NEEDS_ };
 }

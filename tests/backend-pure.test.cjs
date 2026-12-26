@@ -323,7 +323,7 @@ const STOP = { id: "stopAAAA0001", date: "2037-12-12", title: " Shibuya Sky ", t
 
 test("validateStop fills the blanks and trims", () => {
   const v = P.validateStop(STOP, DATES);
-  assert.deepEqual(v.value, { id: "stopAAAA0001", date: "2037-12-12", time: "14:00", title: "Shibuya Sky", detail: "", gettingThere: "", travelMin: 0, fixed: false, place: "", signJp: "", booked: false, link: "", photo: "", note: "", lat: "", lng: "", tkRef: "", tkName: "", tkPeople: "", tkSeat: "", tkHow: "", tkManage: "", nameJp: "", addressJp: "", tkLater: "", boards: "", ride: "" });
+  assert.deepEqual(v.value, { id: "stopAAAA0001", date: "2037-12-12", time: "14:00", title: "Shibuya Sky", detail: "", gettingThere: "", travelMin: 0, fixed: false, place: "", signJp: "", booked: false, link: "", photo: "", note: "", lat: "", lng: "", tkRef: "", tkName: "", tkPeople: "", tkSeat: "", tkHow: "", tkManage: "", nameJp: "", addressJp: "", tkLater: "", boards: "", ride: "", hold: "" });
 });
 test("validateStop refuses what it must", () => {
   const bad = (patch, message) => assert.deepEqual(P.validateStop({ ...STOP, ...patch }, DATES), { ok: false, message });
@@ -360,7 +360,7 @@ test("a stop's Japanese for a taxi driver (#95): taken trimmed, kept to the stay
   bad({ nameJp: 5 }, "That didn’t come through properly.");
   assert.equal(P.validateStop({ ...STOP, nameJp: "あ".repeat(80), addressJp: "あ".repeat(200) }, DATES).ok, true);
   // Both columns at the end of Stops, after the ticket's facts: an existing Sheet never shifts.
-  assert.deepEqual(P.TABS.Stops.slice(-16, -4), ["tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride"]);
+  assert.deepEqual(P.TABS.Stops.slice(-17, -5), ["tk_ref", "tk_name", "tk_people", "tk_seat", "name_jp", "address_jp", "tk_later", "boards", "tk_how", "tk_manage", "tz", "ride"]);
   // A row round-trips both; a row from before migrate (no columns) reads them as "".
   const s = P.validateStop({ ...STOP, nameJp: "鳥花", addressJp: "架空県湖畔市1-2-3" }, DATES).value;
   const row = P.stopToRow(s);
@@ -963,7 +963,7 @@ test("ticket instructions and the HTTPS management URL have their own limits", (
 });
 
 test("Stops.tz (the way home over the date line): read as Days.tz is, typed in the Sheet only, never written by an action", () => {
-  assert.deepEqual(P.TABS.Stops.slice(-6, -4), ["tz", "ride"], "at the end of Stops, with only the ride line (2026-12-11), the plan sync's three (chi#16) and note_planner (2026-12-24) after it");
+  assert.deepEqual(P.TABS.Stops.slice(-7, -5), ["tz", "ride"], "at the end of Stops, with only the ride line (2026-12-11), the plan sync's three (chi#16) note_planner (2026-12-24) and hold (2026-12-26) after it");
   const tz = (v) => P.stopFromRow({ id: "h1", date: "2037-12-20", time: "16:45", title: "x", tz: v }).tz;
   assert.equal(tz("America/New_York"), "America/New_York");
   assert.equal(tz(" America/New_York "), "America/New_York");
@@ -987,6 +987,30 @@ test("a stop's ride line round-trips, is kept to 400 letters and is refused beyo
   assert.equal(P.validateStop({ ...STOP, ride: "r".repeat(400) }, DATES).ok, true);
   assert.deepEqual(P.validateStop({ ...STOP, ride: "r".repeat(401) }, DATES), { ok: false, message: "Keep the ride line under 400 letters." });
   assert.deepEqual(P.validateStop({ ...STOP, ride: 5 }, DATES), { ok: false, message: "That didn’t come through properly." });
-  assert.equal(P.TABS.Stops[P.TABS.Stops.length - 5], "ride", "at the end of Stops, before only the plan sync's three (chi#16) and note_planner: an existing Sheet never shifts");
-  assert.deepEqual(P.TABS.Stops.slice(-4), ["planner", "tk_planner", "moved_from", "note_planner"]);
+  assert.equal(P.TABS.Stops[P.TABS.Stops.length - 6], "ride", "at the end of Stops, before only the plan sync's three (chi#16) , note_planner and hold: an existing Sheet never shifts");
+  assert.deepEqual(P.TABS.Stops.slice(-5), ["planner", "tk_planner", "moved_from", "note_planner", "hold"]);
+});
+
+// A card on file or a cancellation fee (2026-12-26): one line of at most 160 letters. Made-up terms.
+test("a stop's card on file line round-trips; over 160 letters or on two lines it is refused, and such a cell reads as none", () => {
+  const terms = "US$10 a person if cancelled after 17:00 the day before";
+  const v = P.validateStop({ ...STOP, hold: "  " + terms + " " }, DATES);
+  assert.equal(v.value.hold, terms);
+  assert.equal(P.stopToRow(v.value).hold, terms);
+  assert.equal(P.stopFromRow(P.stopToRow(v.value)).hold, terms);
+  assert.equal(P.validateStop({ ...STOP, hold: "h".repeat(160) }, DATES).ok, true);
+  assert.deepEqual(P.validateStop({ ...STOP, hold: "h".repeat(161) }, DATES), { ok: false, message: "Keep the card on file line under 160 letters." });
+  assert.deepEqual(P.validateStop({ ...STOP, hold: 5 }, DATES), { ok: false, message: "That didn’t come through properly." });
+  const breaks = ["a\nb", "a\rb", "a\tb", "a\u2028b", "a\u2029b", "a\u007fb", "a\u0085b", "a\u009fb", "a\u202eb", "a\u2066b"];
+  for (const bad of breaks) assert.deepEqual(P.validateStop({ ...STOP, hold: bad }, DATES), { ok: false, message: "Keep the card on file line on one line." }, JSON.stringify(bad));
+  // Whatever a cell holds, what is read from it always passes: a bad cell never stalls a pull of its stop.
+  for (const cell of [...breaks, "h".repeat(161), undefined, null, "", "  ", 5, terms + "\n"]) {
+    const read = P.stopFromRow({ id: "x", hold: cell }).hold;
+    assert.equal(P.validateStop({ ...STOP, hold: read }, DATES).ok, true, JSON.stringify(cell));
+  }
+  for (const cell of [...breaks, "h".repeat(161)]) assert.equal(P.stopFromRow({ id: "x", hold: cell }).hold, "", JSON.stringify(cell));
+  assert.equal(P.isTextColumn("Stops", "hold") && P.isTextColumn("Hidden", "hold"), true, "a value starting with = is stored as text");
+  assert.equal(P.TABS.Stops[P.TABS.Stops.length - 1], "hold", "at the end: an existing Sheet never shifts");
+  assert.equal(P.TABS.Hidden[P.TABS.Hidden.length - 1], "hold");
+  assert.equal(P.summarize("edit", "stop", { ...v.value, hold: "" }, v.value).endsWith("card on file"), true, P.summarize("edit", "stop", { ...v.value, hold: "" }, v.value));
 });

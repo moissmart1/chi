@@ -255,10 +255,10 @@ const CHI_ROWS = {
 const GHOST = { id: "testplan0001", date: "2026-12-30", time: "16:30", title: "Ghost Cocoa hot chocolate", detail: "The old shop's line", gettingThere: "Walk to the old shop", travelMin: 8, place: "Ghost Cocoa, 77 E Oldname St", booked: false, link: "https://ghost.example.test", photo: "https://img.example.test/ghost.jpg", note: "", lat: "41.89", lng: "-87.62", fromPlanner: true };
 const OLIVE_STOP = { id: "testplan0002", date: "2026-12-30", time: "13:15", title: "Lunch: Olivetto", booked: true, fixed: true, detail: "Our own researched line", gettingThere: "", place: "", note: "", fromPlanner: true };
 
-function linked({ stops = [GHOST, OLIVE_STOP], plan, tabs = {}, follow = true, props = {}, lockFails } = {}) {
+function linked({ stops = [GHOST, OLIVE_STOP], plan, tabs = {}, follow = true, props = {}, lockFails, hidden = [] } = {}) {
   const at = { now: "2026-12-24T15:00:00.000Z" };
   const plannerTabs = { Plan: plan || [HEAD, prow({ ...COCOA, what: "Ghost Cocoa hot chocolate", notes: "" }), prow({ ...OLIVE, notes: "" })], Itinerary: ITIN, Activities: ACTIVITIES, Eats: EATS, ...tabs };
-  const fake = createFakeBackend({ seedRows: CHI_ROWS, plannerId: PLANNER_ID, plannerTabs, stops, props: { ...(follow ? { PLAN_FOLLOW: "on" } : {}), ...props } }, { clock: () => at.now, lockFails });
+  const fake = createFakeBackend({ seedRows: CHI_ROWS, plannerId: PLANNER_ID, plannerTabs, stops, hidden, props: { ...(follow ? { PLAN_FOLLOW: "on" } : {}), ...props } }, { clock: () => at.now, lockFails });
   const call = (action, args = {}, actor = "Mo") => fake({ key: KEY, actor, action, args });
   call.fake = fake;
   call.at = at;
@@ -958,4 +958,70 @@ test("tickPlanner review A: a phone pull that lands, cut short, between the time
   assert.equal(stops(), phoneLeft, "the timer put none of its older values back over the phone's");
   call.fake.world.plannerTab_ = read;
   clean(call);
+});
+
+// ---------- the card on file line (Stops.hold, 2026-12-26): never the planner's to write or clear ----------
+
+test("a pull never writes or clears a stop's card on file line: a rename keeps it and asks for a look; a pull with no rename says nothing", async () => {
+  const terms = "US$10 a person if cancelled after 17:00 the day before";
+  const line = "Renamed in the planner. Check its card on file line: it was written for the old name.";
+  const call = linked({ stops: [{ ...GHOST, hold: terms }, OLIVE_STOP] });
+  const said = (r) => r.data.problems.filter((p) => p.message === line).map((p) => p.id);
+  // Same name, a new time: written, the line untouched, nothing said.
+  setPlan(call, { ...COCOA, what: GHOST.title, time: "16:45", notes: "" }, { ...OLIVE, notes: "Card on file, US$99 if cancelled" });
+  const first = await call("syncPlan", {});
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(stored(call, GHOST.id).time, "16:45");
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  assert.deepEqual(said(first), []);
+  assert.ok(!stored(call, OLIVE.stop_id).hold, "the planner's own words never fill it");
+  later(call, 20);
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: "" });
+  const r = await call("syncPlan", {});
+  assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  assert.deepEqual(said(r), [GHOST.id]);
+  // Taken off by the planner: the cell stays with the row.
+  later(call, 20);
+  setPlan(call, { ...OLIVE, notes: "" });
+  await call("syncPlan", {});
+  assert.ok(stored(call, GHOST.id).deleted_at);
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  // The list says so, on later pulls too, and never the terms.
+  const off = "Taken off by the planner; it had a card on file line.";
+  const list = async () => (await call("load")).data.planProblems.list.filter((p) => p.id === GHOST.id);
+  assert.deepEqual((await list()).map((p) => [p.message, p.what]), [[off, "Hot chocolate: Hearth Cocoa"]]);
+  later(call, 20);
+  setPlan(call, { ...OLIVE, time: "13:30", notes: "" });
+  await call("syncPlan", {});
+  assert.deepEqual((await list()).map((p) => p.message), [off]);
+  assert.equal(call.fake.props.PLAN_NOTICES.includes("US$"), false);
+  // Listed again under the same id: back with its line, and the notice goes.
+  later(call, 20);
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: "" });
+  await call("syncPlan", {});
+  assert.equal(stored(call, GHOST.id).deleted_at, "");
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  assert.deepEqual((await list()).map((p) => p.message).filter((m) => m === off), []);
+  clean(call);
+});
+
+test("no column a pull would write is ever the card on file line, whatever the planner changes", () => {
+  const { stops } = P.planFromRows([HEAD, prow({ ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "Moved. 1 N Example St" })], DAYS);
+  const cur = P.stopFromRow({ id: GHOST.id, date: GHOST.date, time: "12:00", title: GHOST.title, hold: "US$10 a person", planner: "yes" });
+  const jobs = P.planJobs({ stops, problems: [] }, { linked: false }, [{ stop: cur, led: true, tkLed: false }], DAYS, false, { byDate: {}, places: [] });
+  assert.equal(jobs.edits.length, 1, JSON.stringify(jobs));
+  assert.equal("hold" in jobs.edits[0].cols, false);
+  assert.ok(jobs.edits[0].notices.some((n) => n.kind === "hold"));
+});
+
+test("a stop taken off with no card on file line, or a surprise not yet open, leaves no line about it", async () => {
+  for (const [stop, hidden] of [[GHOST, []], [{ ...GHOST, hold: "US$10 a person" }, [{ stop_id: GHOST.id, hidden_from: "Izzah", reveal_at: "2037-01-01T00:00:00Z", title: "Made-up surprise" }]]]) {
+    const call = linked({ stops: [stop, OLIVE_STOP], hidden });
+    setPlan(call, { ...OLIVE, notes: "" });
+    const r = await call("syncPlan", {});
+    assert.ok(stored(call, GHOST.id).deleted_at);
+    assert.deepEqual(r.data.problems.filter((p) => p.id === GHOST.id), []);
+    assert.equal((call.fake.props.PLAN_NOTICES || "").includes("holdoff"), false);
+  }
 });

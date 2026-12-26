@@ -53,6 +53,8 @@ function markWorld(w) {
     tk_manage: "https://example.test/" + m("stop-tk_manage"), tk_later: "later", name_jp: m("stop-name_jp"), address_jp: m("stop-address_jp"),
     // Version 85: a ride line names seats and people (Stops.ride, v84); never sent to a viewer.
     ride: "board=Car 7; seats=7-12A Mika, 7-12B " + m("stop-ride"),
+    // A card on file and its fee (2026-12-26): never sent to a viewer.
+    hold: m("stop-hold"),
   });
   add("Stops", { id: "markstop0002", date: "2037-12-12", time: "17:00", title: m("removed-stop"), deleted_at: "2037-11-30T00:00:00Z" });
   add("Stays", {
@@ -100,7 +102,9 @@ test("viewerNameOk: short, trimmed, no control character, nobody on the trip", (
 });
 
 test("viewerStop, viewerStay, viewerTrip keep exactly their lists; every other key blank", () => {
-  const stop = P.stopFromRow({ id: "s1", date: "2037-12-12", time: "10:00", title: "T", detail: "D", place: "P", sign_jp: "S", fixed: true, booked: true, photo: "https://example.test/p", lat: 1, lng: 2, travel_min: 5, boards: "09:30", tz: "America/New_York", getting_there: "G", note: "N", link: "https://example.test/l", tk_ref: "R", tk_name: "N", tk_people: "P", tk_seat: "S", tk_how: "H", tk_manage: "https://example.test/m", tk_later: "later", name_jp: "J", address_jp: "A", ride: "board=x; seats=1A Mo" });
+  const stop = P.stopFromRow({ id: "s1", date: "2037-12-12", time: "10:00", title: "T", detail: "D", place: "P", sign_jp: "S", fixed: true, booked: true, photo: "https://example.test/p", lat: 1, lng: 2, travel_min: 5, boards: "09:30", tz: "America/New_York", getting_there: "G", note: "N", link: "https://example.test/l", tk_ref: "R", tk_name: "N", tk_people: "P", tk_seat: "S", tk_how: "H", tk_manage: "https://example.test/m", tk_later: "later", name_jp: "J", address_jp: "A", ride: "board=x; seats=1A Mo", hold: "US$10 a person if cancelled late" });
+  assert.equal(stop.hold, "US$10 a person if cancelled late");
+  assert.equal(P.viewerStop(stop).hold, "");
   assert.equal(stop.ride, "board=x; seats=1A Mo");
   const v = P.viewerStop(stop);
   // Version 85: the ride line (names and seats) is never a viewer's.
@@ -126,7 +130,7 @@ test("a viewer's load holds no private field, no person, no key, no Sheet addres
   const nana = w.fake.viewerKey("Nana");
   // The markers are really there: the owner's own load carries them.
   const own = JSON.stringify(await w.mika("load"));
-  for (const m of ["PRIV-stop-note", "PRIV-stay-entry", "PRIV-expense-title", "PRIV-person-etransfer", "PRIV-meal-name", "PRIV-paper-note", "PRIV-stop-tk_ref", "PRIV-stop-ride"]) assert.ok(own.includes(m), m);
+  for (const m of ["PRIV-stop-note", "PRIV-stay-entry", "PRIV-expense-title", "PRIV-person-etransfer", "PRIV-meal-name", "PRIV-paper-note", "PRIV-stop-tk_ref", "PRIV-stop-ride", "PRIV-stop-hold"]) assert.ok(own.includes(m), m);
   const r = await w.as(nana, "load");
   assert.equal(r.ok, true);
   const text = JSON.stringify(r);

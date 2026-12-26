@@ -39,7 +39,7 @@ const CHICAGO_SHEET = {
 // What migrate adds to that Sheet: new tabs and new columns, at the end. Nothing else.
 const MIGRATE_ADDS = [
   "Days.tz", "Days.kind", "Days.main",
-  "Stops.name_jp", "Stops.address_jp", "Stops.tk_later", "Stops.boards", "Stops.tk_how", "Stops.tk_manage", "Stops.tz", "Stops.ride", "Stops.note_planner",
+  "Stops.name_jp", "Stops.address_jp", "Stops.tk_later", "Stops.boards", "Stops.tk_how", "Stops.tk_manage", "Stops.tz", "Stops.ride", "Stops.note_planner", "Stops.hold",
   "Stays.tk_ref", "Stays.tk_name", "Stays.tk_people", "Stays.tk_room", "Stays.address_en", "Stays.phone", "Stays.self_checkin", "Stays.entry",
   "Settlements.usd", "Settlements.rate",
   "Todos.who",
@@ -284,4 +284,13 @@ test("a hand-typed column in any tab keeps its values through the other writes t
   for (const tab of Object.keys(before)) {
     call.fake.tables[tab].slice(0, before[tab].length).forEach((r, i) => assert.equal(r[HAND], before[tab][i], tab + " row " + i));
   }
+});
+
+test("migrate on a version 20 Sheet (the Hidden tab there, no hold column) adds exactly Stops.hold and Hidden.hold, last, and a second run nothing", () => {
+  const tabs = Object.fromEntries(Object.entries(P.TABS).map(([tab, cols]) => [tab, [cols.filter((c) => c !== "hold")]]));
+  assert.equal(tabs.Hidden[0].length, P.TABS.Hidden.length - 1);
+  const { world, sheets } = realSheets(tabs);
+  assert.deepEqual([...world.ensureColumns_()], ["Stops.hold", "Hidden.hold"]);
+  for (const tab of ["Stops", "Hidden"]) same(sheets[tab].grid[0], P.TABS[tab], tab);
+  assert.deepEqual([...world.ensureColumns_()], []);
 });
