@@ -27,14 +27,14 @@ const ROW = {
   stop_id: HID, hidden_from: "Aron", reveal_at: REVEAL,
   title: "HID-title", place: "HID-place", detail: "HID-detail", getting_there: "HID-getting_there", travel_min: 75, note: "HID-note",
   lat: "41.8899", lng: "-87.6101", link: "https://example.test/HID-link", photo: "https://example.test/HID-photo.jpg",
-  tk_ref: "HID-tk_ref", tk_name: "HID-tk_name", tk_seat: "HID-tk_seat", tk_how: "HID-tk_how", tk_manage: "https://example.test/HID-tk_manage",
+  tk_ref: "HID-tk_ref", tk_name: "HID-tk_name", tk_seat: "HID-tk_seat", tk_how: "HID-tk_how", tk_manage: "https://example.test/HID-tk_manage", hold: "HID-hold",
 };
 const COVER = { id: HID, date: "2037-12-12", time: "19:00", title: "Mystery Outing", detail: "Dress warm", place: "Somewhere in town", travelMin: 20, lat: "41.87", lng: "-87.62", fromPlanner: true };
 // The stop as a seeing phone has it (not its planner-led title and time): sent back whole, only who is on the ticket changed.
 const RESTATED = {
   tkPeople: "Two of us", place: "HID-place", detail: "HID-detail", gettingThere: "HID-getting_there", travelMin: 75, note: "HID-note",
   link: "https://example.test/HID-link", photo: "https://example.test/HID-photo.jpg", tkRef: "HID-tk_ref", tkName: "HID-tk_name",
-  tkSeat: "HID-tk_seat", tkHow: "HID-tk_how", tkManage: "https://example.test/HID-tk_manage",
+  tkSeat: "HID-tk_seat", tkHow: "HID-tk_how", tkManage: "https://example.test/HID-tk_manage", hold: "HID-hold",
 };
 const HEAD = ["stop_id", "date", "time", "what", "booked", "fixed", "notes"];
 const prow = (o) => HEAD.map((h) => (o[h] === undefined ? "" : o[h]));

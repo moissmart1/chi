@@ -39,7 +39,7 @@ const CHICAGO_SHEET = {
 // What migrate adds to that Sheet: new tabs and new columns, at the end. Nothing else.
 const MIGRATE_ADDS = [
   "Days.tz", "Days.kind", "Days.main",
-  "Stops.name_jp", "Stops.address_jp", "Stops.tk_later", "Stops.boards", "Stops.tk_how", "Stops.tk_manage", "Stops.tz", "Stops.ride", "Stops.note_planner",
+  "Stops.name_jp", "Stops.address_jp", "Stops.tk_later", "Stops.boards", "Stops.tk_how", "Stops.tk_manage", "Stops.tz", "Stops.ride", "Stops.note_planner", "Stops.hold",
   "Stays.tk_ref", "Stays.tk_name", "Stays.tk_people", "Stays.tk_room", "Stays.address_en", "Stays.phone", "Stays.self_checkin", "Stays.entry",
   "Settlements.usd", "Settlements.rate",
   "Todos.who",

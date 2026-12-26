@@ -890,7 +890,7 @@ test("an older Sheet with no Stops.name_jp or address_jp: stops load with both e
   // migrate adds the two headers at the end of Stops, then the address saves.
   const m = await call("migrate", {}, AS(undefined));
   assert.deepEqual(m.data.added, ["Stops.name_jp", "Stops.address_jp"]);
-  assert.deepEqual(TABS.Stops.slice(-12, -10), ["name_jp", "address_jp"], "then tk_later (version 50), boards (#140), tk_how, tk_manage, tz and ride after them");
+  assert.deepEqual(TABS.Stops.slice(-13, -11), ["name_jp", "address_jp"], "then tk_later (version 50), boards (#140), tk_how, tk_manage, tz and ride after them");
   const after = await call("updateStop", { id: "stopAAAA0001", patch: { addressJp: "架空県湖畔市1-2-3" } });
   assert.equal(after.ok, true, JSON.stringify(after));
   assert.equal(after.data.stop.addressJp, "架空県湖畔市1-2-3");
@@ -2127,4 +2127,16 @@ test("Stops.tz: a stop in its own zone loads with it; an edit from the app leave
   assert.equal((await old("load")).data.stops[0].tz, "");
   assert.equal((await old("updateStop", { id: "stopAAAA0001", patch: { note: "x" } })).ok, true, "a stop still saves before migrate");
   assert.deepEqual((await old("migrate", {}, AS(undefined))).data.added, ["Stops.tz"]);
+});
+
+test("an older Sheet with no Stops.hold: a stop without a card on file line saves, one with it says migrate, and migrate adds the column", async () => {
+  const call = client({ stops: [{ id: "stopAAAA0001", date: "2037-12-12", title: "Made-up cantina", time: "19:00" }], missingColumns: ["Stops.hold"] });
+  assert.equal((await call("load")).data.stops[0].hold, "");
+  assert.equal((await call("updateStop", { id: "stopAAAA0001", patch: { note: "x" } })).ok, true);
+  const hold = "US$10 a person if cancelled late";
+  assert.equal((await call("updateStop", { id: "stopAAAA0001", patch: { hold } })).error, "needs_migrate");
+  assert.equal((await call("addStop", { stop: { id: "stopAAAA0002", date: "2037-12-12", title: "Lunch", hold } })).error, "needs_migrate");
+  const m = await call("migrate");
+  assert.ok(m.data.added.includes("Stops.hold"), JSON.stringify(m));
+  assert.equal((await call("updateStop", { id: "stopAAAA0001", patch: { hold } })).ok, true);
 });

@@ -97,13 +97,16 @@
 //   stop reads exactly as it did. With whose ({ kind, seat, count }, js/tickets.js
 //   whoseOf) the mark says none for you yet, and your seat, and Show ticket's
 //   right side says whose it is.
+// - a stop's own hold (Stops.hold, a card on file or a paid cancellation): a double-ruled box under
+//   the name, .r-holdl > .r-hold "Card on file", beside a booking's own box; the terms are on the
+//   stop's page (.sp-hold). Absent, a stop reads exactly as it did.
 // - meals: the day's three meals (js/meals.js mealsFor), or absent/null when
 //   the day has no Meals rows; mealNow: { next, past } (mealNow). Each is a row
 //   among the stops (js/daypage.js daySlots), .r-ml[data-meal], a button that
 //   opens its picks (the Days view sees to the tap); never a .r.
 // - viewer: a look-only link (issue 103). No key that changes, copies or asks
 //   anything is drawn: no Add a stop, Edit, Copy meeting details, Lost?, Who
-//   paid?, From here?, ticket or booking line, fare; the
+//   paid?, From here?, ticket or booking line, card on file line, fare; the
 //   stay row is a plain div; an open stop's map key is Map ↗, the place
 //   on a map (js/plan.js viewMapsUrl), never directions from the phone.
 
@@ -130,6 +133,10 @@ function el(tag, cls, text) {
   if (text !== undefined) n.textContent = text;
   return n;
 }
+
+// A stop with a card on file or a paid cancellation (Stops.hold, one line of terms): the words of its
+// row's box, and of the small heading over the terms on its page.
+const HOLD_LABEL = "Card on file";
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 // "Meet at <spot>. ": one full stop, whether or not the place's own words end in one ("…and the lake.").
@@ -241,6 +248,15 @@ export function stopPageEl(stop, model) {
   if (tix && tix.bk) box.append(slip(tix.bk, tix.other));
   // Not this traveller's booking: where their own is. Not .r-why, which the Days view shows on one page only.
   if (tix && tix.bk && tix.other) box.append(el("p", "r-tk0n", otherSay(stop, tix.other)));
+  // A card on file or a paid cancellation: its terms, in the double rule of the row's box.
+  const terms = str(stop.hold);
+  if (terms) {
+    const h = el("div", "sp-hold");
+    // Terms that open with the label themselves say it once: no heading over them.
+    if (!terms.toLowerCase().startsWith(HOLD_LABEL.toLowerCase())) h.append(el("small", "tk-lab", HOLD_LABEL));
+    h.append(el("p", "", held(terms)));
+    box.append(h);
+  }
   // What the Sheet says, as a list of facts.
   const facts = el("dl", "sp-facts");
   const fact = (k, v) => {
@@ -555,7 +571,17 @@ function row(stop, model) {
   const nug = next ? nextNug(stop, model.stops) : null;
   if (nug) body.append(nugLine(nug));
   // How its ticket or booking stands, on the next stop too: not yet on this phone, none for you, a booking, a seat.
-  if (tix) body.append(markLine(tix));
+  // A card on file has a double-ruled box: beside a booking's box, else on its own line under the mark.
+  const mark = tix ? markLine(tix) : null;
+  if (!viewer && str(stop.hold)) {
+    // has-bk: the Days view compares rows without their mark (js/views/days.js MARK), so where the mark stands is told here.
+    const boxed = !!mark && !mark.dataset.state;
+    const line = el("div", boxed ? "r-holdl has-bk" : "r-holdl");
+    if (boxed) line.append(mark);
+    else if (mark) body.append(mark);
+    line.append(el("span", "r-hold", HOLD_LABEL));
+    body.append(line);
+  } else if (mark) body.append(mark);
   // A flight's bags line (Bags tab): this phone's person's allowance and the bag drop time, never on a used day.
   const bagsLine = !viewer && state !== "used" && model.bags ? bagsDays(stop, model) : "";
   if (bagsLine) {

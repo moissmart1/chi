@@ -959,3 +959,42 @@ test("tickPlanner review A: a phone pull that lands, cut short, between the time
   call.fake.world.plannerTab_ = read;
   clean(call);
 });
+
+// ---------- the card on file line (Stops.hold, 2026-12-26): never the planner's to write or clear ----------
+
+test("a pull never writes or clears a stop's card on file line: a rename keeps it and asks for a look; a pull with no rename says nothing", async () => {
+  const terms = "US$10 a person if cancelled after 17:00 the day before";
+  const line = "Renamed in the planner. Check its card on file line: it was written for the old name.";
+  const call = linked({ stops: [{ ...GHOST, hold: terms }, OLIVE_STOP] });
+  const said = (r) => r.data.problems.filter((p) => p.message === line).map((p) => p.id);
+  // Same name, a new time: written, the line untouched, nothing said.
+  setPlan(call, { ...COCOA, what: GHOST.title, time: "16:45", notes: "" }, { ...OLIVE, notes: "Card on file, US$99 if cancelled" });
+  const first = await call("syncPlan", {});
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(stored(call, GHOST.id).time, "16:45");
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  assert.deepEqual(said(first), []);
+  assert.ok(!stored(call, OLIVE.stop_id).hold, "the planner's own words never fill it");
+  later(call, 20);
+  setPlan(call, { ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "" }, { ...OLIVE, notes: "" });
+  const r = await call("syncPlan", {});
+  assert.equal(stored(call, GHOST.id).title, "Hot chocolate: Hearth Cocoa");
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  assert.deepEqual(said(r), [GHOST.id]);
+  // Taken off by the planner: the cell stays with the row.
+  later(call, 20);
+  setPlan(call, { ...OLIVE, notes: "" });
+  await call("syncPlan", {});
+  assert.ok(stored(call, GHOST.id).deleted_at);
+  assert.equal(stored(call, GHOST.id).hold, terms);
+  clean(call);
+});
+
+test("no column a pull would write is ever the card on file line, whatever the planner changes", () => {
+  const { stops } = P.planFromRows([HEAD, prow({ ...COCOA, what: "Hot chocolate: Hearth Cocoa", notes: "Moved. 1 N Example St" })], DAYS);
+  const cur = P.stopFromRow({ id: GHOST.id, date: GHOST.date, time: "12:00", title: GHOST.title, hold: "US$10 a person", planner: "yes" });
+  const jobs = P.planJobs({ stops, problems: [] }, { linked: false }, [{ stop: cur, led: true, tkLed: false }], DAYS, false, { byDate: {}, places: [] });
+  assert.equal(jobs.edits.length, 1, JSON.stringify(jobs));
+  assert.equal("hold" in jobs.edits[0].cols, false);
+  assert.ok(jobs.edits[0].notices.some((n) => n.kind === "hold"));
+});

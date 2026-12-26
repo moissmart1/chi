@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sheetLocks } from "../js/views/stopsheet.js";
 
-const FIELDS = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage"];
+const FIELDS = ["title", "place", "detail", "gettingThere", "travelMin", "note", "lat", "lng", "link", "photo", "tkRef", "tkName", "tkSeat", "tkHow", "tkManage", "hold"];
 const hidden = { from: ["Aron"], revealAt: "2037-12-30T17:15:00-06:00", cover: "Mystery Outing", fields: FIELDS };
 const stop = (more = {}) => ({ id: "hidstop00001", date: "2037-12-12", time: "19:00", title: "River Cruise", ...more });
 
@@ -20,7 +20,7 @@ test("a hidden stop locks the backend's fields: the sheet's, the pin, and its ti
   assert.deepEqual(sheetLocks(stop({ hidden }), { planFollow: false, withTix: false }).facts, [], "no Ticket part shown: no facts to lock");
 });
 
-test("hidden with no field list locks all fifteen; no hidden locks nothing", () => {
+test("hidden with no field list locks all sixteen; no hidden locks nothing", () => {
   const l = sheetLocks(stop({ hidden: { ...hidden, fields: undefined } }), { planFollow: false, withTix: true });
   assert.deepEqual(l.facts.slice().sort(), ["tkHow", "tkManage", "tkName", "tkRef", "tkSeat"]);
   assert.equal(l.pin, true);

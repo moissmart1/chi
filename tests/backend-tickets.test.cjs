@@ -1067,3 +1067,30 @@ test("undoing an older change that did not touch the ride line never writes an o
   assert.equal((await call("undo", { logId: set.data.logId })).ok, true);
   assert.equal(row().ride, "board=こだま 700 新大阪");
 });
+
+// ---------- the card on file line (Stops.hold, 2026-12-26) ----------
+
+test("a card on file line typed in the Sheet is never wiped by a save without it, nor by the undo (or the undo of the undo) of an older change", async () => {
+  const call = trip();
+  const terms = "US$10 a person if cancelled after 17:00 the day before";
+  const cell = () => call.fake.tables.Stops.find((s) => s.id === SKY).hold;
+  const edit = await call("updateStop", { id: SKY, patch: { note: "x" } });
+  call.fake.tables.Stops.find((s) => s.id === SKY).hold = terms;
+  const back = await call("undo", { logId: edit.data.logId });
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.equal(cell(), terms);
+  call.fake.tables.Stops.find((s) => s.id === SKY).hold = terms + ".";
+  assert.equal((await call("undo", { logId: back.data.logId })).ok, true);
+  assert.equal(cell(), terms + ".");
+  // A change of the line itself is undone, and redone.
+  const set = await call("updateStop", { id: SKY, patch: { hold: "" } });
+  assert.equal(cell(), "");
+  const undone = await call("undo", { logId: set.data.logId });
+  assert.equal(cell(), terms + ".");
+  assert.equal((await call("undo", { logId: undone.data.logId })).ok, true);
+  assert.equal(cell(), "");
+  // A cell the app reads as no line (two lines typed) is left as typed by another change.
+  call.fake.tables.Stops.find((s) => s.id === SKY).hold = "a\nb";
+  assert.equal((await call("updateStop", { id: SKY, patch: { note: "z" } })).ok, true);
+  assert.equal(cell(), "a\nb");
+});

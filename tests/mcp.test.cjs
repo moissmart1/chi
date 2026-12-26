@@ -183,7 +183,7 @@ test("tools/list names the twelve tools in order, each schema listing its own ar
   assert.deepEqual(tools.map((t) => t.name), ["get_trip", "explain_debt", "add_expense", "add_stop", "change_stop", "remove_stop", "save_stay", "remove_stay", "set_day", "get_history", "undo", "sync_payments"]);
   const props = Object.fromEntries(tools.map((t) => [t.name, Object.keys(t.inputSchema.properties).sort()]));
   assert.deepEqual(props.add_expense, ["amount", "currency", "day", "kind", "note", "paid_by", "split", "title"]);
-  assert.deepEqual(props.add_stop, ["booked", "date", "detail", "fixed", "getting_there", "link", "note", "photo", "place", "time", "title", "travel_min"]);
+  assert.deepEqual(props.add_stop, ["booked", "date", "detail", "fixed", "getting_there", "hold", "link", "note", "photo", "place", "time", "title", "travel_min"]);
   assert.deepEqual(props.change_stop, [...props.add_stop, "id"].sort());
   assert.deepEqual(props.save_stay, ["address_en", "first_night", "id", "last_night", "link", "name", "note", "phone", "photo", "place", "tk_name", "tk_people", "tk_ref", "tk_room"]);
   assert.deepEqual(props.set_day, ["city", "date", "from_en", "line_colour", "line_en", "title", "to_en"]);
@@ -882,4 +882,18 @@ test("#165 get_trip and explain_debt say the trip's one Simplify setting, the ow
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(ok(fake, "get_trip", {}).simplify, false);
   assert.equal(ok(fake, "explain_debt", { from: "Aron", to: "Mika" }).simplify, false);
+});
+
+test("change_stop sets a stop's card on file line, get_trip reads it back, and an empty one clears it; a second line is refused", () => {
+  const fake = createFakeBackend(plan);
+  const cell = () => fake.tables.Stops.find((s) => s.id === "planstop1101").hold;
+  const terms = "US$10 a person if cancelled after 17:00 the day before";
+  ok(fake, "change_stop", { id: "planstop1101", hold: terms });
+  assert.equal(cell(), terms);
+  assert.ok(JSON.stringify(ok(fake, "get_trip", {})).includes(terms));
+  ok(fake, "change_stop", { id: "planstop1101", note: "Arrive early" });
+  assert.equal(cell(), terms, "a change that does not name it leaves it");
+  assert.equal(refusal(fake, "change_stop", { id: "planstop1101", hold: "a\nb" }), "Keep the card on file line on one line.");
+  ok(fake, "change_stop", { id: "planstop1101", hold: "" });
+  assert.equal(cell(), "");
 });

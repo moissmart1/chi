@@ -149,7 +149,7 @@ function mcpStopFields_(args) {
     out.time = time;
   }
   if (args.travel_min !== undefined && args.travel_min < 0) mcpBad_("travel_min has to be 0 or more.");
-  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "booked", "link", "photo", "note"].forEach(function (k) {
+  ["date", "title", "detail", "getting_there", "travel_min", "fixed", "place", "booked", "link", "photo", "note", "hold"].forEach(function (k) {
     if (args[k] !== undefined) out[mcpCamel_(k)] = args[k];
   });
   return out;
@@ -497,6 +497,7 @@ function mcpTools_() {
       link: arg("string", "A https:// link, such as the booking."),
       photo: arg("string", "A https:// link to a photo."),
       note: arg("string", "A note, under 300 letters."),
+      hold: arg("string", "Card on file or cancellation fee, one line under 160 letters; empty for none."),
     };
   };
   var changeArgs = stopArgs(false);

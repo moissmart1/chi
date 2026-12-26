@@ -193,3 +193,39 @@ test("a stop that is a surprise: a Surprise fact after the note, with who, until
   // Typed words go in as text, never as markup.
   assert.equal(facts(surprise({ from: ["<b>Aron</b>"], revealAt: "", cover: "<i>x</i>" }))[1][1], "Hidden from <b>Aron</b>. The reveal time can’t be read: fix reveal_at in the Sheet.");
 });
+
+// A card on file or a cancellation fee (Stops.hold, 2026-12-26): made-up terms.
+const TERMS = "US$10 a person if cancelled after 17:00 the day before";
+const rowOf = (m, id) => ticketEl(m).querySelectorAll(".r").find((r) => r.dataset.id === id);
+
+test("a card on file: its terms in a box of their own on the stop's page, after the booking's slip and before the facts; none without one or on a look-only link", () => {
+  const s = { ...NEXT, hold: TERMS };
+  const bk = { kind: "bk", bk: { n: 0, saved: true, ref: "TEST12", name: "" }, label: "", saved: true, later: "", whose: null };
+  const p = stopPageEl(s, model({ tix: { s2: bk } }));
+  assert.equal(text(p.querySelector(".sp-hold small")), "Card on file");
+  assert.equal(text(p.querySelector(".sp-hold p")), TERMS);
+  const order = kids(p);
+  assert.ok(order.indexOf("r-bk") < order.indexOf("sp-hold") && order.indexOf("sp-hold") < order.indexOf("sp-facts"), order.join(" "));
+  // Terms that open with the label print as given, and say it once.
+  for (const t of ["Card on file · " + TERMS, "card on file"]) assert.equal(text(stopPageEl({ ...NEXT, hold: t }, model()).querySelector(".sp-hold")), t);
+  for (const none of [NEXT, { ...NEXT, hold: "" }, { ...NEXT, hold: "  " }]) assert.equal(stopPageEl(none, model()).querySelector(".sp-hold"), null);
+  assert.equal(stopPageEl(s, model({ viewer: true })).querySelector(".sp-hold"), null);
+});
+
+test("a card on file on the day's row: one box saying so, beside a booking's box and under a ticket's line; none without one or on a look-only link", () => {
+  const s = { ...stops[2], hold: TERMS };
+  const day = (over = {}) => model({ stops: [stops[0], NEXT, s], ...over });
+  const alone = rowOf(day(), "s3");
+  assert.deepEqual(alone.querySelectorAll(".r-hold").map(text), ["Card on file"]);
+  assert.equal(alone.querySelector(".r-b .r-hold") !== null, true, "in the part a screen reader reads as the row");
+  const bk = { kind: "bk", bk: { n: 0, saved: true, ref: "TEST12", name: "" }, label: "", saved: true, later: "", whose: null };
+  const booked = rowOf(day({ tix: { s3: bk } }), "s3");
+  assert.deepEqual(booked.querySelector(".r-holdl").children.map(text), ["Booked · TEST12", "Card on file"]);
+  const ticket = rowOf(day({ tix: { s3: mine } }), "s3");
+  assert.deepEqual(ticket.querySelector(".r-holdl").children.map(text), ["Card on file"]);
+  assert.equal(ticket.querySelectorAll(".tk-mark").length, 1);
+  // The Days view sets a changed mark in place of the old one unless the row says it stands elsewhere.
+  assert.notEqual(booked.querySelector(".r-holdl").className, ticket.querySelector(".r-holdl").className);
+  assert.equal(ticketEl(day()).querySelectorAll(".r-hold").length, 1, "no other row has one");
+  assert.equal(ticketEl(day({ viewer: true })).querySelectorAll(".r-hold, .r-holdl").length, 0);
+});
