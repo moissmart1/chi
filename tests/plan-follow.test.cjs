@@ -1016,7 +1016,7 @@ test("no column a pull would write is ever the card on file line, whatever the p
 });
 
 test("a stop taken off with no card on file line, or a surprise not yet open, leaves no line about it", async () => {
-  for (const [stop, hidden] of [[GHOST, []], [{ ...GHOST, hold: "US$10 a person" }, [{ stop_id: GHOST.id, hidden_from: "Izzah", reveal_at: "2026-12-30T17:00:00-06:00", title: "Made-up surprise" }]]]) {
+  for (const [stop, hidden] of [[GHOST, []], [{ ...GHOST, hold: "US$10 a person" }, [{ stop_id: GHOST.id, hidden_from: "Izzah", reveal_at: "2037-01-01T00:00:00Z", title: "Made-up surprise" }]]]) {
     const call = linked({ stops: [stop, OLIVE_STOP], hidden });
     setPlan(call, { ...OLIVE, notes: "" });
     const r = await call("syncPlan", {});
