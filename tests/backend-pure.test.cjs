@@ -1001,7 +1001,7 @@ test("a stop's card on file line round-trips; over 160 letters or on two lines i
   assert.equal(P.validateStop({ ...STOP, hold: "h".repeat(160) }, DATES).ok, true);
   assert.deepEqual(P.validateStop({ ...STOP, hold: "h".repeat(161) }, DATES), { ok: false, message: "Keep the card on file line under 160 letters." });
   assert.deepEqual(P.validateStop({ ...STOP, hold: 5 }, DATES), { ok: false, message: "That didn’t come through properly." });
-  const breaks = ["a\nb", "a\rb", "a\tb", "a\u2028b", "a\u2029b", "a\u007fb"];
+  const breaks = ["a\nb", "a\rb", "a\tb", "a\u2028b", "a\u2029b", "a\u007fb", "a\u0085b", "a\u009fb", "a\u202eb", "a\u2066b"];
   for (const bad of breaks) assert.deepEqual(P.validateStop({ ...STOP, hold: bad }, DATES), { ok: false, message: "Keep the card on file line on one line." }, JSON.stringify(bad));
   // Whatever a cell holds, what is read from it always passes: a bad cell never stalls a pull of its stop.
   for (const cell of [...breaks, "h".repeat(161), undefined, null, "", "  ", 5, terms + "\n"]) {

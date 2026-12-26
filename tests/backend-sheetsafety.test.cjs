@@ -285,3 +285,12 @@ test("a hand-typed column in any tab keeps its values through the other writes t
     call.fake.tables[tab].slice(0, before[tab].length).forEach((r, i) => assert.equal(r[HAND], before[tab][i], tab + " row " + i));
   }
 });
+
+test("migrate on a version 20 Sheet (the Hidden tab there, no hold column) adds exactly Stops.hold and Hidden.hold, last, and a second run nothing", () => {
+  const tabs = Object.fromEntries(Object.entries(P.TABS).map(([tab, cols]) => [tab, [cols.filter((c) => c !== "hold")]]));
+  assert.equal(tabs.Hidden[0].length, P.TABS.Hidden.length - 1);
+  const { world, sheets } = realSheets(tabs);
+  assert.deepEqual([...world.ensureColumns_()], ["Stops.hold", "Hidden.hold"]);
+  for (const tab of ["Stops", "Hidden"]) same(sheets[tab].grid[0], P.TABS[tab], tab);
+  assert.deepEqual([...world.ensureColumns_()], []);
+});

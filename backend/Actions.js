@@ -275,6 +275,8 @@ function handleAs_(holder, body) {
       // write whose answer brings back someone else's words (undo, restore),
       // keeps the server sentence.
       if (HIDDEN_LANDED_.indexOf(body.action) === -1) throw hiddenErr;
+      // Which stops are surprises can't be told: no card on file line is sent.
+      if (env && isObj_(env.data) && isObj_(env.data.stop)) hiddenCover(env.data.stop);
       reportError_("hiddenFinish_", hiddenErr, [body && body.key]);
     }
   } catch (e) {
@@ -3922,6 +3924,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
   var at = nowIso_();
   var writes = 0;
   var removed = {};
+  // The stops off the plan (this pull or an earlier one) whose row still has a card on file line.
+  var offWithHold = {};
+  current.forEach(function (c) { if (c.stop.deleted && c.stop.hold) offWithHold[c.stop.id] = true; });
   var room = function () {
     if (writes < PLAN_MAX_WRITES_) return true;
     out.more = true;
@@ -3967,6 +3972,11 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     out.removed++;
     appendLog_(who, "delete", "stop", job.id, summarize("delete", "stop", before, after), before, after);
     removed[job.id] = true;
+    // Put back under a new id it would come without its line: said, never the terms themselves.
+    if (before.hold) {
+      offWithHold[job.id] = true;
+      fresh.push({ id: job.id, kind: "holdoff", message: "Taken off by the planner; it had a card on file line.", what: job.what, at: at });
+    }
   });
   (jobs.sameNotices || []).forEach(function (j) {
     j.notices.forEach(function (n) { fresh.push({ id: j.id, kind: n.kind, message: n.message, what: j.what, at: at }); });
@@ -3975,7 +3985,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
     // The list's lines from this and earlier pulls (PLAN_NOTICES), for stops
     // the Plan tab still lists and the app still has, in front of this read's problems.
     var live = {};
-    read.stops.forEach(function (p) { if (!removed[p.id]) live[p.id] = p.row; });
+    read.stops.forEach(function (p) { if (!removed[p.id]) { live[p.id] = p.row; delete offWithHold[p.id]; } });
+    // A stop taken off keeps only its own "holdoff" line, until it is listed again.
+    Object.keys(offWithHold).forEach(function (id) { live[id] = null; });
     var kept = [];
     try {
       kept = JSON.parse(getProp_("PLAN_NOTICES") || "[]");
@@ -3983,7 +3995,9 @@ function pullPlan_(read, tix, dayDates, ctx, src) {
       kept = [];
     }
     // Before its reveal a hidden stop has no planner notice, for anyone (by id: ids and times only).
-    var notices = planNoticesKept(kept, fresh, live, at).filter(function (n) { return !n || !hiddenShut_(closedIds, n.id); });
+    var notices = planNoticesKept(kept, fresh, live, at).filter(function (n) {
+      return !hiddenShut_(closedIds, n.id) && (n.kind === "holdoff") === hiddenHas_(offWithHold, n.id);
+    });
     setProp_("PLAN_NOTICES", JSON.stringify(notices));
     out.problems = notices.map(function (n) { return { id: n.id, message: n.message, row: n.row, what: n.what }; }).concat(jobs.problems);
     if (moved.length) planLocateAgain_(moved);

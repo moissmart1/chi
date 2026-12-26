@@ -497,9 +497,10 @@ function validateStop(input, dayDates, opts) {
 }
 
 // The line on a stop's card on file or cancellation fee (Stops.hold): its
-// longest, and what makes it more than one line.
+// longest, and what makes it more than one line
 var HOLD_MAX_ = 160;
-var HOLD_BREAK_RE_ = /[\u0000-\u001f\u007f\u2028\u2029]/;
+// (control characters, C0 to C1, as viewerNameOk), or lets it be read out of order (bidi marks).
+var HOLD_BREAK_RE_ = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 // A hold cell, read: one validateStop would refuse is no line at all (never
 // one cut short), so a bad cell typed by hand never stalls a pull of its stop.
 function cellHold_(v) {
@@ -1567,7 +1568,8 @@ var HIDDEN_COLS_ = [["title", "title"], ["place", "place"], ["detail", "detail"]
 var HIDDEN_AT_RE_ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 // The Hidden cells whose words the net keeps out of a non-seeing answer (hiddenScrub), from this many letters.
 // Not tk_name or tk_how: a name on a booking or how to get in is often the same on other bookings (fix round 1, I1).
-var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_manage", "hold"];
+// Nor hold: "Card on file" opens other stops' lines too, and their fee must be read whole (hiddenCover keeps it off the cover).
+var HIDDEN_TEXT_COLS_ = ["title", "place", "detail", "getting_there", "note", "link", "photo", "tk_ref", "tk_manage"];
 var HIDDEN_TEXT_MIN_ = 5;
 var HIDDEN_TITLE_CUT_ = 20;
 
