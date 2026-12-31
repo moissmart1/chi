@@ -89,6 +89,105 @@ module.exports = [
     },
   },
   {
+    name: "the same part payment recorded on both phones: the one kept with no signal is withdrawn when signal returns, and says who recorded it",
+    async run({ page, newPhone }) {
+      const backend = await trip(NOW);
+      await backend.fake({ key: "test-key", actor: "Mika", action: "addExpense", args: { expense: { id: "samepay01", day: "2026-12-28", title: "Hotel", amount: 400, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" } } });
+      assert.equal(backend.fake.tables.Expenses.filter((r) => r.id === "samepay01").length, 1);
+      const aron = await newPhone();
+      // Aron's phone alone loses signal.
+      let cut = false;
+      const his = Object.assign(Object.create(backend), { handle: async (body) => { if (cut) throw new Error("network"); return backend.handle(body); } });
+      await open(page, { backend, nowMs: NOW, tab: "money", own: "Mika", money: null, storage: { "chi.where": "off" } });
+      await idle(page);
+      await open(aron, { backend: his, nowMs: NOW, tab: "money", own: "Aron", money: null, storage: { "chi.where": "off" } });
+      await idle(aron);
+      const row = "#slip .s-row:not(.is-paid)";
+      const pay = async (pg) => {
+        await pg.click(row + " .spot");
+        await pg.fill("#stampAmt", "50");
+        await pg.click(row + " .spot");
+        await until(() => pg.evaluate(() => document.querySelectorAll("#slip .s-row.is-paid").length === 1), "the payment is on the slip");
+      };
+      cut = true;
+      await pay(aron);
+      assert.equal(backend.fake.tables.Settlements.length, 0, "kept on Aron's phone");
+      await pay(page);
+      await idle(page);
+      assert.equal(backend.fake.tables.Settlements.length, 1);
+      cut = false;
+      await aron.evaluate(() => globalThis.__matTest.store.checkRev());
+      await until(() => aron.evaluate(() => /Mika already stamped this at/.test(document.body.innerText)), "Aron is told");
+      await idle(aron);
+      assert.equal(backend.fake.tables.Settlements.length, 1, "counted once");
+      await until(() => aron.evaluate(() => document.querySelectorAll("#slip .s-row.is-paid").length === 1), "one payment on Aron's slip");
+      assert.equal(await aron.evaluate(() => localStorage.getItem("chi.queue") || "[]"), "[]", "nothing waits");
+    },
+  },
+  {
+    name: "a payment met by a busy sheet stays on the slip and is saved at the next contact",
+    async run({ page }) {
+      const backend = await trip(NOW);
+      await backend.fake({ key: "test-key", actor: "Mika", action: "addExpense", args: { expense: { id: "samepay01", day: "2026-12-28", title: "Hotel", amount: 400, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" } } });
+      const real = backend.handle;
+      let busy = true;
+      let tries = 0;
+      backend.handle = async (body) => {
+        if (!busy || body.action !== "addPayment") return real(body);
+        tries++;
+        return { ok: false, error: "busy", message: "Busy. Try again." };
+      };
+      await open(page, { backend, nowMs: NOW, tab: "money", own: "Aron", money: null, storage: { "chi.where": "off" } });
+      await idle(page);
+      const row = "#slip .s-row:not(.is-paid)";
+      await page.click(row + " .spot");
+      await page.fill("#stampAmt", "50");
+      await page.click(row + " .spot");
+      await until(() => page.evaluate(() => globalThis.__matTest.store.state.payments.length === 1), "the payment is made");
+      // Its three tries again wait on the page's clock, which stands still here.
+      await until(async () => { await advance(page, backend, 1000); return tries === 4; }, "four busy answers");
+      await idle(page);
+      assert.equal(await page.evaluate(() => document.querySelectorAll("#slip .s-row.is-paid.is-pending").length), 1, "still there, waiting");
+      assert.equal(backend.fake.tables.Settlements.length, 0);
+      busy = false;
+      await page.evaluate(() => globalThis.__matTest.store.checkRev());
+      await until(() => backend.fake.tables.Settlements.length === 1, "saved");
+      await until(() => page.evaluate(() => document.querySelectorAll("#slip .s-row.is-paid:not(.is-pending)").length === 1), "shown as saved");
+    },
+  },
+  {
+    name: "a correction still on its way with no signal says keep the app open, never that it will send later; a new line does say that",
+    async run({ page }) {
+      const backend = await trip(NOW);
+      await backend.fake({ key: "test-key", actor: "Mika", action: "addExpense", args: { expense: { id: "samepay01", day: "2026-12-28", title: "Hotel", amount: 400, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" } } });
+      const real = backend.handle;
+      let cut = false;
+      let letGo;
+      const held = new Promise((r) => { letGo = r; });
+      backend.handle = async (body) => {
+        if (body.action === "updateExpense") { await held; return real(body); }
+        if (cut) throw new Error("network");
+        return real(body);
+      };
+      await open(page, { backend, nowMs: NOW, tab: "money", own: "Mika", money: null, storage: { "chi.where": "off" } });
+      await idle(page);
+      cut = true;
+      await page.evaluate(() => {
+        const s = globalThis.__matTest.store;
+        s.updateExpense("samepay01", { amount: 420 });
+        s.addExpense({ day: "2026-12-28", title: "Taxi", amount: 20, currency: "CAD", paidBy: "Mika", split: ["Mika", "Aron"], splitMode: "equal", splitVals: [], note: "", kind: "" });
+      });
+      const words = (t) => page.evaluate((title) => { const r = [...document.querySelectorAll("#rc .rc-row")].find((x) => x.textContent.includes(title)); const w = r && r.querySelector(".rc-wait"); return w ? w.textContent : null; }, t);
+      await until(async () => (await words("Taxi")) === "will send when signal returns", "the new line");
+      assert.equal(await words("Hotel"), "saving, keep the app open");
+      cut = false;
+      letGo();
+      await idle(page);
+      await page.evaluate(() => globalThis.__matTest.store.checkRev());
+      await until(async () => (await words("Taxi")) === null && (await words("Hotel")) === null, "both saved");
+    },
+  },
+  {
     name: "the plus: a flat circle in today's ink with a fine cream plus at its centre, no glow; the house's ink after the trip",
     async run({ page, newPhone }) {
       // Dec 28 is the trip's third day (bottle green); Jan 2 is the day after it.

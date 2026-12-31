@@ -55,6 +55,8 @@ const UNDO_FAILED = "Couldn’t undo that. Try again from History.";
 const NOT_SAVED = "No signal. That wasn’t saved.";
 // No reply: it may or may not be on the backend; the next contact shows which.
 const UNCONFIRMED = "Couldn’t confirm that. Checking…";
+// Undo of a change whose reply was lost, with no answer yet: held in memory only.
+const NOT_UNDONE_YET = "Not undone yet. Keep the app open, or undo it from History.";
 const STALE = "That was changed again since. Undo the newer change first.";
 const NO_SIGNAL = "No signal. Try again.";
 // A tick refused because the planner put another item under that # since this
@@ -104,6 +106,8 @@ const STAMP_DROPPED = "That stamp’s day has closed.";
 // How long the slip's stamp waits for its fresh load (#164) before it is
 // stamped anyway, as with no signal (review M1).
 const STAMP_CHECK_MS = 5000;
+// A look at the trip this recent is enough to send a payment on (lookFirst).
+const STAMP_FRESH_MS = 10000;
 
 // A stop as the backend gives it back, before the fields are filled in.
 const STOP_BLANK = { date: "", time: "", title: "", detail: "", gettingThere: "", travelMin: 0, fixed: false, place: "", signJp: "", booked: false, link: "", photo: "", note: "", lat: "", lng: "", tkHow: "", tkManage: "", nameJp: "", addressJp: "", ride: "", hold: "" };
@@ -766,7 +770,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // The saved form of one live add (see ownQueue).
   function liveEntry(op) {
     return op.kind === "payment"
-      ? { payment: op.args.payment, stampedAt: op.after.stampedAt, stampedBy: op.after.stampedBy, sent: op.inFlight || op.lost }
+      ? { payment: op.args.payment, stampedAt: op.after.stampedAt, stampedBy: op.after.stampedBy, sent: op.inFlight || op.lost, ...(op.known ? { known: op.known.slice() } : {}) }
       : op.kind === "stamp"
       ? { stamp: op.args, who: op.after.who, sent: op.inFlight || op.lost }
       : op.kind === "ticket"
@@ -1436,6 +1440,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
 
   async function refresh() {
     const startSeq = writeSeq;
+    const askedAt = now();
     const mine = ++loadCount;
     const bootAt = boots;
     const args = readyArgs();
@@ -1492,6 +1497,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     state.status = "ready";
     state.linkKept = false;
     state.linkFault = null;
+    lookedAtPayments(askedAt);
     saveCache();
     changed();
     afterContact();
@@ -1523,6 +1529,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // So can the offline copy (issue #126): saved now, the views are told.
     if (state.cacheStorageFailed && state.status === "ready" && retryCache()) emit();
     let r;
+    const askedAt = now();
     const retry = retryFirst;
     retryFirst = false;
     try {
@@ -1551,6 +1558,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     // Nothing new: the trip here is the latest, as of now (#146). Not saved
     // with the trip on every check: a cold start shows the last saved time.
     state.checkedAt = now();
+    lookedAtPayments(askedAt);
     changed();
     afterContact();
   }
@@ -1624,6 +1632,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
         });
         op.status = "queued";
         op.lost = q.sent !== false;
+        if (Array.isArray(q.known)) op.known = q.known.filter((id) => typeof id === "string");
         writes.set(op.token, op);
         ops.push(op);
         continue;
@@ -1932,6 +1941,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       changed();
       return;
     }
+    // The slip's payment goes only after a look at the trip as it is now.
+    if (op.known && isAdd(op) && !(await lookFirst(op))) return;
     // A queued picture's data comes back from the keep; lost there, it is dropped and said.
     // One whose request may have landed is asked about without its data
     // (fix round 1, I5): the backend answers the first add, or that it never had it.
@@ -1988,10 +1999,11 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     } catch (err) {
       op.inFlight = false;
       if (fateUnknown(err)) op.lost = true;
+      op.lookedAt = null; // a payment that waits now is looked at again before it goes
       if (op.undone && isAdd(op)) {
         // finishUndo decides what still has to happen
-      } else if (isAdd(op) && (noReply(err) || (op.kind === "ticket" && transient(err)))) {
-        // A picture that met a busy trip sheet waits too (fix round 1, I1): nothing else could send it again.
+      } else if (isAdd(op) && (noReply(err) || ((op.kind === "ticket" || op.kind === "payment") && transient(err)))) {
+        // A picture or a payment that met a busy trip sheet waits too (fix round 1, I1): nothing else could send it again.
         op.status = "queued"; // the same id resent later is safe
         settleTicket(op, { saved: false, reason: "queued", busy: codeOf(err) === "busy" });
       } else if (op.api === "addTicket") {
@@ -2174,7 +2186,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // usd, rate: a payment handed over in US dollars (#100), both or neither;
   // cad is still the amount that counts (the US dollars at that rate, to the
   // cent).
-  function addPayment({ from, to, cad, usd, rate }) {
+  // look (stampFresh's): { known, lookedAt }, see lookFirst.
+  function addPayment({ from, to, cad, usd, rate }, look = null) {
     const rnd = new Uint32Array(2);
     globalThis.crypto.getRandomValues(rnd);
     const payment = {
@@ -2184,7 +2197,14 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     };
     payment.rot = Math.round(payment.rot * 10) / 10;
     if (positive(usd) && positive(rate)) Object.assign(payment, { usd, rate });
-    return begin(stampOp(payment, { stampedBy: myName }));
+    const op = stampOp(payment, { stampedBy: myName });
+    if (look) {
+      op.known = [...look.known];
+      op.lookedAt = look.lookedAt;
+    }
+    // A second one made on this phone is meant: the first never gives way to it.
+    for (const o of ops) if (o.known) o.known.push(payment.id);
+    return begin(op);
   }
 
   // The slip's stamp (#164): the trip is loaded first. A payment between the
@@ -2192,8 +2212,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // this one last loaded) means this one is not saved: it says who stamped it
   // and when, on this phone's clock, and resolves null. Otherwise it is
   // stamped as addPayment does, and resolves its token. With no load (no
-  // signal, or no answer within STAMP_CHECK_MS) it is stamped as before;
-  // the backend's own check is the net.
+  // signal, or no answer within STAMP_CHECK_MS) it is shown at once, but is
+  // sent only after a look that answered (lookFirst).
   async function stampFresh(payment) {
     const known = new Set(state.payments.map((x) => x.id));
     // Weak signal (review M1): a load that takes more than STAMP_CHECK_MS, or
@@ -2205,6 +2225,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       if (timer && typeof timer.unref === "function") timer.unref();
     });
     let loaded = false;
+    const askedAt = now();
     try {
       loaded = await Promise.race([refresh(), slow]);
     } catch {
@@ -2222,7 +2243,69 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
         return null;
       }
     }
-    return addPayment(payment);
+    return addPayment(payment, { known, lookedAt: loaded ? askedAt : null });
+  }
+
+  // ---- the same payment recorded on two phones ----
+  // The backend refuses only what is more than is owed, so the same part
+  // payment recorded on both phones would count twice. A payment from the slip
+  // carries op.known (the payments this phone showed at the tap, kept in
+  // chi.queue too) and is sent only after a look at the trip: a load, or a
+  // check that found nothing new. One that look brings in between the same two,
+  // the same way and within C$1.00 (the backend's own allowance), made since
+  // the tap, means this one is not sent: it is taken back here, and said.
+  const cents = (p) => Math.round(Number(p.cad) * 100);
+
+  function madeSince(op) {
+    const p = op.args.payment;
+    const list = base && Array.isArray(base.payments) ? base.payments : [];
+    if (list.some((x) => x.id === op.id)) return null; // it is in already (its reply was lost)
+    return list
+      .filter((x) => !x.removed && !op.known.includes(x.id) && x.from === p.from && x.to === p.to && Math.abs(cents(x) - cents(p)) <= 100)
+      .sort((a, b) => String(b.stampedAt || "").localeCompare(String(a.stampedAt || "")))[0] || null;
+  }
+
+  // The trip in `base` is as the backend had it at askedAt or later. Never one
+  // on its way right now (its own reply says), nor another person's line.
+  // With the page hidden nobody would read the notice: it waits, unsent.
+  function lookedAtPayments(askedAt) {
+    for (const op of ops.slice()) {
+      if (!op.known || !isLiveAdd(op) || op.inFlight || heldBack(op)) continue;
+      const since = madeSince(op);
+      if (!since) {
+        op.lookedAt = askedAt;
+        continue;
+      }
+      op.lookedAt = null;
+      if (isHidden()) continue;
+      op.undone = true;
+      if (state.lastChange && state.lastChange.token === op.token) state.lastChange = null;
+      state.notice = stampedText(since.stampedBy || since.from, Date.parse(since.stampedAt));
+      takeBack(op); // one that may have landed is undone on the backend too
+    }
+  }
+
+  // true: looked at, and it may go. false: taken back meanwhile, or no look
+  // answered, and it waits on the phone (op.lookWait) for the next contact.
+  async function lookFirst(op) {
+    op.lookWait = false;
+    const looked = () => typeof op.lookedAt === "number";
+    const fresh = () => looked() && Math.abs(now() - op.lookedAt) <= STAMP_FRESH_MS;
+    // Twice at most: a load that took long is followed by one quick check, and
+    // a phone too slow even for that sends on the look it has.
+    for (let i = 0; i < 2 && !fresh(); i++) {
+      if (i === 0) op.lookedAt = null;
+      op.status = "sending"; // so the contact this look makes does not send it too
+      await checkRev();
+      if (op.undone || !ops.includes(op)) return false;
+      if (!looked()) break;
+    }
+    if (looked()) return true;
+    op.lookWait = true;
+    op.status = "queued";
+    saveQueue();
+    changed();
+    return false;
   }
 
   function stampOp(payment, { stampedBy, stampedAt } = {}) {
@@ -2607,7 +2690,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
   // load = false, just after a load).
   async function undoUnsure(op, load) {
     if (load && !(await refresh())) {
-      unsureUndos.push(op);
+      later();
       return;
     }
     const item = base ? (base[LIST[op.kind]] || []).find((x) => keyOf(op.kind, x) === op.id) || null : null;
@@ -2625,7 +2708,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     try {
       entries = (await call("history", { ref: op.id, papers: true })).data.entries;
     } catch (err) {
-      if (transient(err)) unsureUndos.push(op);
+      if (transient(err)) later();
       else failed();
       return;
     }
@@ -2655,6 +2738,14 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     done(r.data[op.kind]);
     if (historyLoaded) await loadHistory();
 
+    // Waits, in memory only, for the next contact: the bar must not say Undone (closing the app now loses it).
+    function later() {
+      unsureUndos.push(op);
+      const lc = state.lastChange;
+      if (lc && lc.action === "undo" && lc.kind === op.kind && lc.item && keyOf(op.kind, lc.item) === op.id) state.lastChange = null;
+      state.notice = NOT_UNDONE_YET;
+      changed();
+    }
     function done(shown) {
       state.lastChange = { token: newId(), action: "undo", kind: op.kind, item: copy(shown), canUndo: false };
       changed();
@@ -2728,6 +2819,7 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
         if (heldBack(op)) continue; // another person's line: held on the phone
         await send(op);
         if (op.keepWait) continue; // its picture could not be read from the keep: the rest still go
+        if (op.lookWait && state.online) continue; // a payment not looked at yet: the rest still go
         if (op.status === "queued" && !op.undone) return; // still no signal
       }
       for (const op of resolving.slice()) {

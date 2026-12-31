@@ -210,7 +210,8 @@ function drawLine(e, ctx) {
     row.setAttribute("aria-label", e.title + ", " + typed(e) + ", held: no rate yet, not in the Canadian dollar totals");
   }
   if (e.failed) t.append(el("small", "rc-fail", "not saved, tap to retry"));
-  else if (e.pending && !ctx.online) t.append(el("small", "rc-wait", "will send when signal returns"));
+  // Only a new line is kept on the phone; a correction still on its way goes with the app when it is closed.
+  else if (e.pending && !ctx.online) t.append(el("small", "rc-wait", ctx.unsaved(e.id) ? "will send when signal returns" : "saving, keep the app open"));
   row.append(fillSeal(el("span", "mini"), payer, e.paidBy, { named: true }), t, fig("span", "rc-amt", typed(e)));
   return row;
 }
@@ -545,7 +546,7 @@ export function mountMoney(root, store, { onRing = () => {}, onLine = () => {}, 
     asideNote.hidden = !aside;
     if (asideNote.textContent !== aside) asideNote.textContent = aside;
 
-    const ctx = { me: s.me, online: s.online, seenAt: s.seenAt, people: s.people, names, days: s.days, nowMs: now(), held: new Set(held), provisional };
+    const ctx = { me: s.me, online: s.online, unsaved: store.unsaved, seenAt: s.seenAt, people: s.people, names, days: s.days, nowMs: now(), held: new Set(held), provisional };
     // The one count of what is new: lines and stamps by someone else since you looked.
     const fresh = live.concat(held).filter((e) => isNewLine(e, s.me, s.seenAt)).length + s.payments.filter((p) => isNewStamp(p, s.me, s.seenAt)).length;
     histN.textContent = String(fresh);
