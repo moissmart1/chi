@@ -792,7 +792,11 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     else steerLeft = root.scrollTop;
   }
   root.addEventListener("scroll", () => {
-    if (steer === null) return noteReader();
+    if (steer === null) {
+      // The last word of keepPlace's own move, come after it was taken as over: the view has not left where that put it.
+      if (steerLeft !== null && Math.abs(root.scrollTop - steerLeft) <= 1) return;
+      return noteReader();
+    }
     // Without scrollend (older iPhone Safari), still a moment after the last scroll.
     clearTimeout(steerTimer);
     steerTimer = setTimeout(steered, 200);

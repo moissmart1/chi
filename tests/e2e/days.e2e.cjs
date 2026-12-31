@@ -860,6 +860,18 @@ module.exports = [
     },
   ]),
   {
+    // v23 gate, WebKit, 2026-12-31: the long day opened at its end (848), not at the reader's place. Days' own move to
+    // the short day's end was taken as over, and its last scroll event came after. Made certain: one more such event.
+    name: "a late scroll event of Days' own move to the short day's end is not the reader's: the place comes back on the next long day",
+    async run({ page }) {
+      await partWayDown(page);
+      await throughShort(page, tapSquare);
+      await page.evaluate(() => document.getElementById("vDays").dispatchEvent(new Event("scroll")));
+      await tapSquare(page, 4);
+      await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+    },
+  },
+  {
     name: "a square tapped in the same moment as a scroll on the short day, its event not yet come: that scroll is the reader's place",
     async run({ page }) {
       await partWayDown(page);
