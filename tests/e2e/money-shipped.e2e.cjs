@@ -88,4 +88,23 @@ module.exports = [
       assert.equal(await shown(page, "#setHow"), true, "How this works is there");
     },
   },
+  {
+    name: "the plus: a flat circle in today's ink with a fine cream plus at its centre, no glow; the house's ink after the trip",
+    async run({ page, newPhone }) {
+      // Dec 28 is the trip's third day (bottle green); Jan 2 is the day after it.
+      for (const [pg, at, want] of [[page, NOW, "rgb(46, 90, 63)"], [await newPhone(), ct("2027-01-02T13:10:00"), "rgb(36, 31, 26)"]]) {
+        await open(pg, { backend: await trip(at), nowMs: at, tab: "days", own: "Mika", money: null, storage: { "chi.where": "off" } });
+        await idle(pg);
+        const p = await pg.evaluate(() => {
+          const n = document.querySelector("#ring .ring-p");
+          const c = getComputedStyle(n);
+          const box = n.getBoundingClientRect();
+          const line = (s) => { const l = getComputedStyle(n, s); return [l.left, l.top, l.width, l.height, l.backgroundColor]; };
+          return { bg: c.backgroundColor, image: c.backgroundImage, shadow: c.boxShadow, round: c.borderRadius, size: [box.width, box.height], lines: [line("::before"), line("::after")] };
+        });
+        const line = ["14px", "22px", "18px", "2px", "rgb(251, 247, 236)"]; // 14 + 18 + 14 and 22 + 2 + 22 are 46
+        assert.deepEqual(p, { bg: want, image: "none", shadow: "none", round: "50%", size: [46, 46], lines: [line, line] });
+      }
+    },
+  },
 ];

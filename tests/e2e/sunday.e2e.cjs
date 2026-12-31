@@ -368,10 +368,10 @@ cases.push({
           // The placemat, a ticket's picture, and the meter of what is on this phone (.here-c em) aside.
           if (n.closest("#book, .tkp, .tstub, svg, .here-c em") || !n.getClientRects().length) continue;
           // The lights (MAT's, Mo 2026-12-21) glow by design: the lamp on the table (Add tickets), the bar with the lamp on its top, its round lamps,
-          // Ring up lit from inside, the day in view, the register's glass display, the boards, the lit Today key
+          // the day in view, the register's glass display, the boards, the lit Today key
           // and the small lamps. Lit things only: each is named here, so a new shadow elsewhere still fails.
           // Version 13: the Days head and a stop's page lit from the top (the newspaper drawing's lamp light).
-          if (n.matches("#bulk, #nav, #nav button, .ring-p, .sq span, .eve-lamp, .lcd, .led, .arv-b, .bar-today span, .ba-dots span, #setPhone b, .rcc-say .lamp, .net, #vDays > .bar, #stopPage")) continue;
+          if (n.matches("#bulk, #nav, #nav button, .sq span, .eve-lamp, .lcd, .led, .arv-b, .bar-today span, .ba-dots span, #setPhone b, .rcc-say .lamp, .net, #vDays > .bar, #stopPage")) continue;
           const drawn = (pseudo) => { const c = getComputedStyle(n, pseudo); return c.content !== "none" && c.content !== "normal" && c.display !== "none" ? c : null; };
           const parts = [["", getComputedStyle(n)], ["::before", drawn("::before")], ["::after", drawn("::after")]].filter(([, c]) => c);
           for (const [pseudo, c] of parts) {

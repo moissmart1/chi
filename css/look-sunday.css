@@ -848,9 +848,11 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .nav button.is-active::before{box-shadow:0 0 0 2px rgba(237,169,74,.16),0 0 8px var(--glow)}
 .nav button:active{transform:none;background:none;opacity:.8}
 .nav .ring,.nav .ring:active{background:none;box-shadow:none;color:var(--bg)}
-/* Ring up lit from inside: the lake green brighter at its heart, a warm rim and its light round it. */
-.nav .ring-p{display:grid;place-items:center;width:46px;height:46px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 38%, #2D7A86, var(--accent2) 72%);color:var(--bg);font-size:22px;line-height:1;
-  text-shadow:0 0 6px rgba(255,236,200,.75);box-shadow:inset 0 0 0 1.5px rgba(255,226,180,.45), inset 0 0 12px rgba(255,214,160,.22), 0 0 14px -1px rgba(30,90,99,.5)}
+/* Add expense (the owner's pick, 2026-12-31): a flat circle in today's ink, as Directions is, the house's ink
+   outside the trip; the plus is two fine lines, drawn, so it is crisp and centred (the glyph is there, unseen). */
+.nav .ring-p{position:relative;display:block;width:46px;height:46px;margin:0 auto;border-radius:50%;background:var(--spot-today, var(--accent2));color:transparent;text-shadow:none;box-shadow:none}
+.nav .ring-p::before,.nav .ring-p::after{content:"";position:absolute;left:14px;top:22px;width:18px;height:2px;background:var(--bg)}
+.nav .ring-p::after{transform:rotate(90deg)}
 /* The key's name is its aria-label ("Add expense"); the drawn word is aria-hidden, so in this look it is simply not drawn. */
 .nav .ring small.ring-w{display:none}
 /* The count stands beside its word while money is off (Chicago: Days, Tickets or To-do, Settings; at most four keys).
