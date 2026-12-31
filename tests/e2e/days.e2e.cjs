@@ -894,7 +894,7 @@ module.exports = [
       }, mid);
       await tapSquare(page, 3);
       await until(async () => (await page.evaluate(() => document.getElementById("vDays").scrollTop)) !== PLACE, "the glide sets off");
-      await page.waitForTimeout(100); // its scroll event is in
+      await settled(page); // its scroll event is in
       await page.clock.runFor(250); // the first look: the glide may only be held
       assert.equal(await page.evaluate(() => document.getElementById("vDays").scrollTop), mid, "left alone at the first look");
       await page.clock.runFor(250); // the second: it is not coming
