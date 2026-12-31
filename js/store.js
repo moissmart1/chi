@@ -107,7 +107,7 @@ const STAMP_DROPPED = "That stamp’s day has closed.";
 // stamped anyway, as with no signal (review M1).
 const STAMP_CHECK_MS = 5000;
 // A look at the trip this recent is enough to send a payment on (lookFirst).
-const STAMP_FRESH_MS = 10000;
+const STAMP_FRESH_MS = 5000;
 
 // A stop as the backend gives it back, before the fields are filled in.
 const STOP_BLANK = { date: "", time: "", title: "", detail: "", gettingThere: "", travelMin: 0, fixed: false, place: "", signJp: "", booked: false, link: "", photo: "", note: "", lat: "", lng: "", tkHow: "", tkManage: "", nameJp: "", addressJp: "", ride: "", hold: "" };
@@ -2281,6 +2281,8 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
       op.undone = true;
       if (state.lastChange && state.lastChange.token === op.token) state.lastChange = null;
       state.notice = stampedText(since.stampedBy || since.from, Date.parse(since.stampedAt));
+      // It answers for one payment only: a second of the same waiting here is meant, and still goes.
+      for (const o of ops) if (o.known) o.known.push(since.id);
       takeBack(op); // one that may have landed is undone on the backend too
     }
   }
@@ -2291,10 +2293,10 @@ export function createStore({ stampCheckMs = STAMP_CHECK_MS, api, storage, durab
     op.lookWait = false;
     const looked = () => typeof op.lookedAt === "number";
     const fresh = () => looked() && Math.abs(now() - op.lookedAt) <= STAMP_FRESH_MS;
-    // Twice at most: a load that took long is followed by one quick check, and
-    // a phone too slow even for that sends on the look it has.
+    // Twice at most: a load that took long is followed by one quick check. The
+    // last one asked must have answered: an older look is never enough.
     for (let i = 0; i < 2 && !fresh(); i++) {
-      if (i === 0) op.lookedAt = null;
+      op.lookedAt = null;
       op.status = "sending"; // so the contact this look makes does not send it too
       await checkRev();
       if (op.undone || !ops.includes(op)) return false;
