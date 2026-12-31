@@ -756,6 +756,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   let finger = false; // a finger on the view, its head included (the rail's own `touching` hears the rail only)
   let steerLeft = null; // where keepPlace left the view, at rest; null once the reader has made a place since
   let steerTimer = null;
+  let looks = 0; // times that move was found standing still part of the way
+  let lookedAt = null; // and where, the last time
   let recheck = false; // a move through the days: measure again once rows have slid
   // Where a jump that names a day (or a reveal after it) last put the view;
   // null once the reader has scrolled away from it. Only while the view
@@ -776,10 +778,25 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
   // it began, and no finger or wheel since: the browser dropped the glide
   // before it moved (WebKit sends one scroll and a scrollend there). That is
   // not the reader: the view is put there at once, one time only.
-  function steered() {
+  // stalled: no scrollend said so, only 200 ms of stillness. A busy phone can
+  // hold a glide that long part of the way (v24 gate, 2026-12-31): with no
+  // finger or wheel since, that is not the reader's either. The glide may
+  // still be alive (put there at once meanwhile, Chrome carries it on past),
+  // so it is looked at again, three times at most, and the view is put there
+  // only once it has stood in one place from one look to the next.
+  function steered(stalled = false) {
     clearTimeout(steerTimer);
     const to = steer;
-    if (to !== null && steerFrom !== null && Math.abs(root.scrollTop - to) > 1 && Math.abs(root.scrollTop - steerFrom) <= 1) {
+    const at = root.scrollTop;
+    if (stalled && to !== null && steerFrom !== null && Math.abs(at - to) > 1 && Math.abs(at - steerFrom) > 1 && looks < 3
+      && (looks > 0 || (at > Math.min(steerFrom, to) && at < Math.max(steerFrom, to)))) {
+      looks++;
+      if (at === lookedAt) root.scrollTo({ top: to, behavior: "auto" });
+      lookedAt = at;
+      steerTimer = setTimeout(() => steered(true), 200);
+      return;
+    }
+    if (to !== null && steerFrom !== null && Math.abs(at - to) > 1 && Math.abs(at - steerFrom) <= 1) {
       steerFrom = null;
       root.scrollTo({ top: to, behavior: "auto" });
       // There: steer stays set until this move's own scroll event, which is not the reader's either. Not there
@@ -799,7 +816,7 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     }
     // Without scrollend (older iPhone Safari), still a moment after the last scroll.
     clearTimeout(steerTimer);
-    steerTimer = setTimeout(steered, 200);
+    steerTimer = setTimeout(() => steered(true), 200);
   }, { passive: true });
   root.addEventListener("scrollend", () => {
     if (steer !== null) steered();
@@ -827,6 +844,8 @@ export function mountDays(root, store, { clock, where = null, storage = null, on
     }
     if (steer !== null && Math.abs(steer - to) <= 1) return; // already gliding there (it may still be dropped)
     steer = to;
+    looks = 0;
+    lookedAt = null;
     steerFrom = finger ? null : root.scrollTop;
     root.scrollTo({ top: to, behavior: smooth && !calm() ? "smooth" : "auto" });
   }

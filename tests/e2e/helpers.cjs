@@ -226,9 +226,11 @@ async function refusedAMinuteAgo(page) {
 
 // Moves the page's clock (running any timers due) and the backend's clock
 // forward together by `ms`.
+// The backend's first: the page's own 20-second check runs inside the page's move, and on a slow machine it
+// reached a backend still at the old time, with no other check to come (v24 gate, 2026-12-31: hidden's reveal).
 async function advance(page, backend, ms) {
-  await page.clock.fastForward(ms);
   backend.now += ms;
+  await page.clock.fastForward(ms);
 }
 
 // Polls `check` (sync or async, run in Node) until it returns something

@@ -872,6 +872,40 @@ module.exports = [
     },
   },
   {
+    // v24 gate, Chromium, 2026-12-31: the long day opened at its end (849) again. The machine was busy for more than
+    // 200 ms with the view part of the way to the short day's end, so its glide was taken as stopped there, and that
+    // spot, below the short day's end, as the reader having chosen the end. Made certain: the view is held part of
+    // the way, one scroll and nothing after it for 200 ms on the page's clock, and only then goes on.
+    name: "a busy phone holds Days' own glide to the short day part of the way: that is not the reader's place, and the place comes back on the next long day",
+    async run({ page }) {
+      await partWayDown(page);
+      const shortEnd = await endOf(page, "2037-12-13");
+      const mid = Math.round((PLACE + shortEnd) / 2);
+      await page.evaluate((mid) => {
+        const v = document.getElementById("vDays");
+        const real = v.scrollTo.bind(v);
+        let first = true;
+        v.scrollTo = (to) => {
+          if (!first) return real(to);
+          first = false;
+          real({ top: mid, behavior: "auto" });
+        };
+        window.addEventListener("scrollend", (ev) => ev.target === v && ev.stopPropagation(), true);
+      }, mid);
+      await tapSquare(page, 3);
+      await until(async () => (await page.evaluate(() => document.getElementById("vDays").scrollTop)) !== PLACE, "the glide sets off");
+      await page.waitForTimeout(100); // its scroll event is in
+      await page.clock.runFor(250); // the first look: the glide may only be held
+      assert.equal(await page.evaluate(() => document.getElementById("vDays").scrollTop), mid, "left alone at the first look");
+      await page.clock.runFor(250); // the second: it is not coming
+      await restsOn(page, "2037-12-13");
+      await landsOn(page, "2037-12-13", at(shortEnd), "at the short day's end (" + shortEnd + ")");
+      await page.clock.runFor(250);
+      await tapSquare(page, 4);
+      await landsOn(page, "2037-12-14", at(PLACE), "back at the reader's place (" + PLACE + ")");
+    },
+  },
+  {
     name: "a square tapped in the same moment as a scroll on the short day, its event not yet come: that scroll is the reader's place",
     async run({ page }) {
       await partWayDown(page);
