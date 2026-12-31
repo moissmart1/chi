@@ -1396,10 +1396,12 @@ function start() {
     },
     ready: { slip: () => (viewer() ? null : ready.slip()), subscribe: (fn) => ready.subscribe(fn) },
     // Who paid? under the stop that has just passed (#181 C): the register on that stop's day, its name as the title.
+    // A stop still hidden from someone goes in under its cover: an expense's title is read by everyone.
     onPaid: (id) => {
       if (viewer()) return;
       const st = store.state.stops.find((x) => x && x.id === id && !x.deleted);
-      if (st) ring(st.date, typeof st.title === "string" ? st.title : "");
+      const name = st && (st.hidden ? st.hidden.cover : st.title);
+      if (st) ring(st.date, typeof name === "string" ? name : "");
     },
     // The strip's hotel key: the compass on tonight's stay (focus goes back to the key).
     onHotel: () => (viewer() ? undefined : openCompass()),

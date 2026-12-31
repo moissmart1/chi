@@ -94,7 +94,27 @@ const waitSheet = (page) => atRest(page, "#stop");
 const waitSheetClosed = (page) => atRest(page, "#stop", { open: false });
 const disabled = (page, sel) => page.evaluate((s) => document.querySelector(s).disabled, sel);
 
-const cases = [];
+const cases = [  {
+    name: "Who paid? on a stop still hidden: the expense opens under the cover's name, never the real one",
+    async run({ page }) {
+      // 20:15: past the first hour, when Lost? stands in its place (#188 B), and before the reveal at 21:00;
+      // nothing on the stop says it was paid for before.
+      const at = Date.parse("2037-12-12T20:15:00-06:00");
+      const reveal = Date.parse("2037-12-12T21:00:00-06:00");
+      const seed = seedWith(reveal);
+      seed.stops = seed.stops.map((s) => (s.id === HID ? { ...s, booked: false, tkRef: "" } : s));
+      seed.hidden = [{ ...row(reveal), tk_ref: "" }];
+      const be = makeBackend(seed, { now: at });
+      await phone(page, "Mika", be, at);
+      assert.equal(await rowTitle(page), REAL, "her own phone shows the real stop");
+      const ask = '#rail .r[data-id="' + HID + '"] .r-who';
+      await until(() => page.evaluate((s) => !!document.querySelector(s), ask), "Who paid? is asked");
+      await page.click(ask);
+      await atRest(page, "#reg", { message: "the register opens" });
+      assert.equal(await page.inputValue("#xWhat"), COVER);
+    },
+  },
+];
 
 cases.push({
   name: "the organiser's phone: the real stop on its day and its page, the Surprise line with the time and the cover, its picture",
