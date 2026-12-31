@@ -2,7 +2,7 @@
 // Starts the app: takes the trip key from the invite link, builds the api and
 // the store, mounts the screens (Days, Before we go, Tickets and Money) and boots.
 
-import { API_URL, STORAGE_PREFIX, CACHE_PREFIX, NEW_VERSION_MESSAGE, moneyOn } from "./config.js";
+import { API_URL, STORAGE_PREFIX, CACHE_PREFIX, NEW_VERSION_MESSAGE, moneyOn, plannerMoneyOn } from "./config.js";
 import { createApi } from "./api.js";
 import { createStore } from "./store.js";
 import { createClock } from "./clock.js";
@@ -596,6 +596,8 @@ function start() {
   const vwFresh = document.getElementById("vwFresh");
   // #phone carries no-money while money is hidden (js/config.js moneyOn): css/money.css hides its keys and rows.
   phone.classList.toggle("no-money", !moneyOn());
+  // And no-planner-money while the planner's payments do not feed Money: the Settings row and its list go.
+  phone.classList.toggle("no-planner-money", !plannerMoneyOn());
   const markViewer = () => {
     const on = viewer();
     phone.classList.toggle("is-viewer", on);
@@ -2039,7 +2041,7 @@ function start() {
     check();
     if (viewer()) return; // a look-only link only asks whether the plan changed (issue 103)
     readyTick();
-    if (moneyOn()) store.autoPayments(); // money hidden: the planner's payments are not pulled in
+    if (plannerMoneyOn()) store.autoPayments(); // money hidden, or kept apart from the planner: its payments are not pulled in
     store.autoPlan({ front });
     bulk.maybeCheckList();
   };
@@ -2115,7 +2117,7 @@ function start() {
     photosAfterBoot = true;
     startPhotos();
     todos.wake();
-    if (moneyOn()) store.autoPayments(); // money hidden: the planner's payments are not pulled in
+    if (plannerMoneyOn()) store.autoPayments(); // money hidden, or kept apart from the planner: its payments are not pulled in
     store.autoPlan({ front: true });
     bulk.maybeCheckList();
     // History is fetched quietly, so it opens at once (it then keeps itself up to date).

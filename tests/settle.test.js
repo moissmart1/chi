@@ -108,15 +108,20 @@ test("money hidden (js/config.js MONEY_ON false): the trip check has no e-Transf
   assert.deepEqual(off, on.filter((l) => l.kind !== "etransfer"));
 });
 
-test("money is hidden as shipped; only a browser test beside the fake backend turns it on", async () => {
-  const { MONEY_ON, moneyOn } = await import("../js/config.js");
-  assert.equal(MONEY_ON, false);
-  assert.equal(moneyOn(), false);
-  globalThis.MAT_TEST_MONEY = true;
+test("as shipped money shows and the planner's payments stay out of it; only a browser test beside the fake backend changes that", async () => {
+  const { MONEY_ON, PLANNER_MONEY_ON, moneyOn, plannerMoneyOn } = await import("../js/config.js");
+  assert.deepEqual([MONEY_ON, PLANNER_MONEY_ON], [true, false]);
+  assert.deepEqual([moneyOn(), plannerMoneyOn()], [true, false]);
   try {
-    assert.equal(moneyOn(), false, "the flag alone, with no fake backend, is not enough");
-    globalThis.MAT_FAKE_API = () => {};
-    assert.equal(moneyOn(), true);
+    for (const flag of [true, false]) {
+      globalThis.MAT_TEST_MONEY = flag;
+      delete globalThis.MAT_FAKE_API;
+      assert.deepEqual([moneyOn(), plannerMoneyOn()], [true, false], "the flag alone, with no fake backend, is not enough");
+      globalThis.MAT_FAKE_API = () => {};
+      assert.deepEqual([moneyOn(), plannerMoneyOn()], [flag, flag]);
+    }
+    delete globalThis.MAT_TEST_MONEY;
+    assert.deepEqual([moneyOn(), plannerMoneyOn()], [true, false], "beside the fake backend with no flag: as shipped");
   } finally {
     delete globalThis.MAT_TEST_MONEY;
     delete globalThis.MAT_FAKE_API;

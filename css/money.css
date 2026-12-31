@@ -534,7 +534,7 @@ button.s-wl > span{text-decoration:underline dotted rgba(47,74,30,.5) 1.5px;text
 /* Money hidden (js/config.js MONEY_ON, Mo 2026-12-21): no Money key, no Add expense (＋), the
    Settings rows about money gone. The keys left share the bar evenly; on a computer Days takes the
    whole block and its key stays (there is no Money pane beside it). */
-.no-money .nav > button[data-tab="money"],.no-money .nav > .ring,.no-money [data-money]{display:none !important}
+.no-money .nav > button[data-tab="money"],.no-money .nav > .ring,.no-money [data-money],.no-planner-money [data-planner-money]{display:none !important}
 @media (min-width:1000px) and (min-height:521px){
   .no-money #vMoney,.no-money .views::after{display:none}
   .no-money #vDays,.no-money #vBefore,.no-money #vTickets{right:0}

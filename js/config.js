@@ -5,7 +5,7 @@ export const API_URL = "https://script.google.com/macros/s/AKfycbybW4pghUgkPGM5m
 // The app's name wherever a person reads it (Izzah’s word, with a typographic
 // apostrophe). Inside the code the app stays "chi" (keys, caches, the folder).
 export const APP_NAME = "Wendy’s";
-export const APP_VERSION = "21";
+export const APP_VERSION = "22";
 // Every key this app keeps in localStorage or sessionStorage starts with
 // this. Another trip's app can be served from the same origin and so shares
 // the same storage: a different prefix keeps their keys, caches and unsent
@@ -19,12 +19,19 @@ export const NEW_VERSION_MESSAGE = "chi-new-version";
 export const CACHE_PREFIX = "chi-";
 // Money on the phone: the Money tab, Add expense (＋), "Who paid?", Spent on
 // Days, the owed line after the trip, the e-Transfer and "How this works" rows
-// in Settings and the trip check's e-Transfer line. Money screens are hidden
-// for this trip (2026-12-21); set true to bring all of it back as it was.
+// in Settings and the trip check's e-Transfer line. Hidden from
+// 2026-12-21 to 2026-12-31, then shown again; set false to hide all of it.
 // Nothing in the data or the backend changes either way. The header's
 // "$1 USD = C$…" line stays.
-export const MONEY_ON = false;
-// Whether money shows. Browser tests beside the fake backend only (never the
-// real app) may turn it on with globalThis.MAT_TEST_MONEY, so the money
-// screens stay guarded by their tests (tests/e2e/helpers.cjs open()).
-export const moneyOn = () => MONEY_ON || (typeof globalThis.MAT_FAKE_API === "function" && globalThis.MAT_TEST_MONEY === true);
+export const MONEY_ON = true;
+// Whether the planner's Payments tab feeds Money (the quiet pull and the
+// "Planner payments" row in Settings). Off for this trip (2026-12-31): Money
+// holds only what the two of them ring up themselves.
+export const PLANNER_MONEY_ON = false;
+// Browser tests beside the fake backend only (never the real app) may turn
+// both on or both off with globalThis.MAT_TEST_MONEY true or false, so either
+// way stays guarded by its tests (tests/e2e/helpers.cjs open()); unset, the
+// test sees the switches as shipped.
+const testMoney = () => (typeof globalThis.MAT_FAKE_API === "function" && typeof globalThis.MAT_TEST_MONEY === "boolean" ? globalThis.MAT_TEST_MONEY : null);
+export const moneyOn = () => testMoney() ?? MONEY_ON;
+export const plannerMoneyOn = () => testMoney() ?? (MONEY_ON && PLANNER_MONEY_ON);

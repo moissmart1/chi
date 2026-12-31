@@ -99,9 +99,9 @@ function makeBackend(seed, { clock, now = Date.now() } = {}) {
 //   from coming up (MAT_TEST_NOPOP, read by js/app.js only beside the fake backend);
 //   true turns it on, for the cases that are about it.
 // - viewer: a name: the phone opens on that name's look-only link (issue 103, viewerKey below), no chi.me.
-// - money: true (the default) shows money as js/config.js MONEY_ON true would (MAT_TEST_MONEY, read by
-//   js/config.js moneyOn only beside the fake backend), so the money screens stay guarded by their tests;
-//   false is the shipped switch (money hidden), for money-off.e2e.cjs.
+// - money: true (the default) shows money and the planner's payments, whatever js/config.js ships
+//   (MAT_TEST_MONEY, read there only beside the fake backend); false hides both (money-off.e2e.cjs);
+//   null leaves the switches as shipped (money-shipped.e2e.cjs).
 async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1", nowMs = NOON12, storage = {}, backend, hash = "", tab = "money", own = null, viewer = null, shell = true, pop = false, tips = false, look = true, money = true } = {}) {
   const be = backend || makeBackend(seed, { now: nowMs });
   if (own) {
@@ -124,7 +124,7 @@ async function open(page, { seed = SEED, key = "test-key", me = "Mika", how = "1
   // so no other case meets it; stamppop.e2e.cjs passes pop: true.
   if (!pop) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_NOPOP = true)));
   if (!tips) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_NOTIPS = true)));
-  if (money) await step("init", () => page.addInitScript(() => (globalThis.MAT_TEST_MONEY = true)));
+  if (typeof money === "boolean") await step("init", () => page.addInitScript((on) => (globalThis.MAT_TEST_MONEY = on), money));
   await step("exposeFunction", () => page.exposeFunction("__matBridge", async (body) => {
     try {
       return { env: await be.handle(body) };

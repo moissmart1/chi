@@ -126,8 +126,8 @@ const MARKUP = `
   <button type="button" class="set-r" id="setInstall" aria-expanded="false"><span>Add to Home Screen<small>Opens full screen, like an app</small><span class="set-steps" id="setInstallHow" hidden><span>1. Tap Share, then Add to Home Screen.</span><span>2. If it asks for your trip link, paste: it’s already copied.</span></span></span><b>Set up</b></button>
   <button type="button" class="set-r" id="setInvite"><span>Invite link<small>For the others. Keep it between&nbsp;you.</small></span><b id="setInviteV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setClaude"><span>Claude link<small>Lets your Claude add stops and expenses. Keep it private.</small></span><b id="setClaudeV" aria-live="polite" data-w="Not copied">Copy</b></button>
-  <button type="button" class="set-r" id="setPlanner" data-money hidden><span>Planner payments<small>Brings in what’s been paid from the planner sheet</small></span><b id="setPlannerV" aria-live="polite" data-w="Needs a look">Import</b></button>
-  <div class="set-pp" id="setPlannerP" data-money hidden></div>
+  <button type="button" class="set-r" id="setPlanner" data-money data-planner-money hidden><span>Planner payments<small>Brings in what’s been paid from the planner sheet</small></span><b id="setPlannerV" aria-live="polite" data-w="Needs a look">Import</b></button>
+  <div class="set-pp" id="setPlannerP" data-money data-planner-money hidden></div>
   <a class="set-r" id="setSheet" target="_blank" rel="noopener" hidden><span>Google Sheet<small>Where all of this is kept</small></span><b>Open ↗\uFE0E</b></a>
   <button type="button" class="set-r" id="setReport"><span>Report a problem<small id="setReportS">Copies a short note to paste to the organiser or Claude</small></span><b id="setReportV" aria-live="polite" data-w="Not copied">Copy</b></button>
   <button type="button" class="set-r" id="setForget"><span>Sign out<small id="setForgetS">Takes the trip and your link off this phone</small></span><b id="setForgetV" aria-live="polite" data-w="Signing out…">Sign out</b></button>
