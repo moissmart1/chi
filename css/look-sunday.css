@@ -850,7 +850,7 @@ input[type="text"],input[type="number"],input[type="search"],input:not([type]),t
 .nav .ring,.nav .ring:active{background:none;box-shadow:none;color:var(--bg)}
 /* Add expense (the owner's pick, 2026-12-31): a flat circle in today's ink, as Directions is, the house's ink
    outside the trip; the plus is two fine lines, drawn, so it is crisp and centred (the glyph is there, unseen). */
-.nav .ring-p{position:relative;display:block;width:46px;height:46px;margin:0 auto;border-radius:50%;background:var(--spot-today, var(--accent2));color:transparent;text-shadow:none;box-shadow:none}
+.nav .ring-p{position:relative;display:grid;place-items:center;width:46px;height:46px;margin:0 auto;border-radius:50%;background:var(--spot-today, var(--accent2));color:transparent;font-size:22px;line-height:1;text-shadow:none;box-shadow:none}
 .nav .ring-p::before,.nav .ring-p::after{content:"";position:absolute;left:14px;top:22px;width:18px;height:2px;background:var(--bg)}
 .nav .ring-p::after{transform:rotate(90deg)}
 /* The key's name is its aria-label ("Add expense"); the drawn word is aria-hidden, so in this look it is simply not drawn. */
